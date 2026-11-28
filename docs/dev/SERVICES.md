@@ -447,6 +447,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   channel / playlist video lists and video comments: `youtube:@handle`,
   `youtube:watch?v=ID`, … Parsers are pure (`json_dom.hpp`) and tested with
   recorded replies; never post or log in. See `docs/YOUTUBE.md`.
+- The Services menu and `examples/services.md` link to the bundled
+  channel directory at `examples/services/youtube.md`. The menu uses a
+  `youtube:@handle` probe to reflect build support.
 
 ## Video sites
 

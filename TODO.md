@@ -2,6 +2,12 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-28) — YouTube channel directory
+
+- Add a bundled directory of YouTube channels by topic and link it
+  from the Services menu and index.
+- Passed 15,219 unit checks in the Nix development shell.
+
 ## Status (2026-11-28) — Man page lint
 
 - Start the second sentence in the Matrix credentials entry on its own

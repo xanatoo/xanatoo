@@ -87,7 +87,7 @@ Forum engines with many sites:
   [GPN 24](mediaccc:c/gpn24) · [FrOSCon 2025](mediaccc:c/froscon2025) ·
   [search: “rust”](mediaccc:search?q=rust) (search keyword `ccc`)
 - [**PeerTube instances**](services/peertube.md) — 1,200 federated video servers by language. Try [Blender](peertube:video.blender.org) · [Framatube](peertube:framatube.org) · [TILvids](peertube:tilvids.com) · search everything with [SepiaSearch](peertube:sepiasearch.org/search?search=linux) (keyword `pt`)
-- [YouTube](youtube:@GoogleDevelopers) — channels `youtube:@handle`, playlists, videos with comments: [@NASA](youtube:@NASA) · [@Computerphile](youtube:@Computerphile) · [search: “demoscene”](youtube:results?search_query=demoscene) (keyword `yt`)
+- [**YouTube channels**](services/youtube.md) — a directory of channels by topic. Open any channel with `youtube:@handle` or search with the `yt` keyword.
 - [Odysee](odysee:search?s=linux) — LBRY's video site: `odysee:@channel:N`, `odysee:search?s=WORDS`
 - [Dailymotion](dailymotion:search?search=documentary) — `dailymotion:user/NAME`, `dailymotion:search?search=WORDS`
 - More channels as feeds, podcasts and archive films: [Video and podcasts](directory/media.md); how playback works: [Video](video.md)
