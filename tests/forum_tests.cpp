@@ -393,7 +393,7 @@ void test_bluesky() {
       "record":{"text":"héllo @bob x.org","createdAt":"2026-11-13T22:03:00Z",
         "facets":[{"index":{"byteStart":7,"byteEnd":11},"features":[{"$type":"app.bsky.richtext.facet#mention","did":"did:plc:b"}]},
                   {"index":{"byteStart":12,"byteEnd":17},"features":[{"$type":"app.bsky.richtext.facet#link","uri":"https://x.org/"}]}]},
-      "embed":{"$type":"app.bsky.embed.images#view","images":[{"thumb":"https://cdn.example/t.jpg","fullsize":"https://cdn.example/f@jpeg","alt":"a cat"}]},
+      "embed":{"$type":"app.bsky.embed.images#view","images":[{"thumb":"https://cdn.example/t.jpg","fullsize":"https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/bafkrei","alt":"a cat"}]},
       "likeCount":5,"replyCount":1},
     "replies":[{"$type":"app.bsky.feed.defs#threadViewPost","post":{
         "uri":"at://did:plc:c/app.bsky.feed.post/r1","author":{"did":"did:plc:c","handle":"carl.example"},
@@ -414,7 +414,7 @@ void test_bluesky() {
   if (reply) EXPECT_EQ(reply->alt, "3k");
   const auto pics = gallery_items(d, INVALID_NODE);
   EXPECT(pics.size() == 1 && pics[0].thumb == "https://cdn.example/t.jpg" &&
-         pics[0].src == "https://cdn.example/f@jpeg");
+         pics[0].src == "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:a/bafkrei");
   // Parent first, then the post, then replies.
   if (root && post && reply) EXPECT(root->id < post->id && post->id < reply->id);
   std::string mention, link, mention_rel, link_rel = "?";

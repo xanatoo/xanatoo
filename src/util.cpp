@@ -152,6 +152,19 @@ bool is_image_url(std::string_view url) {
       ".svg", ".avif", ".tif", ".tiff", ".jxl"};
   for (std::string_view ext : kExts)
     if (path_ends_with_ci(path, ext)) return true;
+  // Bluesky's feed image routes also serve originals without a format suffix.
+  constexpr std::string_view bsky_cdn = "https://cdn.bsky.app/img/";
+  if (starts_with_ci(path, bsky_cdn)) {
+    std::string_view route = path.substr(bsky_cdn.size());
+    for (std::string_view prefix : {"feed_fullsize/plain/", "feed_thumbnail/plain/"}) {
+      if (!starts_with(route, prefix)) continue;
+      const std::string_view blob = route.substr(prefix.size());
+      const size_t sep = blob.find('/');
+      if (starts_with(blob, "did:") && sep != std::string_view::npos &&
+          sep + 1 < blob.size() && blob.find('/', sep + 1) == std::string_view::npos)
+        return true;
+    }
+  }
   // Image CDNs that name the format after an "@" (Bluesky:
   // ".../feed_fullsize/plain/did:plc:x/bafk…@jpeg").
   const size_t at = path.rfind('@');

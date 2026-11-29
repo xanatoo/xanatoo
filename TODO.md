@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-29) — Bluesky image galleries
+
+- Recognize extensionless Bluesky CDN feed images so thumbnail clicks
+  open the full-size image in the source page's gallery and Up returns
+  to the post or feed.
+- Passed all 33 CTest targets in the Nix development shell.
+
 ## Status (2026-11-29) — Native fediverse discovery
 
 - Read Mastodon hashtag timelines and trends natively, including the

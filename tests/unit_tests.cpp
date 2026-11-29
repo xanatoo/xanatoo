@@ -1885,6 +1885,14 @@ void test_path_helpers() {
   EXPECT(is_image_url("nex://host/pics/a.png"));
   EXPECT(is_image_url(
       "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:x/bafkrei@jpeg"));
+  EXPECT(is_image_url(
+      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:x/bafkrei"));
+  EXPECT(is_image_url(
+      "https://cdn.bsky.app/img/feed_thumbnail/plain/did:plc:x/bafkrei"));
+  EXPECT(!is_image_url(
+      "https://cdn.bsky.app/img/feed_fullsize/plain/did:plc:x/"));
+  EXPECT(!is_image_url(
+      "https://cdn.bsky.app.example/img/feed_fullsize/plain/did:plc:x/bafkrei"));
   EXPECT(!is_image_url("https://example.org/@jpeg/page"));
   EXPECT(!is_image_url("https://example.org/user@example"));
 }

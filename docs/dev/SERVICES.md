@@ -546,7 +546,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   `fullsize`) is an Image node with an empty Link span to the original, as
   `html_min` does for `<a><img>`: a click and the `//gallery` show the
   original. Hovering such a block image sets `hover.href` to that link too,
-  so the Context panel and status line name the original. Bluesky's `…@jpeg` CDN names pass `is_image_url`.
+  so the Context panel and status line name the original. `is_image_url`
+  recognizes both extensionless Bluesky feed image URLs and URLs with format
+  suffixes such as `@jpeg`, so these originals open in the source page's gallery.
 
 ## GitHub and GitLab (`forge.hpp`)
 
