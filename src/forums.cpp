@@ -142,7 +142,9 @@ bool all_digits(std::string_view s) {
 bool is_se_host(std::string_view h) {
   if (h == "stackoverflow.com" || h == "superuser.com" ||
       h == "serverfault.com" || h == "askubuntu.com" ||
-      h == "mathoverflow.net" || h == "stackapps.com")
+      h == "mathoverflow.net" || h == "stackapps.com" ||
+      h == "meta.serverfault.com" || h == "meta.superuser.com" ||
+      h == "meta.askubuntu.com" || h == "meta.mathoverflow.net")
     return true;
   // Local-language Stack Overflows: pt. / ru. / es. / ja.stackoverflow.com.
   if (ends_with(h, ".stackoverflow.com"))
@@ -201,6 +203,7 @@ bool forum_has_post_listing(const ForumRef& ref) {
       return !path.empty() && slash == std::string_view::npos;
     case ForumSite::StackExchange:
       return path.empty() || path == "questions" ||
+             (first == "users" && all_digits(rest)) ||
              (starts_with(rest, "tagged/") && first == "questions" &&
               rest.size() > 7 && rest.find('/', 7) == std::string_view::npos);
     case ForumSite::Bluesky:
@@ -360,9 +363,10 @@ std::string forum_ref_from_web_url(std::string_view url) {
     r.page = 1;
     return forum_ref_string(r);
   }
-  if (is_se_host(host)) {
+  // www.stackoverflow.com and the like redirect; the API knows the bare name.
+  if (std::string se = starts_with(host, "www.") ? host.substr(4) : host; is_se_host(se)) {
     r.site = ForumSite::StackExchange;
-    r.host = host;
+    r.host = se;
     if (seg.empty() || (seg.size() == 1 && seg[0] == "questions")) {
       r.path.clear();
     } else if (seg[0] == "questions" && seg.size() >= 2 && all_digits(seg[1])) {
@@ -378,6 +382,10 @@ std::string forum_ref_from_web_url(std::string_view url) {
       r.page = 1;
     } else if (seg[0] == "questions" && seg.size() == 3 && seg[1] == "tagged") {
       r.path = "questions/tagged/" + std::string(seg[2]);
+    } else if (seg[0] == "users" && seg.size() >= 2 && all_digits(seg[1])) {
+      // /users/ID/name (the profile's tabs show the same user).
+      r.path = "users/" + std::string(seg[1]);
+      r.fragment.clear();
     } else {
       return {};
     }

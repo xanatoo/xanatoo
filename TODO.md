@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-29) — Stack Exchange user pages
+
+- Add `stackexchange:HOST/users/ID` (profile and posts by votes), so
+  `https://serverfault.com/users/…` links offer the native view; question
+  authors link there. `www.` and custom-domain `meta.` hosts map too.
+- Passed all unit tests in Nix; a live app check loaded a Server Fault
+  user page.
+
 ## Status (2026-11-29) — Mastodon web links
 
 - Offer the existing Native View action for Mastodon web URLs using known

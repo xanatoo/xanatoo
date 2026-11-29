@@ -15,6 +15,7 @@
 //   fourchan:BOARD/thread/NO           thread
 //   stackexchange:HOST                 recent questions (?page=N, /questions/tagged/TAG)
 //   stackexchange:HOST/questions/ID    question, answers and comments
+//   stackexchange:HOST/users/ID        profile and posts by votes (?page=N)
 //   bsky:                              Discover feed   (= bsky.app/feed/whats-hot)
 //   bsky:HANDLE[?cursor=C]             author feed     (handle or did:plc:…)
 //   bsky:HANDLE/{replies,media,feeds}  profile tabs (with replies, media, its feeds)
@@ -100,6 +101,10 @@ Document fourchan_thread_document(const Json& reply, const ForumRef& ref);
 Document se_list_document(const Json& reply, const ForumRef& ref);
 Document se_question_document(const Json& question, const Json& answers,
                               const Json* comments, const ForumRef& ref);
+// /users/{id}, the user's /posts (with titles, see kSePostFilter) and
+// /answers/{ids} of the answers among them for their questions (may be null).
+Document se_user_document(const Json& user, const Json& posts,
+                          const Json* answers, const ForumRef& ref);
 // Bluesky AppView: getAuthorFeed, getFeed or searchPosts (hashtag, search) — a
 // list of posts; `head` (may be null) is the getProfile reply or the
 // generator view of getFeedGenerator, shown above them. getPostThread.

@@ -1212,6 +1212,8 @@ void test_federated_discovery() {
             "https://example.org/users/alice");
   EXPECT_EQ(native_url_for("https://www.threads.com/@alice"), "threads:@alice");
   EXPECT(native_url_for("https://www.threads.com/@alice/post/A1").empty());
+  EXPECT_EQ(native_url_for("https://serverfault.com/users/42502/andyortlieb"),
+            "stackexchange:serverfault.com/users/42502");
 
   const auto has_link = [](const Document& doc, std::string_view url) {
     for (const auto& node : doc.nodes)

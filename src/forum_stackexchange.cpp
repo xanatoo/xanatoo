@@ -5,7 +5,8 @@
 // requests a day per address). `site` takes the site's domain. Question
 // lists become Thread + Article entries; a question page is the question,
 // its answers (by votes) and the comments of both as threaded Messages.
-// Titles and names arrive HTML-escaped; bodies are HTML.
+// A user page is the profile and the user's posts by votes. Titles and
+// names arrive HTML-escaped; bodies are HTML.
 
 #include "forum_common.hpp"
 #include "xanatoo/util.hpp"
@@ -35,7 +36,10 @@ std::string owner_name(const Json& post) {
 
 std::string owner_link(const Json& post) {
   const Json* o = json_get(post, "owner");
-  return o ? str(*o, "link") : std::string();
+  const std::string web = o ? str(*o, "link") : std::string();
+  // The profile on this site opens as its native user page.
+  const std::string native = forum_ref_from_web_url(web);
+  return native.empty() ? web : native;
 }
 
 void add_tags(Document& doc, NodeId cap, const Json& q, const ForumRef& ref) {
@@ -167,6 +171,78 @@ Document se_question_document(const Json& question, const Json& answers,
   });
   const Json* more = json_get(answers, "has_more");
   add_pager(doc, ref, more && more->b, "More answers");
+  add_web_link(doc, doc.root, ref);
+  return doc;
+}
+
+Document se_user_document(const Json& user, const Json& posts,
+                          const Json* answers, const ForumRef& ref) {
+  const std::vector<Json>& us = arr(user, "items");
+  Document doc;
+  const std::string name =
+      us.empty() ? std::string() : html_decode_entities(str(us[0], "display_name"));
+  NodeId thread = start_document(doc, name.empty() ? ref.host : name + " — " + ref.host,
+                                 "stackexchange");
+  if (us.empty()) {
+    add_note(doc, thread, "No such user.");
+    add_web_link(doc, doc.root, ref);
+    return doc;
+  }
+  const Json& u = us[0];
+  if (ref.page <= 1) {
+    doc.append_text(doc.create(NodeKind::Header, thread), name, InlineKind::Strong);
+    NodeId cap = doc.create(NodeKind::Caption, thread);
+    add_meta(doc, cap, std::to_string(num(u, "reputation")) + " reputation");
+    if (const std::string since = iso_from_unix(num(u, "creation_date")); !since.empty())
+      add_meta(doc, cap, " · member since " + short_time(since).substr(0, 10));
+    if (const std::string where = html_decode_entities(str(u, "location")); !where.empty())
+      add_meta(doc, cap, " · " + where);
+    if (const std::string site = str(u, "website_url"); !site.empty()) {
+      add_sep(doc, cap);
+      add_link(doc, cap, site, site, InlineRole::Metadata);
+    }
+  }
+  // An answer's page is its question's, from /answers/{ids}.
+  std::map<long long, long long> question_of;
+  if (answers)
+    for (const Json& a : arr(*answers, "items"))
+      question_of[num(a, "answer_id")] = num(a, "question_id");
+  const std::vector<Json>& items = arr(posts, "items");
+  for (const Json& p : items) {
+    const long long pid = num(p, "post_id");
+    const std::string id = std::to_string(pid);
+    const bool answer = str(p, "post_type") == "answer";
+    std::string href;
+    if (!answer) {
+      href = se_ref(ref, "questions/" + id);
+    } else if (auto it = question_of.find(pid); it != question_of.end() && it->second > 0) {
+      href = se_ref(ref, "questions/" + std::to_string(it->second), "id:" + id);
+    } else {
+      href = str(p, "link");
+    }
+    NodeId art = doc.create(NodeKind::Article, thread);
+    doc.get(art).label = id;
+    NodeId head = doc.create(NodeKind::Header, art);
+    std::string title = html_decode_entities(str(p, "title"));
+    if (title.empty()) title = answer ? "Answer " + id : "Question " + id;
+    add_link(doc, head, title, href);
+    NodeId cap = doc.create(NodeKind::Metadata, art);
+    add_meta(doc, cap, answer ? "answer" : "question");
+    add_sep(doc, cap);
+    add_meta(doc, cap, count(num(p, "score"), "vote", "votes"));
+    const std::string when = iso_from_unix(num(p, "creation_date"));
+    if (!when.empty()) {
+      add_sep(doc, cap);
+      InlineSpan date;
+      date.role = InlineRole::Metadata;
+      date.text = short_time(when);
+      date.datetime = when;
+      doc.get(cap).spans.push_back(std::move(date));
+    }
+  }
+  if (items.empty()) add_note(doc, doc.root, "No posts.");
+  const Json* more = json_get(posts, "has_more");
+  add_pager(doc, ref, more && more->b);
   add_web_link(doc, doc.root, ref);
   return doc;
 }

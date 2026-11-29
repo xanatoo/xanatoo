@@ -27,6 +27,7 @@ recorded replies.
 | `fourchan:BOARD/thread/NO` | thread |
 | `stackexchange:HOST` | recent questions of a site (`/questions/tagged/TAG`; `?page=N`) |
 | `stackexchange:HOST/questions/ID[?page=N]` | question, answers by votes, comments |
+| `stackexchange:HOST/users/ID[?page=N]` | profile and the user's questions and answers by votes |
 | `bsky:HANDLE[?cursor=C]` | author feed (handle or `did:plc:…`), profile on top; posts and the author's own threads |
 | `bsky:HANDLE/replies` · `/media` · `/feeds` | profile tabs: with replies, with pictures or video, the custom feeds it publishes (getActorFeeds) |
 | `bsky:HANDLE/post/RKEY` | post thread: parents, the post, replies |
@@ -86,8 +87,13 @@ Exchange hosts, bsky.app, lesswrong.com: `/posts/ID/slug?commentId=C` →
   Gone threads (404) point to the board archive.
 - Stack Exchange: API 2.3 with `filter=withbody`, three requests per
   question page (question, answers, comments of all shown posts; a failed
-  comment request still shows the page). Anonymous quota is 300 requests
-  a day per IP.
+  comment request still shows the page). A user page is `/users/ID`,
+  `/users/ID/posts` with the permanent filter `!SyjNqbwGU2NWZ1yzUY`
+  (default + `post.title`) and `/answers/{ids}` for the questions of
+  the answers shown (posts carry no question id; without it an answer
+  links to its web page). `www.` hosts map to the bare site name; the
+  `meta.` sites of the custom domains count too. Anonymous quota is 300
+  requests a day per IP.
 - Bluesky: the public AppView `public.api.bsky.app` (getAuthorFeed +
   getProfile, getFeed + getFeedGenerator, getPostThread; handles of posts
   and feeds resolve through resolveHandle first; the head request is only

@@ -189,6 +189,28 @@ std::optional<Document> se_fetch(const ForumRef& ref, std::string* err) {
                       &ignored);
     return se_question_document(*q, *a, c ? &*c : nullptr, ref);
   }
+  if (seg.size() >= 2 && seg[0] == "users" && digits(seg[1])) {
+    auto u = get_json(api + "users/" + seg[1] + "?" + site, err);
+    if (!u) return std::nullopt;
+    // The default filter plus post.title (filters are permanent, made once
+    // with /filters/create?base=default&include=post.title).
+    auto p = get_json(api + "users/" + seg[1] + "/posts?" + site +
+                          "&filter=!SyjNqbwGU2NWZ1yzUY&sort=votes&order=desc&pagesize=30&page=" +
+                          std::to_string(ref.page),
+                      err);
+    if (!p) return std::nullopt;
+    // Posts carry no question id: one request for those of the answers.
+    std::string ids;
+    for (const Json& item : arr(*p, "items"))
+      if (str(item, "post_type") == "answer")
+        ids += (ids.empty() ? "" : ";") + std::to_string(num(item, "post_id"));
+    std::optional<Json> a;
+    if (!ids.empty()) {
+      std::string ignored;
+      a = get_json(api + "answers/" + ids + "?" + site + "&pagesize=100", &ignored);
+    }
+    return se_user_document(*u, *p, a ? &*a : nullptr, ref);
+  }
   std::string url = api + "questions?" + site +
                     "&sort=activity&order=desc&pagesize=30&page=" + std::to_string(ref.page);
   if (seg.size() == 3 && seg[0] == "questions" && seg[1] == "tagged")

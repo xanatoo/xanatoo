@@ -187,7 +187,19 @@ void test_refs() {
   EXPECT_EQ(forum_ref_from_web_url("https://askubuntu.com/questions/tagged/apt"),
             "stackexchange:askubuntu.com/questions/tagged/apt");
   EXPECT_EQ(forum_ref_from_web_url("https://api.stackexchange.com/2.3/questions"), "");
-  EXPECT_EQ(forum_ref_from_web_url("https://stackoverflow.com/users/1"), "");
+  EXPECT_EQ(forum_ref_from_web_url("https://stackoverflow.com/users/1"),
+            "stackexchange:stackoverflow.com/users/1");
+  EXPECT_EQ(forum_ref_from_web_url("https://serverfault.com/users/42502/andyortlieb?tab=answers"),
+            "stackexchange:serverfault.com/users/42502");
+  EXPECT_EQ(forum_ref_from_web_url("https://stackoverflow.com/users/edit/1"), "");
+  EXPECT_EQ(forum_ref_from_web_url("https://www.serverfault.com/questions/5"),
+            "stackexchange:serverfault.com/questions/5");
+  EXPECT_EQ(forum_ref_from_web_url("https://meta.superuser.com/"),
+            "stackexchange:meta.superuser.com");
+  EXPECT(forum_has_post_listing(ref("stackexchange:serverfault.com/users/42502")));
+  EXPECT(!forum_has_post_listing(ref("stackexchange:serverfault.com/users/x")));
+  EXPECT_EQ(forum_web_url(ref("stackexchange:serverfault.com/users/42502?page=2")),
+            "https://serverfault.com/users/42502?page=2");
   EXPECT_EQ(forum_ref_from_web_url("https://bsky.app/profile/bsky.app/post/3n2"),
             "bsky:bsky.app/post/3n2");
   EXPECT_EQ(forum_ref_from_web_url("https://bsky.app/search"), "");
@@ -379,6 +391,31 @@ void test_stackexchange() {
   Document nc = se_question_document(q, a, nullptr, r);
   EXPECT(message(nc, "c7") == nullptr);
   EXPECT(message(nc, "3") != nullptr);
+  // Authors on this site link to their native user page.
+  EXPECT(has_href(d, "stackexchange:stackoverflow.com/users/1"));
+
+  const ForumRef ur = ref("stackexchange:serverfault.com/users/42502");
+  Json user = parse(R"({"items":[{"user_id":42502,"display_name":"andy&amp;co",
+      "reputation":1112,"creation_date":1273246097,"location":"Milwaukee, WI",
+      "website_url":"http://example.org"}]})");
+  Json posts = parse(R"({"has_more":true,"items":[
+      {"post_type":"answer","post_id":160399,"score":15,"creation_date":1279126848,
+       "title":"Listing &quot;smb&quot; shares","link":"https://serverfault.com/a/160399"},
+      {"post_type":"question","post_id":320590,"score":9,"creation_date":1318000000,
+       "title":"Create one partition","link":"https://serverfault.com/q/320590"},
+      {"post_type":"answer","post_id":5,"score":1,"title":"Elsewhere",
+       "link":"https://serverfault.com/a/5"}]})");
+  Json answers = parse(R"({"items":[{"answer_id":160399,"question_id":160000}]})");
+  Document u = se_user_document(user, posts, &answers, ur);
+  EXPECT_EQ(u.meta.title, "andy&co — serverfault.com");
+  EXPECT(all_text(u).find("1112 reputation") != std::string::npos);
+  EXPECT(all_text(u).find("Listing \"smb\" shares") != std::string::npos);
+  EXPECT(has_href(u, "stackexchange:serverfault.com/questions/160000#id:160399"));
+  EXPECT(has_href(u, "stackexchange:serverfault.com/questions/320590"));
+  EXPECT(has_href(u, "https://serverfault.com/a/5"));  // question unknown
+  EXPECT(has_href(u, "stackexchange:serverfault.com/users/42502?page=2"));
+  Document none = se_user_document(parse(R"({"items":[]})"), posts, nullptr, ur);
+  EXPECT(all_text(none).find("No such user.") != std::string::npos);
 }
 
 void test_bluesky() {
