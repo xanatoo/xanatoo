@@ -8,29 +8,28 @@ post's timestamp to open its conversation.
 
 ## Hashtags
 
-These links open RSS feeds from mastodon.social. Each server's feed reflects
-the posts that server knows about. Use [Explore](https://mastodon.social/explore)
-for the server's current trends or see the [Mastodon network guide](https://docs.joinmastodon.org/user/network/)
-for more ways to discover posts.
+Hashtag timelines show public posts the selected server knows about.
+Enter `mastodon:INSTANCE/tags/TAG` or use the `mt TAG` search keyword.
+[Explore](mastodon:mastodon.social/explore) lists trending hashtags.
 
-- **Art and making** · [#Art](https://mastodon.social/tags/art.rss) ·
-  [#Photography](https://mastodon.social/tags/photography.rss) ·
-  [#Watercolor](https://mastodon.social/tags/watercolor.rss) ·
-  [#Inktober](https://mastodon.social/tags/inktober.rss)
-- **Books and writing** · [#Bookstodon](https://mastodon.social/tags/bookstodon.rss) ·
-  [#SciFi](https://mastodon.social/tags/scifi.rss) ·
-  [#WritingCommunity](https://mastodon.social/tags/writingcommunity.rss)
-- **Science and nature** · [#Astronomy](https://mastodon.social/tags/astronomy.rss) ·
-  [#Science](https://mastodon.social/tags/science.rss) ·
-  [#Birds](https://mastodon.social/tags/birds.rss) ·
-  [#Gardening](https://mastodon.social/tags/gardening.rss)
-- **Computing and games** · [#Linux](https://mastodon.social/tags/linux.rss) ·
-  [#OpenSource](https://mastodon.social/tags/opensource.rss) ·
-  [#RetroComputing](https://mastodon.social/tags/retrocomputing.rss) ·
-  [#GameDev](https://mastodon.social/tags/gamedev.rss)
-- **Community** · [#Introduction](https://mastodon.social/tags/introduction.rss) ·
-  [#Fediverse](https://mastodon.social/tags/fediverse.rss) ·
-  [#Caturday](https://mastodon.social/tags/caturday.rss)
+- **Art and making** · [#Art](mastodon:mastodon.social/tags/art) ·
+  [#Photography](mastodon:mastodon.social/tags/photography) ·
+  [#Watercolor](mastodon:mastodon.social/tags/watercolor) ·
+  [#Inktober](mastodon:mastodon.social/tags/inktober)
+- **Books and writing** · [#Bookstodon](mastodon:mastodon.social/tags/bookstodon) ·
+  [#SciFi](mastodon:mastodon.social/tags/scifi) ·
+  [#WritingCommunity](mastodon:mastodon.social/tags/writingcommunity)
+- **Science and nature** · [#Astronomy](mastodon:mastodon.social/tags/astronomy) ·
+  [#Science](mastodon:mastodon.social/tags/science) ·
+  [#Birds](mastodon:mastodon.social/tags/birds) ·
+  [#Gardening](mastodon:mastodon.social/tags/gardening)
+- **Computing and games** · [#Linux](mastodon:mastodon.social/tags/linux) ·
+  [#OpenSource](mastodon:mastodon.social/tags/opensource) ·
+  [#RetroComputing](mastodon:mastodon.social/tags/retrocomputing) ·
+  [#GameDev](mastodon:mastodon.social/tags/gamedev)
+- **Community** · [#Introduction](mastodon:mastodon.social/tags/introduction) ·
+  [#Fediverse](mastodon:mastodon.social/tags/fediverse) ·
+  [#Caturday](mastodon:mastodon.social/tags/caturday)
 
 ## Creators and writers
 

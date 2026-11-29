@@ -6,7 +6,9 @@
 
 | Platform | Reading without an account | In xanatoo |
 |----------|----------------------------|------------|
-| Mastodon and the Fediverse | RSS per user and per hashtag; public JSON API | ✔ feeds |
+| Mastodon | Public REST API and RSS | ✔ native `mastodon:` ([start here](../services/mastodon.md)) |
+| ActivityPub | Public actors, posts and collections | ✔ native `activitypub:` ([start here](../services/activitypub.md)) |
+| Threads | Federated profiles where available | ✔ native `threads:` ([start here](../services/threads.md)) |
 | Bluesky | RSS per profile; open AT-protocol API (`public.api.bsky.app`) | ✔ native `bsky:` ([start here](../services/bluesky.md)) |
 | Lemmy | RSS per community; JSON API v3 | ✔ native `lemmy:` |
 | Reddit | `.rss` / `.json` (rate limited) | ✔ native `reddit:` |
@@ -26,13 +28,13 @@ feed: most organisations also post to Mastodon, Bluesky or YouTube (see below).
 
 ## Mastodon: hashtags
 
-- [#scifi](https://mastodon.social/tags/scifi.rss) · [#space](https://mastodon.social/tags/space.rss) · [#photography](https://mastodon.social/tags/photography.rss)
-- [#linux](https://fosstodon.org/tags/linux.rss) · [#programming](https://hachyderm.io/tags/programming.rss) · [#browser](https://social.vivaldi.net/tags/browser.rss) · [#fediverse](https://chaos.social/tags/fediverse.rss)
+- [#scifi](mastodon:mastodon.social/tags/scifi) · [#space](mastodon:mastodon.social/tags/space) · [#photography](mastodon:mastodon.social/tags/photography)
+- [#linux](mastodon:fosstodon.org/tags/linux) · [#programming](mastodon:hachyderm.io/tags/programming) · [#browser](mastodon:social.vivaldi.net/tags/browser) · [#fediverse](mastodon:chaos.social/tags/fediverse)
 
 ## Mastodon: people and accounts
 
-- [Eugen Rochko (Mastodon founder)](https://mastodon.social/@Gargron.rss)
-- [Mastodon project](https://mastodon.social/@Mastodon.rss)
+- [Eugen Rochko (Mastodon founder)](mastodon:mastodon.social/@Gargron)
+- [Mastodon project](mastodon:mastodon.social/@Mastodon)
 
 ## Bluesky
 

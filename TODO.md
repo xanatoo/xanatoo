@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-29) — Native fediverse discovery
+
+- Read Mastodon hashtag timelines and trends natively, including the
+  Mastodon search keyword and bundled hashtag links.
+- Add read-only ActivityPub actors, posts and collections and a Threads
+  reader using the official API or publicly federated profile posts.
+- Passed all 33 CTest targets in Nix. Live app checks loaded a Mastodon
+  tag and trends, a BookWyrm outbox, and a federated Threads profile.
+  The Threads search view showed its browser fallback without a token.
+
 ## Status (2026-11-29) — Threads and ActivityPub directories
 
 - Add bundled Threads and ActivityPub discovery guides to the Services

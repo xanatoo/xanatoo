@@ -112,9 +112,14 @@ AboutSection services() {
                      "`lemmy:instance/c/…` communities and posts (API v3)",
                      "lemmy:lemmy.world/c/technology", "`-DXANATOO_LEMMY=ON`"});
   s.items.push_back({"Mastodon", kHttps,
-                     "`mastodon:instance/@account` profiles and post conversations "
-                     "(public REST API)",
+                     "Profiles, conversations, hashtag timelines and trends (public REST API)",
                      "mastodon:mastodon.social/@Mastodon", "a build with HTTPS"});
+  s.items.push_back({"Threads", kHttps,
+                     "Public profiles and keyword search. Meta API access needs a Threads user token.",
+                     "threads:@threads", "a build with HTTPS"});
+  s.items.push_back({"ActivityPub", kHttps,
+                     "Read public actors, posts, and collections by their HTTPS object address.",
+                     "activitypub:pixelfed.social/users/dansup", "a build with HTTPS"});
   s.items.push_back({"Matrix", XANATOO_MATRIX,
                      "`matrix:r/room:server` rooms, `matrix:u/user:server` "
                      "profiles and `matrix:directory/server` public room "

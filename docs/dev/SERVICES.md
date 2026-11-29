@@ -214,13 +214,33 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   and conversations. Status bodies go through the foreign HTML importer.
   Replies use `in_reply_to_id` to link and indent under a visible parent.
   Media attachments are links. The instance supplies the visible replies.
+- `mastodon:INSTANCE/tags/TAG` uses the public hashtag timeline and
+  renders each post with the native profile and conversation links.
+  `mastodon:INSTANCE/explore` lists the server's trending hashtags.
+  The `mt` keyword opens the mastodon.social timeline for a tag. Servers
+  may restrict anonymous access to timelines.
 
-## Threads and ActivityPub discovery
+## Threads
 
-- The Services menu and index link to bundled Threads and ActivityPub
-  guides. Threads topic searches and profiles use `external:` links to
-  the system browser. The ActivityPub guide uses the existing Mastodon,
-  Lemmy, PeerTube, RSS, and web readers. These guides add no URL schemes.
+- `threads:@USERNAME` shows public profile posts.
+  `threads:search?q=WORDS` shows public keyword results. Both use the
+  official Threads API when `XANATOO_THREADS_ACCESS_TOKEN` is set. The
+  token needs profile discovery or keyword search access, respectively.
+  Requests send the token as an Authorization header to graph.threads.net
+  only and do not follow redirects.
+- When the API is unavailable for a profile, query the posts received
+  by mastodon.social for the corresponding federated Threads account.
+  If content is unavailable, offer a link to the original web page.
+
+## ActivityPub
+
+- `activitypub:HOST/PATH` requests an HTTPS actor, object, or collection
+  with the ActivityStreams media types. For actors the reader also fetches
+  the public outbox and its first page. Embedded posts become messages
+  and linked posts, authors, and older pages use native addresses.
+- ActivityPub requests are anonymous, with bounded HTTPS redirects to
+  public addresses. Servers that require signed requests may block reads.
+  For hashtag timelines use `mastodon:INSTANCE/tags/TAG`.
 
 ## Lemmy
 

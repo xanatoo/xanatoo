@@ -11,6 +11,8 @@ struct MastodonRef {
   std::string instance;
   std::string account;
   std::string status;
+  std::string tag;
+  bool explore = false;
 };
 
 std::optional<MastodonRef> parse_mastodon_ref(std::string_view address);

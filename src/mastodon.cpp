@@ -5,6 +5,7 @@
 
 #include "forum_common.hpp"
 #include "xanatoo/http_url.hpp"
+#include "xanatoo/text_escape.hpp"
 #include "xanatoo/util.hpp"
 
 #if defined(XANATOO_HTTPS) && XANATOO_HTTPS
@@ -13,6 +14,7 @@
 #include "xanatoo/version.hpp"
 #endif
 
+#include <algorithm>
 #include <set>
 
 namespace xanatoo {
@@ -40,7 +42,17 @@ bool account_name(std::string_view acct) {
       domain.front() != '.' && domain.back() != '.';
 }
 
+bool hashtag(std::string_view tag) {
+  return !tag.empty() && is_valid_utf8(tag) &&
+         std::all_of(tag.begin(), tag.end(), [](unsigned char ch) {
+           return ch >= 128 || ch == '_' || (ch >= '0' && ch <= '9') ||
+                  (ch >= 'A' && ch <= 'Z') || (ch >= 'a' && ch <= 'z');
+         });
+}
+
 std::string web_path(const MastodonRef& ref) {
+  if (ref.explore) return "/explore";
+  if (!ref.tag.empty()) return "/tags/" + url_encode(ref.tag);
   std::string path = "/@" + ref.account;
   if (!ref.status.empty()) path += "/" + ref.status;
   return path;
@@ -49,7 +61,7 @@ std::string web_path(const MastodonRef& ref) {
 std::string profile_ref(const Json& account, const MastodonRef& ref) {
   const std::string acct = str(account, "acct");
   if (!account_name(acct)) return {};
-  return mastodon_ref_string({ref.instance, acct, {}});
+  return mastodon_ref_string({ref.instance, acct, {}, {}});
 }
 
 const Json& member(const Json& object, std::string_view key) {
@@ -109,7 +121,17 @@ void append_status(Document& doc, NodeId thread, const Json& status,
 
   std::string base = str(post, "url");
   if (!parse_http_url(base)) base = mastodon_web_url(ref);
+  const auto first_node = doc.nodes.size();
   append_html(doc, message, str(post, "content"), base);
+  for (size_t i = first_node; i < doc.nodes.size(); ++i) {
+    for (auto& span : doc.nodes[i].spans) {
+      if (span.rel != kRelTag) continue;
+      const auto url = parse_http_url(span.href);
+      if (!url || !starts_with(url->target, "/tags/")) continue;
+      const auto tag = parse_mastodon_ref("mastodon:" + ref.instance + url->target);
+      if (tag) span.href = mastodon_ref_string(*tag);
+    }
+  }
 
   for (const Json& media : arr(post, "media_attachments")) {
     const std::string url = str(media, "url");
@@ -143,7 +165,17 @@ std::optional<MastodonRef> parse_mastodon_ref(std::string_view address) {
   if (!url) return std::nullopt;
 
   std::string_view path = url->target;
-  if (!starts_with(path, "/@") || path.find('?') != path.npos) return std::nullopt;
+  if (path.find('?') != path.npos) return std::nullopt;
+  const std::string instance = ascii_lower(url->authority);
+  if (path == "/explore" || path == "/explore/") return MastodonRef{instance, {}, {}, {}, true};
+  if (starts_with(path, "/tags/")) {
+    auto tag = path.substr(6);
+    if (ends_with(tag, "/")) tag.remove_suffix(1);
+    const auto decoded = percent_decode(tag);
+    if (!hashtag(decoded)) return std::nullopt;
+    return MastodonRef{instance, {}, {}, ascii_lower(decoded)};
+  }
+  if (!starts_with(path, "/@")) return std::nullopt;
   path.remove_prefix(2);
   if (ends_with(path, "/")) path.remove_suffix(1);
   const size_t slash = path.find('/');
@@ -151,7 +183,7 @@ std::optional<MastodonRef> parse_mastodon_ref(std::string_view address) {
   if (!account_name(acct)) return std::nullopt;
   const auto id = slash == path.npos ? std::string_view{} : path.substr(slash + 1);
   if (slash != path.npos && !status_id(id)) return std::nullopt;
-  return MastodonRef{ascii_lower(url->authority), std::string(acct), std::string(id)};
+  return MastodonRef{ascii_lower(url->authority), std::string(acct), std::string(id), {}};
 }
 
 std::string mastodon_ref_string(const MastodonRef& ref) {
@@ -167,10 +199,23 @@ Document mastodon_document(const MastodonRef& ref, const Json& profile_or_status
   Document doc;
   const bool conversation = !ref.status.empty();
   std::string title = conversation ? "Mastodon conversation" : display_name(profile_or_status);
-  if (title.empty()) title = "@" + ref.account;
+  if (ref.explore) title = "Trending hashtags on " + ref.instance;
+  else if (!ref.tag.empty()) title = "#" + ref.tag + " on " + ref.instance;
+  else if (title.empty()) title = "@" + ref.account;
   const NodeId thread = start_document(doc, title, "mastodon");
   std::set<std::string> seen;
-  if (conversation) {
+  if (ref.explore) {
+    bool any = false;
+    for (const Json& item : posts_or_context.items) {
+      const std::string name = str(item, "name");
+      if (hashtag(name)) {
+        any = true;
+        add_link(doc, doc.create(NodeKind::Paragraph, thread), "#" + name,
+                 mastodon_ref_string({ref.instance, {}, {}, ascii_lower(name)}));
+      }
+    }
+    if (!any) add_note(doc, thread, "No trending hashtags.");
+  } else if (conversation) {
     for (const Json& post : arr(posts_or_context, "ancestors"))
       append_status(doc, thread, post, ref, true, seen);
     append_status(doc, thread, profile_or_status, ref, true, seen);
@@ -189,6 +234,16 @@ Document mastodon_document(const MastodonRef& ref, const Json& profile_or_status
 std::optional<Document> mastodon_fetch(const MastodonRef& ref, std::string* err) {
   const std::string api = "https://" + ref.instance + "/api/v1/";
   const bool conversation = !ref.status.empty();
+  if (ref.explore || !ref.tag.empty()) {
+    auto posts = fetch_json(api + (ref.explore ? "trends/tags" : "timelines/tag/" + url_encode(ref.tag))
+                            + "?limit=20", err);
+    if (!posts) return std::nullopt;
+    if (posts->type != Json::Type::Array) {
+      if (err) *err = "Unexpected Mastodon timeline response";
+      return std::nullopt;
+    }
+    return mastodon_document(ref, {}, *posts);
+  }
   const std::string status_url = api + "statuses/" + ref.status;
   auto primary = fetch_json(conversation ? status_url :
       api + "accounts/lookup?acct=" + url_encode(ref.account), err);

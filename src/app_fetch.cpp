@@ -42,6 +42,7 @@
 #include "xanatoo/audio.hpp"
 #include "xanatoo/youtube.hpp"
 #include "xanatoo/mastodon.hpp"
+#include "xanatoo/federated.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
@@ -567,6 +568,11 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
     out->service = "Mastodon";
     out->doc = xanatoo::mastodon_fetch(*r, &out->error);
 #endif
+  } else if (auto r = xanatoo::parse_federated_ref(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    out->service = r->kind == xanatoo::FederatedRef::Kind::ActivityPub ? "ActivityPub" : "Threads";
+    out->doc = xanatoo::federated_fetch(*r, &out->error);
+#endif
   } else if (xanatoo::is_matrix_ref(url)) {
 #if defined(XANATOO_MATRIX) && XANATOO_MATRIX
     out->service = "Matrix";
@@ -807,6 +813,14 @@ xanatoo::Document load_error_doc(const FetchJob& job) {
     md += "\n";
   }
   xanatoo::Document doc = xanatoo::parse_document(md, "error.md");
+  if (xanatoo::parse_federated_ref(job.url) || xanatoo::parse_mastodon_ref(job.url)) {
+    const auto paragraph = doc.create(xanatoo::NodeKind::Paragraph, doc.root);
+    xanatoo::InlineSpan link;
+    link.kind = xanatoo::InlineKind::Link;
+    link.text = "Open in browser";
+    link.href = std::string(xanatoo::kExternalPrefix) + xanatoo::web_url_for(job.url);
+    doc.get(paragraph).spans.push_back(std::move(link));
+  }
   if (certificate_review) {
     auto field = [&](const char* label, std::string value) {
       // Certificate names are peer-controlled. Keep them as literal text
@@ -1213,6 +1227,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return true;
 #else
     return no("Mastodon needs an HTTPS-enabled build");
+#endif
+  }
+  if (xanatoo::parse_federated_ref(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    return true;
+#else
+    return no("Threads and ActivityPub need an HTTPS-enabled build");
 #endif
   }
   if (xanatoo::is_matrix_ref(url)) {

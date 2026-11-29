@@ -29,6 +29,7 @@
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/mastodon.hpp"
+#include "xanatoo/federated.hpp"
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/gallery.hpp"
@@ -1154,7 +1155,7 @@ void test_mastodon_reader() {
     "reblog":{"id":"122","account":{"acct":"bob@example.net"},
               "content":"<p>A boosted post</p>"}
   }])");
-  const Document listing = mastodon_document({ref->instance, ref->account, {}},
+  const Document listing = mastodon_document({ref->instance, ref->account, {}, {}},
                                              *profile, *posts);
   bool bio = false, boost = false;
   for (const Node& node : listing.nodes) {
@@ -1166,6 +1167,64 @@ void test_mastodon_reader() {
   }
   EXPECT(bio);
   EXPECT(boost);
+}
+
+void test_federated_discovery() {
+  using namespace xanatoo;
+  const auto tag = parse_mastodon_ref("mastodon:example.org/tags/Qualit%C3%A4tskatzen");
+  const auto explore = parse_mastodon_ref("mastodon:example.org/explore");
+  const auto threads = parse_federated_ref("threads:search?q=Book%20Threads");
+  const auto activity = parse_federated_ref("activitypub:example.org/users/alice");
+  EXPECT(tag && explore && threads && activity);
+  if (!tag || !explore || !threads || !activity) return;
+  EXPECT_EQ(mastodon_ref_string(*tag), "mastodon:example.org/tags/qualit%C3%A4tskatzen");
+  EXPECT(!parse_mastodon_ref("mastodon:example.org/tags/%2fescape"));
+  EXPECT(!parse_federated_ref("threads:@user/../search"));
+  EXPECT(!parse_federated_ref("threads:search?q=%0D%0A"));
+  EXPECT(!parse_federated_ref("activitypub:user@example.org/users/alice"));
+  EXPECT_EQ(web_url_for("threads:search?q=Book%20Threads"),
+            "https://www.threads.com/search?q=Book%20Threads");
+  EXPECT_EQ(web_url_for("activitypub:example.org/users/alice"),
+            "https://example.org/users/alice");
+  EXPECT_EQ(native_url_for("https://www.threads.com/@alice"), "threads:@alice");
+  EXPECT(native_url_for("https://www.threads.com/@alice/post/A1").empty());
+
+  const auto has_link = [](const Document& doc, std::string_view url) {
+    for (const auto& node : doc.nodes)
+      for (const auto& span : node.spans)
+        if (span.href == url) return true;
+    return false;
+  };
+  const auto trends = json_parse(R"([{"name":"Bookstodon"},{"name":"bad/tag"}])");
+  EXPECT(has_link(mastodon_document(*explore, {}, *trends),
+                  "mastodon:example.org/tags/bookstodon"));
+  const auto posts = json_parse(R"([{"id":"42","created_at":"2026-01-01T12:00:00Z",
+    "account":{"acct":"alice"},"content":"<p><a rel='tag' href='https://remote.org/tags/Art'>#Art</a></p>"}])");
+  const auto timeline = mastodon_document(*tag, {}, *posts);
+  EXPECT(has_link(timeline, "mastodon:example.org/@alice/42"));
+  EXPECT(has_link(timeline, "mastodon:example.org/tags/art"));
+
+  const auto profile = json_parse(R"({"type":"Person","id":"https://example.org/users/alice",
+    "name":"Alice","outbox":"https://example.org/outbox"})");
+  const auto page = json_parse(R"({
+    "type":"OrderedCollectionPage","next":"https://example.org/outbox?page=2",
+    "orderedItems":[
+      {"type":"Create","object":{"id":"https://example.org/posts/1","type":"Note",
+         "attributedTo":"https://example.org/users/alice","content":"<p>First post</p>",
+         "published":"2026-01-01T12:00:00Z"}},
+      {"type":"Announce","object":"https://another.example/posts/42"}
+    ]})");
+  const auto outbox = activitypub_document(*profile, *page, activity->target);
+  EXPECT(has_link(outbox, "activitypub:example.org/users/alice"));
+  EXPECT(has_link(outbox, "activitypub:example.org/posts/1"));
+  EXPECT(has_link(outbox, "activitypub:another.example/posts/42"));
+  EXPECT(has_link(outbox, "activitypub:example.org/outbox?page=2"));
+  const auto threads_posts = json_parse(R"({"data":[{"id":"10","username":"alice",
+    "text":"A book review","topic_tag":"Writing Community"}]})");
+  const auto results = threads_document(*threads, *threads_posts);
+  EXPECT(has_link(results, "threads:@alice"));
+  EXPECT(has_link(results, "threads:search?q=Writing%20Community"));
+  EXPECT(!has_link(results, "external:https://www.threads.com/search?q=Book%20Threads"));
 }
 
 void test_lemmy_post_markup() {
@@ -6563,7 +6622,7 @@ void test_search() {
     EXPECT(!search_plan("search:nope:x", eng));
   }
   EXPECT_EQ(search_target("search:mastodon-tag:space+opera", eng),
-            "feed:https://mastodon.social/tags/spaceopera.rss");  // space ""
+            "mastodon:mastodon.social/tags/spaceopera");  // space ""
   EXPECT_EQ(search_target("search:flickr:moon+nasa", eng),
             "feed:https://www.flickr.com/services/feeds/photos_public.gne?"
             "tags=moon,nasa&format=rss2");
@@ -6580,7 +6639,7 @@ void test_search() {
            starts_with(e.url, "peertube:") || starts_with(e.url, "odysee:") ||
            starts_with(e.url, "mediaccc:") ||
            starts_with(e.url, "dailymotion:") || starts_with(e.url, "lesswrong:") ||
-           starts_with(e.url, "digg:") || starts_with(e.url, "bsky:") ||
+           starts_with(e.url, "digg:") || starts_with(e.url, "bsky:") || starts_with(e.url, "mastodon:") ||
            starts_with(e.url, "github:") || starts_with(e.url, "gitlab:"));
     const size_t at = e.url.find("%s");
     EXPECT(at != std::string::npos && e.url.find("%s", at + 2) == std::string::npos);
@@ -10245,6 +10304,7 @@ int main() {
   test_lemmy_urls();
   test_lemmy_post_markup();
   test_mastodon_reader();
+  test_federated_discovery();
   test_lemmy_piefed_payload();
   test_matrix_refs();
   test_matrix_documents();

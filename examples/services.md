@@ -75,9 +75,9 @@ Forum engines with many sites:
 - [**Bluesky**](services/bluesky.md) — feeds, hashtags and accounts to start with; any account as `bsky:HANDLE`. Try [Discover](bsky:bsky.app/feed/whats-hot) · [Science](bsky:bossett.social/feed/for-science) · [#astronomy](bsky:hashtag/astronomy) · [@bsky.app](bsky:bsky.app)
 - [**Nostr**](services/nostr.md) — people, public groups, publications and apps. Try [recent notes](nostr:recent) · [discover groups](nostr:groups)
 - [**Matrix homeservers**](services/matrix.md) — public room directories and rooms: [matrix.org](matrix:directory/matrix.org) · [Matrix HQ](matrix:r/matrix-hq:matrix.org)
-- [**Mastodon**](services/mastodon.md) — hashtag feeds, creators, projects, and newsrooms. Try [#Bookstodon](https://mastodon.social/tags/bookstodon.rss) · [Julia Evans](mastodon:social.jvns.ca/@b0rk)
+- [**Mastodon**](services/mastodon.md) — hashtag timelines, creators, projects, and newsrooms. Try [#Bookstodon](mastodon:mastodon.social/tags/bookstodon) · [Julia Evans](mastodon:social.jvns.ca/@b0rk)
 - [**Threads**](services/threads.md) — topic searches, creators, and publications on Threads.
-- [**ActivityPub**](services/activitypub.md) — hashtag feeds, creators, and communities across the fediverse.
+- [**ActivityPub**](services/activitypub.md) — hashtag timelines, creators, and communities across the fediverse.
 - Mastodon, Pixelfed and other fediverse accounts publish feeds: see [Social and the Fediverse](directory/social.md)
 
 ## Video

@@ -250,7 +250,7 @@ std::vector<SearchEngine> builtin_table() {
       {"bluesky", "Bluesky", "bs", "Bs", "bsky:search?query=%s", "page", "+",
        {"bsky:", "bsky.app", "bsky.social"}},
       {"mastodon-tag", "Mastodon hashtag", "mt", "#",
-       "https://mastodon.social/tags/%s.rss", "feed", "",
+       "mastodon:mastodon.social/tags/%s", "page", "",
        {"mastodon.social"}},
       {"flickr", "Flickr tags", "fl", "Fl",
        "https://www.flickr.com/services/feeds/photos_public.gne?tags=%s"

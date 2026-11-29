@@ -4,21 +4,22 @@
 
 [ActivityPub](https://www.w3.org/TR/activitypub/) is a W3C protocol that
 lets independent sites exchange posts and replies. Together those sites
-form part of the fediverse. This guide uses xanatoo's existing Mastodon,
-Lemmy, PeerTube, and feed readers alongside public web pages.
+form part of the fediverse. Open a public actor, post, or collection
+with `activitypub:HOST/PATH`. The hashtag timelines below query individual
+Mastodon servers. ActivityPub has no network-wide hashtag index.
 
 ## Tags, forums, and searches
 
-Mastodon hashtag feeds show the posts the linked server knows about.
+Mastodon hashtag timelines show the posts the linked server knows about.
 Try several servers to find different conversations.
 
-- **Books and writing** · [#Bookstodon](https://mastodon.social/tags/bookstodon.rss) ·
-  [#WritingCommunity](https://mastodon.social/tags/writingcommunity.rss) ·
+- **Books and writing** · [#Bookstodon](mastodon:mastodon.social/tags/bookstodon) ·
+  [#WritingCommunity](mastodon:mastodon.social/tags/writingcommunity) ·
   [BookWyrm communities](https://joinbookwyrm.com/instances/)
-- **Art and photos** · [#Watercolor](https://mastodon.social/tags/watercolor.rss) ·
-  [#Photography](https://mastodon.social/tags/photography.rss) ·
+- **Art and photos** · [#Watercolor](mastodon:mastodon.social/tags/watercolor) ·
+  [#Photography](mastodon:mastodon.social/tags/photography) ·
   [Pixelfed server directory](https://pixelfed.org/servers)
-- **Computing** · [#Fediverse](https://chaos.social/tags/fediverse.rss) ·
+- **Computing** · [#Fediverse](mastodon:chaos.social/tags/fediverse) ·
   [Linux on Lemmy](lemmy:lemmy.ml/c/linux) ·
   [Linux videos on PeerTube](peertube:sepiasearch.org/search?search=linux)
 
@@ -28,7 +29,9 @@ Try several servers to find different conversations.
 - [Julia Evans](mastodon:social.jvns.ca/@b0rk) — programming and illustrated zines.
 - [Blender Foundation](peertube:video.blender.org) — open films, tutorials, and conference talks.
 - [Framasoft](peertube:framatube.org) — videos about free software and the people building it.
-- [Flipboard](mastodon:flipboard.social/@flipboard) — publishing and curation across the fediverse.
+- [Flipboard](activitypub:flipboard.social/users/flipboard) — publishing and curation across the fediverse.
+- [Mouse Reeve](activitypub:bookwyrm.social/user/mouse) — reading lists and reviews from the creator of BookWyrm.
+- [Daniel Supernault](activitypub:pixelfed.social/users/dansup) — Pixelfed development and photography.
 
 ## Find more places to follow
 

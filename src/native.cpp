@@ -4,6 +4,7 @@
 #include "xanatoo/forge.hpp"
 
 #include "xanatoo/mastodon.hpp"
+#include "xanatoo/federated.hpp"
 #include "xanatoo/native.hpp"
 
 #include "xanatoo/feed.hpp"
@@ -114,6 +115,7 @@ std::string web_url_for(std::string_view ref) {
   if (is_lemmy_ref(ref))
     return "https://" + std::string(after_prefix(ref, kLemmyPrefix));
   if (auto r = parse_mastodon_ref(ref)) return mastodon_web_url(*r);
+  if (auto r = parse_federated_ref(ref)) return federated_web_url(*r);
   if (auto r = parse_youtube_ref(ref)) return youtube_web_url(*r);
   if (auto r = parse_video_site_ref(ref)) return video_site_web_url(*r);
   if (auto file = parse_git_ref(ref); file && file->request_headers.empty())
@@ -155,6 +157,13 @@ std::string native_url_for(std::string_view url) {
   if (std::string r = ia_ref_from_web_url(url); !r.empty()) return r;
   if (std::string r = matrix_ref_from_url(url); !r.empty()) return r;
   if (std::string r = forum_ref_from_web_url(url); !r.empty()) return r;
+  std::string host, path;
+  if (split_web(url, host, path) && (host == "threads.com" || host == "www.threads.com" ||
+                                    host == "threads.net" || host == "www.threads.net")) {
+    if (ends_with(path, "/")) path.pop_back();
+    const std::string ref = "threads:" + path;
+    return parse_federated_ref(ref) ? ref : std::string{};
+  }
   // Lemmy accepts path patterns on arbitrary hosts, including /post/.
   return lemmy_ref_from_url(url);
 }

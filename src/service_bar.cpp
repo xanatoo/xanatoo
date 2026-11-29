@@ -16,6 +16,7 @@
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/mastodon.hpp"
+#include "xanatoo/federated.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/nntp.hpp"
 #include "xanatoo/nostr.hpp"
@@ -261,7 +262,18 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     bar.name = r->instance;
     bar.color = 0x6364ff;
     bar.home = mastodon_ref_string(*r);
-    bar.rows.emplace_back().links.push_back({"@" + r->account, bar.home, profile});
+    const std::string label = r->explore ? "Explore" :
+        (r->tag.empty() ? "@" + r->account : "#" + r->tag);
+    bar.rows.emplace_back().links.push_back({label, bar.home, profile});
+    return bar;
+  }
+  if (auto r = parse_federated_ref(a)) {
+    const bool threads = r->kind != FederatedRef::Kind::ActivityPub;
+    ServiceBar bar;
+    bar.id = threads ? "threads:" : "activitypub:";
+    bar.name = threads ? "Threads" : "ActivityPub";
+    bar.home = threads ? "datadir:examples/services/threads.md"
+                       : "datadir:examples/services/activitypub.md";
     return bar;
   }
   if (auto r = parse_matrix_ref(a)) return matrix_bar(*r);
