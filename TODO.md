@@ -2,6 +2,12 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-29) — Mastodon directory
+
+- Add a bundled guide to Mastodon hashtag feeds, creators, projects and
+  newsrooms, linked from the Services menu and index.
+- Passed all 33 CTest targets in the Nix development shell.
+
 ## Status (2026-11-29) — Native Mastodon reader
 
 - Add read-only profile and conversation views through the Mastodon REST API.
