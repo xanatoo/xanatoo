@@ -270,6 +270,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.structure = app.structure_mode;
   ui_state.view_line_spacing = app.view_settings.line_spacing;
   ui_state.view_margin_pct = app.view_settings.margin_pct;
+  ui_state.view_image_width_pct = app.view_settings.image_width_pct;
   ui_state.view_measure_chars = app.view_settings.measure_chars;
   ui_state.ui_scale = app.view_settings.ui_scale;
   ui_state.styles.clear();
@@ -3226,6 +3227,16 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       }
       apply_view_settings(app);
       flash_status(app, "Margins: " + arg + "%");
+      break;
+    case C::ViewImageWidth:
+      try {
+        app.view_settings.image_width_pct = std::stoi(arg);
+      } catch (...) {
+        break;
+      }
+      apply_view_settings(app);
+      flash_status(app, "Image width: " +
+                            std::to_string(app.view_settings.image_width_pct) + "%");
       break;
     case C::ViewMeasure:
       try {

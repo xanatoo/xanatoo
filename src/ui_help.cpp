@@ -364,6 +364,8 @@ const std::vector<UiHelpTopic> kTopics = {
     {"margins", "Margins", "Space left and right of the text."},
     {"text width|tb_measure", "Text width",
      "The longest line length, in characters, and the margins."},
+    {"image width", "Image width",
+     "Maximum width of a block image as a percentage of the content column."},
     {"justify lines", "Justify lines", "Aligns both edges of paragraphs."},
     {"style sheet|tb_style", "Style sheet",
      "The look of documents: fonts, colours and spacing per role. Choose a "

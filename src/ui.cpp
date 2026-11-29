@@ -4041,6 +4041,17 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         fill_measure_items(state, cmd, result.arg);
         ImGui::EndMenu();
       }
+      if (ImGui::BeginMenu("Image width")) {
+        for (int pct : xanatoo::ViewSettings::kImageWidthSteps) {
+          const std::string value = std::to_string(pct);
+          if (ImGui::MenuItem((value + "%").c_str(), nullptr,
+                              state.view_image_width_pct == pct)) {
+            cmd = UiCommand::ViewImageWidth;
+            result.arg = value;
+          }
+        }
+        ImGui::EndMenu();
+      }
       if (ImGui::MenuItem("Justify lines", nullptr, state.justify))
         cmd = UiCommand::ToggleJustify;
       fill_style_menus(state, cmd, result);

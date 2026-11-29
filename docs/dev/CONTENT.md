@@ -391,15 +391,18 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 
 ## Block images and figures
 
-- A block Image outside a figure sits centred in a column of ~60% of the
-  page (at least 16 em). Images are never scaled up: a small one keeps its
-  own size (and its interactive `display_scale`). The image box matches the
-  drawn image or loading placeholder. Trailing spacing sits below the box.
-  The alt text is not laid
-  out under the image; the loading placeholder shows it, and hovering a
-  block image shows it as the tooltip (`image_alt_tooltip`, app_frame.cpp).
+- Layout → Image width sets the maximum width of centred block images and
+  non-floating figures as a percentage of the available content column.
+  The default is 60%, and the choice is saved in `view.conf` as
+  `image_width_pct`. Small images keep their own size and interactive
+  `display_scale`. The image box matches the drawn image or loading
+  placeholder. Trailing spacing sits below the box. The loading placeholder
+  and hover tooltip show the alt text (`image_alt_tooltip`, app_frame.cpp).
+  Images set to float use the full column when the pane is too narrow
+  to wrap text beside them.
 - A non-floating Figure with an image child is a column as wide as its
-  image (at least 14 em for the caption, at most the 60% column), centred.
+  image, centred. Its caption gets up to 14 em of minimum width within
+  the configured cap.
   The figure role's `align` (default `center`) places the image and the
   caption lines in that column (`figure_centered`, `center_lines_` in
   `layout_paragraph`); `(align start)` puts both flush left. Floating

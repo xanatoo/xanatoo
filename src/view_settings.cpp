@@ -20,6 +20,7 @@ namespace xanatoo {
 void ViewSettings::clamp() {
   line_spacing = std::clamp(line_spacing, 1.0f, 2.5f);
   margin_pct = std::clamp(margin_pct, 0.f, 40.f);
+  image_width_pct = std::clamp(image_width_pct, 20, 100);
   margin_y = std::clamp(margin_y, 0.f, 120.f);
   page_columns = std::clamp(page_columns, 0, 3);
   ui_scale = std::isfinite(ui_scale)
@@ -97,6 +98,8 @@ bool load_view_settings(ViewSettings& out) {
       }
       else if (key == "max_content_width" && !have_chars)
         out.measure_chars = measure_from_px(std::stof(val));
+      else if (key == "image_width_pct")
+        out.image_width_pct = std::stoi(val);
       else if (key == "justify")
         out.justify = (val == "1" || val == "true" || val == "yes");
       else if (key == "footnotes")
@@ -164,6 +167,7 @@ bool save_view_settings(const ViewSettings& in) {
   out << "margin_pct=" << v.margin_pct << "\n";
   out << "margin_y=" << v.margin_y << "\n";
   out << "measure_chars=" << v.measure_chars << "\n";
+  out << "image_width_pct=" << v.image_width_pct << "\n";
   out << "justify=" << (v.justify ? "1" : "0") << "\n";
   out << "footnotes=" << (v.footnote_overlay ? "1" : "0") << "\n";
   out << "bookmark_marks=" << (v.bookmark_marks ? "1" : "0") << "\n";

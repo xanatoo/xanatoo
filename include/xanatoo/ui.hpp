@@ -329,6 +329,7 @@ enum class UiCommand {
   ViewLineSpacingNormal,
   ViewLineSpacingRelaxed,
   ViewLineSpacingLoose,
+  ViewImageWidth,           // arg = maximum block image width in percent
   ViewMargins,              // arg = margin percent per side
   ViewMeasure,              // arg = column width in characters, "0" = full
   ToggleSectionFocus,       // outline: body shows one section only
@@ -618,6 +619,7 @@ struct UiState {
   // Display prefs (for menu checks)
   float view_line_spacing = 1.30f;
   float view_margin_pct = 5.f;
+  int view_image_width_pct = 0;
   int view_measure_chars = 0;
   float ui_scale = 1.f;  // preference multiplier on the platform default
   // Style sheets: (name, title) pairs and the active name.

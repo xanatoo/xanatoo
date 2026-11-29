@@ -274,6 +274,7 @@ struct LayoutOptions {
   float margin_y = 24.f;
   float line_spacing = 1.30f;
   int measure_chars = 0;     // column cap in body-font characters; 0 = fill
+  float image_width_fraction = ViewSettings::kDefaultImageWidthPct / 100.f;
   bool justify = false;
   // Plain text URLs are laid out as links (ViewSettings::auto_links).
   bool auto_links = false;
@@ -289,6 +290,7 @@ struct LayoutOptions {
     o.margin_y = v.margin_y * px_scale;
     o.line_spacing = v.line_spacing;
     o.measure_chars = v.measure_chars;
+    o.image_width_fraction = v.image_width_pct / 100.f;
     o.justify = v.justify;
     o.auto_links = v.auto_links;
     o.auto_images = v.auto_images;

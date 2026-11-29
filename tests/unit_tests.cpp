@@ -3190,6 +3190,17 @@ void test_layout_figure_rows() {
     EXPECT(b2->x >= b1->x + b1->width);
     EXPECT(b3->y >= b1->y + b1->height);
   }
+
+  ViewSettings settings;
+  settings.image_width_pct = 20;
+  engine.set_options(LayoutOptions::from_view(settings));
+  const float cap = width * 0.90f * 0.20f;  // 5% margin on each side
+  lr = engine.layout(idoc, width);
+  b3 = box(i3);
+  EXPECT(b3 && std::fabs(b3->width - cap) < 1.f);
+  lr = engine.layout(doc, width);
+  bc = box(c);
+  EXPECT(bc && std::fabs(bc->width - cap) < 1.f);
 }
 
 // The hostname must share the title's line without inheriting its heading
@@ -3713,15 +3724,18 @@ void test_view_settings_migration() {
   EXPECT(load_view_settings(v));
   EXPECT(v.margin_pct == 10.f);
   EXPECT(v.measure_chars == 72);
+  EXPECT(v.image_width_pct == 60);
   EXPECT(!v.auto_updates);
   v.auto_updates = true;
   v.margin_pct = 25.f;
   v.measure_chars = 0;
+  v.image_width_pct = 100;
   EXPECT(save_view_settings(v));
   ViewSettings w;
   EXPECT(load_view_settings(w));
   EXPECT(w.margin_pct == 25.f);
   EXPECT(w.measure_chars == 0);
+  EXPECT(w.image_width_pct == 100);
   EXPECT(w.auto_updates);
   if (old_xdg)
     ::setenv("XDG_CONFIG_HOME", saved.c_str(), 1);

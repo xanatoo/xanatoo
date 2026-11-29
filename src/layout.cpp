@@ -597,9 +597,8 @@ std::vector<LayoutEngine::FigureSlot> LayoutEngine::figure_row(
     const Document& doc, NodeId id, float max_width) {
   const float em = static_cast<float>(fonts_.regular.pixel_size());
   const float gap = 1.5f * em;
-  // One figure alone gets at most ~60% of the column; its caption keeps a
-  // readable measure even under a small image.
-  const float limit = std::min(max_width, std::max(max_width * 0.6f, 16.f * em));
+  // Keep captions readable within the configured width limit.
+  const float limit = max_width * options_.image_width_fraction;
   const float min_col = std::min(limit, 14.f * em);
   struct Natural { float w = 0.f, h = 0.f; };
   auto natural = [&](NodeId f) {
@@ -2550,8 +2549,8 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const float em = static_cast<float>(fonts_.regular.pixel_size());
       const float gap = em;
       const float fw = std::min(max_width * 0.45f, 20.f * em);
-      if (!in_image_float_ && !in_margin_ &&
-          (node.float_side == "left" || node.float_side == "right") &&
+      const bool side_float = node.float_side == "left" || node.float_side == "right";
+      if (!in_image_float_ && !in_margin_ && side_float &&
           fw >= 6.f * em && max_width - fw - gap >= 10.f * em) {
         const bool right = node.float_side == "right";
         const float bx = right ? x + max_width - fw : x;
@@ -2592,10 +2591,10 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       if (!in_image_float_ && !in_margin_ && figure_in_row(doc, id) &&
           layout_figure_row(doc, id, x, y, max_width, out))
         break;
-      // A block image outside a figure gets the same centred ~60% column.
+      // A side float that cannot fit falls back to the full column.
       const bool block_image = !in_image_float_ && !in_margin_;
-      if (block_image) {
-        const float cw = std::min(max_width, std::max(max_width * 0.6f, 16.f * em));
+      if (block_image && !side_float) {
+        const float cw = max_width * options_.image_width_fraction;
         x += (max_width - cw) * 0.5f;
         max_width = cw;
       }

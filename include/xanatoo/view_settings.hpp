@@ -22,6 +22,9 @@ struct ViewSettings {
   // the style sheet); 0 = use the full pane (minus margins). When set, the
   // column is centered in the pane.
   int measure_chars = 0;
+  // Maximum width of a block image as a percentage of its content column.
+  static constexpr int kDefaultImageWidthPct = 60;
+  int image_width_pct = kDefaultImageWidthPct;
   // Justify wrapped body lines (not last line / headings / code).
   bool justify = false;
   // Show the notes of on-screen footnote marks at the bottom of each pane.
@@ -81,6 +84,7 @@ struct ViewSettings {
   // Menu steps: margin percent per side, measure in characters (0 = full).
   static constexpr float kMarginSteps[] = {2.f, 5.f, 10.f, 15.f, 20.f, 25.f,
                                            30.f};
+  static constexpr int kImageWidthSteps[] = {20, 40, 60, 80, 100};
   static constexpr int kMeasureSteps[] = {0, 60, 72, 90, 120, 160, 200, 300};
   // Floor so text never touches the pane edge / scrollbar (px, pre-DPI).
   static constexpr float kMinMarginPx = 8.f;
