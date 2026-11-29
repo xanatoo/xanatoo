@@ -38,6 +38,7 @@
 #include "xanatoo/finger.hpp"
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/matrix.hpp"
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/video_sites.hpp"
@@ -237,7 +238,7 @@ bool is_in_app_remote_url(std::string_view s) {
          xanatoo::is_finger_url(s) || xanatoo::is_nntp_url(s) ||
          xanatoo::is_reddit_ref(s) ||
          xanatoo::is_lemmy_ref(s) || xanatoo::is_nostr_ref(s) ||
-         xanatoo::is_matrix_ref(s) ||
+         xanatoo::is_matrix_ref(s) || xanatoo::parse_mastodon_ref(s) ||
          xanatoo::is_hn_ref(s) || xanatoo::is_forum_ref(s) ||
          xanatoo::is_youtube_ref(s) ||
          xanatoo::is_video_site_ref(s) || xanatoo::is_ia_ref(s) ||

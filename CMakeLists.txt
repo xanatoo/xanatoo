@@ -257,6 +257,7 @@ add_executable(xanatoo
   src/reddit_credentials.cpp
   src/catalog_credentials.cpp
   src/lemmy.cpp
+  src/mastodon.cpp
   src/lemmy_discovery.cpp
   src/lemmy_directory.cpp
   src/matrix.cpp
@@ -806,6 +807,7 @@ add_executable(xanatoo_tests
   src/reddit_credentials.cpp
   src/catalog_credentials.cpp
   src/lemmy.cpp
+  src/mastodon.cpp
   src/lemmy_discovery.cpp
   src/lemmy_directory.cpp
   src/matrix.cpp

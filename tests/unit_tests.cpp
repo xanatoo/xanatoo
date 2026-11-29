@@ -28,6 +28,7 @@
 #include "xanatoo/time.hpp"
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/lemmy.hpp"
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/gallery.hpp"
@@ -1107,6 +1108,64 @@ void test_lemmy_piefed_payload() {
     }
   EXPECT(title || doc.meta.title == "Hello PieFed");
   EXPECT(reply);
+}
+
+void test_mastodon_reader() {
+  using namespace xanatoo;
+  const auto ref = parse_mastodon_ref("mastodon:Example.org/@alice/123");
+  EXPECT(ref.has_value());
+  if (!ref) return;
+  EXPECT_EQ(web_url_for(mastodon_ref_string(*ref)), "https://example.org/@alice/123");
+  EXPECT_EQ(up_url(mastodon_ref_string(*ref)), "mastodon:example.org/@alice");
+  EXPECT(!parse_mastodon_ref("mastodon:user@example.org/@alice"));
+  EXPECT(!parse_mastodon_ref("mastodon:example.org/@alice/../123"));
+  EXPECT(!parse_mastodon_ref("mastodon:example.org/@alice/123?x=y"));
+
+  const auto status = json_parse(R"({
+    "id":"123", "in_reply_to_id":"120", "created_at":"2026-01-01T12:00:00Z",
+    "account":{"acct":"alice"},
+    "content":"<p>Hello <a href='https://example.net/@bob' class='mention'>@bob</a></p>"
+  })");
+  const auto context = json_parse(R"({
+    "ancestors":[{"id":"120","account":{"acct":"bob@example.net"}}],
+    "descendants":[{"id":"125","in_reply_to_id":"123","content":"<p>Reply</p>"}]
+  })");
+  const Document doc = mastodon_document(*ref, *status, *context);
+  std::vector<const Node*> messages;
+  for (const Node& node : doc.nodes)
+    if (node.kind == NodeKind::Message) messages.push_back(&node);
+  EXPECT(messages.size() == 3);
+  if (messages.size() != 3) return;
+  EXPECT_EQ(messages[0]->label, "120");
+  EXPECT_EQ(messages[0]->spans[0].href, "mastodon:example.org/@bob@example.net");
+  EXPECT_EQ(messages[1]->alt, "120");
+  EXPECT_EQ(messages[1]->spans[1].href, "mastodon:example.org/@alice/123");
+  EXPECT_EQ(messages[2]->alt, "123");
+  bool mention = false;
+  for (const Node& node : doc.nodes)
+    for (const InlineSpan& span : node.spans)
+      if (span.href == "https://example.net/@bob" && span.rel == "mention")
+        mention = true;
+  EXPECT(mention);
+
+  const auto profile = json_parse(R"({"acct":"alice","note":"<p>A profile</p>"})");
+  const auto posts = json_parse(R"([{
+    "id":"126", "account":{"acct":"alice"},
+    "reblog":{"id":"122","account":{"acct":"bob@example.net"},
+              "content":"<p>A boosted post</p>"}
+  }])");
+  const Document listing = mastodon_document({ref->instance, ref->account, {}},
+                                             *profile, *posts);
+  bool bio = false, boost = false;
+  for (const Node& node : listing.nodes) {
+    for (const InlineSpan& span : node.spans)
+      if (span.text == "A profile") bio = true;
+    if (node.kind == NodeKind::Message && node.label == "126" &&
+        node.spans[1].href == "mastodon:example.org/@bob@example.net/122")
+      boost = true;
+  }
+  EXPECT(bio);
+  EXPECT(boost);
 }
 
 void test_lemmy_post_markup() {
@@ -10185,6 +10244,7 @@ int main() {
   test_lemmy_quote_links();
   test_lemmy_urls();
   test_lemmy_post_markup();
+  test_mastodon_reader();
   test_lemmy_piefed_payload();
   test_matrix_refs();
   test_matrix_documents();

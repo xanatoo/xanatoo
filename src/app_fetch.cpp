@@ -41,6 +41,7 @@
 #include "xanatoo/archive.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/youtube.hpp"
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
@@ -560,6 +561,11 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
     out->service = "Lemmy";
     out->doc = xanatoo::lemmy_fetch(xanatoo::web_url_for(url), &out->error);
     if (out->doc) xanatoo::native_rewrite_links(*out->doc, url);
+#endif
+  } else if (auto r = xanatoo::parse_mastodon_ref(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    out->service = "Mastodon";
+    out->doc = xanatoo::mastodon_fetch(*r, &out->error);
 #endif
   } else if (xanatoo::is_matrix_ref(url)) {
 #if defined(XANATOO_MATRIX) && XANATOO_MATRIX
@@ -1200,6 +1206,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return true;
 #else
     return no("Lemmy needs build with -DXANATOO_LEMMY=ON");
+#endif
+  }
+  if (xanatoo::parse_mastodon_ref(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    return true;
+#else
+    return no("Mastodon needs an HTTPS-enabled build");
 #endif
   }
   if (xanatoo::is_matrix_ref(url)) {

@@ -3,6 +3,7 @@
 
 #include "xanatoo/forge.hpp"
 
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/native.hpp"
 
 #include "xanatoo/feed.hpp"
@@ -112,6 +113,7 @@ std::string web_url_for(std::string_view ref) {
            std::string(after_prefix(ref, kRedditPrefix));
   if (is_lemmy_ref(ref))
     return "https://" + std::string(after_prefix(ref, kLemmyPrefix));
+  if (auto r = parse_mastodon_ref(ref)) return mastodon_web_url(*r);
   if (auto r = parse_youtube_ref(ref)) return youtube_web_url(*r);
   if (auto r = parse_video_site_ref(ref)) return video_site_web_url(*r);
   if (auto file = parse_git_ref(ref); file && file->request_headers.empty())
@@ -213,6 +215,10 @@ std::string up_url(std::string_view url) {
     return std::string(kRedditPrefix) + up;
   }
   if (auto r = parse_forum_ref(url)) return forum_up_ref(*r);
+  if (auto r = parse_mastodon_ref(url); r && !r->status.empty()) {
+    r->status.clear();
+    return mastodon_ref_string(*r);
+  }
   if (is_lemmy_ref(url)) {
     // Communities, posts and profiles sit under the instance's front
     // page ("lemmy:host/"), which is the top.

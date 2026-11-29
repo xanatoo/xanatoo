@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+
+#include "xanatoo/mastodon.hpp"
+
+#include "forum_common.hpp"
+#include "xanatoo/http_url.hpp"
+#include "xanatoo/util.hpp"
+
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+#include "xanatoo/http_status.hpp"
+#include "xanatoo/https.hpp"
+#include "xanatoo/version.hpp"
+#endif
+
+#include <set>
+
+namespace xanatoo {
+
+namespace {
+
+using namespace forum;
+
+constexpr std::string_view kScheme = "mastodon:";
+
+bool status_id(std::string_view id) {
+  return !id.empty() && id.find_first_not_of("0123456789") == id.npos;
+}
+
+bool account_name(std::string_view acct) {
+  const size_t at = acct.find('@');
+  const auto user = acct.substr(0, at);
+  if (user.empty() || user.find_first_not_of(
+          "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-") != user.npos ||
+      user == "." || user == "..") return false;
+  if (at == acct.npos) return true;
+  const auto domain = acct.substr(at + 1);
+  return !domain.empty() && domain.find_first_not_of(
+      "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-") == domain.npos &&
+      domain.front() != '.' && domain.back() != '.';
+}
+
+std::string web_path(const MastodonRef& ref) {
+  std::string path = "/@" + ref.account;
+  if (!ref.status.empty()) path += "/" + ref.status;
+  return path;
+}
+
+std::string profile_ref(const Json& account, const MastodonRef& ref) {
+  const std::string acct = str(account, "acct");
+  if (!account_name(acct)) return {};
+  return mastodon_ref_string({ref.instance, acct, {}});
+}
+
+const Json& member(const Json& object, std::string_view key) {
+  static const Json empty;
+  const Json* value = json_get(object, key);
+  return value ? *value : empty;
+}
+
+std::string display_name(const Json& account) {
+  std::string name = str(account, "display_name");
+  if (name.empty()) {
+    const std::string acct = str(account, "acct");
+    if (!acct.empty()) name = "@" + acct;
+  }
+  return name;
+}
+
+void append_status(Document& doc, NodeId thread, const Json& status,
+                   const MastodonRef& ref, bool conversation,
+                   std::set<std::string>& seen) {
+  const std::string id = str(status, "id");
+  if (!status_id(id) || !seen.insert(id).second) return;
+
+  const Json& booster = member(status, "account");
+  const Json& reblog = member(status, "reblog");
+  const bool boosted = reblog.type == Json::Type::Object;
+  const Json& post = boosted ? reblog : status;
+  const Json& account = member(post, "account");
+
+  MsgHead head;
+  head.label = id;
+  head.author = display_name(account);
+  head.author_href = profile_ref(account, ref);
+  head.iso = str(post, "created_at");
+  const std::string post_id = str(post, "id");
+  if (!head.author_href.empty() && status_id(post_id))
+    head.permalink = head.author_href + "/" + post_id;
+  if (conversation) {
+    const std::string parent = str(status, "in_reply_to_id");
+    if (parent != id && seen.contains(parent)) {
+      head.reply_to = parent;
+      head.indent = true;
+    }
+  }
+
+  const NodeId message = add_message(doc, thread, head);
+  if (boosted) {
+    const NodeId caption = doc.create(NodeKind::Caption, message);
+    add_text(doc, caption, "Boosted by ");
+    add_link(doc, caption, display_name(booster), profile_ref(booster, ref));
+  }
+
+  const std::string warning = str(post, "spoiler_text");
+  if (!warning.empty())
+    add_text(doc, doc.create(NodeKind::Paragraph, message),
+             "Content warning: " + warning, InlineKind::Strong);
+
+  std::string base = str(post, "url");
+  if (!parse_http_url(base)) base = mastodon_web_url(ref);
+  append_html(doc, message, str(post, "content"), base);
+
+  for (const Json& media : arr(post, "media_attachments")) {
+    const std::string url = str(media, "url");
+    if (!parse_http_url(url)) continue;
+    std::string label = str(media, "description");
+    if (label.empty()) label = "Open " + str(media, "type") + " attachment";
+    add_link(doc, doc.create(NodeKind::Caption, message), label, url);
+  }
+}
+
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+std::optional<Json> fetch_json(const std::string& url, std::string* err) {
+  auto response = https_get_follow(url, user_agent("Mastodon"), err);
+  if (!response) return std::nullopt;
+  if (response->status != 200) {
+    if (err) *err = http_status_error(response->status);
+    return std::nullopt;
+  }
+  auto json = json_parse(response->body);
+  if (!json && err) *err = "Invalid JSON from Mastodon";
+  return json;
+}
+#endif
+
+}  // namespace
+
+std::optional<MastodonRef> parse_mastodon_ref(std::string_view address) {
+  trim_ascii(address);
+  if (!starts_with_ci(address, kScheme)) return std::nullopt;
+  const auto url = parse_http_url("https://" + std::string(address.substr(kScheme.size())));
+  if (!url) return std::nullopt;
+
+  std::string_view path = url->target;
+  if (!starts_with(path, "/@") || path.find('?') != path.npos) return std::nullopt;
+  path.remove_prefix(2);
+  if (ends_with(path, "/")) path.remove_suffix(1);
+  const size_t slash = path.find('/');
+  const auto acct = path.substr(0, slash);
+  if (!account_name(acct)) return std::nullopt;
+  const auto id = slash == path.npos ? std::string_view{} : path.substr(slash + 1);
+  if (slash != path.npos && !status_id(id)) return std::nullopt;
+  return MastodonRef{ascii_lower(url->authority), std::string(acct), std::string(id)};
+}
+
+std::string mastodon_ref_string(const MastodonRef& ref) {
+  return std::string(kScheme) + ref.instance + web_path(ref);
+}
+
+std::string mastodon_web_url(const MastodonRef& ref) {
+  return "https://" + ref.instance + web_path(ref);
+}
+
+Document mastodon_document(const MastodonRef& ref, const Json& profile_or_status,
+                           const Json& posts_or_context) {
+  Document doc;
+  const bool conversation = !ref.status.empty();
+  std::string title = conversation ? "Mastodon conversation" : display_name(profile_or_status);
+  if (title.empty()) title = "@" + ref.account;
+  const NodeId thread = start_document(doc, title, "mastodon");
+  std::set<std::string> seen;
+  if (conversation) {
+    for (const Json& post : arr(posts_or_context, "ancestors"))
+      append_status(doc, thread, post, ref, true, seen);
+    append_status(doc, thread, profile_or_status, ref, true, seen);
+    for (const Json& post : arr(posts_or_context, "descendants"))
+      append_status(doc, thread, post, ref, true, seen);
+  } else {
+    append_html(doc, thread, str(profile_or_status, "note"), mastodon_web_url(ref));
+    for (const Json& post : posts_or_context.items)
+      append_status(doc, thread, post, ref, false, seen);
+    if (seen.empty()) add_note(doc, thread, "No public posts.");
+  }
+  return doc;
+}
+
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+std::optional<Document> mastodon_fetch(const MastodonRef& ref, std::string* err) {
+  const std::string api = "https://" + ref.instance + "/api/v1/";
+  const bool conversation = !ref.status.empty();
+  const std::string status_url = api + "statuses/" + ref.status;
+  auto primary = fetch_json(conversation ? status_url :
+      api + "accounts/lookup?acct=" + url_encode(ref.account), err);
+  if (!primary) return std::nullopt;
+  const std::string id = str(*primary, "id");
+  if (!status_id(id) || (conversation && id != ref.status)) {
+    if (err) *err = "Missing or unexpected ID in Mastodon response";
+    return std::nullopt;
+  }
+
+  auto secondary = fetch_json(conversation ? status_url + "/context" :
+      api + "accounts/" + id + "/statuses?limit=20", err);
+  if (!secondary) return std::nullopt;
+  const bool valid = conversation
+      ? member(*secondary, "ancestors").type == Json::Type::Array &&
+        member(*secondary, "descendants").type == Json::Type::Array
+      : secondary->type == Json::Type::Array;
+  if (!valid) {
+    if (err) *err = "Unexpected Mastodon posts or conversation response";
+    return std::nullopt;
+  }
+  return mastodon_document(ref, *primary, *secondary);
+}
+#endif
+
+}  // namespace xanatoo

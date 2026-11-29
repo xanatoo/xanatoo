@@ -200,6 +200,21 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   reader, without silently retrying another endpoint. Reddit announced that
   its first-party RSS feeds will end on 2026-11-13.
 
+## Mastodon
+
+- Read-only through the instance's public REST API in HTTPS-enabled builds.
+  `mastodon:INSTANCE/@ACCOUNT` looks up the account and shows its bio and
+  latest 20 publicly visible statuses. `@ACCOUNT@REMOTE` looks up a remote
+  account known to the selected instance.
+- `mastodon:INSTANCE/@ACCOUNT/STATUS_ID` fetches the status and its context.
+  Status IDs belong to the selected instance. Up opens the author's profile
+  and Copy Web Page URL gives the corresponding HTTPS address. Web links
+  stay web links unless the service emits a native ref.
+- `mastodon_document` uses the shared Thread + Message helpers for profiles
+  and conversations. Status bodies go through the foreign HTML importer.
+  Replies use `in_reply_to_id` to link and indent under a visible parent.
+  Media attachments are links. The instance supplies the visible replies.
+
 ## Lemmy
 
 - Read-only client via Lemmy **API v3** JSON (`/api/v3/post/list`, `/api/v3/post`).

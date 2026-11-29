@@ -111,6 +111,10 @@ AboutSection services() {
   s.items.push_back({"Lemmy", XANATOO_LEMMY,
                      "`lemmy:instance/c/…` communities and posts (API v3)",
                      "lemmy:lemmy.world/c/technology", "`-DXANATOO_LEMMY=ON`"});
+  s.items.push_back({"Mastodon", kHttps,
+                     "`mastodon:instance/@account` profiles and post conversations "
+                     "(public REST API)",
+                     "mastodon:mastodon.social/@Mastodon", "a build with HTTPS"});
   s.items.push_back({"Matrix", XANATOO_MATRIX,
                      "`matrix:r/room:server` rooms, `matrix:u/user:server` "
                      "profiles and `matrix:directory/server` public room "

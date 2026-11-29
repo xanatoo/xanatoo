@@ -15,6 +15,7 @@
 #include "xanatoo/forums.hpp"
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/matrix.hpp"
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/nntp.hpp"
 #include "xanatoo/nostr.hpp"
@@ -252,6 +253,17 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
   if (auto r = parse_wikipedia_ref(a)) return wikipedia_bar(*r);
   if (is_reddit_ref(a)) return reddit_bar(a);
   if (is_lemmy_ref(a)) return lemmy_bar(a);
+  if (auto r = parse_mastodon_ref(a)) {
+    const bool profile = r->status.empty();
+    r->status.clear();
+    ServiceBar bar;
+    bar.id = "mastodon:" + r->instance;
+    bar.name = r->instance;
+    bar.color = 0x6364ff;
+    bar.home = mastodon_ref_string(*r);
+    bar.rows.emplace_back().links.push_back({"@" + r->account, bar.home, profile});
+    return bar;
+  }
   if (auto r = parse_matrix_ref(a)) return matrix_bar(*r);
   // Bare npub1… / note1… open Nostr views too; a bare 64-hex string is
   // too ambiguous to claim.
