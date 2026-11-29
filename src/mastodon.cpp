@@ -15,6 +15,7 @@
 #endif
 
 #include <algorithm>
+#include <iterator>
 #include <set>
 
 namespace xanatoo {
@@ -188,6 +189,27 @@ std::optional<MastodonRef> parse_mastodon_ref(std::string_view address) {
 
 std::string mastodon_ref_string(const MastodonRef& ref) {
   return std::string(kScheme) + ref.instance + web_path(ref);
+}
+
+std::string mastodon_ref_from_web_url(std::string_view address, bool mastodon_page) {
+  trim_ascii(address);
+  const auto url = parse_http_url(address);
+  if (!url) return {};
+  // Instances linked by the bundled guides, for URL-only discovery.
+  constexpr std::string_view hosts[] = {
+      "chaos.social", "fedi.simonwillison.net", "fosstodon.org", "framapiaf.org",
+      "hachyderm.io", "mamot.fr", "mastodon.social", "mastodon.world",
+      "newsie.social", "social.jvns.ca", "social.vivaldi.net", "wikis.world"};
+  const std::string authority = ascii_lower(url->authority);
+  if (!mastodon_page &&
+      std::none_of(std::begin(hosts), std::end(hosts), [&](std::string_view host) {
+        return authority == host;
+      }))
+    return {};
+  const auto path = url->target.substr(0, url->target.find('?'));
+  if (path_ends_with_ci(path, ".rss")) return {};
+  const auto ref = parse_mastodon_ref("mastodon:" + url->authority + path);
+  return ref ? mastodon_ref_string(*ref) : std::string{};
 }
 
 std::string mastodon_web_url(const MastodonRef& ref) {

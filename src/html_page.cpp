@@ -7,6 +7,7 @@
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/html_footnotes.hpp"
 #include "xanatoo/html_min.hpp"
+#include "xanatoo/mastodon.hpp"
 #include "xanatoo/media.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/parse.hpp"
@@ -351,8 +352,20 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
   opt.chrome_nodes = keep_chrome;
   opt.images = true;
 
-  const std::string native_ref =
-      is_remote(page_url) ? native_url_for(page_url) : std::string();
+  std::string native_ref;
+  if (is_remote(page_url)) {
+    native_ref = native_url_for(page_url);
+    if (native_ref.empty()) {
+      const std::string candidate = mastodon_ref_from_web_url(page_url, true);
+      if (!candidate.empty() && scan_tags(html, [](const TagRef& tag) {
+            return tag.name == "div" && html_attr(tag.attrs, "id") == "mastodon" &&
+                   !html_attr(tag.attrs, "data-props").empty();
+          })) {
+        doc.meta.native_view_url = candidate;
+        native_ref = candidate;
+      }
+    }
+  }
 
   // Site hints (site_hints.hpp): per-element rules, and the main content
   // as one or more elements (whole, start tag included, so rules on them

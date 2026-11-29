@@ -1113,6 +1113,30 @@ void test_lemmy_piefed_payload() {
 
 void test_mastodon_reader() {
   using namespace xanatoo;
+  EXPECT_EQ(alternate_view_url("https://mastodon.social/@KayLousberg"),
+            "mastodon:mastodon.social/@KayLousberg");
+  EXPECT_EQ(alternate_view_url("https://Hachyderm.io/@alice/123/?q=x#reply"),
+            "mastodon:hachyderm.io/@alice/123");
+  EXPECT_EQ(alternate_view_url("https://mastodon.social/tags/Art"),
+            "mastodon:mastodon.social/tags/art");
+  EXPECT_EQ(alternate_view_url("https://mastodon.social/@alice.rss"), "");
+  EXPECT_EQ(alternate_view_url("https://mastodon.social.example/@alice"), "");
+
+  const std::string_view profile_url = "https://example.org/@alice";
+  EXPECT_EQ(alternate_view_url(profile_url), "");
+  const auto page = parse_html_page(
+      R"(<body><div id="mastodon" data-props="{}"><noscript>Enable JavaScript</noscript></div></body>)",
+      profile_url);
+  EXPECT_EQ(page.meta.native_view_url, "mastodon:example.org/@alice");
+  bool has_native_link = false;
+  for (const auto& node : page.nodes)
+    for (const auto& span : node.spans)
+      if (span.kind == InlineKind::Link && span.href == page.meta.native_view_url)
+        has_native_link = true;
+  EXPECT(has_native_link);
+  EXPECT_EQ(parse_html_page(R"(<div id="mastodon"></div>)", profile_url).meta.native_view_url,
+            "");
+
   const auto ref = parse_mastodon_ref("mastodon:Example.org/@alice/123");
   EXPECT(ref.has_value());
   if (!ref) return;

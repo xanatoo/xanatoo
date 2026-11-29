@@ -459,11 +459,13 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   build_history_menu(app, ui_state);
   {
     const std::string& path = path_of(app, focused_pane(app));
-    ui_state.alternate_url = xanatoo::alternate_view_url(path);
+    const auto& discovered = buf(app, focused_pane(app).buf).doc.meta.native_view_url;
+    ui_state.alternate_url = discovered.empty()
+        ? xanatoo::alternate_view_url(path) : discovered;
     ui_state.web_page_url = pane_web_url(app, focused_pane(app));
     ui_state.browser_url = pane_browser_url(app, focused_pane(app));
     ui_state.native_view = !ui_state.alternate_url.empty() &&
-                           xanatoo::native_url_for(path).empty();
+                           discovered.empty() && xanatoo::native_url_for(path).empty();
     if (auto snap = xanatoo::wayback_ref_from_snapshot_url(path)) {
       ui_state.archive_view = true;
       ui_state.archive_url = snap->url;
@@ -1310,7 +1312,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleNative: {
       // Explicit only: web pages never switch to the native form on their
       // own, and native refs are never rerouted from https:// URLs.
-      const std::string other = xanatoo::alternate_view_url(path_of(app, p));
+      const auto& discovered = buf(app, p.buf).doc.meta.native_view_url;
+      const std::string other = discovered.empty()
+          ? xanatoo::alternate_view_url(path_of(app, p)) : discovered;
       if (other.empty())
         flash_status(app, "No native view for this page");
       else

@@ -222,6 +222,8 @@ struct DocumentMeta {
   // Markdown YAML front matter, verbatim (between the --- lines) so a save
   // keeps keys xanatoo does not read; title / author / lang come from it.
   std::string front_matter;
+  // Native view discovered from the imported web page.
+  std::string native_view_url;
 };
 
 // Simple arena-style store: contiguous nodes, IDs are indices+1

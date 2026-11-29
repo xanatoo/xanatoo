@@ -208,8 +208,10 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   account known to the selected instance.
 - `mastodon:INSTANCE/@ACCOUNT/STATUS_ID` fetches the status and its context.
   Status IDs belong to the selected instance. Up opens the author's profile
-  and Copy Web Page URL gives the corresponding HTTPS address. Web links
-  stay web links unless the service emits a native ref.
+  and Copy Web Page URL gives the corresponding HTTPS address.
+- The Native View action recognizes supported URLs on known Mastodon hosts.
+  HTML import also recognizes Mastodon's web app mount on other instances.
+  The no-readable-content message links to the native view when available.
 - `mastodon_document` uses the shared Thread + Message helpers for profiles
   and conversations. Status bodies go through the foreign HTML importer.
   Replies use `in_reply_to_id` to link and indent under a visible parent.

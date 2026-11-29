@@ -164,6 +164,7 @@ std::string native_url_for(std::string_view url) {
     const std::string ref = "threads:" + path;
     return parse_federated_ref(ref) ? ref : std::string{};
   }
+  if (std::string r = mastodon_ref_from_web_url(url); !r.empty()) return r;
   // Lemmy accepts path patterns on arbitrary hosts, including /post/.
   return lemmy_ref_from_url(url);
 }
