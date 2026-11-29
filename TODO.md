@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-29) — YouTube custom channel URLs
+
+- Use `youtube:c/MarcoReps` in the channel directory and explain how to
+  enter handle and legacy custom URLs.
+- YouTube's live resolver returned a channel ID for the custom URL.
+  All 15,302 unit checks passed in the Nix development shell.
+
 ## Status (2026-11-29) — Image width
 
 - Add a persistent Layout → Image width preference for centred block

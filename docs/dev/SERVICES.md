@@ -494,6 +494,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 - The Services menu and `examples/services.md` link to the bundled
   channel directory at `examples/services/youtube.md`. The menu uses a
   `youtube:@handle` probe to reflect build support.
+- Preserve the channel address form when adding directory links. YouTube
+  handles use `youtube:@handle` and legacy custom URLs use `youtube:c/name`.
 
 ## Video sites
 

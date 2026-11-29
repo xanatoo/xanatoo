@@ -3,8 +3,9 @@
 [← Services](../services.md)
 
 Open a channel's uploads, then select a video to see its description and
-comments. To open another channel, enter `youtube:@handle` in the location
-bar. To search, use the `yt` keyword, for example `yt demoscene`, or try
+comments. In the location bar, use `youtube:@handle` for handle URLs or
+`youtube:c/name` for legacy `/c/name` URLs. To search, use the `yt` keyword,
+for example `yt demoscene`, or try
 [searching for demoscene videos](youtube:results?search_query=demoscene).
 
 ## Workshop, electronics and everyday technology
@@ -16,7 +17,7 @@ bar. To search, use the `yt` keyword, for example `yt demoscene`, or try
 - [Clickspring](youtube:@Clickspring) — clockmaking, hand tools and the Antikythera mechanism
 - [Stuff Made Here](youtube:@StuffMadeHere) — custom machines, robotics and clever mechanisms
 - [Adam Savage’s Tested](youtube:@tested) — propmaking, model building and workshop tours
-- [Marco Reps](youtube:@MarcoReps) — test equipment, circuit boards and precision measurement
+- [Marco Reps](youtube:c/MarcoReps) — test equipment, circuit boards and precision measurement
 - [EEVblog](youtube:@EEVblog) — electronics teardowns, repairs and bench instruments
 - [GreatScott!](youtube:@greatscottlab) — power electronics and practical circuits
 - [ElectroBOOM](youtube:@ElectroBOOM) — electrical principles and common misconceptions
