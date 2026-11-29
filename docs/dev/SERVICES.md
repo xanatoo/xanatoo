@@ -215,6 +215,13 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Replies use `in_reply_to_id` to link and indent under a visible parent.
   Media attachments are links. The instance supplies the visible replies.
 
+## Threads and ActivityPub discovery
+
+- The Services menu and index link to bundled Threads and ActivityPub
+  guides. Threads topic searches and profiles use `external:` links to
+  the system browser. The ActivityPub guide uses the existing Mastodon,
+  Lemmy, PeerTube, RSS, and web readers. These guides add no URL schemes.
+
 ## Lemmy
 
 - Read-only client via Lemmy **API v3** JSON (`/api/v3/post/list`, `/api/v3/post`).
