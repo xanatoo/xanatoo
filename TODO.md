@@ -7,8 +7,11 @@
 - Extend the existing Page Navigation panel with directories scoped to
   the focused native service and instance. Keep entries as native links
   and mark the current board, group, or community when present.
-- Start with 4chan boards and Discourse categories. Reuse the existing
-  directory fetches and keep links to their full document views.
+- First pass implemented for 4chan boards and Discourse categories.
+  Reuse the native directory documents and offer their entries in the
+  panel. Click or press Enter to open an entry. User testing pending.
+  All 33 CTest targets passed in Nix. Xvfb loaded both live directories
+  and verified that Enter opens a category with the panel still visible.
 - For NNTP, browse the current server's dotted group hierarchy. Reuse
   the existing hierarchy links and server-side wildmat queries.
 - For Lemmy, reuse Explorer's observed catalogue for immediate filtering.

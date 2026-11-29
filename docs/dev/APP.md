@@ -253,8 +253,18 @@ clicking a panel focuses it, a pane click / jump / unused plain key returns
 focus to the document. In Outline, clicking a heading or moving with
 Up, Down, Home or End jumps the document while keeping panel focus.
 Enter jumps and returns focus to the document. Page Navigation follows
-link rows on clicks and when those movement keys select them. Enter
-activates the selected row. Never let a panel consume keys just because it is open.
+page link rows on clicks and when those movement keys select them. Enter
+activates the selected row. Never let a panel consume keys just because it
+is open.
+
+On native 4chan and Discourse pages, Page Navigation shows Boards or
+Categories for the focused service. It reuses an open directory document
+when available and otherwise loads it on a worker. The panel keeps the
+most recently requested directory and reuses it while navigating within
+that service scope. Directory rows use click or Enter to open a native
+link. Arrow keys move the selection. The current board or category page
+is bold, and a link opens the full directory document.
+
 Panels without native keys (embedded ImGui panels, Help, Revisions,
 Downloads) share `KeyFocus::Panel` + `App::panel_focus` (`focus_panel`,
 `focus_float`). The lit (yellow) title bar is `float_active(app, w)` for

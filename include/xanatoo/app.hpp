@@ -1011,6 +1011,13 @@ struct PageRow {
   int depth = 0;
   std::string text;
   std::string href;  // Link rows
+  bool directory = false;
+  bool current = false;
+};
+struct PageDirectoryLoad {
+  std::atomic<bool> done{false};
+  std::vector<PageRow> rows;
+  std::string error;
 };
 struct PagePanel {
   bool shown = false;
@@ -1018,6 +1025,8 @@ struct PagePanel {
   uint64_t key = 0;  // what `rows` were built from
   std::vector<PageRow> rows;
   int sel = 0;
+  std::string directory_ref;
+  std::shared_ptr<PageDirectoryLoad> directory_load;
 };
 
 // Split browsing (app_split.cpp): hovering a link in the left pane previews

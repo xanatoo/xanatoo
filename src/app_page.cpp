@@ -8,11 +8,14 @@
 // leave those regions out (`LayoutEngine::set_hide_panel_chrome`).
 
 #include <algorithm>
+#include <exception>
+#include <thread>
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/editor.hpp"
 #include "xanatoo/layout.hpp"
 #include "xanatoo/gemini.hpp"
+#include "xanatoo/forums.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/util.hpp"
@@ -22,6 +25,112 @@ namespace xanatoo::app {
 namespace {
 
 constexpr size_t kMaxRows = 3000;
+
+std::string directory_ref(std::string_view address) {
+#if defined(XANATOO_FORUMS) && XANATOO_FORUMS
+  if (const auto ref = xanatoo::parse_forum_ref(address)) {
+    if (ref->site == ForumSite::FourChan) return "fourchan:";
+    if (ref->site == ForumSite::Discourse)
+      return "discourse:" + ref->host + "/categories";
+  }
+#else
+  (void)address;
+#endif
+  return {};
+}
+
+bool directory_ready(const PagePanel& pg) {
+  return pg.directory_load &&
+         pg.directory_load->done.load(std::memory_order_acquire);
+}
+
+#if defined(XANATOO_FORUMS) && XANATOO_FORUMS
+void read_directory(PageDirectoryLoad& out, const Document& doc, bool boards) {
+  using K = NodeKind;
+  for (const Node& node : doc.nodes) {
+    if (out.rows.size() >= kMaxRows) break;
+    if (boards && node.kind == K::Header && node.parent != INVALID_NODE &&
+        doc.get(node.parent).kind == K::Article) {
+      out.rows.push_back({PageRow::Group, 0, plain_text(doc, node.id), {}, true});
+      continue;
+    }
+    if (boards ? node.kind != K::ListItem : node.kind != K::Header) continue;
+    for (const InlineSpan& span : node.spans) {
+      if (span.kind != InlineKind::Link) continue;
+      const auto ref = xanatoo::parse_forum_ref(span.href);
+      if (!ref) continue;
+      if (boards ? ref->site != ForumSite::FourChan || ref->path.empty()
+                 : ref->site != ForumSite::Discourse ||
+                       !xanatoo::starts_with(ref->path, "c/"))
+        continue;
+      out.rows.push_back({PageRow::Link, 0, span.text, span.href, true});
+      break;
+    }
+  }
+}
+#endif
+
+void update_directory(App& app, const std::string& ref) {
+#if defined(XANATOO_FORUMS) && XANATOO_FORUMS
+  PagePanel& pg = app.page;
+  if (ref.empty() || pg.directory_ref == ref) return;
+  // Let the current request finish before starting another if focus moves.
+  if (pg.directory_load && !directory_ready(pg)) return;
+  pg.directory_ref = ref;
+  pg.directory_load = std::make_shared<PageDirectoryLoad>();
+  pg.built = false;
+  const bool boards = ref == "fourchan:";
+  if (const DocBuffer* b = find_buf(app, find_buffer(app, ref));
+      b && !b->placeholder) {
+    read_directory(*pg.directory_load, b->doc, boards);
+    pg.directory_load->done.store(true, std::memory_order_release);
+    return;
+  }
+  std::thread([ref, boards, out = pg.directory_load] {
+    try {
+      if (auto doc = xanatoo::forum_fetch(ref, &out->error))
+        read_directory(*out, *doc, boards);
+    } catch (const std::exception& e) {
+      out->error = e.what();
+    }
+    out->done.store(true, std::memory_order_release);
+  }).detach();
+#else
+  (void)app;
+  (void)ref;
+#endif
+}
+
+void append_directory(PagePanel& pg, const std::string& ref,
+                      const std::string& address, bool ready) {
+  if (ref.empty()) return;
+  const bool boards = ref == "fourchan:";
+  const std::string label = boards ? "Boards" : "Categories";
+  pg.rows.push_back({PageRow::Label, 0, label, {}});
+  pg.rows.push_back({PageRow::Link, 0, "Open " + label + " page", ref, true});
+  if (!ready || pg.directory_load->rows.empty() || !pg.directory_load->error.empty()) {
+    std::string status = "Loading…";
+    if (ready)
+      status = pg.directory_load->error.empty() ? "No entries"
+                                                : pg.directory_load->error;
+    pg.rows.push_back({PageRow::Text, 0, std::move(status), {}});
+    return;
+  }
+  const auto current = xanatoo::parse_forum_ref(address);
+  const auto entry_key = [boards](std::string_view path) {
+    if (boards) return path.substr(0, path.find('/'));
+    if (xanatoo::starts_with(path, "c/")) return path.substr(path.rfind('/') + 1);
+    return std::string_view{};
+  };
+  const std::string_view key = current ? entry_key(current->path) : std::string_view{};
+  for (PageRow row : pg.directory_load->rows) {
+    if (!key.empty() && row.kind == PageRow::Link) {
+      if (const auto target = xanatoo::parse_forum_ref(row.href))
+        row.current = entry_key(target->path) == key;
+    }
+    pg.rows.push_back(std::move(row));
+  }
+}
 
 std::string trimmed(std::string s) {
   std::string_view v = s;
@@ -106,15 +215,19 @@ void rebuild(App& app) {
   Pane& p = focused_pane(app);
   const xanatoo::Document& doc = doc_of(app, p);
   const PageInfoCache& info = focused_page_info(app);
+  const std::string directory = directory_ref(info.path);
+  update_directory(app, directory);
+  const bool ready = !directory.empty() && directory == pg.directory_ref &&
+                     directory_ready(pg);
   const uint64_t key = ((static_cast<uint64_t>(p.buf) << 32) ^
                         (static_cast<uint64_t>(doc.next_id) * 2654435761u) ^
                         doc.nodes.size()) +
-                       info.gen * 0x9E3779B97F4A7C15ull;
-  if (key == pg.key && !pg.rows.empty()) return;
+                       info.gen * 0x9E3779B97F4A7C15ull + ready;
   if (key == pg.key && pg.built) return;
   pg.key = key;
   pg.built = true;
   pg.rows.clear();
+  append_directory(pg, directory, info.path, ready);
   for (const xanatoo::ServiceRow& group : info.service_nav) {
     pg.rows.push_back({PageRow::Label, 0, group.label, {}});
     for (const xanatoo::ServiceLink& link : group.links) {
@@ -179,7 +292,7 @@ void activate(App& app, const PageRow& r) {
   if (r.href[0] == '#') return;
   std::string abs = r.href;
   const std::string base = link_base_url(app, pi);
-  if (!xanatoo::is_gemini_url(abs) && !base.empty()) {
+  if (!r.directory && !xanatoo::is_gemini_url(abs) && !base.empty()) {
     const std::string resolved = xanatoo::resolve_gemini_url(base, abs);
     if (!resolved.empty()) abs = resolved;
   }
@@ -202,6 +315,7 @@ size_t page_nav_regions(const xanatoo::Document& doc) {
 bool page_has_navigation(App& app) {
   const PageInfoCache& info = focused_page_info(app);
   return focused_pane(app).nav_parts > 0 || !info.service_nav.empty() ||
+         !directory_ref(info.path).empty() ||
          !info.links.relations.empty() ||
          (!info.links.canonical.empty() && info.links.canonical != info.path);
 }
@@ -210,6 +324,8 @@ void toggle_page_panel(App& app) {
   app.page.shown = !app.page.shown;
   app.page.built = false;
   if (app.page.shown) {
+    if (directory_ready(app.page) && !app.page.directory_load->error.empty())
+      app.page.directory_ref.clear();
     app.key_focus = KeyFocus::Page;
     app.pg.scroll = 0.f;
     app.page.sel = 0;
@@ -281,7 +397,7 @@ bool page_key(App& app, SDL_Keycode sym) {
       return false;
   }
   scroll_sel_into_view(app);
-  if (app.page.sel != previous)
+  if (app.page.sel != previous && !rows[static_cast<size_t>(app.page.sel)].directory)
     activate(app, rows[static_cast<size_t>(app.page.sel)]);
   return true;
 }
@@ -299,7 +415,7 @@ void draw_page_panel(App& app) {
   xanatoo::Font& bold =
       app.ui_font_bold.loaded() ? app.ui_font_bold : app.ui_font;
   const bool keys = panel_has_keys(app, KeyFocus::Page);
-  if (!draw_floating_frame(app, w, "Page Navigation", keys)) return;
+  if (!draw_floating_frame(app, w, "Page Navigation", float_active(app, w))) return;
 
   auto [cx, cy, cw, ch] = page_client_rect(app);
   w.scroll = std::min(w.scroll, page_max_scroll(app));
@@ -332,7 +448,7 @@ void draw_page_panel(App& app) {
       th::fill(app.sdl, SDL_Rect{cx + 1, ry, text_right - 1, rh},
                keys ? pal.accent : pal.face_dark);
     xanatoo::Font& f =
-        r.kind == PageRow::Label || r.kind == PageRow::Group ? bold : font;
+        r.current || r.kind == PageRow::Label || r.kind == PageRow::Group ? bold : font;
     th::Rgb ink = lit ? pal.highlight : pal.text;
     if (r.kind == PageRow::Text || r.kind == PageRow::Label)
       ink = lit ? pal.accent_soft : pal.text_dim;

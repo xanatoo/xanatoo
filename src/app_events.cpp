@@ -1766,7 +1766,7 @@ static bool handle_sitemap_key(App& app, const SDL_Event& ev, bool ctrl,
 }
 
 // Page panel: Ctrl+Alt+P toggles; with keyboard focus Esc closes, arrows /
-// Home / End move and follow links, Enter activates the current row.
+// Home / End move the selection, Enter activates the current row.
 static bool handle_page_key(App& app, const SDL_Event& ev, bool ctrl,
                             bool alt) {
   const SDL_Keycode k = xanatoo::sdl::keycode(ev);
@@ -3147,6 +3147,14 @@ void handle_event(App& app, SDL_Event& ev) {
   // releases so an ImGui drag cannot be left held when a panel crosses it.
   bool native_obscures_ui = false;
   const auto kind = xanatoo::sdl::event_kind(ev);
+  // Route the Page panel's navigation keys before ImGui queues them.
+  // Enter can otherwise activate a toolbar button as well as the panel link.
+  if (kind == xanatoo::sdl::EventKind::KeyDown &&
+      panel_has_keys(app, KeyFocus::Page) && !prompt_has_keys(app) &&
+      !app.ui.want_capture_keyboard() &&
+      (xanatoo::sdl::keymod(ev) & (KMOD_CTRL | KMOD_ALT)) == 0 &&
+      page_key(app, xanatoo::sdl::keycode(ev)))
+    return;
   if (kind == xanatoo::sdl::EventKind::MouseButtonDown ||
       kind == xanatoo::sdl::EventKind::MouseMotion ||
       kind == xanatoo::sdl::EventKind::MouseWheel) {
