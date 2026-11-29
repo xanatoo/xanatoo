@@ -2,6 +2,21 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Plan — Native service navigation
+
+- Extend the existing Page Navigation panel with directories scoped to
+  the focused native service and instance. Keep entries as native links
+  and mark the current board, group, or community when present.
+- Start with 4chan boards and Discourse categories. Reuse the existing
+  directory fetches and keep links to their full document views.
+- For NNTP, browse the current server's dotted group hierarchy. Reuse
+  the existing hierarchy links and server-side wildmat queries.
+- For Lemmy, reuse Explorer's observed catalogue for immediate filtering.
+  Default the remote directory to Local, offer Federated for communities
+  visible to the selected server, and page the API results. A bottom
+  filter narrows loaded rows by name, title, or host. Use the existing
+  server search for communities beyond the loaded rows.
+
 ## Status (2026-11-29) — YouTube custom channel URLs
 
 - Use `youtube:c/MarcoReps` in the channel directory and explain how to
