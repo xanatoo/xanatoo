@@ -4095,9 +4095,13 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         cmd = UiCommand::ToggleHistory;
       if (menu_item_with_icon("Downloads", "downloads", nullptr, state.downloads_open))
         cmd = UiCommand::ToggleDownloads;
-      if (menu_item_with_icon(state.speech ? "Text to Speech" : "Media",
-                              "media", nullptr, state.media_open))
+      if (menu_item_with_icon("Media", "media", nullptr,
+                              state.media_open && !state.speech))
         cmd = UiCommand::ToggleMedia;
+      if (ImGui::MenuItem("Text to Speech", nullptr, state.media_open && state.speech)) {
+        cmd = UiCommand::PlaceSpeechCursor;
+        result.arg = "panel";
+      }
       if (menu_item_with_icon("Subscriptions", "subscriptions", nullptr, state.subscriptions_open))
         cmd = UiCommand::ToggleSubscriptions;
 #if XANATOO_HTTP_COOKIES

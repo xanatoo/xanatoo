@@ -242,6 +242,24 @@ AboutSection images() {
 
 AboutSection sound() {
   AboutSection s{"Sound", {}, {}};
+#if defined(__ANDROID__) || defined(__linux__)
+  std::string speech =
+      "Open Panels → Text to Speech, or right-click or long-press a "
+      "sentence and choose Set Speech Cursor. Press Play to read from the "
+      "highlight. Drag the estimated timeline to jump through the passage. ";
+#if defined(__ANDROID__)
+  speech += "No Xanatoo setting is required. Android 5.1 and later use "
+            "the system text-to-speech engine. If playback fails, check "
+            "that Android has a speech engine and a voice installed.";
+#else
+  speech += "Requires a running text2sprech Piper server. The default socket "
+            "is `/tmp/text2sprech-piper.sock`. Set `TEXT2SPRECH_PIPER_SOCKET` "
+            "to use a different socket.";
+#endif
+  s.items.push_back({"Text to Speech", true, std::move(speech), {}, {}});
+#else
+  s.items.push_back({"Text to Speech", false, {}, {}, "Linux or Android"});
+#endif
   s.items.push_back({"Audio links", true,
                      "MP3, FLAC, Ogg Vorbis and WAV play in the Media panel (" +
                          xanatoo::audio_decoder_versions() + ")",

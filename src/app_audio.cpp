@@ -1240,7 +1240,9 @@ void shutdown_audio(App& app) {
 }
 
 void toggle_media_panel(App& app) {
-  if (app.media_panel_open) {
+  if (!app.speech.sentences.empty()) {
+    audio_stop(app);
+  } else if (app.media_panel_open) {
     close_media_panel(app);
     return;
   }

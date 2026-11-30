@@ -4,11 +4,13 @@
 
 ## Status (2026-11-30) — Text to speech
 
-- Place a speech cursor from the document context menu or the Go menu.
+- Open the player from Panels → Text to Speech. Place a speech cursor
+  from the document context menu or the Go menu.
   Highlight and follow sentences independently of the editing selection.
 - Use a seekable estimated timeline in the Text to Speech panel. Play
   sentence WAVs from the local Piper server on Linux or the installed
-  Android speech engine on Android 5.1 and later.
+  Android speech engine on Android 5.1 and later. The Sound section of
+  `about:` lists text-to-speech controls and setup.
 - All 33 Nix CTest targets passed. Xvfb with a real Piper server
   verified cursor placement, highlighting, playback, pause and resume,
   seeking, sentence advance, and stopping. The Android APK built for

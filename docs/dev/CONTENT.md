@@ -786,10 +786,12 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 
 ## Text to speech
 
-- Right-click or long-press text and choose **Set Speech Cursor**. **Go →
-  Set Speech Cursor** uses the document caret. Play in the **Text to
-  Speech** panel starts at the highlighted sentence. Setting the cursor
-  while reading moves playback to the new sentence.
+- **Panels → Text to Speech** opens the player at the document caret.
+  **Go → Set Speech Cursor** also uses the caret. Right-click or long-press
+  a sentence and choose **Set Speech Cursor** to start there. Play starts
+  at the highlighted sentence. Setting the cursor while reading moves
+  playback to the new sentence. The Sound section of `about:` describes
+  the feature and the current platform's setup.
 - `app_speech.cpp` maps sentence ranges to document carets, including
   sentences across inline styling. The highlight is independent of the
   editing selection. Playback follows the active sentence in the source

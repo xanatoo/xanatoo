@@ -257,7 +257,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
 #endif
   ui_state.searchbar = app.search.open;
   ui_state.speech = !app.speech.sentences.empty();
-  ui_state.context_speech = app.context_speech_caret.has_value();
+  ui_state.context_speech = app.context_speech_caret.has_value() ||
+      focused_pane(app).sel.focus.node != xanatoo::INVALID_NODE;
   ui_state.audio = ui_state.speech || app.audio.state != AudioState::Idle;
   ui_state.audio_playing = ui_state.speech ? app.speech.playing
                                            : app.audio.state == AudioState::Playing;
@@ -2998,7 +2999,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       toggle_search_bar(app);
       break;
     case C::PlaceSpeechCursor:
-      place_speech_cursor(app, arg == "context" ? app.context_speech_caret : std::nullopt);
+      if (arg == "panel" && !app.speech.sentences.empty()) {
+        close_media_panel(app);
+      } else {
+        place_speech_cursor(app, arg == "context" ? app.context_speech_caret : std::nullopt);
+        if (arg == "panel" && !app.speech.sentences.empty())
+          focus_panel(app, WindowRole::Media);
+      }
       break;
     case C::AudioToggle:
       audio_toggle(app);
