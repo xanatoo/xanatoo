@@ -489,13 +489,20 @@ MediaLayout media_layout(const App& app, bool speech = false) {
   }
   int vw = std::min(160, row_end - (vx + label_w));
   if (speech) {
-    // Give voice names the room left by the two compact controls.
     const int space = std::max(0, row_end - vx - label_w - 12);
-    vw = std::min(72, space / 4);
-    const int rate_w = std::min(112, (space - vw) / 2);
+    auto& font = const_cast<App&>(app).ui_font;
+    const int preferred_rate = font.measure("Speed 250%") + 12;
+    const int preferred_voice = font.measure("Voice Default") + 24;
+    // Keep room for the slider in narrow panels. Once the selectors fit,
+    // extra width goes to volume until it reaches its normal maximum.
+    const int selectors = std::min(preferred_rate + preferred_voice,
+                                   space - std::min(48, space / 3));
+    const int rate_w = selectors * preferred_rate / (preferred_rate + preferred_voice);
+    const int voice_w = selectors - rate_w;
+    vw = std::min(160, space - selectors);
     const int rate_x = vx + label_w + vw + 6;
     L.speech_rate = {rate_x, y, rate_w, b};
-    L.speech_voice = {rate_x + rate_w + 6, y, space - vw - rate_w, b};
+    L.speech_voice = {rate_x + rate_w + 6, y, voice_w, b};
   }
   L.volume = {vx + label_w, y + (b - bar_h) / 2, std::max(0, vw), bar_h};
   L.controls_h = y + b + L.pad - cy;

@@ -4528,14 +4528,36 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     ImGui::EndPopup();
   }
 
-  // ---- Menu of the Media panel's seek bar ----
+  // ---- Playback menus ----
+  const auto& mm = state.media_menu;
   if (media_menu_open_) {
-    ImGui::SetNextWindowPos(ImVec2(context_x_, context_y_), ImGuiCond_Appearing);
+    if (!mm.speech_voice_menu)
+      ImGui::SetNextWindowPos(ImVec2(context_x_, context_y_), ImGuiCond_Appearing);
     ImGui::OpenPopup("##media_menu");
     media_menu_open_ = false;
   }
+  if (mm.speech_voice_menu && ImGui::IsPopupOpen("##media_menu")) {
+    // Voice discovery can resize the menu after it has opened. Refit it to
+    // the viewport each frame so long lists scroll and the last row is reachable.
+    const auto* viewport = ImGui::GetMainViewport();
+    const auto& style = ImGui::GetStyle();
+    const float margin = std::min({8.f, viewport->WorkSize.x / 4, viewport->WorkSize.y / 4});
+    const float width = std::min(24 * ImGui::GetFontSize(), viewport->WorkSize.x - 2 * margin);
+    const size_t rows = mm.speech_voices.empty() ? 3 : mm.speech_voices.size() + 1;
+    const float height = std::min(
+        rows * ImGui::GetTextLineHeightWithSpacing() + 2 * style.WindowPadding.y +
+            2 * style.ItemSpacing.y + 2,
+        viewport->WorkSize.y - 2 * margin);
+    const ImVec2 min(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin);
+    const ImVec2 max(viewport->WorkPos.x + viewport->WorkSize.x - margin,
+                     viewport->WorkPos.y + viewport->WorkSize.y - margin);
+    const float y = context_y_ + height <= max.y
+                        ? context_y_ : context_y_ - ImGui::GetFrameHeight() - height;
+    ImGui::SetNextWindowPos(ImVec2(std::clamp(context_x_, min.x, max.x - width),
+                                  std::clamp(y, min.y, max.y - height)));
+    ImGui::SetNextWindowSize(ImVec2(width, height));
+  }
   if (ImGui::BeginPopup("##media_menu")) {
-    const auto& mm = state.media_menu;
     if (mm.speech_rate != 0) {
       for (int rate : ViewSettings::kSpeechRates) {
         const auto value = std::to_string(rate);
@@ -4551,14 +4573,33 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       }
       ImGui::Separator();
       if (mm.speech_voices_loading) ImGui::TextDisabled("Loading voices…");
-      else if (!mm.speech_voice_error.empty())
-        ImGui::TextDisabled("%s", mm.speech_voice_error.c_str());
+      else if (!mm.speech_voice_error.empty()) ImGui::TextWrapped("%s", mm.speech_voice_error.c_str());
       else if (mm.speech_voices.empty()) ImGui::TextDisabled("No additional voices");
+      const auto& style = ImGui::GetStyle();
+      const float label_width = std::max(0.f, ImGui::GetContentRegionAvail().x -
+                                                2 * style.FramePadding.x);
       for (const auto& voice : mm.speech_voices) {
-        if (ImGui::MenuItem(voice.c_str(), nullptr, voice == mm.speech_voice)) {
+        const char* end = voice.data() + voice.size();
+        const char* visible_end = end;
+        if (ImGui::CalcTextSize(voice.c_str()).x > label_width) {
+          const float ellipsis = ImGui::CalcTextSize("…").x;
+          ImGui::GetFont()->CalcTextSizeA(ImGui::GetFontSize(),
+              std::max(1.f, label_width - ellipsis), 0.f, voice.data(), end, &visible_end);
+        }
+        const std::string label = visible_end == end ? voice
+                                   : std::string(voice.data(), visible_end) + "…";
+        ImGui::PushID(voice.c_str());
+        if (ImGui::Selectable(label.c_str(), voice == mm.speech_voice)) {
           cmd = UiCommand::MediaAction;
           result.arg = voice;
         }
+        if (visible_end != end && ImGui::IsItemHovered() && ImGui::BeginTooltip()) {
+          ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + label_width);
+          ImGui::TextUnformatted(voice.c_str());
+          ImGui::PopTextWrapPos();
+          ImGui::EndTooltip();
+        }
+        ImGui::PopID();
       }
     } else if (mm.title.empty()) {
       ImGui::CloseCurrentPopup();

@@ -805,7 +805,9 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   sentences. Within a sentence, the seek uses the decoded clip's duration.
   Synthesis runs off the UI thread and prefetches one sentence. Opening
   ordinary media or closing the speech panel clears the speech cursor.
-- **Speed** and **Voice** sit beside volume on the transport row.
+- **Speed** and **Voice** sit beside volume on the transport row. The slider
+  grows as the panel widens and the selectors keep compact widths. The
+  Voice picker fits the screen and scrolls when the list is long.
   Speed adjusts the engine's synthesis rate from 50% to 250%. The
   estimated timeline scales with the rate. **Voice** lists the engine's
   available voices and includes its default. Both preferences are saved in
