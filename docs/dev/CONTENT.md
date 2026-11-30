@@ -795,8 +795,11 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   the feature and the current platform's setup.
 - `app_speech.cpp` maps sentence ranges to document carets, including
   sentences across inline styling. The highlight is independent of the
-  editing selection. Playback follows the active sentence in the source
-  view and stops if the view closes, changes passage, or its document is
+  editing selection. **Follow** starts on and scrolls the source view to
+  the active sentence during playback. Turning it off keeps highlighting
+  active and leaves scrolling to the user. Setting the cursor or seeking
+  still reveals the destination. The preference is saved in `view.conf`.
+  Playback stops if the view closes, changes passage, or its document is
   edited or replaced.
 - Speech has its own panel, geometry, and volume. It shares the audio
   engine with Media, so starting one replaces the other's playback. Stop

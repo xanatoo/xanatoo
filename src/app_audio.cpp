@@ -405,7 +405,7 @@ void start_playing(App& app) {
 // hover: the same hit-test as the action).
 enum class MediaPart : uint8_t {
   None, Video, Back, Toggle, Forward, Stop, AB, Loop, Seek, Volume, FileMark, MarkA, MarkB,
-  Fullscreen, SpeechRate, SpeechVoice
+  Fullscreen, SpeechRate, SpeechVoice, SpeechFollow
 };
 
 // Fullscreen: the controls hide this long after the pointer last moved.
@@ -427,7 +427,7 @@ struct MediaLayout {
   // panel, where they are under it).
   SDL_Rect controls{};
   SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, volume{};
-  SDL_Rect speech_rate{}, speech_voice{};
+  SDL_Rect speech_rate{}, speech_voice{}, speech_follow{};
   SDL_Rect full{};  // the fullscreen button, right end of the row (w = 0: no video)
   SDL_Rect file_mark{};  // ribbon right of the title while bookmarked (w = 0: none)
   // Tabs under the seek bar to drag the A / B markers by (w = 0: none).
@@ -464,6 +464,10 @@ MediaLayout media_layout(const App& app, bool speech = false) {
   const int tab_w = std::max(12, lh), tab_h = std::max(12, lh);
   if (tabs) y += tab_h;
   L.times_y = y + f.ascender();
+  if (speech) {
+    const int follow_w = const_cast<App&>(app).ui_font.measure("Follow") + 12;
+    L.speech_follow = {cx + (cw - follow_w) / 2, y - 2, follow_w, lh + 4};
+  }
   y += lh + L.pad;
   const int b = lh + 14;
   L.buttons_y = y;
@@ -569,6 +573,7 @@ MediaPart media_part_at(const App& app, const MediaLayout& L, int x, int y) {
     return MediaPart::Video;
   // Bars take a few pixels more height: they are thin.
   auto grow = [](SDL_Rect r) { return SDL_Rect{r.x - 2, r.y - 6, r.w + 4, r.h + 12}; };
+  if (inside(L.speech_follow, x, y)) return MediaPart::SpeechFollow;
   if (inside(L.speech_rate, x, y)) return MediaPart::SpeechRate;
   if (inside(L.speech_voice, x, y)) return MediaPart::SpeechVoice;
   if (inside(L.full, x, y)) return MediaPart::Fullscreen;
@@ -690,13 +695,13 @@ void update_media_marks(App& app) {
             [](const AudioPlayer::Mark& x, const AudioPlayer::Mark& y) { return x.t < y.t; });
 }
 
-// A triangle pointing right (dir = 1) or left (-1), `s` high, from x0.
-void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text, bool hot) {
+void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text,
+                        bool hot, bool pressed = false) {
   namespace th = xanatoo::theme;
   if (r.w <= 0) return;
   const auto& p = th::palette();
-  th::fill(app.sdl, r, hot ? p.face_light : p.face);
-  th::bevel(app.sdl, r, th::Bevel::Raised);
+  th::fill(app.sdl, r, pressed ? p.accent_soft : hot ? p.face_light : p.face);
+  th::bevel(app.sdl, r, pressed ? th::Bevel::Sunken : th::Bevel::Raised);
   auto& font = app.ui_font;
   const auto label = fit_text(font, std::string(text), std::max(0, r.w - 12));
   app.renderer.draw_text(font, static_cast<float>(r.x + 6),
@@ -705,6 +710,7 @@ void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text, bool
                          label, p.text.r, p.text.g, p.text.b);
 }
 
+// A triangle pointing right (dir = 1) or left (-1), `s` high, from x0.
 void triangle(App& app, int x0, int y0, int s, int dir, xanatoo::theme::Rgb ink) {
   const int len = s * 9 / 10;
   for (int y = 0; y < s; ++y) {
@@ -1484,6 +1490,7 @@ void click_media_panel(App& app, int mx, int my) {
       break;
     case MediaPart::SpeechRate:
     case MediaPart::SpeechVoice:
+    case MediaPart::SpeechFollow:
     case MediaPart::FileMark: break;
   }
 }
@@ -1499,6 +1506,7 @@ void click_speech_panel(App& app, int mx, int my) {
       if (placed) speech_seek(app, speech_position(app) + 30);
       break;
     case MediaPart::Toggle: speech_toggle(app); break;
+    case MediaPart::SpeechFollow: toggle_speech_follow(app); break;
     case MediaPart::Stop: stop_speech(app); break;
     case MediaPart::Seek:
       if (placed) {
@@ -1653,6 +1661,9 @@ std::string media_panel_hover(App& app, int mx, int my) {
   const MediaLayout L = media_layout(app, speech);
   switch (media_part_at(app, L, mx, my)) {
     case MediaPart::None: return {};
+    case MediaPart::SpeechFollow:
+      return app.view_settings.speech_follow ? "Turn off automatic speech scrolling"
+                                             : "Scroll to follow the spoken text";
     case MediaPart::SpeechRate: return "Change speech speed";
     case MediaPart::SpeechVoice: return "Choose a speech voice";
     case MediaPart::Back: return "Back 10 seconds";
@@ -1876,6 +1887,8 @@ void draw_media_controls(App& app, const MediaLayout& L) {
               a.state != AudioState::Idle, false);
   if (L.speech) {
     const auto& settings = app.view_settings;
+    draw_speech_button(app, L.speech_follow, "Follow", hot == MediaPart::SpeechFollow,
+                       settings.speech_follow);
     const std::string rate = std::to_string(settings.speech_rate) + "%";
     const std::string speed = "Speed " + rate;
     draw_speech_button(app, L.speech_rate,

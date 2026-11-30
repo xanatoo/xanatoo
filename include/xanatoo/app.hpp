@@ -2847,6 +2847,7 @@ void audio_toggle_loop(App& app);
 // Per frame: finished loads start playing, the end of the file is noted.
 void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at);
 void speech_toggle(App& app);
+void toggle_speech_follow(App& app);
 void stop_speech(App& app);
 void toggle_speech_panel(App& app);
 void close_speech_panel(App& app);

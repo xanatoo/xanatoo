@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Speech follow toggle
+
+- Add a persistent Follow button that controls automatic scrolling while
+  speech advances. Keep sentence highlighting and explicit seeks active.
+- All 33 Nix CTest targets passed. Xvfb verified that playback advances
+  without scrolling when Follow is off and reveals the sentence when
+  re-enabled.
+
 ## Status (2026-11-30) — Speech control sizing
 
 - Cap the Speed and Voice widths, grow the volume slider as space allows,

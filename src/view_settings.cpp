@@ -119,6 +119,8 @@ bool load_view_settings(ViewSettings& out) {
         out.auto_images = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_list_columns")
         out.auto_list_columns = (val == "1" || val == "true" || val == "yes");
+      else if (key == "speech_follow")
+        out.speech_follow = (val == "1" || val == "true" || val == "yes");
       else if (key == "speech_rate")
         out.speech_rate = std::stoi(val);
       else if (key == "speech_voice")
@@ -182,6 +184,7 @@ bool save_view_settings(const ViewSettings& in) {
   out << "hover_preview=" << (v.hover_preview ? "1" : "0") << "\n";
   out << "history_rewinds=" << (v.history_rewinds ? "1" : "0") << "\n";
   out << "auto_links=" << (v.auto_links ? "1" : "0") << "\n";
+  out << "speech_follow=" << (v.speech_follow ? "1" : "0") << "\n";
   out << "speech_rate=" << v.speech_rate << "\n";
   out << "speech_voice=" << v.speech_voice << "\n";
   out << "auto_list_columns=" << (v.auto_list_columns ? "1" : "0") << "\n";

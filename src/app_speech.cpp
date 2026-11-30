@@ -215,6 +215,16 @@ void speech_toggle(App& app) {
   else if (app.audio.play) audio_pause(app, !s.playing);
 }
 
+void toggle_speech_follow(App& app) {
+  auto& settings = app.view_settings;
+  settings.speech_follow = !settings.speech_follow;
+  xanatoo::save_view_settings(settings);
+  const auto& speech = app.speech;
+  if (settings.speech_follow && speech.view >= 0 && view_live(app, speech.view) &&
+      !speech_highlight(app, speech.view).empty())
+    show_cursor(app);
+}
+
 void update_speech(App& app, bool visible) {
   auto& s = app.speech;
   if (s.sentences.empty()) return;
@@ -244,7 +254,7 @@ void update_speech(App& app, bool visible) {
   ++s.current;
   s.fraction = 0;
   load_speech_clip(app);
-  if (visible) show_cursor(app);
+  if (visible && app.view_settings.speech_follow) show_cursor(app);
 }
 
 xanatoo::Selection speech_highlight(App& app, int view) {

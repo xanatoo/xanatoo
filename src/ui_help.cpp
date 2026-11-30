@@ -599,7 +599,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "folder, copy or cancel."},
     {"@panel:speech", "Text to Speech panel",
      "Read from the document caret or set a speech cursor on a sentence. "
-     "Seek in the passage and adjust volume, speed, and voice."},
+     "Seek in the passage and adjust volume, speed, and voice. "
+     "Use Follow to turn automatic scrolling on or off."},
     {"@panel:media", "Media panel",
      "The player: a link to a sound or video file plays here, a video "
      "above the controls (click it to pause). Click or drag the bar to move "
