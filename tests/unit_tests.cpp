@@ -922,6 +922,44 @@ void test_find_all() {
   EXPECT(find_all(doc, "", 5).empty());
 }
 
+void test_find_highlights() {
+  using namespace xanatoo;
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  const NodeId paragraph = doc.create(NodeKind::Paragraph, doc.root);
+  doc.append_text(paragraph, "foo f");
+  doc.append_text(paragraph, "o", InlineKind::Strong);
+  doc.append_text(paragraph, "ofoo");
+  const auto hits = find_ranges(doc, "foo", 10);
+  EXPECT_EQ(hits.size(), size_t{3});
+  if (hits.size() != 3) return;
+  EXPECT(hits[1].anchor.span_index < hits[1].focus.span_index);
+
+  // The second match wraps at the styled span. The third is adjacent.
+  LayoutResult layout;
+  const Node& n = doc.get(hits.front().anchor.node);
+  size_t offset = 0;
+  for (size_t si = 0; si < n.spans.size(); ++si) {
+    for (size_t ci = 0; ci < n.spans[si].text.size(); ++ci, ++offset) {
+      PositionedGlyph g;
+      g.node = n.id;
+      g.span_index = si;
+      g.char_index = ci;
+      g.x = static_cast<float>(offset < 5 ? offset : offset - 5) * 10.f;
+      g.y = offset < 5 ? 20.f : 40.f;
+      g.advance = 10.f;
+      layout.glyphs.push_back(g);
+    }
+  }
+  const auto rects = find_highlight_rects(layout, hits, hits[0], 0.f,
+                                          GlyphExtents{{8.f, 2.f}});
+  EXPECT_EQ(rects.size(), size_t{3});
+  if (rects.size() != 3) return;
+  EXPECT(rects[0].x == 40.f && rects[0].y == 12.f && rects[0].w == 10.f);
+  EXPECT(rects[1].x == 0.f && rects[1].y == 32.f && rects[1].w == 20.f);
+  EXPECT(rects[2].x == 20.f && rects[2].y == 32.f && rects[2].w == 30.f);
+}
+
 void test_find_steps() {
   using namespace xanatoo;
   Document doc;
@@ -2854,6 +2892,8 @@ void test_style_sheets_shipped() {
   EXPECT(def.paper == builtin.paper && def.ink == builtin.ink);
   EXPECT(def.selection == builtin.selection && def.mark == builtin.mark &&
          def.bookmark == builtin.bookmark);
+  EXPECT(def.find_match == builtin.find_match &&
+         def.find_current == builtin.find_current);
   for (size_t i = 0; i < kBlockRoleCount; ++i) {
     const BlockStyle& a = def.block[i];
     const BlockStyle& b = builtin.block[i];
@@ -10455,6 +10495,7 @@ int main() {
   test_related_sites();
   test_reddit_urls();
   test_find_all();
+  test_find_highlights();
   test_find_steps();
   test_foreign_markdown();
   test_lemmy_quote_links();

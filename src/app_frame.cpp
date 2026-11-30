@@ -4842,11 +4842,11 @@ static void draw_pane_scrollbar(App& app, int i) {
     // Search hits (while the find bar is open).
     if (prompt_is_search(app) && !app.prompt.text.empty() &&
         &pane == &app.panes[app.focus]) {
-      const std::vector<xanatoo::Caret>& hits = find_hits(app, pane);
+      const auto& hits = find_hits(app, pane);
       const size_t shown = std::min<size_t>(hits.size(), 48);
-      for (const xanatoo::Caret& hit : std::span(hits).first(shown)) {
+      for (const auto& hit : std::span(hits).first(shown)) {
         auto cpos = xanatoo::caret_screen_pos(
-            pane.layout, hit, 0.f,
+            pane.layout, hit.anchor, 0.f,
             static_cast<float>(app.fonts.regular.line_height()));
         if (cpos.valid) mark_at(cpos.y, 200, 120, 40);
       }
@@ -4904,19 +4904,27 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
   xanatoo::sdl::set_clip_rect(app.sdl, &area);
   SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_NONE);
   app.renderer.draw_backdrop(pane.layout, area, scroll, ox);
+  const bool current = find_is_current(app, pane);
+  xanatoo::SelectionWash matches;
+  if (find_bar_h(app, pane) > 0 && !app.prompt.text.empty()) {
+    matches.rects = xanatoo::find_highlight_rects(
+        pane.layout, find_hits(app, pane),
+        current ? pane.sel : xanatoo::Selection{}, scroll,
+        app.renderer.glyph_extents());
+    matches.color = app.style.find_match;
+  }
   xanatoo::SelectionWash wash;
   if (!pane.sel.empty()) {
     wash.rects = xanatoo::selection_rects(pane.layout, pane.sel, scroll,
                                           app.renderer.glyph_extents());
-    // Leap-search match uses amber so it is distinct from a user selection.
-    wash.color = prompt_is_search(app) && i == app.focus
-                     ? xanatoo::Rgba{230, 190, 70, 150}
-                     : app.renderer.selection_color();
+    wash.color = current ? app.style.find_current
+                         : app.renderer.selection_color();
   }
   const auto& visited = pane.visited_links.glyphs;
   app.renderer.draw(pane.layout, scroll, ox, &wash,
                     visited.size() == pane.layout.glyphs.size() ? &visited
-                                                                : nullptr);
+                                                                : nullptr,
+                    &matches);
 }
 
 void release_raster(PaneRaster& r) {
@@ -4963,13 +4971,19 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
 
   const xanatoo::Selection sel = pane.sel.empty() ? xanatoo::Selection{}
                                                   : pane.sel;
-  const bool tint = !sel.empty() && prompt_is_search(app) && i == app.focus;
+  const bool tint = find_is_current(app, pane);
+  uint64_t search_version = 0;
+  if (find_bar_h(app, pane) > 0 && !app.prompt.text.empty()) {
+    find_hits(app, pane);
+    search_version = pane.search_ticks.version;
+  }
   update_visited_links(app, i);
   const uint64_t visited = pane.visited_links.version;
   const bool same_content = r.valid && r.visited_version == visited &&
                             r.layout_gen == pane.layout.generation &&
                             r.sel.anchor == sel.anchor &&
-                            r.sel.focus == sel.focus && r.search_tint == tint;
+                            r.sel.focus == sel.focus && r.search_tint == tint &&
+                            r.search_version == search_version;
   if (same_content && r.scroll == scroll) return true;
 
   SDL_Texture* prev_target = SDL_GetRenderTarget(app.sdl);
@@ -5000,6 +5014,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   r.scroll = scroll;
   r.sel = sel;
   r.search_tint = tint;
+  r.search_version = search_version;
   r.visited_version = visited;
   return true;
 }

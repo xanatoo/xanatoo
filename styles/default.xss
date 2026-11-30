@@ -11,6 +11,8 @@
   (page (background "#f8f6f0")
         (color "#1c1c20")
         (selection (rgba 160 190 230 120))
+        (find-match (rgba 240 211 65 95))
+        (find-current (rgba 230 170 55 165))
         (mark (rgba 230 160 30 70))
         (bookmark (rgba 90 180 110 60)))
   ;; Not set here (no separate margin): (page (margin-background "#4a5568")

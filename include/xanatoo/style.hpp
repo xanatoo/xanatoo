@@ -151,6 +151,8 @@ struct DocStyle {
   bool has_margin() const { return margin.visible() || !margin_image.empty(); }
   Rgba ink{28, 28, 32, 255};
   Rgba selection{160, 190, 230, 120};
+  Rgba find_match{240, 211, 65, 95};
+  Rgba find_current{230, 170, 55, 165};
   Rgba mark{230, 160, 30, 70};  // passage named by the address (`#…`)
   Rgba bookmark{90, 180, 110, 60};  // bookmarks inside the page
   FontFamilies fonts;

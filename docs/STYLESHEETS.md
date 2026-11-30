@@ -120,6 +120,8 @@ Lowest priority first; a later directory replaces a sheet of the same name:
 
   (page (background "#221d18") (color "#e6d9c3")
         (selection (rgba 90 130 200 110))  ; washes over the text:
+        (find-match (rgba 240 211 65 95)) ;   other matches in the Find bar
+        (find-current (rgba 230 170 55 165)) ; the current Find match
         (mark (rgba 230 160 30 70))        ;   the passage of the address (#…)
         (bookmark (rgba 90 180 110 60))    ;   bookmarks inside the page
         (margin-background "#4a5568")      ; desk around the page (see below)

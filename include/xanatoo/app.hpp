@@ -196,6 +196,7 @@ struct PaneRaster {
   float scroll = 0.f;  // integer-valued texture-space scroll
   xanatoo::Selection sel{};
   bool search_tint = false;
+  uint64_t search_version = 0;
   uint64_t visited_version = 0;  // Pane::visited_links.version
 };
 
@@ -267,14 +268,15 @@ struct ScrollMarks {
 };
 
 // The hits of the find query, kept while the query and the document stay the
-// same (find_hits): the bar's count and the first scrollbar ticks.
+// same (find_hits): document highlights, the bar count and scrollbar ticks.
 struct SearchTicks {
   std::string query;
   const xanatoo::Document* doc = nullptr;
   BufferId buf = kNoBuffer;
   uint64_t doc_gen = 0;
   size_t nodes = 0;
-  std::vector<xanatoo::Caret> hits;
+  std::vector<xanatoo::Selection> hits;
+  uint64_t version = 0;
 };
 
 // Right-hand status panel counts of a pane (word / char totals or of the
@@ -2183,7 +2185,8 @@ void find_step(App& app, bool backward);
 void find_replace_one(App& app);
 void find_replace_all(App& app);
 // Matches of the query in the view, kept in Pane::search_ticks.
-const std::vector<xanatoo::Caret>& find_hits(App& app, Pane& p);
+const std::vector<xanatoo::Selection>& find_hits(App& app, Pane& p);
+bool find_is_current(const App& app, const Pane& p);
 struct FindStatus {
   size_t count = 0;
   bool capped = false;  // there may be more

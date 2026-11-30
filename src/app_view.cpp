@@ -214,6 +214,7 @@ static void apply_folds(App& app, int pi, const std::vector<xanatoo::NodeId>& id
   for (int vi : live_views(app)) {
     Pane& v = app.panes[vi];
     if (v.buf != p.buf) continue;
+    v.search_ticks.doc = nullptr;
     for (xanatoo::NodeId id : ids) invalidate_height_around(app, v, id);
     // A caret in the text going out of sight moves to what stays.
     keep_carets_visible(app, v);

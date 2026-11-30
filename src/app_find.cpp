@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace xanatoo::app {
 
@@ -135,7 +136,12 @@ void find_replace_all(App& app) {
                         (n == 1 ? " match" : " matches"));
 }
 
-const std::vector<xanatoo::Caret>& find_hits(App& app, Pane& p) {
+bool find_is_current(const App& app, const Pane& p) {
+  return prompt_is_search(app) && &p == &app.panes[app.focus] &&
+         !p.sel.empty() && at_found(app, p);
+}
+
+const std::vector<xanatoo::Selection>& find_hits(App& app, Pane& p) {
   const xanatoo::Document& d = doc_of(app, p);
   const DocBuffer* b = find_buf(app, p.buf);
   const uint64_t gen = b ? b->doc_gen : 0;
@@ -147,7 +153,10 @@ const std::vector<xanatoo::Caret>& find_hits(App& app, Pane& p) {
     st.buf = p.buf;
     st.doc_gen = gen;
     st.nodes = d.nodes.size();
-    st.hits = xanatoo::find_all(d, st.query, kMaxFindHits, find_skips(app, p));
+    st.hits = xanatoo::find_ranges(d, st.query,
+                                  std::numeric_limits<size_t>::max(),
+                                  find_skips(app, p));
+    ++st.version;
   }
   return st.hits;
 }
@@ -155,14 +164,16 @@ const std::vector<xanatoo::Caret>& find_hits(App& app, Pane& p) {
 FindStatus find_status(App& app) {
   FindStatus st;
   Pane& p = focused_pane(app);
-  const std::vector<xanatoo::Caret>& hits = find_hits(app, p);
-  st.count = hits.size();
-  st.capped = hits.size() >= kMaxFindHits;
+  const auto& hits = find_hits(app, p);
+  st.count = std::min(hits.size(), kMaxFindHits);
+  st.capped = hits.size() > kMaxFindHits;
   if (p.sel.empty()) return st;
   const xanatoo::Caret at =
       xanatoo::find_origin(doc_of(app, p), p.sel, false);
-  const auto it = std::find(hits.begin(), hits.end(), at);
-  if (it != hits.end())
+  const auto end = hits.begin() + st.count;
+  const auto it = std::find_if(hits.begin(), end,
+                               [&](const auto& hit) { return hit.anchor == at; });
+  if (it != end)
     st.index = static_cast<size_t>(it - hits.begin()) + 1;
   return st;
 }

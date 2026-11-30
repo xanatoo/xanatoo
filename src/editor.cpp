@@ -254,31 +254,23 @@ CaretScreenPos caret_screen_pos(const LayoutResult& layout,
   return pos;
 }
 
-std::vector<SelRect> selection_rects(const LayoutResult& layout,
-                                     const Selection& sel,
-                                     float scroll_y,
-                                     const GlyphExtents& extents) {
+using GlyphKey = std::tuple<NodeId, size_t, size_t>;
+
+static GlyphKey caret_key(const Caret& c) {
+  return {c.node, c.span_index, c.char_index};
+}
+
+template<typename RangeAt>
+static std::vector<SelRect> range_rects(const LayoutResult& layout,
+                                       float scroll_y,
+                                       const GlyphExtents& extents,
+                                       RangeAt range_at) {
   std::vector<SelRect> rects;
-  if (sel.empty() || layout.glyphs.empty() || extents.empty()) return rects;
+  if (layout.glyphs.empty() || extents.empty()) return rects;
   auto extent_of = [&](const PositionedGlyph& g) {
     size_t i = static_cast<size_t>(g.font);
     return i < extents.size() ? extents[i] : extents[0];
   };
-
-  // Build ordered range by scanning glyphs and checking against caret keys
-  // We use a simple approach: collect glyphs whose (node,span,char) falls
-  // between the two carets. Without doc here we approximate by glyph order
-  // which matches document order for a single layout pass.
-
-  auto glyph_key = [](const PositionedGlyph& g) {
-    return std::tuple{g.node, g.span_index, g.char_index};
-  };
-
-  auto a = std::tuple{sel.anchor.node, sel.anchor.span_index,
-                      sel.anchor.char_index};
-  auto b = std::tuple{sel.focus.node, sel.focus.span_index,
-                      sel.focus.char_index};
-  if (a > b) std::swap(a, b);
 
   // Group selected glyphs by baseline into runs
   struct Run {
@@ -287,21 +279,17 @@ std::vector<SelRect> selection_rects(const LayoutResult& layout,
   };
   std::vector<Run> runs;
   Run cur{};
-  bool in_run = false;
+  const Selection* previous = nullptr;
 
   for (size_t i = 0; i < layout.glyphs.size(); ++i) {
     const auto& g = layout.glyphs[i];
-    auto k = glyph_key(g);
-    // Include glyph if its position is >= start and < end (caret is between)
-    bool selected = (k >= a && k < b);
-    // Also include the glyph right at the end caret if it's exclusive — skip
-    if (!selected) {
-      if (in_run) {
-        runs.push_back(cur);
-        in_run = false;
-      }
-      continue;
+    const Selection* range = range_at(GlyphKey{g.node, g.span_index,
+                                               g.char_index});
+    if (previous && (range != previous || std::abs(g.y - cur.y) >= 0.5f)) {
+      runs.push_back(cur);
+      previous = nullptr;
     }
+    if (!range) continue;
     float gw = g.advance > 0.f ? g.advance : 8.f;
     if (i + 1 < layout.glyphs.size() &&
         layout.glyphs[i + 1].node == g.node &&
@@ -309,19 +297,16 @@ std::vector<SelRect> selection_rects(const LayoutResult& layout,
       gw = layout.glyphs[i + 1].x - g.x;
     }
     const GlyphExtent e = extent_of(g);
-    if (!in_run) {
+    if (!previous) {
       cur = {g.x, g.x + gw, g.y, e.ascent, e.descent};
-      in_run = true;
-    } else if (std::abs(g.y - cur.y) < 0.5f) {
+      previous = range;
+    } else {
       cur.x1 = g.x + gw;
       cur.ascent = std::max(cur.ascent, e.ascent);
       cur.descent = std::max(cur.descent, e.descent);
-    } else {
-      runs.push_back(cur);
-      cur = {g.x, g.x + gw, g.y, e.ascent, e.descent};
     }
   }
-  if (in_run) runs.push_back(cur);
+  if (previous) runs.push_back(cur);
 
   for (const auto& r : runs) {
     SelRect sr;
@@ -332,6 +317,45 @@ std::vector<SelRect> selection_rects(const LayoutResult& layout,
     rects.push_back(sr);
   }
   return rects;
+}
+
+std::vector<SelRect> selection_rects(const LayoutResult& layout,
+                                     const Selection& sel, float scroll_y,
+                                     const GlyphExtents& extents) {
+  if (sel.empty()) return {};
+  const auto [a, b] = std::minmax({caret_key(sel.anchor), caret_key(sel.focus)});
+  return range_rects(layout, scroll_y, extents, [&](const GlyphKey& key) {
+    return key >= a && key < b ? &sel : nullptr;
+  });
+}
+
+std::vector<SelRect> find_highlight_rects(const LayoutResult& layout,
+                                          const std::vector<Selection>& hits,
+                                          const Selection& current,
+                                          float scroll_y,
+                                          const GlyphExtents& extents) {
+  if (hits.empty()) return {};
+  // Node IDs can differ from document order. Look up each glyph by its
+  // source position and keep adjacent matches in separate runs.
+  std::vector<const Selection*> ordered;
+  ordered.reserve(hits.size());
+  for (const Selection& hit : hits)
+    if (hit.anchor != current.anchor || hit.focus != current.focus)
+      ordered.push_back(&hit);
+  std::sort(ordered.begin(), ordered.end(), [](const auto* a, const auto* b) {
+    return caret_key(a->anchor) < caret_key(b->anchor);
+  });
+  return range_rects(layout, scroll_y, extents,
+                     [&](const GlyphKey& key) -> const Selection* {
+    const auto it = std::upper_bound(
+        ordered.begin(), ordered.end(), key,
+        [](const GlyphKey& k, const Selection* hit) {
+          return k < caret_key(hit->anchor);
+        });
+    if (it == ordered.begin()) return nullptr;
+    const Selection* hit = *std::prev(it);
+    return key < caret_key(hit->focus) ? hit : nullptr;
+  });
 }
 
 // ---- Editing ----
@@ -3519,6 +3543,14 @@ std::optional<Selection> find_next(const Document& doc,
 std::vector<Caret> find_all(const Document& doc, const std::string& query,
                             size_t max, const std::vector<NodeId>& skip) {
   std::vector<Caret> out;
+  for (const Selection& hit : find_ranges(doc, query, max, skip))
+    out.push_back(hit.anchor);
+  return out;
+}
+
+std::vector<Selection> find_ranges(const Document& doc, const std::string& query,
+                                    size_t max, const std::vector<NodeId>& skip) {
+  std::vector<Selection> out;
   const std::u32string q = fold_text(query);
   if (q.empty() || max == 0 || doc.root == INVALID_NODE) return out;
   FoldedNode text;
@@ -3526,7 +3558,7 @@ std::vector<Caret> find_all(const Document& doc, const std::string& query,
     text.read(doc.get(id));
     for (size_t pos = text.text.find(q); pos != std::u32string::npos;
          pos = text.text.find(q, pos + q.size())) {
-      out.push_back(text.range(id, pos, q.size()).anchor);
+      out.push_back(text.range(id, pos, q.size()));
       if (out.size() >= max) return out;
     }
   }

@@ -77,6 +77,13 @@ std::vector<SelRect> selection_rects(const LayoutResult& layout,
                                      float scroll_y,
                                      const GlyphExtents& extents);
 
+// Geometry of non-overlapping Find ranges, excluding the current match.
+std::vector<SelRect> find_highlight_rects(const LayoutResult& layout,
+                                          const std::vector<Selection>& hits,
+                                          const Selection& current,
+                                          float scroll_y,
+                                          const GlyphExtents& extents);
+
 // If caret sits on a same-document Transclude, move it to the source
 // passage so subsequent edits write through. Returns true when redirected.
 // External includes are left alone (read-only mirror).
@@ -291,6 +298,9 @@ std::optional<Selection> find_prev(const Document& doc,
 // overlaps: one pass over the text (find_next rescans per call).
 std::vector<Caret> find_all(const Document& doc, const std::string& query,
                             size_t max, const std::vector<NodeId>& skip = {});
+std::vector<Selection> find_ranges(const Document& doc, const std::string& query,
+                                    size_t max,
+                                    const std::vector<NodeId>& skip = {});
 // The selection is exactly one match of `query`.
 bool is_match(const Document& doc, const std::string& query,
               const Selection& sel);

@@ -176,6 +176,8 @@ class SheetReader {
         else if (prop == "image") style_.paper_image = sexpr_text(value(v));
         else if (prop == "color") color(v, style_.ink);
         else if (prop == "selection") color(v, style_.selection);
+        else if (prop == "find-match") color(v, style_.find_match);
+        else if (prop == "find-current") color(v, style_.find_current);
         else if (prop == "mark") color(v, style_.mark);
         else if (prop == "bookmark") color(v, style_.bookmark);
         else warn("unknown page property " + prop);
@@ -819,6 +821,8 @@ void copy_style_group(DocStyle& dst, const DocStyle& src, unsigned groups) {
     dst.paper_image = src.paper_image;
     dst.ink = src.ink;
     dst.selection = src.selection;
+    dst.find_match = src.find_match;
+    dst.find_current = src.find_current;
     dst.mark = src.mark;
     dst.bookmark = src.bookmark;
   }

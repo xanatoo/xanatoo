@@ -2,6 +2,15 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Find highlights
+
+- Highlight every match in the focused view while Find is open. Use a
+  stronger amber for the current match and yellow for the other matches.
+- Keep highlights in sync with the query and document, including matches
+  beyond the count display limit.
+- All 33 CTest targets passed in Nix. Xvfb verified both highlight
+  colors, stepping to the next match, and closing Find.
+
 ## Status (2026-11-30) — Automatic list columns
 
 - Balance long bullet lists of short items in continuous web views based
