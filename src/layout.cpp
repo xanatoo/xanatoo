@@ -523,7 +523,7 @@ void LayoutEngine::layout_remote_image(const Document& doc, const Node& node,
   float w = std::min(max_width, 320.f * dp);
   float h = 180.f * dp;
   if (images_) {
-    const Image& img = images_->thumb(node.src, image_base_, kRemoteThumbEdge);
+    const Image& img = images_->thumb_info(node.src, image_base_, kRemoteThumbEdge);
     if (!img.ok && !img.pending) {
       out.boxes.push_back({node.id, x, y, max_width, 0.f});
       return;
@@ -559,7 +559,7 @@ bool LayoutEngine::figure_image_size(const Document& doc, const Node& fig,
     if (!images_) return true;
     if (is_remote_image(image.src)) {
       // Mirrors layout_remote_image.
-      const Image& img = images_->thumb(image.src, image_base_, kRemoteThumbEdge);
+      const Image& img = images_->thumb_info(image.src, image_base_, kRemoteThumbEdge);
       if (img.ok && img.width > 0 && img.height > 0) {
         const float sc = std::min({dp, limit / img.width, 480.f * dp / img.height});
         w = img.width * sc;
@@ -798,7 +798,7 @@ void LayoutEngine::layout_collection(const Document& doc, NodeId id, float x,
       float tw = img_w, th = box;
       const int edge = static_cast<int>(std::max(img_w, box));
       if (images_ && !it.src.empty()) {
-        const Image& img = images_->thumb(it.src, image_base_, edge);
+        const Image& img = images_->thumb_info(it.src, image_base_, edge);
         if (img.ok && img.width > 0 && img.height > 0) {
           const float sc = std::min(img_w / static_cast<float>(img.width),
                                     box / static_cast<float>(img.height));
@@ -2042,7 +2042,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
             if (image.kind != NodeKind::Image || image.src.empty()) continue;
             const bool remote = is_remote_image(image.src);
             const Image& img = remote
-                ? images_->thumb(image.src, image_base_, kRemoteThumbEdge)
+                ? images_->thumb_info(image.src, image_base_, kRemoteThumbEdge)
                 : images_->get(image.src, image_base_);
             if (img.ok && img.width > 0 && img.height > 0) {
               float scale = remote
@@ -3048,7 +3048,7 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
   float nat_w = 0.f, nat_h = 0.f;  // natural size in CSS px
   if (images_ && !sp.src.empty()) {
     const Image& img = remote
-                           ? images_->thumb(sp.src, image_base_, kInlineThumbEdge)
+                           ? images_->thumb_info(sp.src, image_base_, kInlineThumbEdge)
                            : images_->get(sp.src, image_base_);
     if (img.ok && img.width > 0 && img.height > 0) {
       nat_w = static_cast<float>(img.width);
@@ -3092,7 +3092,7 @@ void LayoutEngine::layout_text_images(const std::vector<TextImageUrl>& urls,
     float w = std::min(max_width, 320.f * dp);
     float h = 180.f * dp;
     if (images_) {
-      const Image& img = images_->thumb(t.url, image_base_, kInlineThumbEdge);
+      const Image& img = images_->thumb_info(t.url, image_base_, kInlineThumbEdge);
       if (!img.ok && !img.pending) continue;
       if (img.ok && img.width > 0 && img.height > 0) {
         const float sc = std::min({dp, max_width / img.width,

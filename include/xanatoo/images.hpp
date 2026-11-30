@@ -83,9 +83,12 @@ public:
   // thumtoo they come from its tile cache and arrive asynchronously
   // (pending until poll); else built from the original on first use and
   // kept under cache_dir()/thumbs/, keyed by path + size + mtime.
-  // width/height are the thumbnail's.
   const Image& thumb(const std::string& path, const std::string& base,
                      int max_px);
+
+  // Layout reads known dimensions or failures without requesting pixels.
+  Image thumb_info(const std::string& path, const std::string& base,
+                   int max_px) const;
 
   // Resolved filesystem path for `path` (relative → base or base_dir_,
   // remote → its download target).
@@ -96,6 +99,9 @@ public:
 
   // Remote URLs requested since the last call (each URL once).
   std::vector<std::string> take_requests();
+  // Drop a queued preview when no renderer asked for it this frame.
+  bool discard_stale_preview(const std::string& url);
+  void reset_preview_demand();
   // The fetcher finished `url`: its file is in place (ok) or never will be
   // (`error` says why).
   void remote_done(const std::string& url, bool ok,
@@ -105,6 +111,12 @@ public:
   // arrived (their size changed from the placeholder: relayout).
   bool poll();
 
+  // Set while drawing a tab's document or gallery. Shared textures are
+  // counted in every tab that used them for its current document.
+  void set_owner(uint32_t tab = 0, uint64_t generation = 0);
+  uint64_t texture_bytes(uint32_t tab, uint64_t generation) const;
+  // Run after presenting, when ImGui and SDL have finished using textures.
+  void trim();
   void clear();
 
 private:
@@ -112,13 +124,27 @@ private:
   std::shared_ptr<ImageBackend> backend_;   // null: stb_image only
   std::unordered_set<std::string> thumb_pending_;  // keys of building thumbs
   std::string base_dir_;
-  std::unordered_map<std::string, Image> cache_;
+  struct Entry : Image {
+    uint64_t last_use = 0;
+    std::unordered_map<uint32_t, uint64_t> owners;
+  };
+  std::unordered_map<std::string, Entry> cache_;
+  uint64_t use_ = 0;
+  uint64_t texture_bytes_ = 0;
+  uint32_t owner_ = 0;
+  uint64_t generation_ = 0;
+  bool sync_image_arrived_ = false;
+
+  const Image& touch(Entry& entry);
+  void store(Entry& entry, Image image);
   std::unordered_set<std::string> pending_;  // remote URLs being fetched
   std::unordered_map<std::string, Image> failed_;  // remote URL → reason
   std::vector<std::string> requests_;
+  std::unordered_set<std::string> preview_only_;
+  std::unordered_set<std::string> preview_demand_;
 
   // Remote `url` not ready yet: the pending / failed placeholder, else null.
-  const Image* remote_placeholder(const std::string& url);
+  const Image* remote_placeholder(const std::string& url, bool preview = false);
 
   Image load(const std::string& resolved_path);
   Image load_thumb(const std::string& resolved_path, int edge);

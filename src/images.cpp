@@ -49,6 +49,7 @@ void ImageCache::clear() {
     if (img.texture) SDL_DestroyTexture(img.texture);
   }
   cache_.clear();
+  texture_bytes_ = 0;
 }
 
 Image ImageCache::to_texture(const unsigned char* rgba, int w, int h) {
@@ -356,20 +357,33 @@ std::vector<std::string> ImageCache::take_requests() {
   return std::exchange(requests_, {});
 }
 
+bool ImageCache::discard_stale_preview(const std::string& url) {
+  if (!preview_only_.count(url) || preview_demand_.count(url)) return false;
+  preview_only_.erase(url);
+  pending_.erase(url);
+  return true;
+}
+
+void ImageCache::reset_preview_demand() {
+  preview_demand_.clear();
+}
+
 void ImageCache::remote_done(const std::string& url, bool ok,
                              const std::string& error) {
   pending_.erase(url);
+  preview_only_.erase(url);
   if (ok) return;
   Image& f = failed_[url];
   f.error = !error.empty() ? error : "download failed";
 }
 
-const Image* ImageCache::remote_placeholder(const std::string& url) {
+const Image* ImageCache::remote_placeholder(const std::string& url, bool preview) {
   static const Image kPending{nullptr, 0, 0, false, true, {}};
   static const Image kNoCache{nullptr, 0, 0, false, false,
                               "no cache directory to download into"};
   // unordered_map keeps element addresses across rehashing.
   if (auto it = failed_.find(url); it != failed_.end()) return &it->second;
+  if (!preview) preview_only_.erase(url);
   if (pending_.count(url)) return &kPending;
   std::error_code ec;
   const std::string p = remote_image_path(url);
@@ -379,6 +393,7 @@ const Image* ImageCache::remote_placeholder(const std::string& url) {
   if (snapshot_restore_body(url, p)) return nullptr;
 #endif
   pending_.insert(url);
+  if (preview) preview_only_.insert(url);
   requests_.push_back(url);
   return &kPending;
 }
@@ -464,72 +479,179 @@ std::string ImageCache::copy_to_clipboard(const std::string& address) const {
 #endif
 }
 
+namespace {
+
+uint64_t rgba_bytes(const Image& image) {
+  return image.texture ? uint64_t(image.width) * image.height * 4 : 0;
+}
+
+}  // namespace
+
+void ImageCache::set_owner(uint32_t tab, uint64_t generation) {
+  owner_ = tab;
+  generation_ = generation;
+}
+
+uint64_t ImageCache::texture_bytes(uint32_t tab, uint64_t generation) const {
+  uint64_t bytes = 0;
+  for (const auto& [key, entry] : cache_) {
+    if (!entry.texture) continue;
+    const auto it = entry.owners.find(tab);
+    if (it != entry.owners.end() && it->second == generation)
+      bytes += rgba_bytes(entry);
+  }
+  return bytes;
+}
+
+const Image& ImageCache::touch(Entry& entry) {
+  if (entry.texture) {
+    entry.last_use = ++use_;
+    if (owner_) entry.owners.insert_or_assign(owner_, generation_);
+  }
+  return entry;
+}
+
+void ImageCache::store(Entry& entry, Image image) {
+  static_cast<Image&>(entry) = std::move(image);
+  texture_bytes_ += rgba_bytes(entry);
+  touch(entry);
+}
+
+void ImageCache::trim() {
+  // A single supported full-resolution image can occupy up to 256 MiB.
+  constexpr uint64_t kTextureBudget = 256ull * 1024 * 1024;
+  if (texture_bytes_ <= kTextureBudget) return;
+  std::vector<Entry*> resident;
+  for (auto& [key, entry] : cache_)
+    if (entry.texture) resident.push_back(&entry);
+  std::sort(resident.begin(), resident.end(), [](const Entry* a, const Entry* b) {
+    return a->last_use < b->last_use;
+  });
+  for (Entry* entry : resident) {
+    texture_bytes_ -= rgba_bytes(*entry);
+    SDL_DestroyTexture(entry->texture);
+    entry->texture = nullptr;
+    entry->owners.clear();
+    // Preserve dimensions for layout when scrolling back.
+    if (texture_bytes_ <= kTextureBudget) break;
+  }
+}
+
+namespace {
+
+constexpr Image kBuilding{nullptr, 0, 0, false, true, {}};
+
+int thumb_edge(int max_px) {
+  return max_px <= 128 ? 128 : max_px <= 256 ? 256
+         : max_px <= 512 ? 512 : 1024;
+}
+
+std::string thumb_key(std::string source, int edge) {
+  source.push_back('\0');
+  source += std::to_string(edge);
+  return source;
+}
+
+}  // namespace
+
+Image ImageCache::thumb_info(const std::string& path, const std::string& base,
+                            int max_px) const {
+  const bool remote = is_remote_image(path);
+  const std::string source = remote ? path : resolve(path, base);
+  const int edge = thumb_edge(max_px);
+  const auto preview = cache_.find(thumb_key(source, edge));
+  if (preview != cache_.end() && preview->second.ok) return preview->second;
+  if (const auto full = cache_.find(source);
+      full != cache_.end() && full->second.ok) {
+    // Use known dimensions even if the original texture has been evicted.
+    const Image& original = full->second;
+    const int longest = std::max(original.width, original.height);
+    const int fitted = std::min(edge, longest);
+    return {nullptr,
+            std::max(1, original.width * fitted / longest),
+            std::max(1, original.height * fitted / longest), true, false, {}};
+  }
+  if (preview != cache_.end()) return preview->second;
+  if (remote) {
+    if (const auto failed = failed_.find(path); failed != failed_.end())
+      return failed->second;
+  }
+  return kBuilding;
+}
+
 const Image& ImageCache::thumb(const std::string& path, const std::string& base,
                                int max_px) {
-  const int edge = max_px <= 128 ? 128 : max_px <= 256 ? 256
-                 : max_px <= 512 ? 512 : 1024;
-  if (is_remote_image(path))
-    if (const Image* ph = remote_placeholder(path)) return *ph;
-  const std::string resolved = resolve(path, base);
-  std::string key = resolved;
-  key.push_back('\0');
-  key += "#thumb" + std::to_string(edge);
-  auto it = cache_.find(key);
-  if (it != cache_.end()) return it->second;
+  const bool remote = is_remote_image(path);
+  const std::string source = remote ? path : resolve(path, base);
+  const int edge = thumb_edge(max_px);
+  const std::string key = thumb_key(source, edge);
+  const auto preview = cache_.find(key);
+  if (preview != cache_.end() && preview->second.texture)
+    return touch(preview->second);
+
+  // While a thumbnail is queued, draw from an already resident original.
+  const auto full = cache_.find(source);
+  const Image* fallback = full != cache_.end() && full->second.texture
+      ? &touch(full->second) : nullptr;
+  if (preview != cache_.end() && !preview->second.ok)
+    return fallback ? *fallback : preview->second;
+
+  if (remote) preview_demand_.insert(path);
+#if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
+  // Includes submitted work and completed RGBA buffers waiting for upload.
+  constexpr size_t kMaxPendingThumbs = 12;
+  if (backend_ && (thumb_pending_.count(key) ||
+                   thumb_pending_.size() >= kMaxPendingThumbs))
+    return fallback ? *fallback : kBuilding;
+#endif
+  if (remote)
+    if (const Image* ph = remote_placeholder(path, true))
+      return fallback ? *fallback : *ph;
+  const std::string resolved = remote ? remote_image_path(path) : source;
 #if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
   if (backend_) {
-    static const Image kBuilding{nullptr, 0, 0, false, true, {}};
-    if (thumb_pending_.insert(key).second)
-      image_backend_request_thumb(*backend_, key, resolved, edge);
-    return kBuilding;
+    thumb_pending_.insert(key);
+    image_backend_request_thumb(*backend_, key, resolved, edge);
+    return fallback ? *fallback : kBuilding;
   }
 #endif
-  auto [ins, _] = cache_.emplace(key, load_thumb(resolved, edge));
-  return ins->second;
+  Entry& entry = cache_[key];
+  store(entry, load_thumb(resolved, edge));
+  sync_image_arrived_ = true;
+  return fallback && !entry.texture ? *fallback : entry;
 }
 
 bool ImageCache::poll() {
+  const bool synchronous = std::exchange(sync_image_arrived_, false);
 #if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
-  if (!backend_) return false;
-  // A large batch can finish between frames, especially on warm caches.
-  // Limit renderer work while keeping the remaining results queued.
-  constexpr size_t kMaxUploadsPerFrame = 4;
-  std::vector<DecodedImage> done =
-      image_backend_take_done(*backend_, kMaxUploadsPerFrame);
-  for (DecodedImage& d : done) {
-    thumb_pending_.erase(d.key);
-    cache_[d.key] = d.rgba.empty() ? Image{} : to_texture(d.rgba.data(), d.w, d.h);
+  if (backend_) {
+    constexpr size_t kMaxUploadsPerFrame = 4;
+    std::vector<DecodedImage> done =
+        image_backend_take_done(*backend_, kMaxUploadsPerFrame);
+    for (DecodedImage& d : done) {
+      thumb_pending_.erase(d.key);
+      Entry& entry = cache_[d.key];
+      store(entry, d.rgba.empty() ? Image{} : to_texture(d.rgba.data(), d.w, d.h));
+    }
+    return synchronous || !done.empty();
   }
-  return !done.empty();
-#else
-  return false;
 #endif
+  return synchronous;
 }
 
 const Image& ImageCache::get(const std::string& path, const std::string& base) {
-  if (is_remote_image(path)) {
-    if (auto it = cache_.find(path); it != cache_.end()) return it->second;
+  const bool remote = is_remote_image(path);
+  const std::string key = remote ? path : resolve(path, base);
+  if (auto it = cache_.find(key); it != cache_.end()) {
+    if (it->second.texture || !it->second.ok) return touch(it->second);
+  }
+  if (remote)
     if (const Image* ph = remote_placeholder(path)) return *ph;
-    auto [ins, _] = cache_.emplace(path, load(remote_image_path(path)));
-    return ins->second;
-  }
-  const std::string& root = !base.empty() ? base : base_dir_;
-  // Cache key includes root so the same relative name from two docs does not clash.
-  // Separator must be a real NUL: root + "\0" is a no-op (C string stops at NUL).
-  std::string key = root;
-  key.push_back('\0');
-  key += path;
-  auto it = cache_.find(key);
-  if (it != cache_.end()) return it->second;
-
-  fs::path resolved = path;
-  if (!resolved.is_absolute() && !root.empty()) {
-    resolved = fs::path(root) / path;
-  }
-
-  Image img = load(resolved.string());
-  auto [ins, _] = cache_.emplace(key, std::move(img));
-  return ins->second;
+  Entry& entry = cache_[key];
+  const bool known = entry.ok;
+  store(entry, load(remote ? remote_image_path(path) : key));
+  if (entry.ok && !known) sync_image_arrived_ = true;
+  return entry;
 }
 
 }  // namespace xanatoo

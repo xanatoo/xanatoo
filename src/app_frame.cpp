@@ -164,6 +164,29 @@ static void build_history_menu(App& app, xanatoo::UiState& state) {
 
 // Fill the chrome-facing snapshot of app state for this frame (also drives the
 // software gamepad pointer, which synthesises mouse events).
+// Approximate the parsed document and its retained source. Container
+// capacities capture reserved storage, and string lengths estimate payloads.
+static uint64_t tab_document_bytes(const DocBuffer& buffer) {
+  const auto& doc = buffer.doc;
+  uint64_t bytes = sizeof(doc) + doc.nodes.capacity() * sizeof(xanatoo::Node);
+  bytes += doc.meta.title.size() + doc.meta.lang.size() + doc.meta.author.size() +
+           doc.meta.front_matter.size() + doc.meta.native_view_url.size();
+  for (const auto& node : doc.nodes) {
+    bytes += node.children.capacity() * sizeof(xanatoo::NodeId) +
+             node.spans.capacity() * sizeof(xanatoo::InlineSpan);
+    bytes += node.alt.size() + node.src.size() + node.summary.size() +
+             node.float_side.size() + node.align.size() + node.valign.size() +
+             node.cols.size() + node.label.size() + node.tags.size() +
+             node.style.size();
+    for (const auto& span : node.spans) {
+      bytes += span.text.size() + span.href.size() + span.rel.size() +
+               span.datetime.size() + span.src.size() + span.alt.size();
+    }
+  }
+  if (buffer.raw_source) bytes += buffer.raw_source->size();
+  return bytes;
+}
+
 static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   sync_pinned_style(app);
   const DocBuffer& focused_buffer = buf(app, focused_pane(app).buf);
@@ -984,6 +1007,14 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
       ui_state.bookmark_menu.folder = b->folder;
     }
   }
+  ui_state.tab_memory = [&app](uint32_t id) -> std::string {
+    const DocBuffer* b = find_buf(app, id);
+    if (!b) return {};
+    return "Document and source (estimated): " +
+           transfer_bytes_label(tab_document_bytes(*b)) +
+           "\nResident image textures (estimated): " +
+           transfer_bytes_label(app.images.texture_bytes(id, b->doc_gen));
+  };
   ui_state.tab_labels.clear();
   ui_state.tab_ids.clear();
   ui_state.tab_roots.clear();
@@ -4966,7 +4997,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
 }
 
 // Text, selection and the three layers above, then the scrollbar.
-void draw_pane(App& app, int i) {
+static void draw_pane_content(App& app, int i) {
   Pane& pane = app.panes[i];
   if (pane_image_view(pane)) {  // `//gallery//item:N`: the picture alone
     draw_gallery_image(app, i);
@@ -5018,6 +5049,14 @@ void draw_pane(App& app, int i) {
   draw_preview_badge(app, i);
   draw_load_indicator(app, i);
   pane.scroll_y = exact_scroll;
+}
+
+void draw_pane(App& app, int i) {
+  const BufferId id = app.panes[i].buf;
+  if (const DocBuffer* b = find_buf(app, id))
+    app.images.set_owner(id, b->doc_gen);
+  draw_pane_content(app, i);
+  app.images.set_owner();
 }
 
 void draw_panes(App& app) {
@@ -6026,7 +6065,6 @@ void run_frame(App& app) {
   relayout_if_needed(app);
   apply_pending_scroll(app);
   publish_primary_selection(app);  // after menu / toolbar commands
-  poll_images(app);
   pump_page_tiles(app);
   if (!media_fullscreen(app)) {  // all under the picture
     draw_panes(app);
@@ -6048,6 +6086,8 @@ void run_frame(App& app) {
   draw_hover_tooltip(app);
   draw_media_fullscreen(app);  // over everything but ImGui's menus
   present_frame(app);
+  poll_images(app);
+  app.images.trim();
 }
 
 }  // namespace xanatoo::app

@@ -525,11 +525,12 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   connect error, "not an image (text/html)"). The `//gallery` viewer and
   the Context panel show it centred under "Cannot load image" and the
   address (`draw_image_wait`, app_gallery.cpp).
-- Queue order: document order (layout asks for every image of a page), but
-  waiting images that are drawn (`draw_image_loading`, the `//gallery`
-  viewer) call `want_image_now`, and the next `poll_images` moves them to
-  the front, so a view far down a long thread fills first. Arrivals share
-  one relayout at most every 150 ms (`kImageRelayoutMs`).
+- Layout probes thumbnail dimensions with `thumb_info`. Drawing requests
+  thumbnails for visible images. After each frame, `poll_images` drops
+  queued preview downloads that no view asked for, and moves visible
+  requests to the front. A full-size request reuses the queued or active
+  download and keeps it alive if the preview scrolls out of view. Arrivals
+  share one relayout at most every 150 ms (`kImageRelayoutMs`).
 - Small-net pages that are pictures: `show_fetched_image` (app_fetch.cpp)
   sniffs the bytes with `looks_like_image` (Nex answers, Gopher binary items
   such as `I` / `g`, Gemini / Spartan answers with a non-text MIME type),
@@ -594,8 +595,10 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 - `XANATOO_THUMTOO` (default ON on desktop): `ImageCache` decodes through
   libvips (`image_backend_decode`, every format vips has) and thumbnails
   asynchronously: `thumb()` returns a pending image and queues the request,
+  at most twelve are submitted or awaiting upload at once.
   `ImageCache::poll()` (from `poll_images`) uploads up to four finished
-  thumbnails per frame. On native builds a submitter thread calls thumtoo's
+  thumbnails per frame. A thumbnail can draw from a resident original
+  while its own pixels are pending. On native builds a submitter thread calls thumtoo's
   `request_size`: cache hits may invoke the callback inline, and the callback
   can compose and decode tiles. Thumbnails
   are durable thumtoo tiles (JPEG, WebP with alpha) of the coarse scales
@@ -604,6 +607,12 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 - The thumtoo boundary treats decoder exceptions (including non-`std::exception`
   exceptions from DjVuLibre) as failed page reads / thumbnails. Its callbacks
   publish an empty `DecodedImage` so failed thumbnails cannot remain pending.
+- After presenting, `ImageCache::trim` evicts least recently drawn
+  textures above an estimated 256 MiB RGBA budget. It keeps image sizes
+  for layout, and disk caches can serve evicted textures on demand. Hover
+  over a tab to see estimates for its parsed document, retained source and
+  resident image textures. Shared images count once in each tab that uses
+  them.
 - Without it (unit tests) stb_image decodes (PNG / JPEG / GIF / BMP) and
   thumbnails are BMPs under `cache_dir()/thumbs/`.
 

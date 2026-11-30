@@ -2,6 +2,19 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Image-heavy tabs
+
+- Request thumbnails at draw time, discard queued offscreen downloads,
+  and reuse resident originals while thumbnails are being prepared.
+- Bound thumbnail work and keep resident image textures within an
+  estimated 256 MiB after each frame. Hover a tab for document, retained
+  source and image texture estimates.
+- A local 240-image feed requested two images at the top and two after
+  jumping to the end. The offline regression covers preview cancellation
+  and keeping a download alive when the full-size viewer asks for it.
+- All 33 CTest targets passed in Nix. Xvfb verified the tab tooltip
+  and loaded the reported Nostr profile with a visible preview.
+
 ## Status (2026-11-30) — Unvisited tabs
 
 - Highlight new background link and image tabs in amber until selected,

@@ -16,6 +16,7 @@
 #include "xanatoo/subscriptions.hpp"
 #include "xanatoo/service_bar.hpp"
 #include "xanatoo/ui_panel_layers.hpp"
+#include <functional>
 #include <string>
 #include <optional>
 #include <vector>
@@ -836,6 +837,7 @@ struct UiState {
   std::vector<SDL_Texture*> bookmark_icons;
   // Tab strip (labels left→right); active_tab is index into tab_labels.
   std::vector<std::string> tab_labels;
+  std::function<std::string(uint32_t)> tab_memory;
   std::vector<uint32_t> tab_roots;  // root opener of each tab tree
   std::vector<uint32_t> tab_ids;  // buffer id of each tab (stable ImGui ids)
   std::vector<SDL_Texture*> tab_icons;

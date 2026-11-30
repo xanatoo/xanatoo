@@ -2,7 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
 // Remote images: ImageCache queues the http(s) / gemini / spartan / gopher /
-// nex sources layout asks for (the ones on screen first, want_image_now);
+// nex sources requested by the renderer (on-screen requests first);
 // a few detached workers download each one into the URL cache
 // (url_cache.hpp, cache_dir()/urls/) and
 // prebuild its inline thumbnail (stb builds; thumtoo makes it on request),
@@ -281,6 +281,9 @@ void poll_images(App& app) {
     std::lock_guard<std::mutex> lock(sh.mutex);
     for (std::string& url : app.images.take_requests())
       sh.queue.push_back(std::move(url));
+    std::erase_if(sh.queue, [&](const std::string& url) {
+      return app.images.discard_stale_preview(url);
+    });
     // What is on screen goes first (in draw order); the rest keeps its
     // document order behind it.
     std::vector<std::string>& seen = app.images_on_screen;
@@ -292,8 +295,10 @@ void poll_images(App& app) {
       ++front;
     }
     seen.clear();
-    while (sh.workers < kMaxWorkers &&
-           static_cast<size_t>(sh.workers) < sh.queue.size()) {
+    const int idle_slots = kMaxWorkers - sh.workers;
+    const int start = static_cast<int>(std::min(
+        sh.queue.size(), static_cast<size_t>(idle_slots)));
+    for (int i = 0; i < start; ++i) {
       ++sh.workers;
       std::thread(image_worker, app.image_fetch).detach();
     }
@@ -301,6 +306,7 @@ void poll_images(App& app) {
     pages.swap(sh.pages);
   }
 #endif
+  app.images.reset_preview_demand();
   const bool thumbs = app.images.poll();
   for (const ImageFetchDone& d : done)
     app.images.remote_done(d.url, d.ok, d.error);

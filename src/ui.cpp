@@ -3503,6 +3503,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             }
             draw->PopClipRect();
           }
+          if (state.tab_memory &&
+              ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) {
+            const std::string details = state.tab_memory(bid);
+            if (!details.empty()) ImGui::SetTooltip("%s", details.c_str());
+          }
           tab_item_ids.emplace_back(ImGui::GetItemID(), bid);
           // Dragged well above / below the strip: a tear-off on release.
           if (ImGui::IsItemActive() &&

@@ -60,6 +60,7 @@
 #include "xanatoo/epub_import.hpp"
 #include "xanatoo/office_import.hpp"
 #include "xanatoo/layout.hpp"
+#include "xanatoo/images.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/math.hpp"
 #include "xanatoo/paginate.hpp"
@@ -4153,6 +4154,32 @@ void test_text_image_urls() {
     EXPECT_EQ(urls[1].url, std::string("https://i.example/a.png"));
     EXPECT(urls[1].link);
   }
+}
+
+void test_remote_preview_demand() {
+  using namespace xanatoo;
+  ImageCache images(nullptr);
+  const std::string url = "https://preview.invalid/test-" +
+                          std::to_string(process_id()) + ".png";
+  EXPECT(images.thumb_info(url, {}, 512).pending);
+  EXPECT(images.take_requests().empty());
+  if (remote_image_path(url).empty()) return;
+
+  EXPECT(images.thumb(url, {}, 512).pending);
+  EXPECT_EQ(images.take_requests(), std::vector<std::string>{url});
+  EXPECT(!images.discard_stale_preview(url));
+
+  images.reset_preview_demand();
+  EXPECT(images.discard_stale_preview(url));
+  EXPECT(images.thumb(url, {}, 512).pending);
+  EXPECT_EQ(images.take_requests(), std::vector<std::string>{url});
+
+  images.reset_preview_demand();
+  EXPECT(images.get(url).pending);
+  EXPECT(images.take_requests().empty());  // reuse the queued download
+  EXPECT(!images.discard_stale_preview(url));  // the gallery still needs it
+  images.remote_done(url, false, "image unavailable");
+  EXPECT_EQ(images.thumb_info(url, {}, 512).error, "image unavailable");
 }
 
 void test_layout_remote_image_box() {
@@ -10402,6 +10429,7 @@ int main() {
   test_layout_line_table_matches_fresh();
   test_layout_column_auto_links();
   test_text_image_urls();
+  test_remote_preview_demand();
   test_layout_remote_image_box();
   test_layout_auto_images();
   test_glyphs_in_band();

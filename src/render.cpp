@@ -186,14 +186,14 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
         SDL_SetRenderDrawBlendMode(sdl_, SDL_BLENDMODE_NONE);
         continue;
       }
-      const Image& img = pi.thumb > 0 ? images_->thumb(pi.src, pi.base, pi.thumb)
-                                      : images_->get(pi.src, pi.base);
       SDL_Rect dst{
           static_cast<int>(pi.x + origin_x),
           px(pi.y - scroll_y),
           static_cast<int>(pi.width),
           static_cast<int>(pi.height)};
       if (!visible(dst.x, dst.y, dst.w, dst.h)) continue;
+      const Image& img = pi.thumb > 0 ? images_->thumb(pi.src, pi.base, pi.thumb)
+                                      : images_->get(pi.src, pi.base);
       if (img.ok && img.texture) {
         xanatoo::sdl::copy(sdl_, img.texture, nullptr, &dst);
       } else {
