@@ -132,6 +132,7 @@ struct DocBuffer {
   std::vector<int64_t> inherited_visits;  // Visit rows copied from the opener
   std::string history_tab;  // Visit log identity, saved with the session
   BufferId tab_parent = kNoBuffer;  // Opener, independent of the current page
+  bool tab_unvisited = false;  // Opened in the background this session
   xanatoo::Document doc;
   // Lists and stretches the reader folded / unfolded (fold.hpp); gone with `doc`.
   xanatoo::Folds folds;

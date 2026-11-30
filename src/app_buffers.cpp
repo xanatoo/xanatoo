@@ -426,6 +426,8 @@ NavHistory& view_nav(App& app, int pi) {
 void select_view_tab(App& app, int pi, BufferId id) {
   Pane& p = app.panes[pi];
   revert_split_preview(app);
+  if (view_live(app, pi))
+    if (DocBuffer* b = find_buf(app, id)) b->tab_unvisited = false;
   if (p.buf == id) return;
   nav_history_capture(view_nav(app, pi), pane_address(app, p), p.sel, p.scroll_y);
   p.buf = id;

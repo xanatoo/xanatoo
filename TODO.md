@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Unvisited tabs
+
+- Highlight new background link and image tabs in amber until selected,
+  so a batch of middle-clicked links is easy to find.
+- All 33 CTest targets passed in Nix. Xvfb verified that two middle-clicked
+  tabs stay highlighted until visited individually by mouse and Ctrl+Tab.
+
 ## Status (2026-11-30) — Android background playback
 
 - Keep audio and video progressing through the notification shade and app

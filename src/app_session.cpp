@@ -338,6 +338,7 @@ void restore_session(App& app) {
             std::find(order.begin(), order.end(), id) != order.end()) continue;
         DocBuffer& tab = buf(app, id);
         tab.tab_parent = kNoBuffer;
+        tab.tab_unvisited = false;
         if (identity && !identity->empty()) tab.history_tab = *identity;
         order.push_back(id);
         if (const auto inherited = lists.find("tabinherited" + index);

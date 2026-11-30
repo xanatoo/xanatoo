@@ -667,12 +667,15 @@ void layout_panes(App& app) {
     }
   }
   place_centre_rows(app);
-  // Block heights depend on width; drop hints when this pane's width changed.
   for (int pi : live_views(app)) {
-    if (app.panes[pi].w != app.panes[pi].last_layout_pane_w) {
-      keep_view(app, app.panes[pi]);
-      app.panes[pi].height_cache.clear();
-      app.panes[pi].last_layout_pane_w = app.panes[pi].w;
+    // Tiling or opening a window can show a buffer without selecting its tab.
+    Pane& pane = app.panes[pi];
+    if (DocBuffer* b = find_buf(app, pane.buf)) b->tab_unvisited = false;
+    // Block heights depend on width, so drop hints when it changes.
+    if (pane.w != pane.last_layout_pane_w) {
+      keep_view(app, pane);
+      pane.height_cache.clear();
+      pane.last_layout_pane_w = pane.w;
     }
   }
   auto layout_one = [&](Pane& pane) {

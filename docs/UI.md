@@ -63,6 +63,8 @@ binary files are not (`pane_read_only`).
   and unlocked, `buffer_takes_edits`) is green, with a green overline when
   selected; read-only and locked documents keep the grey tab and yellow
   overline (`Palette::doc_tab_edit*`, `UiState::tab_editable`).
+- Links and images opened in background tabs are highlighted in amber
+  until you switch to each tab for the first time.
 - Centre tiles' strips are the `UiPanelLayer::EditBar` layer (under every
   floating window). A document window shows its strip's tools only while it
   is focused (they draw in its `FindBar` layer as `##find_bar/edit_strip`);

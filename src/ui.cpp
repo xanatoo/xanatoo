@@ -3421,8 +3421,14 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           ImGui::PushStyleColor(ImGuiCol_Text,
                                 col(active ? pal.text : pal.doc_tab_text));
           int tab_colors = 1;
-          if (i < static_cast<int>(state.tab_editable.size()) &&
-              state.tab_editable[static_cast<size_t>(i)]) {
+          if (i < static_cast<int>(state.tab_unvisited.size()) &&
+              state.tab_unvisited[static_cast<size_t>(i)]) {
+            ImGui::PushStyleColor(ImGuiCol_Tab, col(pal.doc_tab_unvisited));
+            ImGui::PushStyleColor(ImGuiCol_TabDimmed, col(pal.doc_tab_unvisited));
+            ImGui::PushStyleColor(ImGuiCol_TabHovered, col(pal.doc_tab_unvisited_hot));
+            tab_colors += 3;
+          } else if (i < static_cast<int>(state.tab_editable.size()) &&
+                     state.tab_editable[static_cast<size_t>(i)]) {
             // An editable, unlocked document: a green tab (docs/UI.md).
             ImGui::PushStyleColor(ImGuiCol_Tab, col(pal.doc_tab_edit));
             ImGui::PushStyleColor(ImGuiCol_TabDimmed, col(pal.doc_tab_edit));

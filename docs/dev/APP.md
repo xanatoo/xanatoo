@@ -215,6 +215,10 @@ Buffers are addressed by stable `BufferId` (`DocBuffer::id`, never reused,
 `remove_buffer` / `close_tab` (`app_buffers.cpp`); never index
 `app.buffers` directly and never hold a `DocBuffer&` across add/remove.
 
+`finish_open_tab` marks new background link and image tabs as unvisited
+on the buffer. The tab strip uses an amber fill until the buffer is shown
+in a live view. The flag is session-local and starts clear on restore.
+
 Status-bar prompts are one `Prompt` record (`App::prompt`: `PromptKind`,
 `text`, `text2` for Replace, `node`/`span` for Edit*): open with
 `open_prompt` / `open_search`, close with `close_prompt`, Enter dispatches

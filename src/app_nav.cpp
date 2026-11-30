@@ -1023,6 +1023,7 @@ static void finish_open_tab(App& app, int pi, BufferId bi,
   app.visit_hint.reset();
   app.visit_from = 0;
   app.visit_resume = false;  // a new tab is a new visit
+  buf(app, bi).tab_unvisited = true;
   insert_tab(app, bi, app.panes[pi].buf);
   update_title(app);
   flash_status(app, "Opened in new tab: " + buf(app, bi).path);

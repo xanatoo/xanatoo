@@ -2597,21 +2597,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     case SDLK_TAB:
       // Ctrl+Tab / Ctrl+Shift+Tab — cycle document tabs
       if (ctrl && !app.tab_order.empty()) {
-        auto& p = focused_pane(app);
-        int cur = 0;
-        for (int ti = 0; ti < static_cast<int>(app.tab_order.size()); ++ti)
-          if (app.tab_order[static_cast<size_t>(ti)] == p.buf) {
-            cur = ti;
-            break;
-          }
-        int n = static_cast<int>(app.tab_order.size());
-        cur = shift ? (cur - 1 + n) % n : (cur + 1) % n;
-        p.buf = app.tab_order[static_cast<size_t>(cur)];
-        xanatoo::ensure_valid_caret(doc_of(app, p), p.sel.focus);
-        p.sel.anchor = p.sel.focus;
-        p.layout = {};
-        app.needs_layout = true;
-        update_title(app);
+        execute_command(app, shift ? UiCommand::PrevTab : UiCommand::NextTab, {});
         break;
       }
       // Tab / Shift+Tab: nest or promote list items; move table cells
