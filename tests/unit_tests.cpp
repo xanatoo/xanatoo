@@ -3091,6 +3091,85 @@ void test_style_assignments() {
   fs::remove_all(root);
 }
 
+void test_layout_automatic_list_columns() {
+  using namespace xanatoo;
+  FontSet fonts;
+  const std::string path = fontconfig_find("DejaVu Sans", 0, 0);
+  if (path.empty() || !fonts.load(nullptr, path, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_layout_automatic_list_columns (no font)\n");
+    return;
+  }
+
+  const std::string url = "https://example.org/topics/";
+  std::string html = "<main><h1>Topics</h1><ul>";
+  for (int i = 0; i < 17; ++i)
+    html += "<li><a href='topic" + std::to_string(i) + "'>Geometry</a></li>";
+  html += "</ul><p>After the list</p></main>";
+  Document doc = parse_html_page(html, url);
+  NodeId list_id = INVALID_NODE;
+  NodeId after_id = INVALID_NODE;
+  for (const Node& node : doc.nodes) {
+    if (node.kind == NodeKind::List) list_id = node.id;
+    if (node.kind == NodeKind::Paragraph && !node.spans.empty() &&
+        node.spans.front().text == "After the list")
+      after_id = node.id;
+  }
+  EXPECT(list_id != INVALID_NODE && after_id != INVALID_NODE);
+  if (list_id == INVALID_NODE || after_id == INVALID_NODE) return;
+  const auto& items = doc.get(list_id).children;
+  EXPECT_EQ(items.size(), 17u);
+  if (items.size() != 17) return;
+
+  LayoutEngine engine(fonts, nullptr);
+  auto layout = [&](float width, bool web = true) {
+    return engine.layout(doc, width, url, {}, nullptr, nullptr, INVALID_NODE,
+                         web);
+  };
+  auto box = [](const LayoutResult& result, NodeId id) {
+    for (const LayoutBox& b : result.boxes)
+      if (b.node == id) return b;
+    EXPECT(false);
+    return LayoutBox{};
+  };
+  const LayoutResult wide = layout(1400.f);
+  const LayoutBox first = box(wide, items[0]);
+  EXPECT(box(wide, items[4]).y > first.y);
+  for (size_t start : {5u, 9u, 13u}) {
+    const LayoutBox column = box(wide, items[start]);
+    EXPECT(column.x > first.x);
+    EXPECT_EQ(column.y, first.y);
+  }
+  const LayoutBox longest = box(wide, items[4]);
+  EXPECT(box(wide, after_id).y >= longest.y + longest.height);
+  for (const PositionedGlyph& g : wide.glyphs) {
+    if (g.node != items[13] || g.kind != InlineKind::Link) continue;
+    const auto hit = hit_test_link_ex(doc, wide, g.x, g.y, 0.f);
+    EXPECT(hit && hit->node == items[13] && ends_with(hit->href, "/topic13"));
+    break;
+  }
+  const LayoutResult medium = layout(700.f);
+  EXPECT(box(medium, items[9]).x > box(medium, items[0]).x);
+  auto expect_single_column = [&](const LayoutResult& result) {
+    EXPECT_EQ(box(result, items[0]).x, box(result, items.back()).x);
+    EXPECT(box(result, items[0]).y < box(result, items.back()).y);
+  };
+  expect_single_column(layout(460.f));
+  expect_single_column(layout(1400.f, false));
+
+  LayoutOptions options;
+  options.auto_list_columns = false;
+  engine.set_options(options);
+  expect_single_column(layout(1400.f));
+  options.auto_list_columns = true;
+  engine.set_options(options);
+
+  doc.get(list_id).level = 1;
+  expect_single_column(layout(1400.f));
+  doc.get(list_id).level = 0;
+  doc.get(items[0]).spans.front().text.assign(180, 'W');
+  expect_single_column(layout(1400.f));
+}
+
 // Block figures: consecutive figures share a row when their columns fit;
 // a paragraph between them ends the run; a figure alone is centred.
 void test_layout_figure_rows() {
@@ -3726,17 +3805,20 @@ void test_view_settings_migration() {
   EXPECT(v.margin_pct == 10.f);
   EXPECT(v.measure_chars == 72);
   EXPECT(v.image_width_pct == 60);
+  EXPECT(v.auto_list_columns);
   EXPECT(!v.auto_updates);
   v.auto_updates = true;
   v.margin_pct = 25.f;
   v.measure_chars = 0;
   v.image_width_pct = 100;
+  v.auto_list_columns = false;
   EXPECT(save_view_settings(v));
   ViewSettings w;
   EXPECT(load_view_settings(w));
   EXPECT(w.margin_pct == 25.f);
   EXPECT(w.measure_chars == 0);
   EXPECT(w.image_width_pct == 100);
+  EXPECT(!w.auto_list_columns);
   EXPECT(w.auto_updates);
   if (old_xdg)
     ::setenv("XDG_CONFIG_HOME", saved.c_str(), 1);
@@ -10460,6 +10542,7 @@ int main() {
   test_layout_article_gaps();
   test_layout_inline_metadata();
   test_layout_figure_rows();
+  test_layout_automatic_list_columns();
   test_nav_history_positions_and_forward_link();
   test_history_context_menu_targets();
   test_style_sheets_shipped();

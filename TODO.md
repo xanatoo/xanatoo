@@ -2,6 +2,15 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Automatic list columns
+
+- Balance long bullet lists of short items in continuous web views based
+  on styled text widths and available space. Layout → Automatic list
+  columns is on by default and persists in view.conf.
+- All 33 CTest targets passed in Nix. The live MathWorld Geometry page
+  used four columns at 1600 px in Xvfb, and the menu restored a single
+  column and saved the preference.
+
 ## Status (2026-11-30) — Image-heavy tabs
 
 - Request thumbnails at draw time, discard queued offscreen downloads,

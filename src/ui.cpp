@@ -4063,6 +4063,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         }
         ImGui::EndMenu();
       }
+      if (ImGui::MenuItem("Automatic list columns", nullptr,
+                          state.auto_list_columns))
+        cmd = UiCommand::ToggleAutoListColumns;
       if (ImGui::MenuItem("Justify lines", nullptr, state.justify))
         cmd = UiCommand::ToggleJustify;
       fill_style_menus(state, cmd, result);

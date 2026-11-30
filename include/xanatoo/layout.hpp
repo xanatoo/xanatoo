@@ -280,6 +280,7 @@ struct LayoutOptions {
   bool auto_links = false;
   // Image addresses in text show their picture (ViewSettings::auto_images).
   bool auto_images = false;
+  bool auto_list_columns = true;
   // Display scale for px lengths (style sheet px, margins).
   float px_scale = 1.f;
 
@@ -294,6 +295,7 @@ struct LayoutOptions {
     o.justify = v.justify;
     o.auto_links = v.auto_links;
     o.auto_images = v.auto_images;
+    o.auto_list_columns = v.auto_list_columns;
     o.px_scale = px_scale;
     return o;
   }
@@ -341,12 +343,14 @@ public:
   // (margins, measure cap) with the current options.
   std::pair<float, float> text_column(float max_width);
 
+  // web_flow enables adaptive layout rules for continuous web views.
   LayoutResult layout(const Document& doc, float max_width,
                       const std::string& image_base = {},
                       const LayoutViewport& viewport = {},
                       const std::unordered_map<NodeId, float>* height_hints = nullptr,
                       const std::unordered_set<NodeId>* folded_sections = nullptr,
-                      NodeId focus_section = INVALID_NODE);
+                      NodeId focus_section = INVALID_NODE,
+                      bool web_flow = false);
 
 private:
   FontSet& fonts_;
@@ -370,6 +374,7 @@ private:
   const std::unordered_map<NodeId, float>* height_hints_ = nullptr;
   const std::unordered_set<NodeId>* folded_sections_ = nullptr;
   NodeId focus_section_ = INVALID_NODE;
+  bool auto_list_columns_ = false;
   bool hide_chrome_ = false;
   bool hide_panel_chrome_ = false;
   // Boxes beside the flow (floating asides) of the current layout() call:
@@ -476,6 +481,8 @@ private:
                                   float x, float& y, float max_width,
                                   LayoutResult& out);
 
+  bool layout_list_columns(const Document& doc, const Node& list, float x,
+                           float& y, float width, LayoutResult& out);
   void layout_node(const Document& doc, NodeId id,
                    float x, float& y, float max_width,
                    LayoutResult& out, bool followed_by_metadata = false);

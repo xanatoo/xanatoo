@@ -47,6 +47,7 @@ struct ViewSettings {
   // an address) also show the picture under their paragraph, at display
   // time. On by default.
   bool auto_images = true;
+  bool auto_list_columns = true;
   // Android: check for new APKs on startup, only with the user’s consent.
   bool auto_updates = false;
   // Reader mode for views that were not switched themselves: web pages show

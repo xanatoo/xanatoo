@@ -138,6 +138,18 @@ static FontRole style_role(FontRole base, InlineKind kind, uint8_t marks) {
   return FontRole::Body;
 }
 
+static FontRole span_font(const DocStyle& style, FontRole base,
+                          const InlineSpan& span) {
+  FontRole r = style_role(base, span.kind, span.marks);
+  const InlineStyle& inl = style[span.kind];
+  if (inl.has_font) r = inl.font;
+  if (span.role == InlineRole::Metadata && style.metadata.has_font)
+    r = style.metadata.font;
+  if (const InlineStyle* so = style.social(span.rel); so && so->has_font)
+    r = so->font;
+  return r;
+}
+
 static void decode_utf8(const std::string& text, std::vector<uint32_t>& out);
 
 // Unicode superscript for an ASCII digit, else 0.
@@ -869,12 +881,13 @@ LayoutResult LayoutEngine::layout(
     const LayoutViewport& viewport,
     const std::unordered_map<NodeId, float>* height_hints,
     const std::unordered_set<NodeId>* folded_sections,
-    NodeId focus_section) {
+    NodeId focus_section, bool web_flow) {
   static uint64_t next_generation = 0;
   LayoutResult result;
   result.generation = ++next_generation;
   active_style_index_ = 0;
   image_base_ = image_base;
+  auto_list_columns_ = web_flow && options_.auto_list_columns;
   viewport_ = viewport;
   height_hints_ = height_hints;
   folded_sections_ = folded_sections;
@@ -1336,6 +1349,77 @@ void seed_table_weights(Document& doc, const LayoutResult& layout, NodeId table)
     doc.get(id).display_scale = std::clamp(w / mean, 0.2f, 19.f);
 }
 
+bool LayoutEngine::layout_list_columns(const Document& doc, const Node& list,
+                                       float x, float& y, float width,
+                                       LayoutResult& out) {
+  constexpr size_t min_rows = 4;
+  constexpr size_t max_columns = 4;
+  const size_t count = list.children.size();
+  if (!auto_list_columns_ || list.level != 0 || count < 2 * min_rows)
+    return false;
+
+  const float em = fonts_.regular.pixel_size();
+  const float gutter = 2.f * em;
+  const float bullet_slot =
+      (*style_)[BlockRole::ListItem].indent.px(em, options_.px_scale);
+  const float two_column_width = (width - gutter) / 2.f;
+  float min_width = std::max(14.f * em, bullet_slot + 40.f);
+  if (two_column_width < min_width) return false;
+  for (NodeId parent = list.parent; parent != INVALID_NODE;
+       parent = doc.get(parent).parent) {
+    const NodeKind kind = doc.get(parent).kind;
+    if (kind == NodeKind::Chrome || kind == NodeKind::ListItem)
+      return false;
+  }
+  for (const FloatBox& f : floats_) {
+    if (f.bottom > y && f.right > x && f.left < x + width) return false;
+  }
+
+  FontRole base = (*style_)[BlockRole::ListItem].font;
+  if (small_) base = small_role(base);
+  for (NodeId id : list.children) {
+    const Node& item = doc.get(id);
+    if (item.id != id || item.kind != NodeKind::ListItem || item.level != 0 ||
+        !item.children.empty() || !item.style.empty() ||
+        item.label == "task" || item.label == "task-done")
+      return false;
+    float text_width = 0.f;
+    for (const InlineSpan& span : item.spans) {
+      if (is_inline_object(span.kind) || span.kind == InlineKind::FootnoteRef ||
+          span.kind == InlineKind::Code ||
+          span.text.find_first_of("\n\r\t") != std::string::npos)
+        return false;
+      text_width += fonts_.pick(span_font(*style_, base, span)).measure(span.text);
+    }
+    if (text_width <= 0.f ||
+        (options_.auto_images && !text_image_urls(item).empty()))
+      return false;
+    min_width = std::max(min_width, bullet_slot + text_width + em);
+    if (min_width > two_column_width) return false;
+  }
+
+  size_t columns = std::min(max_columns, count / min_rows);
+  auto width_per_column = [&](size_t n) {
+    return (width - gutter * (n - 1)) / n;
+  };
+  while (columns > 2 && width_per_column(columns) < min_width) --columns;
+  const float column_width = width_per_column(columns);
+  float bottom = y;
+  size_t item = 0;
+  // Keep document order down each column and balance the item counts.
+  for (size_t column = 0; column < columns; ++column) {
+    float column_y = y;
+    const float column_x = x + column * (column_width + gutter);
+    const size_t rows = count / columns + (column < count % columns);
+    for (size_t row = 0; row < rows; ++row)
+      layout_node(doc, list.children[item++], column_x, column_y, column_width,
+                  out);
+    bottom = std::max(bottom, column_y);
+  }
+  y = bottom;
+  return true;
+}
+
 void LayoutEngine::layout_node(const Document& doc, NodeId id,
                                float x, float& y, float max_width,
                                LayoutResult& out, bool followed_by_metadata) {
@@ -1456,7 +1540,8 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
 
     case NodeKind::List:
       y += before(BlockRole::List);
-      layout_children_sequential(doc, node.children, x, y, max_width, out);
+      if (!layout_list_columns(doc, node, x, y, max_width, out))
+        layout_children_sequential(doc, node.children, x, y, max_width, out);
       y += after(BlockRole::List);  // trailing gap after the list block
       break;
 
@@ -3381,18 +3466,6 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     return c.atom ? atoms[c.atom - 1].w : 0.f;
   };
   const bool small_base = is_small_role(base_role);
-  // Font of a span's text (its inline style and metadata may override).
-  auto span_role = [&](const InlineSpan& span) {
-    FontRole r = style_role(base_role, span.kind, span.marks);
-    const InlineStyle& inl = (*style_)[span.kind];
-    if (inl.has_font) r = inl.font;
-    if (span.role == InlineRole::Metadata && style_->metadata.has_font)
-      r = style_->metadata.font;
-    if (const InlineStyle* so = style_->social(span.rel); so && so->has_font)
-      r = so->font;
-    return r;
-  };
-
   // ---- Line table (LineTable in layout.hpp) ----
   // Plain text without floats beside it, while virtualizing: every
   // character is one CharInfo with char_idx = its index in the span, and
@@ -3429,7 +3502,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     mix(static_cast<uint64_t>(base_role));
     mix(static_cast<uint64_t>(block));
     for (const InlineSpan& sp : node.spans) {
-      const FontRole r = span_role(sp);
+      const FontRole r = span_font(*style_, base_role, sp);
       const Font& f = fonts_.pick(r);
       mix(static_cast<uint64_t>(sp.kind));
       mix(static_cast<uint64_t>(r));
@@ -3506,7 +3579,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
                           next_utf8(span.text, byte, cp);)
       cps.push_back(cp);
     const InlineKind kind = span.kind;
-    const FontRole r = span_role(span);
+    const FontRole r = span_font(*style_, base_role, span);
     if (kind == InlineKind::Math) {
       // One atom set from the font's math table; without a math font (or a
       // formula that does not parse) the TeX source is shown as code.

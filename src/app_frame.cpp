@@ -294,6 +294,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.view_line_spacing = app.view_settings.line_spacing;
   ui_state.view_margin_pct = app.view_settings.margin_pct;
   ui_state.view_image_width_pct = app.view_settings.image_width_pct;
+  ui_state.auto_list_columns = app.view_settings.auto_list_columns;
   ui_state.view_measure_chars = app.view_settings.measure_chars;
   ui_state.ui_scale = app.view_settings.ui_scale;
   ui_state.styles.clear();
@@ -3260,6 +3261,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       }
       apply_view_settings(app);
       flash_status(app, "Margins: " + arg + "%");
+      break;
+    case C::ToggleAutoListColumns:
+      app.view_settings.auto_list_columns = !app.view_settings.auto_list_columns;
+      apply_view_settings(app);
+      flash_status(app, app.view_settings.auto_list_columns
+                            ? "Automatic list columns enabled"
+                            : "Automatic list columns disabled");
       break;
     case C::ViewImageWidth:
       try {

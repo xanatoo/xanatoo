@@ -17,6 +17,7 @@
 #include "xanatoo/edit_bar.hpp"
 #include "xanatoo/epub_import.hpp"
 #include "xanatoo/gemini.hpp"
+#include "xanatoo/html_page.hpp"
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
@@ -701,9 +702,10 @@ void layout_panes(App& app) {
       const float layout_w = static_cast<float>(
           std::max(40, (pane.w - sb_gutter(pane)) / columns));
       const FoldScope folds(app, pane);
+      const bool web_flow = !paged && is_web_url(content_file(buf(app, pane.buf)));
       pane.layout = app.layout_engine.layout(
           doc_of(app, pane), layout_w, base_of(app, pane), vp, hints,
-          &app.folded_sections, pane_cut(app, pane));
+          &app.folded_sections, pane_cut(app, pane), web_flow);
       pane.layout_buf = pane.buf;
       app.layout_engine.set_hide_chrome(false);
       pane.chrome_parts = xanatoo::chrome_regions(doc_of(app, pane)).size();

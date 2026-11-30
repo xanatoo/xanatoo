@@ -130,6 +130,20 @@ HTML mapping, tables, images, collections, imports and style sheet details.
   triggers re-layout. Width changes clear the cache.
 - History still snapshots whole documents (depth capped for large trees).
 
+## Automatic list columns
+
+- Layout → Automatic list columns is enabled by default and saved in
+  `view.conf`. Continuous web views can balance flat bullet lists of eight
+  or more items into up to four columns, with at least four items per
+  column. Narrow panes and long labels reduce the column count.
+- The layout engine measures each item's widest needed line in its styled
+  font, allowing room for the bullet and a gutter between columns. Lists
+  with nested content, line breaks, inline objects, or nearby floats use
+  the regular flow. Page chrome and paged views use the regular flow too.
+- Items fill each column top to bottom in document order. Node IDs and link
+  targets are the same in every width, and the list's tallest column sets
+  the position of the following block.
+
 ## Section tree (structure)
 
 - Org stars and Markdown ATX/setext always normalize into nested `Section`
