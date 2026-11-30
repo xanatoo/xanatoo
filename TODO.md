@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Dedicated speech panel
+
+- Separate Text to Speech from the Media window and keep the speech
+  cursor and panel open after Stop. Put Speed and Voice on the volume row.
+- All 33 Nix CTest targets passed. Xvfb verified the shared control row,
+  speech Stop with both panels open, and separate WAV playback. The
+  Android APK built for all three ABIs.
+
 ## Status (2026-11-30) — Speech speed and voice
 
 - Add persistent Speed and Voice controls to the Text to Speech panel.

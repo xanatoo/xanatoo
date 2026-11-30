@@ -480,7 +480,7 @@ enum class Dock : uint8_t { None = 0, Left, Right, Top, Bottom, Max };
 enum class WindowRole : uint8_t {
   Help, Outline, Backlinks, Sitemap, Page, History, VerticalTabs, Styles, StyleManager, Bookmarks, Downloads, Reply,
   Annotations, Context, Revisions, NostrExplorer, LemmyExplorer,
-  Subscriptions, Certificates, Cookies, Identities, RelatedSites, MatrixExplorer, HoverHelp, Media,
+  Subscriptions, Certificates, Cookies, Identities, RelatedSites, MatrixExplorer, HoverHelp, Media, Speech,
   Document
 };
 
@@ -576,7 +576,7 @@ inline std::tuple<int, int, int, int> window_client_rect(
   const int th = float_title_h(w);
   const int left_scroll = reserve_left_scrollbar && w.dock == Dock::Left &&
                                   w.role != WindowRole::Document &&
-                                  w.role != WindowRole::Media
+                                  w.role != WindowRole::Media && w.role != WindowRole::Speech
                               ? client_scrollbar_width : 0;
   return {w.x + 4 + lp + left_scroll, w.y + th + 5,
           w.w - 8 - lp - 1 - left_scroll,
@@ -1693,6 +1693,10 @@ struct App {
   std::optional<xanatoo::Caret> context_speech_caret;
   bool media_panel_open = false;
   FloatWindow media_win = make_float_panel(WindowRole::Media, 140, 140, 440, 200);
+  bool speech_panel_open = false;
+  FloatWindow speech_win = make_float_panel(WindowRole::Speech, 160, 300, 540, 180);
+  float speech_volume = 1.f;
+  bool speech_volume_drag = false;
   FloatWindow pg = make_float_panel(WindowRole::Page, 60, 110, 260, 420);
   PagePanel page;
   Hover hover;
@@ -2843,6 +2847,10 @@ void audio_toggle_loop(App& app);
 // Per frame: finished loads start playing, the end of the file is noted.
 void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at);
 void speech_toggle(App& app);
+void stop_speech(App& app);
+void toggle_speech_panel(App& app);
+void close_speech_panel(App& app);
+void draw_speech_panel(App& app);
 void speech_seek(App& app, double seconds);
 void update_speech(App& app, bool visible);
 double speech_position(const App& app);
@@ -2862,8 +2870,9 @@ void close_media_panel(App& app);
 void draw_media_panel(App& app);
 // Press in the panel's client area (buttons, seek bar, volume).
 void click_media_panel(App& app, int mx, int my);
+void click_speech_panel(App& app, int mx, int my);
 // Status text for the part of the panel under the pointer ("" = none).
-std::string media_panel_hover(const App& app, int mx, int my);
+std::string media_panel_hover(App& app, int mx, int my);
 // Right press in the panel: the bookmark menu for the seek bar position
 // under the pointer (elsewhere: the current position). True when the
 // press was inside the client area (taken, menu or not).

@@ -36,6 +36,8 @@ std::pair<int, int> min_size(const FloatWindow& w) {
       return {200, 120};
     case WindowRole::Media:
       return {260, 150};
+    case WindowRole::Speech:
+      return {400, 170};
     case WindowRole::Styles:
       return {220, 240};
     case WindowRole::StyleManager:
@@ -170,6 +172,9 @@ void close_window(App& app, FloatWindow& w) {
       break;
     case WindowRole::Downloads:
       app.downloads_panel_open = false;
+      break;
+    case WindowRole::Speech:
+      close_speech_panel(app);
       break;
     case WindowRole::Media:
       close_media_panel(app);  // closing the player stops the sound
@@ -614,6 +619,9 @@ void press_client(App& app, FloatWindow& w, int mx, int my) {
     case WindowRole::Downloads:
       click_downloads_panel(app, mx, my);
       break;
+    case WindowRole::Speech:
+      click_speech_panel(app, mx, my);
+      break;
     case WindowRole::Media:
       click_media_panel(app, mx, my);
       break;
@@ -732,6 +740,7 @@ std::vector<FloatWindow*> float_stack(App& app, bool include_hidden) {
   // windows, just like a browser's downloads popover.
   if (app.downloads_panel_open) st.push_back(&app.downloads_win);
   if (app.media_panel_open) st.push_back(&app.media_win);
+  if (app.speech_panel_open) st.push_back(&app.speech_win);
   if (app.reply.open) st.push_back(&app.reply_win);
   if (!include_hidden)
     std::erase_if(st, [&](const FloatWindow* w) {
@@ -868,6 +877,7 @@ std::tuple<int, int, int, int> float_client_rect(App& app,
       return window_client_rect(w);
     case WindowRole::Downloads:
     case WindowRole::Media:
+    case WindowRole::Speech:
     case WindowRole::Reply:
     case WindowRole::Annotations:
     case WindowRole::Revisions:
@@ -950,6 +960,7 @@ float float_max_scroll(App& app, const FloatWindow& w) {
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
     case WindowRole::Media:
+    case WindowRole::Speech:
       return 0.f;
     case WindowRole::Revisions:
       return revision_panel_max_scroll(app, ch);
@@ -1347,6 +1358,9 @@ void draw_floats(App& app) {
         break;
       case WindowRole::Downloads:
         draw_downloads_panel(app);
+        break;
+      case WindowRole::Speech:
+        draw_speech_panel(app);
         break;
       case WindowRole::Media:
         draw_media_panel(app);

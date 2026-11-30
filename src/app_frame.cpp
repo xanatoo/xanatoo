@@ -259,9 +259,9 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.speech = !app.speech.sentences.empty();
   ui_state.context_speech = app.context_speech_caret.has_value() ||
       focused_pane(app).sel.focus.node != xanatoo::INVALID_NODE;
-  ui_state.audio = ui_state.speech || app.audio.state != AudioState::Idle;
-  ui_state.audio_playing = ui_state.speech ? app.speech.playing
-                                           : app.audio.state == AudioState::Playing;
+  ui_state.speech_playing = app.speech.playing;
+  ui_state.audio = !ui_state.speech && app.audio.state != AudioState::Idle;
+  ui_state.audio_playing = ui_state.audio && app.audio.state == AudioState::Playing;
   ui_state.audio_ab = app.audio.ab;
   ui_state.audio_loop = app.audio.loop;
   ui_state.audio_video = app.audio.video_w > 0;
@@ -670,6 +670,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     ui_state.recent_visited.push_back(app.visited[i - 1]);
   ui_state.downloads_open = app.downloads_panel_open;
   ui_state.media_open = app.media_panel_open;
+  ui_state.speech_open = app.speech_panel_open;
   ui_state.revision_menu.valid = app.revision_panel_open &&
       revision_panel_key_for(focused_buffer) == app.revision_document_key &&
       !app.revision_menu_target.empty();
@@ -685,7 +686,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     ui_state.history_menu.rewinds = app.view_settings.history_rewinds;
   }
   ui_state.media_menu = {};
-  if (app.media_menu.speech != MediaMenu::Speech::None && ui_state.speech) {
+  if (app.media_menu.speech != MediaMenu::Speech::None && app.speech_panel_open) {
     auto& mm = ui_state.media_menu;
     if (app.media_menu.speech == MediaMenu::Speech::Rate) {
       mm.speech_rate = app.view_settings.speech_rate;
@@ -1672,6 +1673,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       } else if (app.key_focus == KeyFocus::History) {
         app.key_focus = KeyFocus::Document;
       }
+      break;
+    case C::ToggleSpeechPanel:
+      toggle_speech_panel(app);
       break;
     case C::ToggleMedia:
       toggle_media_panel(app);
@@ -3013,22 +3017,21 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       toggle_search_bar(app);
       break;
     case C::PlaceSpeechCursor:
-      if (arg == "panel" && !app.speech.sentences.empty()) {
-        close_media_panel(app);
-      } else {
-        place_speech_cursor(app, arg == "context" ? app.context_speech_caret : std::nullopt);
-        if (arg == "panel" && !app.speech.sentences.empty())
-          focus_panel(app, WindowRole::Media);
-      }
+      place_speech_cursor(app, arg == "context" ? app.context_speech_caret : std::nullopt);
+      break;
+    case C::SpeechTransport:
+      if (arg == "toggle") speech_toggle(app);
+      else if (arg == "stop") stop_speech(app);
+      else speech_seek(app, speech_position(app) + std::atof(arg.c_str()));
       break;
     case C::AudioToggle:
-      audio_toggle(app);
+      if (app.speech.sentences.empty()) audio_toggle(app);
       break;
     case C::AudioStop:
-      audio_stop(app);
+      if (app.speech.sentences.empty()) audio_stop(app);
       break;
     case C::AudioSkip:
-      audio_skip(app, std::atof(arg.c_str()));
+      if (app.speech.sentences.empty()) audio_skip(app, std::atof(arg.c_str()));
       break;
     case C::AudioAB:
       audio_toggle_ab(app);

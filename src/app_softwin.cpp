@@ -405,6 +405,8 @@ void place_windows(App& app) {
       auto [x, y, mw, mh] = dock_rect(app, Dock::Max);
       set_geom(app, *w, x, y, mw, mh);
     } else if (w->dock == Dock::None) {
+      if (w->role == WindowRole::Speech && app.win_w > 0)
+        w->w = std::min(w->w, app.win_w);
       snap_soft_geom(app, w->x, w->y, w->w, w->h);
     }
   }

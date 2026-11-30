@@ -560,6 +560,7 @@ const char* menu_icon_for(UiCommand command) {
     case UiCommand::ToggleRelatedSites: return "related";
     case UiCommand::TogglePage: return "navigation";
     case UiCommand::ToggleMedia: return "media";
+    case UiCommand::ToggleSpeechPanel: return "speech";
     case UiCommand::ToggleSubscriptions: return "subscriptions";
     case UiCommand::ToggleIdentities: return "identities";
     case UiCommand::ToggleStylesPanel: return "style";
@@ -4095,13 +4096,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         cmd = UiCommand::ToggleHistory;
       if (menu_item_with_icon("Downloads", "downloads", nullptr, state.downloads_open))
         cmd = UiCommand::ToggleDownloads;
-      if (menu_item_with_icon("Media", "media", nullptr,
-                              state.media_open && !state.speech))
+      if (menu_item_with_icon("Media", "media", nullptr, state.media_open))
         cmd = UiCommand::ToggleMedia;
-      if (ImGui::MenuItem("Text to Speech", nullptr, state.media_open && state.speech)) {
-        cmd = UiCommand::PlaceSpeechCursor;
-        result.arg = "panel";
-      }
+      if (ImGui::MenuItem("Text to Speech", nullptr, state.speech_open))
+        cmd = UiCommand::ToggleSpeechPanel;
       if (menu_item_with_icon("Subscriptions", "subscriptions", nullptr, state.subscriptions_open))
         cmd = UiCommand::ToggleSubscriptions;
 #if XANATOO_HTTP_COOKIES
@@ -4173,7 +4171,20 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::Separator();
       menu_item_cmd("Set Speech Cursor", UiCommand::PlaceSpeechCursor, cmd);
       // The status line's sound player (a link to an audio file starts it).
-      if (ImGui::BeginMenu(state.speech ? "Text to Speech" : "Sound", state.audio)) {
+      if (ImGui::BeginMenu("Text to Speech", state.speech_open)) {
+        auto transport = [&](const char* label, const char* action, bool enabled = true) {
+          if (ImGui::MenuItem(label, nullptr, false, enabled)) {
+            cmd = UiCommand::SpeechTransport;
+            result.arg = action;
+          }
+        };
+        transport(state.speech_playing ? "Pause" : "Play", "toggle");
+        transport("Back 10 s", "-10", state.speech);
+        transport("Forward 30 s", "30", state.speech);
+        transport("Stop", "stop", state.speech);
+        ImGui::EndMenu();
+      }
+      if (ImGui::BeginMenu("Sound", state.audio)) {
         if (ImGui::MenuItem(state.audio_playing ? "Pause" : "Play"))
           cmd = UiCommand::AudioToggle;
         if (ImGui::MenuItem("Back 10 s")) {
@@ -4184,18 +4195,16 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           cmd = UiCommand::AudioSkip;
           result.arg = "30";
         }
-        if (!state.speech) {
-          ImGui::Separator();
-          if (ImGui::MenuItem("A-B Markers", nullptr, state.audio_ab)) cmd = UiCommand::AudioAB;
-          if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
-            cmd = UiCommand::AudioLoop;
-          if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
-                              state.audio_video))
-            cmd = UiCommand::AudioFullscreen;
-          if (ImGui::MenuItem("Hide Player Controls", "H", state.audio_controls_hidden,
-                              state.audio_video))
-            cmd = UiCommand::AudioControls;
-        }
+        ImGui::Separator();
+        if (ImGui::MenuItem("A-B Markers", nullptr, state.audio_ab)) cmd = UiCommand::AudioAB;
+        if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
+          cmd = UiCommand::AudioLoop;
+        if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
+                            state.audio_video))
+          cmd = UiCommand::AudioFullscreen;
+        if (ImGui::MenuItem("Hide Player Controls", "H", state.audio_controls_hidden,
+                            state.audio_video))
+          cmd = UiCommand::AudioControls;
         ImGui::Separator();
         if (ImGui::MenuItem("Stop")) cmd = UiCommand::AudioStop;
         ImGui::EndMenu();

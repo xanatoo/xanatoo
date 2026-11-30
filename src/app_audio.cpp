@@ -381,7 +381,8 @@ void start_playing(App& app) {
   if (!t.empty()) a.title = t;
   a.duration = s->rate > 0 ? static_cast<double>(s->frames) / s->rate : 0.0;
   a.format = xanatoo::audio_describe(*s->dec);
-  s->gain.store(gain_of(a.volume));
+  const bool speech = !app.speech.sentences.empty();
+  s->gain.store(gain_of(speech ? app.speech_volume : a.volume));
   if (!xanatoo::sdl::open_audio_out(s->out, s->rate, s->channels, fill, s.get())) {
     a.state = AudioState::Failed;
     a.error = std::string("no sound device: ") + SDL_GetError();
@@ -389,7 +390,6 @@ void start_playing(App& app) {
     return;
   }
   a.play = std::move(s);
-  const bool speech = !app.speech.sentences.empty();
   if (speech) audio_seek(app, app.speech.fraction * a.duration);
   else if (a.start_at > 0) audio_seek(app, a.start_at);
   a.start_at = -1;
@@ -417,6 +417,7 @@ constexpr double kMinSection = 0.2;
 constexpr double kNewSection = 10;
 
 struct MediaLayout {
+  bool speech = false;
   SDL_Rect client{};
   SDL_Rect video{};  // the picture's area above the controls (w = 0: none)
   int controls_h = 0;
@@ -434,11 +435,16 @@ struct MediaLayout {
   int volume_label_x = 0, buttons_y = 0;
 };
 
-MediaLayout media_layout(const App& app) {
+MediaLayout media_layout(const App& app, bool speech = false) {
   MediaLayout L;
-  const bool fs = app.media_full.on;
+  L.speech = speech;
+  const bool fs = !speech && app.media_full.on;
+  const bool media = !speech && app.speech.sentences.empty();
   int cx = 0, cy = 0, cw = std::max(1, app.win_w), ch = std::max(1, app.win_h);
-  if (!fs) std::tie(cx, cy, cw, ch) = float_client_rect(const_cast<App&>(app), app.media_win);
+  if (!fs) {
+    const auto& window = speech ? app.speech_win : app.media_win;
+    std::tie(cx, cy, cw, ch) = float_client_rect(const_cast<App&>(app), window);
+  }
   L.client = {cx, cy, cw, ch};
   const xanatoo::Font& f = app.ui_font;
   const int lh = f.line_height();
@@ -453,7 +459,7 @@ MediaLayout media_layout(const App& app) {
   y += bar_h + 4;
   // While the A–B markers are on, their tabs get a row under the bar.
   const AudioPlayer& a = app.audio;
-  const bool tabs = a.ab && a.duration > 0 && a.state != AudioState::Idle &&
+  const bool tabs = media && a.ab && a.duration > 0 && a.state != AudioState::Idle &&
                     a.state != AudioState::Loading && a.state != AudioState::Failed;
   const int tab_w = std::max(12, lh), tab_h = std::max(12, lh);
   if (tabs) y += tab_h;
@@ -462,33 +468,36 @@ MediaLayout media_layout(const App& app) {
   const int b = lh + 14;
   L.buttons_y = y;
   int x = cx + L.pad;
+  const int transport_w = speech ? std::min(b, std::max(20, cw / 15)) : b;
+  const int gap = speech && transport_w < b ? 4 : 6;
   for (SDL_Rect* r : {&L.back, &L.toggle, &L.forward, &L.stop}) {
-    *r = {x, y, r == &L.toggle ? b + b / 2 : b, b};
-    x += r->w + 6;
+    *r = {x, y, r == &L.toggle ? transport_w + transport_w / 2 : transport_w, b};
+    x += r->w + gap;
   }
   L.stop.x += 6;  // a little apart from the transport buttons
   L.ab = {L.stop.x + L.stop.w + 12, y,
           std::max(b, const_cast<App&>(app).ui_font.measure("A-B") + 12), b};
   L.loop = {L.ab.x + L.ab.w + 6, y, b, b};
-  const bool speech = !app.speech.sentences.empty();
   const int vx = (speech ? L.stop.x + L.stop.w : L.loop.x + L.loop.w) + 2 * L.pad;
   if (speech) L.ab = L.loop = {};
   L.volume_label_x = vx;
   const int label_w = lh * 2;
   int row_end = cx + cw - L.pad;
-  if (app.audio.video_w > 0) {
+  if (media && app.audio.video_w > 0) {
     L.full = {row_end - b, y, b, b};
     row_end = L.full.x - L.pad;
   }
-  const int vw = std::min(160, row_end - (vx + label_w));
-  L.volume = {vx + label_w, y + (b - bar_h) / 2, std::max(0, vw), bar_h};
+  int vw = std::min(160, row_end - (vx + label_w));
   if (speech) {
-    y += b + 6;
-    const int width = std::max(0, cw - 2 * L.pad - 6);
-    const int rate_w = std::min(b * 4, width / 2);
-    L.speech_rate = {cx + L.pad, y, rate_w, b};
-    L.speech_voice = {cx + L.pad + rate_w + 6, y, width - rate_w, b};
+    // Give voice names the room left by the two compact controls.
+    const int space = std::max(0, row_end - vx - label_w - 12);
+    vw = std::min(72, space / 4);
+    const int rate_w = std::min(112, (space - vw) / 2);
+    const int rate_x = vx + label_w + vw + 6;
+    L.speech_rate = {rate_x, y, rate_w, b};
+    L.speech_voice = {rate_x + rate_w + 6, y, space - vw - rate_w, b};
   }
+  L.volume = {vx + label_w, y + (b - bar_h) / 2, std::max(0, vw), bar_h};
   L.controls_h = y + b + L.pad - cy;
   if (tabs) {
     auto tab = [&](double t) {
@@ -499,13 +508,13 @@ MediaLayout media_layout(const App& app) {
     L.mark_a = tab(a.ab_a);
     L.mark_b = tab(a.ab_b);
   }
-  if (!app.audio.file_mark.empty() && app.audio.state != AudioState::Idle) {
+  if (media && !app.audio.file_mark.empty() && app.audio.state != AudioState::Idle) {
     const int rw = std::max(8, lh / 2), rh = std::max(12, lh * 4 / 5);
     L.file_mark = {cx + cw - L.pad - rw, L.title_y - f.ascender() + (lh - rh) / 2, rw, rh};
   }
   // A video takes the room above the controls, which move down; fullscreen
   // it takes the whole window and the controls lie over its bottom.
-  if (app.audio.video_w > 0 || fs) {
+  if ((media && app.audio.video_w > 0) || fs) {
     const int vh = std::max(0, ch - L.controls_h);
     L.video = {cx, cy, cw, fs ? ch : vh};
     if (fs) L.controls = {cx, cy + vh, cw, ch - vh};
@@ -519,7 +528,7 @@ MediaLayout media_layout(const App& app) {
     L.buttons_y += vh;
   }
   // Controls hidden: the picture takes the whole panel, nothing else is there.
-  if (media_bare(app)) {
+  if (media && media_bare(app)) {
     MediaLayout bare;
     bare.client = L.client;
     bare.video = L.client;
@@ -544,11 +553,13 @@ bool controls_shown(const App& app, const MediaLayout& L) {
 }
 
 MediaPart media_part_at(const App& app, const MediaLayout& L, int x, int y) {
-  const bool fs = app.media_full.on;
-  if (!inside(L.client, x, y) ||
-      (!fs && (!app.media_panel_open || float_shaded(app.media_win))))
+  const bool fs = !L.speech && app.media_full.on;
+  const auto& window = L.speech ? app.speech_win : app.media_win;
+  const bool open = L.speech ? app.speech_panel_open : app.media_panel_open;
+  if (!inside(L.client, x, y) || (!fs && (!open || float_shaded(window))))
     return MediaPart::None;
-  if ((fs && !controls_shown(app, L)) || media_bare(app)) return MediaPart::Video;
+  if (!L.speech && ((fs && !controls_shown(app, L)) || media_bare(app)))
+    return MediaPart::Video;
   // Bars take a few pixels more height: they are thin.
   auto grow = [](SDL_Rect r) { return SDL_Rect{r.x - 2, r.y - 6, r.w + 4, r.h + 12}; };
   if (inside(L.speech_rate, x, y)) return MediaPart::SpeechRate;
@@ -958,10 +969,6 @@ void audio_pause(App& app, bool paused) {
 }
 
 void audio_toggle(App& app) {
-  if (!app.speech.sentences.empty()) {
-    speech_toggle(app);
-    return;
-  }
   AudioPlayer& a = app.audio;
   if (a.state == AudioState::Failed && !a.url.empty()) {
     const int64_t visit = std::exchange(a.visit, 0);  // the same visit
@@ -1000,7 +1007,7 @@ void audio_stop(App& app) {
   if (app.speech.prefetched) app.speech.prefetched->cancel.store(true);
   app.speech = {};
   if (app.media_menu.speech_voices) app.media_menu.speech_voices->cancel.store(true);
-  if (app.media_menu.speech != MediaMenu::Speech::None) app.media_menu = {};
+  app.media_menu = {};
   clear_audio_clip(app);
 }
 
@@ -1056,12 +1063,25 @@ void prefetch_speech_clip(App& app) {
   s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text, app.view_settings);
 }
 
+namespace {
+
+void set_speech_volume(App& app, float volume) {
+  app.speech_volume = std::clamp(volume, 0.f, 1.f);
+  if (!app.speech.sentences.empty() && app.audio.play)
+    app.audio.play->gain.store(gain_of(app.speech_volume));
+}
+
+}  // namespace
+
 void release_speech_seek(App& app, int x) {
+  const bool volume = std::exchange(app.speech_volume_drag, false);
+  if (!app.speech_panel_open || float_shaded(app.speech_win)) return;
+  const auto layout = media_layout(app, true);
+  if (volume) set_speech_volume(app, static_cast<float>(frac_in(layout.volume, x)));
   auto& a = app.audio;
   if (a.drag != AudioPlayer::Drag::Seek || app.speech.sentences.empty()) return;
   a.drag = AudioPlayer::Drag::None;
-  if (app.media_panel_open && !float_shaded(app.media_win))
-    speech_seek(app, frac_in(media_layout(app).seek, x) * speech_duration(app));
+  speech_seek(app, frac_in(layout.seek, x) * speech_duration(app));
 }
 
 void audio_toggle_ab(App& app) {
@@ -1099,7 +1119,8 @@ void audio_toggle_loop(App& app) {
 
 void audio_set_volume(App& app, float volume) {
   app.audio.volume = std::clamp(volume, 0.f, 1.f);
-  if (app.audio.play) app.audio.play->gain.store(gain_of(app.audio.volume));
+  if (app.speech.sentences.empty() && app.audio.play)
+    app.audio.play->gain.store(gain_of(app.audio.volume));
 }
 
 void audio_seek(App& app, double seconds) {
@@ -1128,8 +1149,7 @@ void audio_seek(App& app, double seconds) {
 }
 
 void audio_skip(App& app, double delta) {
-  if (!app.speech.sentences.empty()) speech_seek(app, speech_position(app) + delta);
-  else if (have_media(app.audio)) audio_seek(app, audio_position(app) + delta);
+  if (have_media(app.audio)) audio_seek(app, audio_position(app) + delta);
 }
 
 void audio_step_frame(App& app, int dir) {
@@ -1189,8 +1209,15 @@ void update_audio(App& app, bool visible) {
   if (visible) update_media_marks(app);
   else a.drag = AudioPlayer::Drag::None;
   // Speech scrubs the preview during the drag and starts synthesis on release.
+  if (app.speech_volume_drag) {
+    if (!visible || app.pointer_away || !app.speech_panel_open || float_shaded(app.speech_win))
+      app.speech_volume_drag = false;
+    else if (xanatoo::sdl::left_button_down())
+      set_speech_volume(app, static_cast<float>(
+          frac_in(media_layout(app, true).volume, static_cast<int>(app.mouse_x))));
+  }
   if (a.drag == AudioPlayer::Drag::Seek && !app.speech.sentences.empty()) {
-    if (app.pointer_away || !app.media_panel_open || float_shaded(app.media_win))
+    if (app.pointer_away || !app.speech_panel_open || float_shaded(app.speech_win))
       a.drag = AudioPlayer::Drag::None;
     else
       a.drag_x = static_cast<int>(app.mouse_x);
@@ -1268,9 +1295,7 @@ void shutdown_audio(App& app) {
 }
 
 void toggle_media_panel(App& app) {
-  if (!app.speech.sentences.empty()) {
-    audio_stop(app);
-  } else if (app.media_panel_open) {
+  if (app.media_panel_open) {
     close_media_panel(app);
     return;
   }
@@ -1279,8 +1304,38 @@ void toggle_media_panel(App& app) {
 }
 
 void close_media_panel(App& app) {
+  if (float_active(app, app.media_win)) app.key_focus = KeyFocus::Document;
   app.media_panel_open = false;
-  audio_stop(app);
+  if (app.speech.sentences.empty()) audio_stop(app);
+}
+
+void toggle_speech_panel(App& app) {
+  if (app.speech_panel_open) {
+    close_speech_panel(app);
+    return;
+  }
+  app.speech_panel_open = true;
+  focus_panel(app, WindowRole::Speech);
+}
+
+void close_speech_panel(App& app) {
+  if (float_active(app, app.speech_win)) app.key_focus = KeyFocus::Document;
+  app.speech_panel_open = false;
+  app.speech_volume_drag = false;
+  if (app.media_menu.speech_voices) app.media_menu.speech_voices->cancel.store(true);
+  if (app.media_menu.speech != MediaMenu::Speech::None) app.media_menu = {};
+  if (!app.speech.sentences.empty()) audio_stop(app);
+}
+
+void stop_speech(App& app) {
+  auto& speech = app.speech;
+  if (speech.sentences.empty()) return;
+  if (speech.prefetched) speech.prefetched->cancel.store(true);
+  speech.prefetched.reset();
+  speech.playing = false;
+  speech.finished = false;
+  speech.fraction = 0;
+  clear_audio_clip(app);
 }
 
 namespace {
@@ -1336,7 +1391,6 @@ void open_speech_settings(App& app, MediaMenu::Speech kind, const SDL_Rect& butt
 
 void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& action) {
   auto& s = app.speech;
-  if (s.sentences.empty()) return;
   auto& settings = app.view_settings;
   if (menu.speech == MediaMenu::Speech::Rate) {
     const auto& rates = ViewSettings::kSpeechRates;
@@ -1355,6 +1409,8 @@ void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& ac
   }
   xanatoo::save_view_settings(settings);
 
+  if (s.sentences.empty()) return;
+
   // The current WAV and the prefetched one were made with the old options.
   if (app.audio.play && app.audio.duration > 0) {
     s.fraction = std::clamp(audio_position(app) / app.audio.duration, 0.0, 0.999);
@@ -1370,7 +1426,9 @@ void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& ac
 void click_media_panel(App& app, int mx, int my) {
   AudioPlayer& a = app.audio;
   const MediaLayout L = media_layout(app);
-  switch (media_part_at(app, L, mx, my)) {
+  const auto part = media_part_at(app, L, mx, my);
+  if (!app.speech.sentences.empty() && part != MediaPart::Volume) return;
+  switch (part) {
     case MediaPart::None: break;
     case MediaPart::Back: audio_skip(app, -10); break;
     case MediaPart::Forward: audio_skip(app, 30); break;
@@ -1400,10 +1458,7 @@ void click_media_panel(App& app, int mx, int my) {
       a.drag_x = mx;  // moves only once the pointer does
       break;
     case MediaPart::Seek:
-      if (!app.speech.sentences.empty()) {
-        a.drag = AudioPlayer::Drag::Seek;
-        a.drag_x = mx;
-      } else if (have_media(a) && a.duration > 0) {
+      if (have_media(a) && a.duration > 0) {
         a.drag = AudioPlayer::Drag::Seek;
         // A press on a bookmark's line goes to exactly its position; a
         // section's also sets the A–B markers to it.
@@ -1421,12 +1476,40 @@ void click_media_panel(App& app, int mx, int my) {
       apply_drag(app, mx);
       break;
     case MediaPart::SpeechRate:
+    case MediaPart::SpeechVoice:
+    case MediaPart::FileMark: break;
+  }
+}
+
+void click_speech_panel(App& app, int mx, int my) {
+  const auto L = media_layout(app, true);
+  const bool placed = !app.speech.sentences.empty();
+  switch (media_part_at(app, L, mx, my)) {
+    case MediaPart::Back:
+      if (placed) speech_seek(app, speech_position(app) - 10);
+      break;
+    case MediaPart::Forward:
+      if (placed) speech_seek(app, speech_position(app) + 30);
+      break;
+    case MediaPart::Toggle: speech_toggle(app); break;
+    case MediaPart::Stop: stop_speech(app); break;
+    case MediaPart::Seek:
+      if (placed) {
+        app.audio.drag = AudioPlayer::Drag::Seek;
+        app.audio.drag_x = mx;
+      }
+      break;
+    case MediaPart::Volume:
+      app.speech_volume_drag = true;
+      set_speech_volume(app, static_cast<float>(frac_in(L.volume, mx)));
+      break;
+    case MediaPart::SpeechRate:
       open_speech_settings(app, MediaMenu::Speech::Rate, L.speech_rate);
       break;
     case MediaPart::SpeechVoice:
       open_speech_settings(app, MediaMenu::Speech::Voice, L.speech_voice);
       break;
-    case MediaPart::FileMark: break;
+    default: break;
   }
 }
 
@@ -1544,9 +1627,23 @@ void media_action(App& app, const std::string& action) {
   }
 }
 
-std::string media_panel_hover(const App& app, int mx, int my) {
-  const AudioPlayer& a = app.audio;
-  const MediaLayout L = media_layout(app);
+namespace {
+
+const AudioPlayer& panel_audio(const App& app, bool speech) {
+  static const AudioPlayer idle;
+  const bool owner_is_speech = !app.speech.sentences.empty();
+  return speech == owner_is_speech ? app.audio : idle;
+}
+
+}  // namespace
+
+std::string media_panel_hover(App& app, int mx, int my) {
+  const auto* window = app.media_full.on ? &app.media_win : float_at(app, mx, my);
+  if (!window || (window->role != WindowRole::Media && window->role != WindowRole::Speech))
+    return {};
+  const bool speech = window->role == WindowRole::Speech;
+  const AudioPlayer& a = panel_audio(app, speech);
+  const MediaLayout L = media_layout(app, speech);
   switch (media_part_at(app, L, mx, my)) {
     case MediaPart::None: return {};
     case MediaPart::SpeechRate: return "Change speech speed";
@@ -1561,7 +1658,7 @@ std::string media_panel_hover(const App& app, int mx, int my) {
     case MediaPart::Fullscreen:
       return app.media_full.on ? "Leave fullscreen (Esc)" : "Fullscreen (F)";
     case MediaPart::Toggle:
-      return a.state == AudioState::Playing || app.speech.playing ? "Pause"
+      return a.state == AudioState::Playing || (speech && app.speech.playing) ? "Pause"
              : a.state == AudioState::Failed ? "Try again"
                                               : "Play";
     case MediaPart::Stop: return "Stop";
@@ -1577,7 +1674,7 @@ std::string media_panel_hover(const App& app, int mx, int my) {
     case MediaPart::MarkB:
       return "B at " + xanatoo::format_audio_time(a.ab_b) + " (drag to move)";
     case MediaPart::Seek:
-      if (!app.speech.sentences.empty())
+      if (speech && !app.speech.sentences.empty())
         return "Go to about " + xanatoo::format_audio_time(frac_in(L.seek, mx) *
                                                            speech_duration(app));
       if (const AudioPlayer::Mark* m = mark_near(a, L.seek, mx))
@@ -1590,7 +1687,8 @@ std::string media_panel_hover(const App& app, int mx, int my) {
       return {};
     case MediaPart::FileMark: return "This file is bookmarked";
     case MediaPart::Volume:
-      return "Volume " + std::to_string(static_cast<int>(std::lround(a.volume * 100))) + "%";
+      return "Volume " + std::to_string(static_cast<int>(
+          std::lround((speech ? app.speech_volume : app.audio.volume) * 100))) + "%";
   }
   return {};
 }
@@ -1615,7 +1713,7 @@ void draw_media_video(App& app, const MediaLayout& L) {
 void draw_media_controls(App& app, const MediaLayout& L) {
   namespace th = xanatoo::theme;
   const th::Palette& p = th::palette();
-  const AudioPlayer& a = app.audio;
+  const AudioPlayer& a = panel_audio(app, L.speech);
   const SDL_Rect& c = L.client;
   const int text_w = std::max(0, c.w - 2 * L.pad);
   const float tx = static_cast<float>(c.x + L.pad);
@@ -1626,6 +1724,11 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   switch (a.state) {
     case AudioState::Idle:
       title = "Nothing playing";
+      if (L.speech) {
+        title = "Read the document aloud";
+        info = "Play from the caret or set a speech cursor.";
+        break;
+      }
       info = xanatoo::media_backend_available()
                  ? "Open a link to a sound or video file."
                  : "Open a link to an MP3, FLAC, Ogg Vorbis or WAV file.";
@@ -1657,7 +1760,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       break;
   }
   const auto& speech = app.speech;
-  const bool reading = !speech.sentences.empty();
+  const bool reading = L.speech && !speech.sentences.empty();
   if (reading) {
     title = speech.sentences[speech.current].text;
     if (a.state == AudioState::Loading) info = speech.playing ? "Preparing speech…" : "Paused";
@@ -1759,14 +1862,17 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   const bool have = reading || have_media(a);
   draw_button(app, L.back, MediaPart::Back, hot == MediaPart::Back, have, false);
   draw_button(app, L.toggle, MediaPart::Toggle, hot == MediaPart::Toggle,
-              have || a.state == AudioState::Failed,
-              reading ? speech.playing : a.state == AudioState::Playing);
+              L.speech || have || a.state == AudioState::Failed,
+              L.speech ? speech.playing : a.state == AudioState::Playing);
   draw_button(app, L.forward, MediaPart::Forward, hot == MediaPart::Forward, have, false);
   draw_button(app, L.stop, MediaPart::Stop, hot == MediaPart::Stop,
-              reading || a.state != AudioState::Idle, false);
-  if (reading) {
+              a.state != AudioState::Idle, false);
+  if (L.speech) {
     const auto& settings = app.view_settings;
-    draw_speech_button(app, L.speech_rate, "Speed " + std::to_string(settings.speech_rate) + "%",
+    const std::string rate = std::to_string(settings.speech_rate) + "%";
+    const std::string speed = "Speed " + rate;
+    draw_speech_button(app, L.speech_rate,
+                       app.ui_font.measure(speed) + 12 <= L.speech_rate.w ? speed : rate,
                        hot == MediaPart::SpeechRate);
     draw_speech_button(app, L.speech_voice,
                        "Voice " + (settings.speech_voice.empty() ? std::string("Default")
@@ -1785,7 +1891,8 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     app.renderer.draw_text(app.ui_font, static_cast<float>(L.volume_label_x),
                            static_cast<float>(ty), "Vol", p.text_dim.r, p.text_dim.g,
                            p.text_dim.b);
-    draw_bar(app, L.volume, a.volume, p.accent_soft, true);
+    draw_bar(app, L.volume, L.speech ? app.speech_volume : app.audio.volume,
+             p.accent_soft, true);
   }
 }
 
@@ -1795,13 +1902,22 @@ void draw_media_panel(App& app) {
   if (!app.media_panel_open) return;
   FloatWindow& w = app.media_win;
   w.scroll = 0;
-  const char* title = app.speech.sentences.empty() ? "Media" : "Text to Speech";
-  if (!draw_floating_frame(app, w, title, float_active(app, w))) return;
+  if (!draw_floating_frame(app, w, "Media", float_active(app, w))) return;
   if (app.media_full.on) return;  // the picture is on the whole window
   const MediaLayout L = media_layout(app);
   xanatoo::sdl::set_clip_rect(app.sdl, &L.client);
   draw_media_video(app, L);
   if (!media_bare(app)) draw_media_controls(app, L);
+  xanatoo::sdl::set_clip_rect(app.sdl, nullptr);
+}
+
+void draw_speech_panel(App& app) {
+  if (!app.speech_panel_open) return;
+  auto& w = app.speech_win;
+  if (!draw_floating_frame(app, w, "Text to Speech", float_active(app, w))) return;
+  const auto L = media_layout(app, true);
+  xanatoo::sdl::set_clip_rect(app.sdl, &L.client);
+  draw_media_controls(app, L);
   xanatoo::sdl::set_clip_rect(app.sdl, nullptr);
 }
 
@@ -1910,12 +2026,10 @@ bool player_key(App& app, SDL_Keycode key, SDL_Keymod mod) {
       audio_step_frame(app, 1);
       return true;
     case SDLK_HOME:
-      if (!app.speech.sentences.empty()) speech_seek(app, 0);
-      else if (have_media(a)) audio_seek(app, 0);
+      if (have_media(a)) audio_seek(app, 0);
       return true;
     case SDLK_END:
-      if (!app.speech.sentences.empty()) speech_seek(app, speech_duration(app));
-      else if (have_media(a) && a.duration > 0) audio_seek(app, std::max(0.0, a.duration - 1));
+      if (have_media(a) && a.duration > 0) audio_seek(app, std::max(0.0, a.duration - 1));
       return true;
     case SDLK_UP:
       audio_set_volume(app, a.volume + 0.1f);
@@ -1944,10 +2058,30 @@ bool fullscreen_key(App& app, const SDL_Event& ev) {
 }  // namespace
 
 bool media_panel_key(App& app, const SDL_Event& ev) {
-  if (app.media_full.on || !app.media_panel_open || float_shaded(app.media_win) ||
-      app.key_focus != KeyFocus::Panel || app.panel_focus != WindowRole::Media)
-    return false;
-  if (!player_key(app, xanatoo::sdl::keycode(ev), xanatoo::sdl::keymod(ev))) return false;
+  if (app.media_full.on || app.key_focus != KeyFocus::Panel) return false;
+  const auto key = xanatoo::sdl::keycode(ev);
+  const auto mod = xanatoo::sdl::keymod(ev);
+  if (app.panel_focus == WindowRole::Speech) {
+    if (!app.speech_panel_open || float_shaded(app.speech_win) ||
+        (mod & (KMOD_CTRL | KMOD_ALT))) return false;
+    const double step = (mod & KMOD_SHIFT) ? 60 : 10;
+    const float volume = app.speech_volume;
+    switch (key) {
+      case SDLK_SPACE: case SDLK_k: case SDLK_p: speech_toggle(app); break;
+      case SDLK_LEFT: case SDLK_j: speech_seek(app, speech_position(app) - step); break;
+      case SDLK_RIGHT: case SDLK_l: speech_seek(app, speech_position(app) + step); break;
+      case SDLK_HOME: speech_seek(app, 0); break;
+      case SDLK_END: speech_seek(app, speech_duration(app)); break;
+      case SDLK_UP: set_speech_volume(app, volume + 0.1f); break;
+      case SDLK_DOWN: set_speech_volume(app, volume - 0.1f); break;
+      case SDLK_m: set_speech_volume(app, volume > 0 ? 0.f : 1.f); break;
+      default: return false;
+    }
+  } else {
+    if (app.panel_focus != WindowRole::Media || !app.media_panel_open ||
+        float_shaded(app.media_win) || !app.speech.sentences.empty()) return false;
+    if (!player_key(app, key, mod)) return false;
+  }
   app.eat_text_input = true;  // Space / ',' / '.' type nothing
   return true;
 }

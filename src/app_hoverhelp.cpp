@@ -31,6 +31,7 @@ const char* role_key(WindowRole role) {
     case WindowRole::Bookmarks: return "bookmarks";
     case WindowRole::Downloads: return "downloads";
     case WindowRole::Media: return "media";
+    case WindowRole::Speech: return "speech";
     case WindowRole::Reply: return "reply";
     case WindowRole::Annotations: return "annotations";
     case WindowRole::Context: return "context";

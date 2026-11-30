@@ -221,7 +221,8 @@ static xanatoo::theme::Tint window_tint(WindowRole role) {
     case WindowRole::Downloads: return Tint::Orange;
     case WindowRole::History:
     case WindowRole::Revisions: return Tint::Amber;
-    case WindowRole::Media: return Tint::Red;
+    case WindowRole::Media:
+    case WindowRole::Speech: return Tint::Red;
     case WindowRole::Bookmarks: return Tint::Rose;
     case WindowRole::Reply:
     case WindowRole::NostrExplorer:

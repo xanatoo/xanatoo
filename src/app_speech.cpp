@@ -162,7 +162,8 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   audio_stop(app);
   app.speech = std::move(next);
   app.speech.playing = keep_playing;
-  app.media_panel_open = true;
+  app.speech_panel_open = true;
+  focus_panel(app, WindowRole::Speech);
   show_cursor(app);
   if (keep_playing) load_speech_clip(app);
 }
@@ -203,6 +204,10 @@ void speech_seek(App& app, double seconds) {
 
 void speech_toggle(App& app) {
   auto& s = app.speech;
+  if (s.sentences.empty()) {
+    place_speech_cursor(app, std::nullopt);
+    if (s.sentences.empty()) return;
+  }
   if (s.finished) speech_seek(app, 0);
   s.playing = !s.playing;
   if (s.playing && (app.audio.state == AudioState::Idle ||

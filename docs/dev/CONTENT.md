@@ -786,8 +786,9 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 
 ## Text to speech
 
-- **Panels → Text to Speech** opens the player at the document caret.
-  **Go → Set Speech Cursor** also uses the caret. Right-click or long-press
+- **Panels → Text to Speech** opens a dedicated panel. Play begins at the
+  document caret if no speech cursor has been set. **Go → Set Speech
+  Cursor** uses the caret. Right-click or long-press
   a sentence and choose **Set Speech Cursor** to start there. Play starts
   at the highlighted sentence. Setting the cursor while reading moves
   playback to the new sentence. The Sound section of `about:` describes
@@ -797,12 +798,15 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   editing selection. Playback follows the active sentence in the source
   view and stops if the view closes, changes passage, or its document is
   edited or replaced.
-- Speech uses the Media panel's transport and volume. The estimated
-  timeline can seek into the whole passage, including unsynthesized
+- Speech has its own panel, geometry, and volume. It shares the audio
+  engine with Media, so starting one replaces the other's playback. Stop
+  returns to the start of the current sentence and keeps the panel and
+  cursor. The estimated timeline can seek into the whole passage, including unsynthesized
   sentences. Within a sentence, the seek uses the decoded clip's duration.
   Synthesis runs off the UI thread and prefetches one sentence. Opening
-  ordinary media, stopping, or closing the panel clears the speech cursor.
-- **Speed** adjusts the engine's synthesis rate from 50% to 250%. The
+  ordinary media or closing the speech panel clears the speech cursor.
+- **Speed** and **Voice** sit beside volume on the transport row.
+  Speed adjusts the engine's synthesis rate from 50% to 250%. The
   estimated timeline scales with the rate. **Voice** lists the engine's
   available voices and includes its default. Both preferences are saved in
   `view.conf`. Changing either regenerates audio at the current sentence
