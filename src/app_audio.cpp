@@ -405,7 +405,7 @@ void start_playing(App& app) {
 // hover: the same hit-test as the action).
 enum class MediaPart : uint8_t {
   None, Video, Back, Toggle, Forward, Stop, AB, Loop, Seek, Volume, FileMark, MarkA, MarkB,
-  Fullscreen
+  Fullscreen, SpeechRate, SpeechVoice
 };
 
 // Fullscreen: the controls hide this long after the pointer last moved.
@@ -426,6 +426,7 @@ struct MediaLayout {
   // panel, where they are under it).
   SDL_Rect controls{};
   SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, volume{};
+  SDL_Rect speech_rate{}, speech_voice{};
   SDL_Rect full{};  // the fullscreen button, right end of the row (w = 0: no video)
   SDL_Rect file_mark{};  // ribbon right of the title while bookmarked (w = 0: none)
   // Tabs under the seek bar to drag the A / B markers by (w = 0: none).
@@ -481,6 +482,13 @@ MediaLayout media_layout(const App& app) {
   }
   const int vw = std::min(160, row_end - (vx + label_w));
   L.volume = {vx + label_w, y + (b - bar_h) / 2, std::max(0, vw), bar_h};
+  if (speech) {
+    y += b + 6;
+    const int width = std::max(0, cw - 2 * L.pad - 6);
+    const int rate_w = std::min(b * 4, width / 2);
+    L.speech_rate = {cx + L.pad, y, rate_w, b};
+    L.speech_voice = {cx + L.pad + rate_w + 6, y, width - rate_w, b};
+  }
   L.controls_h = y + b + L.pad - cy;
   if (tabs) {
     auto tab = [&](double t) {
@@ -543,6 +551,8 @@ MediaPart media_part_at(const App& app, const MediaLayout& L, int x, int y) {
   if ((fs && !controls_shown(app, L)) || media_bare(app)) return MediaPart::Video;
   // Bars take a few pixels more height: they are thin.
   auto grow = [](SDL_Rect r) { return SDL_Rect{r.x - 2, r.y - 6, r.w + 4, r.h + 12}; };
+  if (inside(L.speech_rate, x, y)) return MediaPart::SpeechRate;
+  if (inside(L.speech_voice, x, y)) return MediaPart::SpeechVoice;
   if (inside(L.full, x, y)) return MediaPart::Fullscreen;
   if (inside(L.back, x, y)) return MediaPart::Back;
   if (inside(L.toggle, x, y)) return MediaPart::Toggle;
@@ -663,6 +673,20 @@ void update_media_marks(App& app) {
 }
 
 // A triangle pointing right (dir = 1) or left (-1), `s` high, from x0.
+void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text, bool hot) {
+  namespace th = xanatoo::theme;
+  if (r.w <= 0) return;
+  const auto& p = th::palette();
+  th::fill(app.sdl, r, hot ? p.face_light : p.face);
+  th::bevel(app.sdl, r, th::Bevel::Raised);
+  auto& font = app.ui_font;
+  const auto label = fit_text(font, std::string(text), std::max(0, r.w - 12));
+  app.renderer.draw_text(font, static_cast<float>(r.x + 6),
+                         static_cast<float>(r.y + (r.h - font.line_height()) / 2 +
+                                            font.ascender()),
+                         label, p.text.r, p.text.g, p.text.b);
+}
+
 void triangle(App& app, int x0, int y0, int s, int dir, xanatoo::theme::Rgb ink) {
   const int len = s * 9 / 10;
   for (int y = 0; y < s; ++y) {
@@ -975,19 +999,23 @@ void clear_audio_clip(App& app) {
 void audio_stop(App& app) {
   if (app.speech.prefetched) app.speech.prefetched->cancel.store(true);
   app.speech = {};
+  if (app.media_menu.speech_voices) app.media_menu.speech_voices->cancel.store(true);
+  if (app.media_menu.speech != MediaMenu::Speech::None) app.media_menu = {};
   clear_audio_clip(app);
 }
 
 namespace {
-std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text) {
+std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text,
+                                             const ViewSettings& settings) {
   auto load = std::make_shared<AudioLoad>();
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
   (void)text;
+  (void)settings;
   load->error = "Text to speech is available on Linux and Android";
   load->done.store(true, std::memory_order_release);
 #else
-  std::thread([text, load] {
-    auto wav = xanatoo::synthesize_speech(text, load->cancel, load->error);
+  std::thread([text, load, voice = settings.speech_voice, rate = settings.speech_rate] {
+    auto wav = xanatoo::synthesize_speech(text, voice, rate, load->cancel, load->error);
     if (!wav.empty() && !load->cancel.load()) {
       load->dec = xanatoo::open_audio(std::move(wav), &load->error);
       if (load->dec && xanatoo::audio_frames(*load->dec) == 0) {
@@ -1017,7 +1045,7 @@ void load_speech_clip(App& app) {
   } else {
     if (s.prefetched) s.prefetched->cancel.store(true);
     s.prefetched.reset();
-    a.load = begin_speech_load(s.sentences[s.current].text);
+    a.load = begin_speech_load(s.sentences[s.current].text, app.view_settings);
   }
 }
 
@@ -1025,7 +1053,7 @@ void prefetch_speech_clip(App& app) {
   auto& s = app.speech;
   if (s.prefetched || s.current + 1 >= s.sentences.size()) return;
   s.prefetched_index = s.current + 1;
-  s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text);
+  s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text, app.view_settings);
 }
 
 void release_speech_seek(App& app, int x) {
@@ -1033,7 +1061,7 @@ void release_speech_seek(App& app, int x) {
   if (a.drag != AudioPlayer::Drag::Seek || app.speech.sentences.empty()) return;
   a.drag = AudioPlayer::Drag::None;
   if (app.media_panel_open && !float_shaded(app.media_win))
-    speech_seek(app, frac_in(media_layout(app).seek, x) * app.speech.duration);
+    speech_seek(app, frac_in(media_layout(app).seek, x) * speech_duration(app));
 }
 
 void audio_toggle_ab(App& app) {
@@ -1276,6 +1304,69 @@ void fit_panel_to_video(App& app) {
 }
 }  // namespace
 
+namespace {
+
+void open_speech_settings(App& app, MediaMenu::Speech kind, const SDL_Rect& button) {
+  auto& menu = app.media_menu;
+  if (menu.speech_voices) menu.speech_voices->cancel.store(true);
+  menu = {};
+  menu.speech = kind;
+  if (kind == MediaMenu::Speech::Voice) {
+    auto load = std::make_shared<SpeechVoiceLoad>();
+    menu.speech_voices = load;
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+    load->error = "Text to speech is available on Linux and Android";
+    load->done.store(true, std::memory_order_release);
+#else
+    std::thread([load] {
+      auto voices = xanatoo::list_speech_voices(load->cancel, load->error);
+      std::erase_if(voices, [](const auto& voice) {
+        return voice.empty() || voice.find_first_of("\r\n") != std::string::npos;
+      });
+      std::sort(voices.begin(), voices.end());
+      voices.erase(std::unique(voices.begin(), voices.end()), voices.end());
+      load->voices = std::move(voices);
+      load->done.store(true, std::memory_order_release);
+    }).detach();
+#endif
+  }
+  app.ui.open_media_menu(static_cast<float>(button.x),
+                         static_cast<float>(button.y + button.h));
+}
+
+void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& action) {
+  auto& s = app.speech;
+  if (s.sentences.empty()) return;
+  auto& settings = app.view_settings;
+  if (menu.speech == MediaMenu::Speech::Rate) {
+    const auto& rates = ViewSettings::kSpeechRates;
+    const auto rate = std::find_if(std::begin(rates), std::end(rates),
+        [&](int value) { return action == std::to_string(value); });
+    if (rate == std::end(rates) || settings.speech_rate == *rate) return;
+    settings.speech_rate = *rate;
+  } else {
+    if (settings.speech_voice == action) return;
+    const auto& result = menu.speech_voices;
+    if (!action.empty() &&
+        (!result || !result->done.load(std::memory_order_acquire) ||
+         !std::binary_search(result->voices.begin(), result->voices.end(), action)))
+      return;
+    settings.speech_voice = action;
+  }
+  xanatoo::save_view_settings(settings);
+
+  // The current WAV and the prefetched one were made with the old options.
+  if (app.audio.play && app.audio.duration > 0) {
+    s.fraction = std::clamp(audio_position(app) / app.audio.duration, 0.0, 0.999);
+  }
+  if (s.prefetched) s.prefetched->cancel.store(true);
+  s.prefetched.reset();
+  if (s.playing) load_speech_clip(app);
+  else clear_audio_clip(app);
+}
+
+}  // namespace
+
 void click_media_panel(App& app, int mx, int my) {
   AudioPlayer& a = app.audio;
   const MediaLayout L = media_layout(app);
@@ -1328,6 +1419,12 @@ void click_media_panel(App& app, int mx, int my) {
     case MediaPart::Volume:
       a.drag = AudioPlayer::Drag::Volume;
       apply_drag(app, mx);
+      break;
+    case MediaPart::SpeechRate:
+      open_speech_settings(app, MediaMenu::Speech::Rate, L.speech_rate);
+      break;
+    case MediaPart::SpeechVoice:
+      open_speech_settings(app, MediaMenu::Speech::Voice, L.speech_voice);
       break;
     case MediaPart::FileMark: break;
   }
@@ -1387,6 +1484,11 @@ std::string canonical_media_address(std::string_view address) {
 
 void media_action(App& app, const std::string& action) {
   MediaMenu menu = std::exchange(app.media_menu, {});
+  if (menu.speech != MediaMenu::Speech::None) {
+    apply_speech_setting(app, menu, action);
+    if (menu.speech_voices) menu.speech_voices->cancel.store(true);
+    return;
+  }
   AudioPlayer& a = app.audio;
   if (!menu.open || a.url.empty()) return;
   const std::string file = canonical_address(a.url);
@@ -1447,6 +1549,8 @@ std::string media_panel_hover(const App& app, int mx, int my) {
   const MediaLayout L = media_layout(app);
   switch (media_part_at(app, L, mx, my)) {
     case MediaPart::None: return {};
+    case MediaPart::SpeechRate: return "Change speech speed";
+    case MediaPart::SpeechVoice: return "Choose a speech voice";
     case MediaPart::Back: return "Back 10 seconds";
     case MediaPart::Forward: return "Forward 30 seconds";
     case MediaPart::Video:
@@ -1475,7 +1579,7 @@ std::string media_panel_hover(const App& app, int mx, int my) {
     case MediaPart::Seek:
       if (!app.speech.sentences.empty())
         return "Go to about " + xanatoo::format_audio_time(frac_in(L.seek, mx) *
-                                                           app.speech.duration);
+                                                           speech_duration(app));
       if (const AudioPlayer::Mark* m = mark_near(a, L.seek, mx))
         return (m->end > m->t ? "Bookmarked section " + section_text(m->t, m->end)
                               : "Bookmark at " + xanatoo::format_audio_time(m->t)) +
@@ -1581,7 +1685,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
 
   // Seek bar: played part (downloaded part while loading) and times.
   const double pos = reading ? speech_position(app) : audio_position(app);
-  const double duration = reading ? speech.duration : a.duration;
+  const double duration = reading ? speech_duration(app) : a.duration;
   double frac = 0;
   if (reading) {
     frac = a.drag == AudioPlayer::Drag::Seek ? frac_in(L.seek, a.drag_x) : pos / duration;
@@ -1660,7 +1764,15 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   draw_button(app, L.forward, MediaPart::Forward, hot == MediaPart::Forward, have, false);
   draw_button(app, L.stop, MediaPart::Stop, hot == MediaPart::Stop,
               reading || a.state != AudioState::Idle, false);
-  if (!reading) {
+  if (reading) {
+    const auto& settings = app.view_settings;
+    draw_speech_button(app, L.speech_rate, "Speed " + std::to_string(settings.speech_rate) + "%",
+                       hot == MediaPart::SpeechRate);
+    draw_speech_button(app, L.speech_voice,
+                       "Voice " + (settings.speech_voice.empty() ? std::string("Default")
+                                                                 : settings.speech_voice),
+                       hot == MediaPart::SpeechVoice);
+  } else {
     draw_button(app, L.ab, MediaPart::AB, hot == MediaPart::AB, seekable(a), a.ab);
     draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
   }
@@ -1802,7 +1914,7 @@ bool player_key(App& app, SDL_Keycode key, SDL_Keymod mod) {
       else if (have_media(a)) audio_seek(app, 0);
       return true;
     case SDLK_END:
-      if (!app.speech.sentences.empty()) speech_seek(app, app.speech.duration);
+      if (!app.speech.sentences.empty()) speech_seek(app, speech_duration(app));
       else if (have_media(a) && a.duration > 0) audio_seek(app, std::max(0.0, a.duration - 1));
       return true;
     case SDLK_UP:

@@ -16,14 +16,20 @@ public class XanatooActivity extends SDLActivity {
 
     private AndroidSpeech speech;
 
-    public byte[] synthesizeSpeech(long sequence, byte[] text) {
-        AndroidSpeech systemSpeech;
-        synchronized (this) {
-            if (isDestroyed()) return null;
-            if (speech == null) speech = new AndroidSpeech(this);
-            systemSpeech = speech;
-        }
-        return systemSpeech.synthesize(sequence, text);
+    private synchronized AndroidSpeech speechEngine() {
+        if (isDestroyed()) return null;
+        if (speech == null) speech = new AndroidSpeech(this);
+        return speech;
+    }
+
+    public byte[] synthesizeSpeech(long sequence, byte[] text, byte[] voice, int rate) {
+        AndroidSpeech systemSpeech = speechEngine();
+        return systemSpeech == null ? null : systemSpeech.synthesize(sequence, text, voice, rate);
+    }
+
+    public byte[][] listSpeechVoices() {
+        AndroidSpeech systemSpeech = speechEngine();
+        return systemSpeech == null ? null : systemSpeech.listVoices();
     }
 
     private boolean mediaActive;

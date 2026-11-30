@@ -3846,12 +3846,16 @@ void test_view_settings_migration() {
   EXPECT(v.measure_chars == 72);
   EXPECT(v.image_width_pct == 60);
   EXPECT(v.auto_list_columns);
+  EXPECT_EQ(v.speech_rate, 100);
+  EXPECT(v.speech_voice.empty());
   EXPECT(!v.auto_updates);
   v.auto_updates = true;
   v.margin_pct = 25.f;
   v.measure_chars = 0;
   v.image_width_pct = 100;
   v.auto_list_columns = false;
+  v.speech_rate = 150;
+  v.speech_voice = "en_US-amy-medium";
   EXPECT(save_view_settings(v));
   ViewSettings w;
   EXPECT(load_view_settings(w));
@@ -3860,6 +3864,8 @@ void test_view_settings_migration() {
   EXPECT(w.image_width_pct == 100);
   EXPECT(!w.auto_list_columns);
   EXPECT(w.auto_updates);
+  EXPECT_EQ(w.speech_rate, 150);
+  EXPECT_EQ(w.speech_voice, "en_US-amy-medium");
   if (old_xdg)
     ::setenv("XDG_CONFIG_HOME", saved.c_str(), 1);
   else

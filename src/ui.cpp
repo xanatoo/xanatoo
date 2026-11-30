@@ -4527,7 +4527,31 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   }
   if (ImGui::BeginPopup("##media_menu")) {
     const auto& mm = state.media_menu;
-    if (mm.title.empty()) {
+    if (mm.speech_rate != 0) {
+      for (int rate : ViewSettings::kSpeechRates) {
+        const auto value = std::to_string(rate);
+        if (ImGui::MenuItem((value + "%").c_str(), nullptr, rate == mm.speech_rate)) {
+          cmd = UiCommand::MediaAction;
+          result.arg = value;
+        }
+      }
+    } else if (mm.speech_voice_menu) {
+      if (ImGui::MenuItem("Default voice", nullptr, mm.speech_voice.empty())) {
+        cmd = UiCommand::MediaAction;
+        result.arg.clear();
+      }
+      ImGui::Separator();
+      if (mm.speech_voices_loading) ImGui::TextDisabled("Loading voices…");
+      else if (!mm.speech_voice_error.empty())
+        ImGui::TextDisabled("%s", mm.speech_voice_error.c_str());
+      else if (mm.speech_voices.empty()) ImGui::TextDisabled("No additional voices");
+      for (const auto& voice : mm.speech_voices) {
+        if (ImGui::MenuItem(voice.c_str(), nullptr, voice == mm.speech_voice)) {
+          cmd = UiCommand::MediaAction;
+          result.arg = voice;
+        }
+      }
+    } else if (mm.title.empty()) {
       ImGui::CloseCurrentPopup();
     } else {
       std::string label = mm.title;

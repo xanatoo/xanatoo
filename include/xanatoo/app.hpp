@@ -960,7 +960,16 @@ struct MediaFullscreen {
 };
 
 // The Media panel's right-click menu (UiCommand::MediaAction).
+struct SpeechVoiceLoad {
+  std::atomic<bool> done{false};
+  std::atomic<bool> cancel{false};
+  std::vector<std::string> voices;
+  std::string error;
+};
+
 struct MediaMenu {
+  enum class Speech { None, Rate, Voice } speech = Speech::None;
+  std::shared_ptr<SpeechVoiceLoad> speech_voices;
   bool open = false;
   double t = 0;          // the position it is for (seconds)
   std::string mark;      // a position bookmark under the pointer, as stored
@@ -2837,6 +2846,7 @@ void speech_toggle(App& app);
 void speech_seek(App& app, double seconds);
 void update_speech(App& app, bool visible);
 double speech_position(const App& app);
+double speech_duration(const App& app);
 xanatoo::Selection speech_highlight(App& app, int view);
 void load_speech_clip(App& app);
 void prefetch_speech_clip(App& app);

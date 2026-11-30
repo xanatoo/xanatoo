@@ -802,6 +802,11 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   sentences. Within a sentence, the seek uses the decoded clip's duration.
   Synthesis runs off the UI thread and prefetches one sentence. Opening
   ordinary media, stopping, or closing the panel clears the speech cursor.
+- **Speed** adjusts the engine's synthesis rate from 50% to 250%. The
+  estimated timeline scales with the rate. **Voice** lists the engine's
+  available voices and includes its default. Both preferences are saved in
+  `view.conf`. Changing either regenerates audio at the current sentence
+  and preserves the approximate position and play/pause state.
 - On Linux start the sibling text2sprech project's Piper server, for example
   `nix run path:$HOME/projects/text2sprech/trunk#piper-server-full`.
   Xanatoo connects to `/tmp/text2sprech-piper.sock` by default. Use

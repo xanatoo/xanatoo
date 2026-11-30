@@ -6,6 +6,7 @@ import android.content.Context;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.util.Log;
 
 import java.io.DataInputStream;
@@ -13,6 +14,8 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -59,7 +62,8 @@ final class AndroidSpeech {
         request.done.countDown();
     }
 
-    private synchronized boolean submit(long sequence, String text, File output, String id) {
+    private synchronized boolean submit(long sequence, String text, File output, String id,
+                                        String voiceName, int rate) {
         if (closed || sequence <= latest) return false;
         latest = sequence;
         // A seek can replace an outstanding request. Flush it before
@@ -68,14 +72,31 @@ final class AndroidSpeech {
             engine.stop();
             finish(activeId, false);
         }
+        Voice selected = engine.getDefaultVoice();
+        if (!voiceName.isEmpty()) {
+            selected = null;
+            Set<Voice> voices = engine.getVoices();
+            if (voices != null) {
+                for (Voice voice : voices) {
+                    if (voiceName.equals(voice.getName())) {
+                        selected = voice;
+                        break;
+                    }
+                }
+            }
+            if (selected == null) return false;
+        }
+        if (selected != null && engine.setVoice(selected) != TextToSpeech.SUCCESS) return false;
+        if (engine.setSpeechRate(rate / 100.0f) != TextToSpeech.SUCCESS) return false;
         activeId = id;
         return engine.setOnUtteranceProgressListener(listener) == TextToSpeech.SUCCESS
                 && engine.synthesizeToFile(text, new Bundle(), output, id) == TextToSpeech.SUCCESS;
     }
 
     // Called from a native worker. The engine writes into the private cache.
-    byte[] synthesize(long sequence, byte[] utf8) {
+    byte[] synthesize(long sequence, byte[] utf8, byte[] voiceUtf8, int rate) {
         String text = new String(utf8, StandardCharsets.UTF_8);
+        String voice = new String(voiceUtf8, StandardCharsets.UTF_8);
         String id = Long.toString(sequence);
         File output = null;
         try {
@@ -83,7 +104,7 @@ final class AndroidSpeech {
             output = File.createTempFile("speech-", ".wav", context.getCacheDir());
             Request request = new Request();
             requests.put(id, request);
-            if (!submit(sequence, text, output, id) || !request.done.await(20, TimeUnit.SECONDS)
+            if (!submit(sequence, text, output, id, voice, rate) || !request.done.await(20, TimeUnit.SECONDS)
                     || !request.success) return null;
             long size = output.length();
             if (size <= 0 || size > 16 * 1024 * 1024) return null;
@@ -101,6 +122,27 @@ final class AndroidSpeech {
         } finally {
             requests.remove(id);
             if (output != null) output.delete();
+        }
+    }
+
+    byte[][] listVoices() {
+        try {
+            if (!start() || !initialized.await(10, TimeUnit.SECONDS) || !ready) return null;
+            synchronized (this) {
+                if (closed) return null;
+                Set<Voice> voices = engine.getVoices();
+                if (voices == null) return null;
+                ArrayList<byte[]> names = new ArrayList<>();
+                for (Voice voice : voices)
+                    names.add(voice.getName().getBytes(StandardCharsets.UTF_8));
+                return names.toArray(new byte[0][]);
+            }
+        } catch (RuntimeException e) {
+            Log.w("xanatoo", "Cannot list speech voices", e);
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
         }
     }
 

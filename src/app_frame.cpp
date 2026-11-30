@@ -685,7 +685,21 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     ui_state.history_menu.rewinds = app.view_settings.history_rewinds;
   }
   ui_state.media_menu = {};
-  if (app.media_menu.open && app.audio.state != AudioState::Idle) {
+  if (app.media_menu.speech != MediaMenu::Speech::None && ui_state.speech) {
+    auto& mm = ui_state.media_menu;
+    if (app.media_menu.speech == MediaMenu::Speech::Rate) {
+      mm.speech_rate = app.view_settings.speech_rate;
+    } else {
+      mm.speech_voice_menu = true;
+      mm.speech_voice = app.view_settings.speech_voice;
+      const auto& load = app.media_menu.speech_voices;
+      mm.speech_voices_loading = !load->done.load(std::memory_order_acquire);
+      if (!mm.speech_voices_loading) {
+        mm.speech_voice_error = load->error;
+        mm.speech_voices = load->voices;
+      }
+    }
+  } else if (app.media_menu.open && app.audio.state != AudioState::Idle) {
     auto& mm = ui_state.media_menu;
     mm.title = app.audio.title;
     mm.time = xanatoo::format_audio_time(app.media_menu.t);

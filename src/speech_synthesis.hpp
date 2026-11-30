@@ -10,7 +10,11 @@
 namespace xanatoo {
 
 std::vector<uint8_t> synthesize_speech(const std::string& text,
+                                       const std::string& voice, int rate,
                                        const std::atomic<bool>& cancel,
                                        std::string& error);
 
-}
+std::vector<std::string> list_speech_voices(const std::atomic<bool>& cancel,
+                                             std::string& error);
+
+}  // namespace xanatoo

@@ -167,20 +167,25 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   if (keep_playing) load_speech_clip(app);
 }
 
+double speech_duration(const App& app) {
+  return app.speech.duration * 100.0 / app.view_settings.speech_rate;
+}
+
 double speech_position(const App& app) {
   const auto& s = app.speech;
   if (s.sentences.empty()) return 0;
-  if (s.finished) return s.duration;
+  if (s.finished) return speech_duration(app);
   const double fraction = app.audio.duration > 0
                               ? audio_position(app) / app.audio.duration : s.fraction;
-  return s.sentences[s.current].start +
+  const double position = s.sentences[s.current].start +
       clip_span(s, s.current) * std::clamp(fraction, 0.0, 1.0);
+  return position * 100.0 / app.view_settings.speech_rate;
 }
 
 void speech_seek(App& app, double seconds) {
   auto& s = app.speech;
   if (s.sentences.empty()) return;
-  seconds = std::clamp(seconds, 0.0, s.duration);
+  seconds = std::clamp(seconds * app.view_settings.speech_rate / 100.0, 0.0, s.duration);
   const auto next = std::upper_bound(s.sentences.begin(), s.sentences.end(), seconds,
       [](double pos, const auto& sentence) { return pos < sentence.start; });
   const size_t index = static_cast<size_t>(next - s.sentences.begin() - 1);

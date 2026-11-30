@@ -2,6 +2,15 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Speech speed and voice
+
+- Add persistent Speed and Voice controls to the Text to Speech panel.
+  Apply the engine settings when synthesizing and preserve the estimated
+  position when regenerating the current sentence.
+- All 33 Nix CTest targets passed. Xvfb verified speed and voice
+  changes sent to Piper, WAV replies, and settings restored on restart.
+  The Android APK built for all three ABIs.
+
 ## Status (2026-11-30) — Text to speech
 
 - Open the player from Panels → Text to Speech. Place a speech cursor

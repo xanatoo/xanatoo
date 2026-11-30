@@ -771,6 +771,11 @@ struct UiState {
   } revision_menu;
   // The Media panel's open right-click menu (empty title: none).
   struct MediaMenu {
+    int speech_rate = 0;  // nonzero in the rate menu
+    bool speech_voice_menu = false;
+    bool speech_voices_loading = false;
+    std::string speech_voice, speech_voice_error;
+    std::vector<std::string> speech_voices;
     std::string title, time;     // the file, and the position as m:ss
     bool time_bookmarked = false;  // a bookmark at that position
     bool file_bookmarked = false;

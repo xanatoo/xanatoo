@@ -246,10 +246,11 @@ AboutSection sound() {
   std::string speech =
       "Open Panels → Text to Speech, or right-click or long-press a "
       "sentence and choose Set Speech Cursor. Press Play to read from the "
-      "highlight. Drag the estimated timeline to jump through the passage. ";
+      "highlight. Drag the estimated timeline to jump through the passage. "
+      "Use Speed and Voice to change how the text is read. ";
 #if defined(__ANDROID__)
   speech += "No Xanatoo setting is required. Android 5.1 and later use "
-            "the system text-to-speech engine. If playback fails, check "
+            "voices from the system text-to-speech engine. If playback fails, check "
             "that Android has a speech engine and a voice installed.";
 #else
   speech += "Requires a running text2sprech Piper server. The default socket "

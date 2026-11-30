@@ -48,6 +48,9 @@ struct ViewSettings {
   // time. On by default.
   bool auto_images = true;
   bool auto_list_columns = true;
+  static constexpr int kSpeechRates[] = {50, 75, 100, 125, 150, 175, 200, 250};
+  int speech_rate = 100;
+  std::string speech_voice;  // empty uses the engine default
   // Android: check for new APKs on startup, only with the user’s consent.
   bool auto_updates = false;
   // Reader mode for views that were not switched themselves: web pages show
