@@ -256,8 +256,11 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.has_site = sitemap_button_shown(app);
 #endif
   ui_state.searchbar = app.search.open;
-  ui_state.audio = app.audio.state != AudioState::Idle;
-  ui_state.audio_playing = app.audio.state == AudioState::Playing;
+  ui_state.speech = !app.speech.sentences.empty();
+  ui_state.context_speech = app.context_speech_caret.has_value();
+  ui_state.audio = ui_state.speech || app.audio.state != AudioState::Idle;
+  ui_state.audio_playing = ui_state.speech ? app.speech.playing
+                                           : app.audio.state == AudioState::Playing;
   ui_state.audio_ab = app.audio.ab;
   ui_state.audio_loop = app.audio.loop;
   ui_state.audio_video = app.audio.video_w > 0;
@@ -2994,6 +2997,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleSearchBar:
       toggle_search_bar(app);
       break;
+    case C::PlaceSpeechCursor:
+      place_speech_cursor(app, arg == "context" ? app.context_speech_caret : std::nullopt);
+      break;
     case C::AudioToggle:
       audio_toggle(app);
       break;
@@ -4930,11 +4936,18 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
     wash.color = current ? app.style.find_current
                          : app.renderer.selection_color();
   }
+  xanatoo::SelectionWash speech;
+  const auto sentence = speech_highlight(app, i);
+  if (!sentence.empty()) {
+    speech.rects = xanatoo::selection_rects(pane.layout, sentence, scroll,
+                                            app.renderer.glyph_extents());
+    speech.color = app.style.find_current;
+  }
   const auto& visited = pane.visited_links.glyphs;
   app.renderer.draw(pane.layout, scroll, ox, &wash,
                     visited.size() == pane.layout.glyphs.size() ? &visited
                                                                 : nullptr,
-                    &matches);
+                    &matches, &speech);
 }
 
 void release_raster(PaneRaster& r) {
@@ -4981,6 +4994,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
 
   const xanatoo::Selection sel = pane.sel.empty() ? xanatoo::Selection{}
                                                   : pane.sel;
+  const auto speech = speech_highlight(app, i);
   const bool tint = find_is_current(app, pane);
   uint64_t search_version = 0;
   if (find_bar_h(app, pane) > 0 && !app.prompt.text.empty()) {
@@ -4991,6 +5005,8 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   const uint64_t visited = pane.visited_links.version;
   const bool same_content = r.valid && r.visited_version == visited &&
                             r.layout_gen == pane.layout.generation &&
+                            r.speech.anchor == speech.anchor &&
+                            r.speech.focus == speech.focus &&
                             r.sel.anchor == sel.anchor &&
                             r.sel.focus == sel.focus && r.search_tint == tint &&
                             r.search_version == search_version;
@@ -5023,6 +5039,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   r.layout_gen = pane.layout.generation;
   r.scroll = scroll;
   r.sel = sel;
+  r.speech = speech;
   r.search_tint = tint;
   r.search_version = search_version;
   r.visited_version = visited;
@@ -6056,8 +6073,10 @@ void run_frame(App& app) {
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
   if (!app.running) return;
   update_audio(app, !app.android_background);
-  const bool active = app.audio.state == AudioState::Loading ||
-                      app.audio.state == AudioState::Playing;
+  update_speech(app, !app.android_background);
+  const bool active = app.audio.state == AudioState::Playing ||
+      (app.audio.state == AudioState::Loading &&
+       (app.speech.sentences.empty() || app.speech.playing));
   if (active != app.android_media_active) {
     app.android_media_active = active;
     xanatoo::platform_media_active(active);
@@ -6075,6 +6094,7 @@ void run_frame(App& app) {
   poll_subscriptions(app);
 #if !defined(__ANDROID__) || !defined(XANATOO_SDL3) || !XANATOO_SDL3
   update_audio(app);
+  update_speech(app, true);
 #endif
   sync_nav_history(app);  // apply Back/Forward restore after remote loads
   autosave_drafts(app);

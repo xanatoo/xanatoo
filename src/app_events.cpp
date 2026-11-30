@@ -918,10 +918,9 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
         }
         break;
       }
-      collect_context_quotes(
-          app, p,
-          in_strip ? std::nullopt
-                   : xanatoo::hit_test(p.layout, lx, my, p.scroll_y));
+      app.context_speech_caret = in_strip ? std::nullopt
+          : xanatoo::hit_test(p.layout, lx, my, p.scroll_y);
+      collect_context_quotes(app, p, app.context_speech_caret);
       // A bookmark's margin icon has a menu of its own.
       if (const AnnotationMark* note =
               in_strip ? nullptr : annotation_icon_at(app, p, lx, my)) {
@@ -1020,6 +1019,7 @@ static void on_mousebuttondown(App& app, SDL_Event& ev, bool imgui_mouse,
 }
 
 void pointer_left_up(App& app, int x, int y) {
+  release_speech_seek(app, x);
   if (const App::QuoteClick qc = std::exchange(app.quote_click, {});
       qc.link >= 0 && qc.pane >= 0 && qc.pane < kMaxViews &&
       app.panes[qc.pane].buf == qc.buf &&

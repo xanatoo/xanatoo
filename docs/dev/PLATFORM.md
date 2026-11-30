@@ -70,6 +70,12 @@ ports, the SDL3 transition and Android.
   FFmpeg backend in the Media panel. `nix/android-ffmpeg.nix` builds the
   static HLS libraries per ABI with the same NDK as the app. The APK's
   existing Mbed TLS module and bundled CA roots handle HTTPS.
+- Text to speech uses the installed system speech engine and its default
+  voice. The Java bridge calls `TextToSpeech.synthesizeToFile` (API 21) for
+  each sentence, waits for `UtteranceProgressListener`, and returns the
+  private-cache WAV to the same player used on Linux. A missing or
+  unusable engine is reported in the Text to Speech panel. Android 5.1
+  gets sentence highlighting from the clip boundaries.
 - Background playback: Android disables SDL's pause-time event and audio
   suspension. The player still advances, drains due video frames and checks
   for the end of playback while the window is hidden. It retains the latest

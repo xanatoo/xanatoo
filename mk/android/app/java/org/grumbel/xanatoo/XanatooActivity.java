@@ -14,6 +14,18 @@ import org.libsdl.app.SDLActivity;
 public class XanatooActivity extends SDLActivity {
     private final AndroidUpdater updater = new AndroidUpdater(this);
 
+    private AndroidSpeech speech;
+
+    public byte[] synthesizeSpeech(long sequence, byte[] text) {
+        AndroidSpeech systemSpeech;
+        synchronized (this) {
+            if (isDestroyed()) return null;
+            if (speech == null) speech = new AndroidSpeech(this);
+            systemSpeech = speech;
+        }
+        return systemSpeech.synthesize(sequence, text);
+    }
+
     private boolean mediaActive;
     private boolean mediaServiceRequested;
 
@@ -79,6 +91,9 @@ public class XanatooActivity extends SDLActivity {
     }
 
     @Override public void onDestroy() {
+        synchronized (this) {
+            if (speech != null) speech.close();
+        }
         updater.destroy();
         super.onDestroy();
     }

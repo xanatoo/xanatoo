@@ -195,6 +195,7 @@ struct PaneRaster {
   uint64_t layout_gen = 0;
   float scroll = 0.f;  // integer-valued texture-space scroll
   xanatoo::Selection sel{};
+  xanatoo::Selection speech{};
   bool search_tint = false;
   uint64_t search_version = 0;
   uint64_t visited_version = 0;  // Pane::visited_links.version
@@ -866,8 +867,31 @@ struct SiteCache {
 // time, its controls in the Media panel (WindowRole::Media). Opening a link
 // to an audio or video file starts it and shows the panel; the page stays.
 // Video shows in the panel above the controls (docs/dev/CONTENT.md "Video").
+struct AudioLoad;  // worker reading or synthesizing and opening audio
+
+struct SpeechSentence {
+  xanatoo::Selection range;
+  std::string text;
+  double start = 0;  // estimated start on the document timeline
+};
+
+struct SpeechReader {
+  BufferId buffer = kNoBuffer;
+  int view = -1;
+  uint64_t doc_gen = 0;
+  xanatoo::NodeId cut = xanatoo::INVALID_NODE;
+  bool reader = false;
+  std::vector<SpeechSentence> sentences;
+  double duration = 0;
+  size_t current = 0;
+  double fraction = 0;  // requested fraction within a clip still loading
+  bool playing = false;
+  bool finished = false;
+  size_t prefetched_index = 0;
+  std::shared_ptr<AudioLoad> prefetched;
+};
+
 struct AudioShared;  // decoder + sound device, shared with SDL's audio thread
-struct AudioLoad;    // worker reading / downloading and opening the file
 enum class AudioState : uint8_t { Idle, Loading, Playing, Paused, Ended, Failed };
 struct AudioPlayer {
   AudioState state = AudioState::Idle;
@@ -1656,6 +1680,8 @@ struct App {
   std::unordered_map<std::string, std::vector<std::string>> site_icons;
   SearchBar search;
   AudioPlayer audio;
+  SpeechReader speech;
+  std::optional<xanatoo::Caret> context_speech_caret;
   bool media_panel_open = false;
   FloatWindow media_win = make_float_panel(WindowRole::Media, 140, 140, 440, 200);
   FloatWindow pg = make_float_panel(WindowRole::Page, 60, 110, 260, 420);
@@ -2041,6 +2067,7 @@ std::optional<ViewAnchor> view_anchor_at(App& app, Pane& p, float x,
 void keep_views(App& app);
 void force_full_pane_layout(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p);
+void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
 void scroll_caret_to_top(App& app, Pane& p);
 float pane_max_scroll(App& app, const Pane& p);
 // Body/heading font size ± `steps` points (View → Zoom, pinch).
@@ -2805,6 +2832,17 @@ void audio_toggle_ab(App& app);
 // Loop on / off: the A–B section while the markers are on, else the file.
 void audio_toggle_loop(App& app);
 // Per frame: finished loads start playing, the end of the file is noted.
+void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at);
+void speech_toggle(App& app);
+void speech_seek(App& app, double seconds);
+void update_speech(App& app, bool visible);
+double speech_position(const App& app);
+xanatoo::Selection speech_highlight(App& app, int view);
+void load_speech_clip(App& app);
+void prefetch_speech_clip(App& app);
+void release_speech_seek(App& app, int x);
+void clear_audio_clip(App& app);
+void audio_pause(App& app, bool paused);
 void update_audio(App& app, bool visible = true);
 void shutdown_audio(App& app);
 // Media panel (WindowRole::Media): the player's controls. Opening it does

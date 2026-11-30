@@ -1,0 +1,249 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+#include "xanatoo/app.hpp"
+#include "xanatoo/fold.hpp"
+#include "xanatoo/util.hpp"
+
+#include <algorithm>
+#include <tuple>
+
+namespace xanatoo::app {
+namespace {
+
+struct SpeechChar {
+  std::string_view bytes;
+  Caret first;
+  Caret last;
+};
+
+bool whitespace(std::string_view c) {
+  return c == " " || c == "\t" || c == "\r" || c == "\n" || c == "\u00a0";
+}
+
+bool sentence_end(std::string_view c) {
+  return c == "." || c == "!" || c == "?" || c == "…" ||
+         c == "。" || c == "！" || c == "？";
+}
+
+bool sentence_closer(std::string_view c) {
+  return c == "\"" || c == "'" || c == ")" || c == "]" || c == "”" || c == "’";
+}
+
+// Keep the caret mapping across inline spans. Bound long utterances for
+// engines with a maximum input size, preferring a whitespace break.
+void append_sentences(SpeechReader& reader, const xanatoo::Node& node) {
+  std::vector<SpeechChar> chars;
+  for (size_t span = 0; span < node.spans.size(); ++span) {
+    const auto& s = node.spans[span];
+    if (is_inline_object(s.kind)) {
+      chars.push_back({" ", {node.id, span, 0}, {node.id, span, 1}});
+      continue;
+    }
+    const std::string_view text = s.text;
+    for (size_t i = 0, cp = 0; i < text.size(); ++cp) {
+      const size_t first = i++;
+      while (i < text.size() && (static_cast<unsigned char>(text[i]) & 0xc0) == 0x80)
+        ++i;
+      chars.push_back({text.substr(first, i - first),
+                       {node.id, span, cp}, {node.id, span, cp + 1}});
+    }
+  }
+
+  constexpr size_t max_chars = 600;
+  for (size_t begin = 0; begin < chars.size();) {
+    if (whitespace(chars[begin].bytes)) {
+      ++begin;
+      continue;
+    }
+    size_t end = begin;
+    size_t space = begin;
+    while (end < chars.size() && end - begin < max_chars) {
+      const auto c = chars[end++].bytes;
+      if (whitespace(c)) space = end - 1;
+      if (c == "\n") break;
+      if (!sentence_end(c)) continue;
+      size_t tail = end;
+      while (tail < chars.size() && tail - begin < max_chars &&
+             (sentence_end(chars[tail].bytes) || sentence_closer(chars[tail].bytes)))
+        ++tail;
+      if (tail == chars.size() || whitespace(chars[tail].bytes) ||
+          c == "。" || c == "！" || c == "？") {
+        end = tail;
+        break;
+      }
+    }
+    if (end - begin == max_chars && space > begin) end = space;
+    size_t last = end;
+    while (last > begin && whitespace(chars[last - 1].bytes)) --last;
+    SpeechSentence sentence{{chars[begin].first, chars[last - 1].last},
+                            {}, reader.duration};
+    for (size_t i = begin; i < last; ++i) sentence.text += chars[i].bytes;
+    // A stable estimate lets users seek into text that has yet to be spoken.
+    reader.duration += std::max(0.4, static_cast<double>(last - begin) / 15.0);
+    reader.sentences.push_back(std::move(sentence));
+    begin = end;
+  }
+}
+
+bool speech_node_visible(const App& app, const Document& doc,
+                         const DocBuffer& buffer, const SpeechReader& speech,
+                         NodeId node) {
+  if (fold_hiding(doc, node, &buffer.folds) != INVALID_NODE) return false;
+  for (NodeId id = node, child = INVALID_NODE; id != INVALID_NODE;
+       child = id, id = doc.get(id).parent) {
+    const auto kind = doc.get(id).kind;
+    if (kind == NodeKind::Footnote || (speech.reader && kind == NodeKind::Chrome))
+      return false;
+    if (child != INVALID_NODE && (kind == NodeKind::Section || kind == NodeKind::Article) &&
+        app.folded_sections.contains(id) && doc.get(child).kind != NodeKind::Header &&
+        doc.get(child).kind != NodeKind::Heading)
+      return false;
+    if (id == speech.cut) break;
+  }
+  return true;
+}
+
+double clip_span(const SpeechReader& reader, size_t index) {
+  const double end = index + 1 < reader.sentences.size()
+                         ? reader.sentences[index + 1].start : reader.duration;
+  return end - reader.sentences[index].start;
+}
+
+void show_cursor(App& app) {
+  auto& speech = app.speech;
+  if (speech.view < 0 || speech.sentences.empty()) return;
+  Pane& pane = app.panes[speech.view];
+  if (pane.buf != speech.buffer) return;
+  const auto& caret = speech.sentences[speech.current].range.anchor;
+  scroll_caret_into_view(app, pane, caret);
+}
+
+}  // namespace
+
+void place_speech_cursor(App& app, std::optional<Caret> at) {
+  Pane& pane = focused_pane(app);
+  const auto* buffer = find_buf(app, pane.buf);
+  if (!buffer) return;
+  const auto& doc = doc_of(app, pane);
+  SpeechReader next;
+  next.buffer = pane.buf;
+  next.view = app.focus;
+  next.doc_gen = buffer->doc_gen;
+  next.cut = pane_cut(app, pane);
+  next.reader = pane_reader(app, pane);
+  std::vector<NodeId> nodes;
+  collect_text_nodes(doc, next.cut == INVALID_NODE ? doc.root : next.cut, nodes);
+  const Caret origin = at.value_or(pane.sel.focus);
+  std::optional<size_t> start;
+  bool at_origin = false;
+  for (NodeId id : nodes) {
+    const bool origin_node = id == origin.node;
+    at_origin |= origin_node;
+    if (!speech_node_visible(app, doc, *buffer, next, id)) continue;
+    const size_t first = next.sentences.size();
+    append_sentences(next, doc.get(id));
+    if (!at_origin || start) continue;
+    for (size_t i = first; i < next.sentences.size(); ++i) {
+      const auto& end = next.sentences[i].range.focus;
+      if (!origin_node || std::tie(end.span_index, end.char_index) >
+                              std::tie(origin.span_index, origin.char_index)) {
+        start = i;
+        break;
+      }
+    }
+  }
+  if (next.sentences.empty()) {
+    flash_status(app, "No text to read in this view");
+    return;
+  }
+  next.current = start.value_or(at_origin ? next.sentences.size() - 1 : 0);
+
+  const bool keep_playing = app.speech.playing;
+  audio_stop(app);
+  app.speech = std::move(next);
+  app.speech.playing = keep_playing;
+  app.media_panel_open = true;
+  show_cursor(app);
+  if (keep_playing) load_speech_clip(app);
+}
+
+double speech_position(const App& app) {
+  const auto& s = app.speech;
+  if (s.sentences.empty()) return 0;
+  if (s.finished) return s.duration;
+  const double fraction = app.audio.duration > 0
+                              ? audio_position(app) / app.audio.duration : s.fraction;
+  return s.sentences[s.current].start +
+      clip_span(s, s.current) * std::clamp(fraction, 0.0, 1.0);
+}
+
+void speech_seek(App& app, double seconds) {
+  auto& s = app.speech;
+  if (s.sentences.empty()) return;
+  seconds = std::clamp(seconds, 0.0, s.duration);
+  const auto next = std::upper_bound(s.sentences.begin(), s.sentences.end(), seconds,
+      [](double pos, const auto& sentence) { return pos < sentence.start; });
+  const size_t index = static_cast<size_t>(next - s.sentences.begin() - 1);
+  s.fraction = std::min(0.999, (seconds - s.sentences[index].start) / clip_span(s, index));
+  s.finished = false;
+  if (index != s.current) {
+    s.current = index;
+    if (s.playing) load_speech_clip(app);
+    else clear_audio_clip(app);
+  } else if (app.audio.duration > 0 && app.audio.play) {
+    audio_seek(app, s.fraction * app.audio.duration);
+  }
+  show_cursor(app);
+}
+
+void speech_toggle(App& app) {
+  auto& s = app.speech;
+  if (s.finished) speech_seek(app, 0);
+  s.playing = !s.playing;
+  if (s.playing && (app.audio.state == AudioState::Idle ||
+                    app.audio.state == AudioState::Failed)) load_speech_clip(app);
+  else if (app.audio.play) audio_pause(app, !s.playing);
+}
+
+void update_speech(App& app, bool visible) {
+  auto& s = app.speech;
+  if (s.sentences.empty()) return;
+  const auto* buffer = find_buf(app, s.buffer);
+  const auto views = live_views(app);
+  if (!buffer || buffer->doc_gen != s.doc_gen ||
+      std::find(views.begin(), views.end(), s.view) == views.end() ||
+      app.panes[s.view].buf != s.buffer ||
+      pane_cut(app, app.panes[s.view]) != s.cut ||
+      pane_reader(app, app.panes[s.view]) != s.reader) {
+    audio_stop(app);
+    return;
+  }
+  const auto& doc = doc_of(app, app.panes[s.view]);
+  if (!speech_node_visible(app, doc, *buffer, s, s.sentences[s.current].range.anchor.node)) {
+    audio_stop(app);
+    return;
+  }
+  if (app.audio.state == AudioState::Failed) s.playing = false;
+  if (app.audio.state == AudioState::Playing) prefetch_speech_clip(app);
+  if (app.audio.state != AudioState::Ended || !s.playing) return;
+  if (s.current + 1 == s.sentences.size()) {
+    s.finished = true;
+    s.playing = false;
+    return;
+  }
+  ++s.current;
+  s.fraction = 0;
+  load_speech_clip(app);
+  if (visible) show_cursor(app);
+}
+
+xanatoo::Selection speech_highlight(App& app, int view) {
+  const auto& s = app.speech;
+  if (s.view != view || s.sentences.empty() || app.panes[view].buf != s.buffer ||
+      s.finished) return {};
+  const auto* buffer = find_buf(app, s.buffer);
+  if (!buffer || buffer->doc_gen != s.doc_gen) return {};
+  return s.sentences[s.current].range;
+}
+
+}  // namespace xanatoo::app

@@ -25,6 +25,7 @@
 #include <tuple>
 #include <utility>
 
+#include "speech_synthesis.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/file_url.hpp"
@@ -388,10 +389,12 @@ void start_playing(App& app) {
     return;
   }
   a.play = std::move(s);
-  if (a.start_at > 0) audio_seek(app, a.start_at);
+  const bool speech = !app.speech.sentences.empty();
+  if (speech) audio_seek(app, app.speech.fraction * a.duration);
+  else if (a.start_at > 0) audio_seek(app, a.start_at);
   a.start_at = -1;
-  xanatoo::sdl::pause_audio_out(a.play->out, false);
-  a.state = AudioState::Playing;
+  audio_pause(app, speech && !app.speech.playing);
+  if (speech) return;
   std::cerr << "audio: " << a.url << " ("
             << xanatoo::audio_format_name(xanatoo::audio_format(*a.play->dec)) << ", "
             << a.play->rate << " Hz, " << a.play->channels << " ch, "
@@ -466,7 +469,9 @@ MediaLayout media_layout(const App& app) {
   L.ab = {L.stop.x + L.stop.w + 12, y,
           std::max(b, const_cast<App&>(app).ui_font.measure("A-B") + 12), b};
   L.loop = {L.ab.x + L.ab.w + 6, y, b, b};
-  const int vx = L.loop.x + L.loop.w + 2 * L.pad;
+  const bool speech = !app.speech.sentences.empty();
+  const int vx = (speech ? L.stop.x + L.stop.w : L.loop.x + L.loop.w) + 2 * L.pad;
+  if (speech) L.ab = L.loop = {};
   L.volume_label_x = vx;
   const int label_w = lh * 2;
   int row_end = cx + cw - L.pad;
@@ -846,12 +851,7 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
     if (split.end) set_section(a, *split.start, *split.end);
     return true;
   }
-  close_player(a);
-  const float volume = a.volume;
-  const bool loop = a.loop;
-  a = {};
-  a.volume = volume;
-  a.loop = loop;
+  audio_stop(app);
   a.url = url;
   a.mime = mime;
   if (split.start) a.start_at = *split.start;
@@ -926,7 +926,18 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
   return true;
 }
 
+void audio_pause(App& app, bool paused) {
+  AudioPlayer& a = app.audio;
+  if (a.play) xanatoo::sdl::pause_audio_out(a.play->out, paused);
+  if (a.media) xanatoo::media_set_paused(*a.media, paused, now_s());
+  a.state = paused ? AudioState::Paused : AudioState::Playing;
+}
+
 void audio_toggle(App& app) {
+  if (!app.speech.sentences.empty()) {
+    speech_toggle(app);
+    return;
+  }
   AudioPlayer& a = app.audio;
   if (a.state == AudioState::Failed && !a.url.empty()) {
     const int64_t visit = std::exchange(a.visit, 0);  // the same visit
@@ -936,28 +947,23 @@ void audio_toggle(App& app) {
     return;
   }
   if (!have_media(a)) return;
-  auto pause = [&](bool paused) {
-    if (a.play) xanatoo::sdl::pause_audio_out(a.play->out, paused);
-    if (a.media) xanatoo::media_set_paused(*a.media, paused, now_s());
-    a.state = paused ? AudioState::Paused : AudioState::Playing;
-  };
   switch (a.state) {
     case AudioState::Playing:
-      pause(true);
+      audio_pause(app, true);
       break;
     case AudioState::Ended:
       audio_seek(app, a.ab ? a.ab_a : 0);
-      pause(false);
+      audio_pause(app, false);
       break;
     case AudioState::Paused:
       if (a.at_b && a.ab) audio_seek(app, a.ab_a);  // the section again
-      pause(false);
+      audio_pause(app, false);
       break;
     default: break;
   }
 }
 
-void audio_stop(App& app) {
+void clear_audio_clip(App& app) {
   close_player(app.audio);
   const float volume = app.audio.volume;
   const bool loop = app.audio.loop;
@@ -966,8 +972,73 @@ void audio_stop(App& app) {
   app.audio.loop = loop;
 }
 
+void audio_stop(App& app) {
+  if (app.speech.prefetched) app.speech.prefetched->cancel.store(true);
+  app.speech = {};
+  clear_audio_clip(app);
+}
+
+namespace {
+std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text) {
+  auto load = std::make_shared<AudioLoad>();
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+  (void)text;
+  load->error = "Text to speech is available on Linux and Android";
+  load->done.store(true, std::memory_order_release);
+#else
+  std::thread([text, load] {
+    auto wav = xanatoo::synthesize_speech(text, load->cancel, load->error);
+    if (!wav.empty() && !load->cancel.load()) {
+      load->dec = xanatoo::open_audio(std::move(wav), &load->error);
+      if (load->dec && xanatoo::audio_frames(*load->dec) == 0) {
+        load->dec.reset();
+        load->error = "Speech engine returned an empty clip";
+      }
+    }
+    load->done.store(true, std::memory_order_release);
+  }).detach();
+#endif
+  return load;
+}
+}  // namespace
+
+void load_speech_clip(App& app) {
+  auto& s = app.speech;
+  const auto drag = app.audio.drag;
+  const int drag_x = app.audio.drag_x;
+  clear_audio_clip(app);
+  auto& a = app.audio;
+  a.drag = drag;
+  a.drag_x = drag_x;
+  a.state = AudioState::Loading;
+  a.title = "Text to Speech";
+  if (s.prefetched && s.prefetched_index == s.current) {
+    a.load = std::move(s.prefetched);
+  } else {
+    if (s.prefetched) s.prefetched->cancel.store(true);
+    s.prefetched.reset();
+    a.load = begin_speech_load(s.sentences[s.current].text);
+  }
+}
+
+void prefetch_speech_clip(App& app) {
+  auto& s = app.speech;
+  if (s.prefetched || s.current + 1 >= s.sentences.size()) return;
+  s.prefetched_index = s.current + 1;
+  s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text);
+}
+
+void release_speech_seek(App& app, int x) {
+  auto& a = app.audio;
+  if (a.drag != AudioPlayer::Drag::Seek || app.speech.sentences.empty()) return;
+  a.drag = AudioPlayer::Drag::None;
+  if (app.media_panel_open && !float_shaded(app.media_win))
+    speech_seek(app, frac_in(media_layout(app).seek, x) * app.speech.duration);
+}
+
 void audio_toggle_ab(App& app) {
   AudioPlayer& a = app.audio;
+  if (!app.speech.sentences.empty()) return;
   if (a.ab) {
     a.ab = false;
     a.at_b = false;
@@ -990,6 +1061,7 @@ void audio_toggle_ab(App& app) {
 }
 
 void audio_toggle_loop(App& app) {
+  if (!app.speech.sentences.empty()) return;
   AudioPlayer& a = app.audio;
   a.loop = !a.loop;
   flash_status(app, !a.loop ? std::string("Loop off")
@@ -1028,7 +1100,8 @@ void audio_seek(App& app, double seconds) {
 }
 
 void audio_skip(App& app, double delta) {
-  if (have_media(app.audio)) audio_seek(app, audio_position(app) + delta);
+  if (!app.speech.sentences.empty()) speech_seek(app, speech_position(app) + delta);
+  else if (have_media(app.audio)) audio_seek(app, audio_position(app) + delta);
 }
 
 void audio_step_frame(App& app, int dir) {
@@ -1087,8 +1160,13 @@ void update_audio(App& app, bool visible) {
     toggle_media_fullscreen(app);
   if (visible) update_media_marks(app);
   else a.drag = AudioPlayer::Drag::None;
-  // A drag in the panel follows the pointer until the button comes up.
-  if (a.drag != AudioPlayer::Drag::None) {
+  // Speech scrubs the preview during the drag and starts synthesis on release.
+  if (a.drag == AudioPlayer::Drag::Seek && !app.speech.sentences.empty()) {
+    if (app.pointer_away || !app.media_panel_open || float_shaded(app.media_win))
+      a.drag = AudioPlayer::Drag::None;
+    else
+      a.drag_x = static_cast<int>(app.mouse_x);
+  } else if (a.drag != AudioPlayer::Drag::None) {
     if (!xanatoo::sdl::left_button_down() || (!app.media_panel_open && !app.media_full.on)) {
       a.drag = AudioPlayer::Drag::None;
     } else if (const int x = static_cast<int>(app.mouse_x); x != a.drag_x) {
@@ -1141,7 +1219,7 @@ void update_audio(App& app, bool visible) {
   }
   if (a.play && a.state == AudioState::Playing &&
       a.play->ended.load(std::memory_order_acquire)) {
-    if (a.loop) {
+    if (a.loop && app.speech.sentences.empty()) {
       audio_seek(app, a.ab ? a.ab_a : 0);  // the device keeps running
     } else {
       xanatoo::sdl::pause_audio_out(a.play->out, true);
@@ -1229,7 +1307,10 @@ void click_media_panel(App& app, int mx, int my) {
       a.drag_x = mx;  // moves only once the pointer does
       break;
     case MediaPart::Seek:
-      if (have_media(a) && a.duration > 0) {
+      if (!app.speech.sentences.empty()) {
+        a.drag = AudioPlayer::Drag::Seek;
+        a.drag_x = mx;
+      } else if (have_media(a) && a.duration > 0) {
         a.drag = AudioPlayer::Drag::Seek;
         // A press on a bookmark's line goes to exactly its position; a
         // section's also sets the A–B markers to it.
@@ -1374,7 +1455,7 @@ std::string media_panel_hover(const App& app, int mx, int my) {
     case MediaPart::Fullscreen:
       return app.media_full.on ? "Leave fullscreen (Esc)" : "Fullscreen (F)";
     case MediaPart::Toggle:
-      return a.state == AudioState::Playing ? "Pause"
+      return a.state == AudioState::Playing || app.speech.playing ? "Pause"
              : a.state == AudioState::Failed ? "Try again"
                                               : "Play";
     case MediaPart::Stop: return "Stop";
@@ -1390,6 +1471,9 @@ std::string media_panel_hover(const App& app, int mx, int my) {
     case MediaPart::MarkB:
       return "B at " + xanatoo::format_audio_time(a.ab_b) + " (drag to move)";
     case MediaPart::Seek:
+      if (!app.speech.sentences.empty())
+        return "Go to about " + xanatoo::format_audio_time(frac_in(L.seek, mx) *
+                                                           app.speech.duration);
       if (const AudioPlayer::Mark* m = mark_near(a, L.seek, mx))
         return (m->end > m->t ? "Bookmarked section " + section_text(m->t, m->end)
                               : "Bookmark at " + xanatoo::format_audio_time(m->t)) +
@@ -1466,6 +1550,15 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       }
       break;
   }
+  const auto& speech = app.speech;
+  const bool reading = !speech.sentences.empty();
+  if (reading) {
+    title = speech.sentences[speech.current].text;
+    if (a.state == AudioState::Loading) info = speech.playing ? "Preparing speech…" : "Paused";
+    else if (a.state != AudioState::Failed)
+      info = "Sentence " + std::to_string(speech.current + 1) + " of " +
+             std::to_string(speech.sentences.size());
+  }
   // Fullscreen has no status line: what the pointer is on shows here.
   if (app.media_full.on) {
     std::string over = media_panel_hover(app, static_cast<int>(app.mouse_x),
@@ -1485,9 +1578,12 @@ void draw_media_controls(App& app, const MediaLayout& L) {
                          info_ink.b);
 
   // Seek bar: played part (downloaded part while loading) and times.
-  const double pos = audio_position(app);
+  const double pos = reading ? speech_position(app) : audio_position(app);
+  const double duration = reading ? speech.duration : a.duration;
   double frac = 0;
-  if (a.load) {
+  if (reading) {
+    frac = a.drag == AudioPlayer::Drag::Seek ? frac_in(L.seek, a.drag_x) : pos / duration;
+  } else if (a.load) {
     const int64_t got = a.load->got.load(), total = a.load->total.load();
     if (total > 0) frac = static_cast<double>(got) / total;
   } else if (have_media(a) && a.duration > 0) {
@@ -1530,10 +1626,12 @@ void draw_media_controls(App& app, const MediaLayout& L) {
                          L.mark_a.y - L.seek.y + 2},
                p.text);
   }
-  if (have_media(a) && a.duration > 0) draw_knob(app, L.seek, frac);
-  if (have_media(a)) {
-    const std::string left = xanatoo::format_audio_time(pos);
-    const std::string right = a.duration > 0 ? xanatoo::format_audio_time(a.duration) : "";
+  if ((reading || have_media(a)) && duration > 0) draw_knob(app, L.seek, frac);
+  if (reading || have_media(a)) {
+    const std::string left = xanatoo::format_audio_time(reading ? frac * duration : pos);
+    const std::string right = duration <= 0 ? "" : reading
+        ? "Estimated " + xanatoo::format_audio_time(duration)
+        : xanatoo::format_audio_time(duration);
     app.renderer.draw_text(app.ui_font, tx, static_cast<float>(L.times_y), left,
                            p.text_dim.r, p.text_dim.g, p.text_dim.b);
     app.renderer.draw_text(app.ui_font,
@@ -1552,15 +1650,18 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   }
 
   // Buttons and volume.
-  const bool have = have_media(a);
+  const bool have = reading || have_media(a);
   draw_button(app, L.back, MediaPart::Back, hot == MediaPart::Back, have, false);
   draw_button(app, L.toggle, MediaPart::Toggle, hot == MediaPart::Toggle,
-              have || a.state == AudioState::Failed, a.state == AudioState::Playing);
+              have || a.state == AudioState::Failed,
+              reading ? speech.playing : a.state == AudioState::Playing);
   draw_button(app, L.forward, MediaPart::Forward, hot == MediaPart::Forward, have, false);
   draw_button(app, L.stop, MediaPart::Stop, hot == MediaPart::Stop,
-              a.state != AudioState::Idle, false);
-  draw_button(app, L.ab, MediaPart::AB, hot == MediaPart::AB, seekable(a), a.ab);
-  draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
+              reading || a.state != AudioState::Idle, false);
+  if (!reading) {
+    draw_button(app, L.ab, MediaPart::AB, hot == MediaPart::AB, seekable(a), a.ab);
+    draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
+  }
   if (L.full.w > 0)
     draw_button(app, L.full, MediaPart::Fullscreen, hot == MediaPart::Fullscreen, true,
                 app.media_full.on);
@@ -1580,7 +1681,8 @@ void draw_media_panel(App& app) {
   if (!app.media_panel_open) return;
   FloatWindow& w = app.media_win;
   w.scroll = 0;
-  if (!draw_floating_frame(app, w, "Media", float_active(app, w))) return;
+  const char* title = app.speech.sentences.empty() ? "Media" : "Text to Speech";
+  if (!draw_floating_frame(app, w, title, float_active(app, w))) return;
   if (app.media_full.on) return;  // the picture is on the whole window
   const MediaLayout L = media_layout(app);
   xanatoo::sdl::set_clip_rect(app.sdl, &L.client);
@@ -1694,10 +1796,12 @@ bool player_key(App& app, SDL_Keycode key, SDL_Keymod mod) {
       audio_step_frame(app, 1);
       return true;
     case SDLK_HOME:
-      if (have_media(a)) audio_seek(app, 0);
+      if (!app.speech.sentences.empty()) speech_seek(app, 0);
+      else if (have_media(a)) audio_seek(app, 0);
       return true;
     case SDLK_END:
-      if (have_media(a) && a.duration > 0) audio_seek(app, std::max(0.0, a.duration - 1));
+      if (!app.speech.sentences.empty()) speech_seek(app, app.speech.duration);
+      else if (have_media(a) && a.duration > 0) audio_seek(app, std::max(0.0, a.duration - 1));
       return true;
     case SDLK_UP:
       audio_set_volume(app, a.volume + 0.1f);

@@ -810,11 +810,15 @@ void force_full_pane_layout(App& app, Pane& p) {
 }
 
 void scroll_caret_into_view(App& app, Pane& p) {
-  auto yopt = caret_doc_y(app, p, p.sel.focus);
+  scroll_caret_into_view(app, p, p.sel.focus);
+}
+
+void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret) {
+  auto yopt = caret_doc_y(app, p, caret);
   if (!yopt) {
     // Target not in the current (virtualized) band — full pass then retry.
     force_full_pane_layout(app, p);
-    yopt = caret_doc_y(app, p, p.sel.focus);
+    yopt = caret_doc_y(app, p, caret);
   }
   if (!yopt) return;
   if (p.pages.on) {

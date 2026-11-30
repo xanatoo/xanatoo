@@ -784,6 +784,29 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 - Not yet: built-in Opus (without a backend); range requests (a seek far
   ahead of a built-in download waits for it).
 
+## Text to speech
+
+- Right-click or long-press text and choose **Set Speech Cursor**. **Go →
+  Set Speech Cursor** uses the document caret. Play in the **Text to
+  Speech** panel starts at the highlighted sentence. Setting the cursor
+  while reading moves playback to the new sentence.
+- `app_speech.cpp` maps sentence ranges to document carets, including
+  sentences across inline styling. The highlight is independent of the
+  editing selection. Playback follows the active sentence in the source
+  view and stops if the view closes, changes passage, or its document is
+  edited or replaced.
+- Speech uses the Media panel's transport and volume. The estimated
+  timeline can seek into the whole passage, including unsynthesized
+  sentences. Within a sentence, the seek uses the decoded clip's duration.
+  Synthesis runs off the UI thread and prefetches one sentence. Opening
+  ordinary media, stopping, or closing the panel clears the speech cursor.
+- On Linux start the sibling text2sprech project's Piper server, for example
+  `nix run path:$HOME/projects/text2sprech/trunk#piper-server-full`.
+  Xanatoo connects to `/tmp/text2sprech-piper.sock` by default. Use
+  `TEXT2SPRECH_PIPER_SOCKET` to select a different Unix socket.
+  `speech_synthesis.cpp` speaks the server's length-prefixed JSON protocol
+  and feeds each WAV reply to the existing audio decoder.
+
 ## Video
 
 Video and the audio formats the vendored decoders lack (`.opus`, `.m4a`,

@@ -277,6 +277,7 @@ enum class UiCommand {
   ToggleOutline,
   ToggleBacklinks,
   ToggleSitemap,  // site structure panel of the focused web page
+  PlaceSpeechCursor,  // open speech at the document caret or context click
   AudioToggle,        // sound player: play / pause
   AudioStop,          // sound player: stop and hide
   AudioSkip,          // sound player: arg = seconds forward (negative: back)
@@ -602,6 +603,8 @@ struct UiState {
   bool sitemap = false;
   bool page_panel = false;
   bool searchbar = false;  // the search bar row is shown
+  bool speech = false;         // document speech is in the player
+  bool context_speech = false; // context click landed on text
   bool audio = false;          // the sound player is shown
   bool audio_playing = false;  // … and playing (not paused / ended)
   bool audio_ab = false;       // … with its A–B markers on

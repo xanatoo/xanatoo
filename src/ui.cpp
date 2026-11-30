@@ -4095,7 +4095,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         cmd = UiCommand::ToggleHistory;
       if (menu_item_with_icon("Downloads", "downloads", nullptr, state.downloads_open))
         cmd = UiCommand::ToggleDownloads;
-      if (menu_item_with_icon("Media", "media", nullptr, state.media_open))
+      if (menu_item_with_icon(state.speech ? "Text to Speech" : "Media",
+                              "media", nullptr, state.media_open))
         cmd = UiCommand::ToggleMedia;
       if (menu_item_with_icon("Subscriptions", "subscriptions", nullptr, state.subscriptions_open))
         cmd = UiCommand::ToggleSubscriptions;
@@ -4166,8 +4167,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (menu_item_with_icon("History", "history", "Ctrl+Shift+H", state.history_open))
         cmd = UiCommand::ToggleHistory;
       ImGui::Separator();
+      menu_item_cmd("Set Speech Cursor", UiCommand::PlaceSpeechCursor, cmd);
       // The status line's sound player (a link to an audio file starts it).
-      if (ImGui::BeginMenu("Sound", state.audio)) {
+      if (ImGui::BeginMenu(state.speech ? "Text to Speech" : "Sound", state.audio)) {
         if (ImGui::MenuItem(state.audio_playing ? "Pause" : "Play"))
           cmd = UiCommand::AudioToggle;
         if (ImGui::MenuItem("Back 10 s")) {
@@ -4178,16 +4180,18 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           cmd = UiCommand::AudioSkip;
           result.arg = "30";
         }
-        ImGui::Separator();
-        if (ImGui::MenuItem("A-B Markers", nullptr, state.audio_ab)) cmd = UiCommand::AudioAB;
-        if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
-          cmd = UiCommand::AudioLoop;
-        if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
-                            state.audio_video))
-          cmd = UiCommand::AudioFullscreen;
-        if (ImGui::MenuItem("Hide Player Controls", "H", state.audio_controls_hidden,
-                            state.audio_video))
-          cmd = UiCommand::AudioControls;
+        if (!state.speech) {
+          ImGui::Separator();
+          if (ImGui::MenuItem("A-B Markers", nullptr, state.audio_ab)) cmd = UiCommand::AudioAB;
+          if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
+            cmd = UiCommand::AudioLoop;
+          if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
+                              state.audio_video))
+            cmd = UiCommand::AudioFullscreen;
+          if (ImGui::MenuItem("Hide Player Controls", "H", state.audio_controls_hidden,
+                              state.audio_video))
+            cmd = UiCommand::AudioControls;
+        }
         ImGui::Separator();
         if (ImGui::MenuItem("Stop")) cmd = UiCommand::AudioStop;
         ImGui::EndMenu();
@@ -4575,6 +4579,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     context_open_ = false;
   }
   if (ImGui::BeginPopup("##doc_context")) {
+    if (state.context_speech && ImGui::MenuItem("Set Speech Cursor")) {
+      cmd = UiCommand::PlaceSpeechCursor;
+      result.arg = "context";
+    }
     if (state.document_fullscreen) {
       menu_item_cmd("Exit Fullscreen", UiCommand::ToggleChrome, cmd, true, "F11");
       ImGui::Separator();

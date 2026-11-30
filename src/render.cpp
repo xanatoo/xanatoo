@@ -108,7 +108,8 @@ void Renderer::draw_backdrop(const LayoutResult& layout, const SDL_Rect& area,
 void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
                     const SelectionWash* sel,
                     const std::vector<uint8_t>* visited,
-                    const SelectionWash* find) {
+                    const SelectionWash* find,
+                    const SelectionWash* speech) {
   const DocStyle& st = style_ ? *style_ : fallback_style();
   // Cull against the active SDL clip rect (pane / soft-window client area).
   SDL_Rect clip{};
@@ -382,13 +383,10 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
   }
 
   // Selection over every fill (opaque cards would hide it), under the text.
-  if (find && !find->rects.empty()) {
-    const Rgba& c = find->color;
-    draw_selection(find->rects, origin_x, c.r, c.g, c.b, c.a);
-  }
-  if (sel && !sel->rects.empty()) {
-    const Rgba& c = sel->color;
-    draw_selection(sel->rects, origin_x, c.r, c.g, c.b, c.a);
+  for (const auto* wash : {find, speech, sel}) {
+    if (!wash || wash->rects.empty()) continue;
+    const Rgba& c = wash->color;
+    draw_selection(wash->rects, origin_x, c.r, c.g, c.b, c.a);
   }
 
   const auto& glyphs = layout.glyphs;
