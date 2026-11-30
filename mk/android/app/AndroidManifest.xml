@@ -14,6 +14,7 @@
     <uses-feature android:name="android.hardware.gamepad" android:required="false" />
     <!-- Gemini / Nostr / Reddit / Lemmy and http(s) documents. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

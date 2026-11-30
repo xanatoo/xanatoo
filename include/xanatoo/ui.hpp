@@ -340,6 +340,7 @@ enum class UiCommand {
   ToggleFootnoteOverlay,    // view: notes of on-screen footnote marks
   ToggleBookmarkMarks,      // view: wash over bookmarks inside the page
   ToggleHeadingTicks,       // view: heading ticks on the scrollbar
+  CheckForUpdate,
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links
   ToggleAutoImages,         // view: image URLs in text show the picture

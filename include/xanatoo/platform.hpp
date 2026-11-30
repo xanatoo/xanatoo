@@ -19,6 +19,7 @@ void platform_init();
 
 // Enable or disable Android update checks; a no-op on other platforms.
 void platform_auto_updates(bool enabled);
+void platform_check_for_update();
 #ifdef __ANDROID__
 void platform_media_active(bool active);
 #endif

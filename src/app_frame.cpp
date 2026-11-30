@@ -3398,6 +3398,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
                             ? "Headings marked on the scrollbar"
                             : "Headings not marked on the scrollbar");
       break;
+    case C::CheckForUpdate:
+      xanatoo::platform_check_for_update();
+      break;
     case C::ToggleAutoUpdates:
       app.view_settings.auto_updates = !app.view_settings.auto_updates;
       xanatoo::save_view_settings(app.view_settings);

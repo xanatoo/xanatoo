@@ -7,6 +7,7 @@
 #include "xanatoo/sdl.hpp"
 
 #include <cmath>
+#include <optional>
 #include <filesystem>
 
 #ifdef __ANDROID__
@@ -203,7 +204,7 @@ void platform_init() {
     SDL_Log("xanatoo: chdir %s failed", user.c_str());
 }
 
-static void call_activity_bool(const char* name, bool enabled) {
+static void call_activity(const char* name, std::optional<bool> argument = {}) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
@@ -213,8 +214,11 @@ static void call_activity_bool(const char* name, bool enabled) {
 #endif
   if (!env || !activity) return;
   jclass cls = env->GetObjectClass(activity);
-  jmethodID method = env->GetMethodID(cls, name, "(Z)V");
-  if (method) env->CallVoidMethod(activity, method, enabled ? JNI_TRUE : JNI_FALSE);
+  jmethodID method = env->GetMethodID(cls, name, argument ? "(Z)V" : "()V");
+  if (method) {
+    if (argument) env->CallVoidMethod(activity, method, *argument ? JNI_TRUE : JNI_FALSE);
+    else env->CallVoidMethod(activity, method);
+  }
   if (env->ExceptionCheck()) {
     SDL_Log("xanatoo: Android activity call failed: %s", name);
     env->ExceptionClear();
@@ -224,30 +228,22 @@ static void call_activity_bool(const char* name, bool enabled) {
 }
 
 void platform_auto_updates(bool enabled) {
-  call_activity_bool("setAutoUpdates", enabled);
+  call_activity("setAutoUpdates", enabled);
+}
+
+void platform_check_for_update() {
+  call_activity("checkForUpdate");
 }
 
 void platform_media_active(bool active) {
-  call_activity_bool("setMediaActive", active);
+  call_activity("setMediaActive", active);
 }
 
 void platform_request_keyboard(SDL_Window* window) {
   sdl::start_text_input(window);
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
-  // SDL can skip the Android show call on stale visibility. Follow up on
-  // the UI thread, after any editor setup SDL queued.
-  auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-  auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
-  if (!env || !activity) return;
-  jclass cls = env->GetObjectClass(activity);
-  jmethodID method = env->GetMethodID(cls, "retrySoftKeyboard", "()V");
-  if (method) env->CallVoidMethod(activity, method);
-  if (env->ExceptionCheck()) {
-    env->ExceptionClear();
-    SDL_Log("xanatoo: could not retry Android keyboard request");
-  }
-  env->DeleteLocalRef(cls);
-  env->DeleteLocalRef(activity);
+  // Follow up on the UI thread after any editor setup SDL queued.
+  call_activity("retrySoftKeyboard");
 #endif
 }
 void platform_release_keyboard(SDL_Window* window) {
@@ -287,6 +283,7 @@ void platform_init() {
 #endif
 }
 void platform_auto_updates(bool) {}
+void platform_check_for_update() {}
 void platform_request_keyboard(SDL_Window*) {}
 void platform_release_keyboard(SDL_Window*) {}
 bool platform_text_input_at_start() { return true; }

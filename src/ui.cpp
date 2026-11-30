@@ -4326,6 +4326,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::EndMenu();
       }
       ImGui::Separator();
+#ifdef __ANDROID__
+      menu_item_cmd("Check for Updates", UiCommand::CheckForUpdate, cmd);
+#endif
       menu_item_cmd("About xanatoo", UiCommand::OpenAbout, cmd);
       ImGui::EndMenu();
     }
@@ -5090,7 +5093,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::SeparatorText("Updates");
       toggle("Automatic update checks", state.auto_updates,
              UiCommand::ToggleAutoUpdates,
-             "Notify when a new Android version is available");
+             "Check daily and prepare available updates for installation");
 #endif
       ImGui::SeparatorText("Interface");
       static constexpr float scales[] = {

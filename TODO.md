@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Android in-app updates
+
+- Add Help → Check for Updates and share its installer flow with the
+  optional daily check. Stream the APK into Android's installer session
+  and show the system confirmation.
+- All 33 Nix CTest targets passed and the APK built for all three ABIs.
+  The tablet was PIN-locked, so on-device installation remains unverified.
+
 ## Status (2026-11-30) — Bookmark tab hierarchy
 
 - Open bookmark tabs at the top level from the Bookmarks menu and panel.

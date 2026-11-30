@@ -77,6 +77,10 @@ ports, the SDL3 transition and Android.
   The activity requests a media playback foreground service while an item
   loads or plays. It stops the service on pause, completion, error or Stop.
   The Android task owns the player and its service.
+- Updates: Help → Check for Updates and the optional daily startup check
+  share `AndroidUpdater`. It streams the APK into a PackageInstaller session
+  and waits for the activity to resume before opening Settings or Android's
+  installation confirmation.
 - Soft keyboard: `platform_request_keyboard` (SDL_StartTextInput) when an
   ImGui text field gains focus (`Ui::prepare_render`) **or** a focused one
   is tapped again — the user may have hidden the keyboard while the field
@@ -127,9 +131,9 @@ The website <https://xanatoo.github.io/> is built from `website/`
   live site when the release lacks it, then `website/assemble.sh` fills in
   the page. Page-only pushes (`website/**`) skip check / artifacts and only
   trigger a deploy (`website.yml`); the site also redeploys nightly.
-- The page shows every download's version; `android-update.json` (the
-  app's update check, `XanatooActivity.java`) is derived from
-  `android.json`, so its versionCode matches the APK actually served.
+- The updater reads `downloads/versions/android.json` for the APK filename
+  and commit timestamp (the APK's versionCode). The site also derives
+  `android-update.json` from that record for older app builds.
 - Local: `nix build .#site` builds every target from this tree (slow, all
   cross builds); `nix run .#site-from-release -- out && nix run .#site-serve -- out`
   previews page edits against the published builds.

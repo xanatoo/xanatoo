@@ -172,11 +172,12 @@ underneath it. The 640×480 R36S package starts at 75% of the desktop default.
 
 ## Updates
 
-Automatic update checks are off by default; enable them in Edit → Preferences.
-When enabled, the app checks the website for a newer Android package at most
-once a day after a successful check. An Android notification links to the
-download page; the user downloads the APK and confirms installation through
-Android. Android 13 and later ask for notification permission when an update
-is found. Failed checks are retried on the next launch. The website publishes
-`downloads/android-update.json` from the same source revision as its APK.
-The installed and downloaded APKs must have matching signing certificates.
+Use Help → Check for Updates to check immediately. Automatic update checks
+are off by default. Enable them in Edit → Preferences to run the same check
+at startup, at most once a day after a successful check.
+
+When a newer version is available, xanatoo downloads the APK directly into
+an Android installer session and opens the system confirmation. Android 8
+and later may first ask you to allow installs from xanatoo in Settings.
+Android requires matching signing certificates for the installed and
+downloaded APKs.
