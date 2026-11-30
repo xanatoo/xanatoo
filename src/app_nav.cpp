@@ -994,6 +994,7 @@ void open_address(App& app, const std::string& url) {
 static void finish_open_tab(App& app, int pi, BufferId bi,
                             const std::string& href, std::string address,
                             bool inherit_history) {
+  const auto kind = app.visit_hint.value_or(xanatoo::VisitKind::NewTab);
   if (inherit_history) {
     Pane& opener = app.panes[pi];
     NavHistoryEntry visible;
@@ -1006,7 +1007,6 @@ static void finish_open_tab(App& app, int pi, BufferId bi,
                                       kMaxNavHistory);
     for (const auto& entry : child.tab_nav.entries)
       if (entry.visit) child.inherited_visits.push_back(entry.visit);
-    const auto kind = app.visit_hint.value_or(xanatoo::VisitKind::NewTab);
     child.origin_kind = kind;
     child.origin_visit = kind == xanatoo::VisitKind::History ? app.visit_from
                          : xanatoo::visit_kind_starts_trail(kind)
@@ -1024,7 +1024,8 @@ static void finish_open_tab(App& app, int pi, BufferId bi,
   app.visit_from = 0;
   app.visit_resume = false;  // a new tab is a new visit
   buf(app, bi).tab_unvisited = true;
-  insert_tab(app, bi, app.panes[pi].buf);
+  insert_tab(app, bi, kind == xanatoo::VisitKind::Bookmark
+                          ? kNoBuffer : app.panes[pi].buf);
   update_title(app);
   flash_status(app, "Opened in new tab: " + buf(app, bi).path);
 }

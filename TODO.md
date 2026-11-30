@@ -2,6 +2,11 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Bookmark tab hierarchy
+
+- Open bookmark tabs at the top level from the Bookmarks menu and panel.
+- The Nix build and offline test binary passed.
+
 ## Status (2026-11-30) — Find highlights
 
 - Highlight every match in the focused view while Find is open. Use a

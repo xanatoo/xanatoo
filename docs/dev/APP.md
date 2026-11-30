@@ -117,11 +117,12 @@ New Tab uses an addressless, read-only buffer with a blank canvas and URL
 bar. Navigation replaces its contents in the same tab. Empty tabs are
 transient and omitted from session files.
 Opening a link in a new tab records the source buffer as its parent and inserts
-the tab after the opener's contiguous descendants. Blank tabs and documents
-opened independently start their own trees. The horizontal strip adds space
-between adjacent tabs with different roots. Dragging and title sorting change
-the strip order while preserving parent links. Removing a buffer reparents its
-children to its parent. Tear-off keeps the buffer and its parent links.
+the tab after the opener's contiguous descendants. Blank tabs, bookmarks
+opened in new tabs, and documents opened independently start their own trees.
+The horizontal strip adds space between adjacent tabs with different roots.
+Dragging and title sorting change the strip order while preserving parent
+links. Removing a buffer reparents its children to its parent. Tear-off keeps
+the buffer and its parent links.
 Ctrl+Shift+T restores the most recently closed tab at its former position.
 Startup restores visible panes first. Remote tabs outside those panes
 keep their saved positions and history as placeholders, then load one at

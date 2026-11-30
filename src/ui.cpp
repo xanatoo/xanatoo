@@ -113,11 +113,12 @@ namespace {
 std::unordered_map<std::string, SDL_Texture*> menu_icon_textures;
 
 // Middle-click on the item just drawn: open `addr` in a new tab instead.
-bool middle_open(UiCommand& cmd, std::string& arg, const std::string& addr) {
+bool middle_open(UiCommand& cmd, std::string& arg, const std::string& addr,
+                 UiCommand open_cmd = UiCommand::OpenLinkInTab) {
   if (addr.empty() || !ImGui::IsItemHovered() ||
       !ImGui::IsMouseReleased(ImGuiMouseButton_Middle))
     return false;
-  cmd = UiCommand::OpenLinkInTab;
+  cmd = open_cmd;
   arg = addr;
   return true;
 }
@@ -650,7 +651,7 @@ void bookmark_menu_level(const UiState& state, const std::string& folder,
       cmd = UiCommand::NavigateUrl;
       arg = b.address;
     }
-    middle_open(cmd, arg, b.address);
+    middle_open(cmd, arg, b.address, UiCommand::OpenBookmarkInTab);
     ImGui::PopID();
   }
 }
@@ -2289,7 +2290,7 @@ void Ui::bookmarks_panel(const UiState& state, UiCommand& cmd, std::string& arg)
         cmd = UiCommand::NavigateUrl;
         arg = b.address;
       }
-      middle_open(cmd, arg, b.address);
+      middle_open(cmd, arg, b.address, UiCommand::OpenBookmarkInTab);
       drag_source(kDragMark, b.address, label);
       drop_target(b.folder);
       if (ImGui::IsItemHovered() && label != b.address)
@@ -2300,7 +2301,7 @@ void Ui::bookmarks_panel(const UiState& state, UiCommand& cmd, std::string& arg)
           arg = b.address;
         }
         if (ImGui::MenuItem("Open in New Tab")) {
-          cmd = UiCommand::OpenLinkInTab;
+          cmd = UiCommand::OpenBookmarkInTab;
           arg = b.address;
         }
         // The page as it was when bookmarked (its pinned snapshot).

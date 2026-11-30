@@ -143,6 +143,7 @@ enum class UiCommand {
   CopyImage,
   OpenImageInTab,
   CopyText,        // arg = text for the clipboard (an address)
+  OpenBookmarkInTab, // arg = bookmark address: new top-level tab
   OpenLinkInTab,   // arg = href of a link in the focused view: new tab
   OpenLinkInTrail, // arg = href of a link in the focused view: Trail tiles
   OpenBlock,        // arg = index into UiState::context_blocks: cut the view to it

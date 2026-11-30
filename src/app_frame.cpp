@@ -2382,6 +2382,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::SelectBookmark:
       if (!arg.empty()) select_bookmark(app, app.focus, arg);
       break;
+    case C::OpenBookmarkInTab:
+      if (!arg.empty()) {
+        app.visit_hint = xanatoo::VisitKind::Bookmark;
+        open_link_in_tab(app, app.focus, arg);
+        app.visit_hint.reset();
+      }
+      break;
     case C::OpenLinkInTab:
       if (!arg.empty()) open_link_in_tab(app, app.focus, arg);
       break;
