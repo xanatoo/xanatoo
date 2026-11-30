@@ -70,6 +70,13 @@ ports, the SDL3 transition and Android.
   FFmpeg backend in the Media panel. `nix/android-ffmpeg.nix` builds the
   static HLS libraries per ABI with the same NDK as the app. The APK's
   existing Mbed TLS module and bundled CA roots handle HTTPS.
+- Background playback: Android disables SDL's pause-time event and audio
+  suspension. The player still advances, drains due video frames and checks
+  for the end of playback while the window is hidden. It retains the latest
+  picture and uploads it after SDL restores the rendering context.
+  The activity requests a media playback foreground service while an item
+  loads or plays. It stops the service on pause, completion, error or Stop.
+  The Android task owns the player and its service.
 - Soft keyboard: `platform_request_keyboard` (SDL_StartTextInput) when an
   ImGui text field gains focus (`Ui::prepare_render`) **or** a focused one
   is tapped again — the user may have hidden the keyboard while the field

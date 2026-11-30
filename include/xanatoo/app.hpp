@@ -888,6 +888,7 @@ struct AudioPlayer {
   // Video and the formats only a backend decodes (media.hpp): the decoding
   // pipe, and with pictures their texture (I420, renderer-owned).
   std::shared_ptr<xanatoo::MediaPlayback> media;
+  xanatoo::VideoFrame pending_video_frame;  // latest due picture while hidden
   SDL_Texture* video_tex = nullptr;
   int tex_w = 0, tex_h = 0;      // size of video_tex
   int video_w = 0, video_h = 0;  // display size; 0 = sound only
@@ -1377,6 +1378,10 @@ struct App {
   int win_w = 1024;
   int win_h = 768;
   bool running = true;
+#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+  bool android_background = false;
+  bool android_media_active = false;
+#endif
   bool needs_layout = true;
   int last_layout_w = 0;
   int last_layout_h = 0;
@@ -2796,7 +2801,7 @@ void audio_toggle_ab(App& app);
 // Loop on / off: the A–B section while the markers are on, else the file.
 void audio_toggle_loop(App& app);
 // Per frame: finished loads start playing, the end of the file is noted.
-void update_audio(App& app);
+void update_audio(App& app, bool visible = true);
 void shutdown_audio(App& app);
 // Media panel (WindowRole::Media): the player's controls. Opening it does
 // not play anything; closing it stops the sound.

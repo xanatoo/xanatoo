@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-11-30) — Android background playback
+
+- Keep audio and video progressing through the notification shade and app
+  switches. Run a media playback foreground service and defer video texture
+  uploads until the app returns.
+- All 33 CTest targets passed in Nix and the Android APK built for all
+  three ABIs. On a Fire tablet (API 22), WAV and MP4 output advanced in the
+  shade and in Settings, video rendered again on return, and the service
+  stopped when playback ended in the background.
+
 ## Plan — Native service navigation
 
 - Extend the existing Page Navigation panel with directories scoped to

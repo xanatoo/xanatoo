@@ -32,6 +32,40 @@ public class XanatooActivity extends SDLActivity {
     private volatile boolean autoUpdates;
     private volatile int updateGeneration;
 
+    private boolean mediaActive;
+    private boolean mediaServiceRequested;
+
+    public synchronized void setMediaActive(boolean active) {
+        mediaActive = active;
+        syncMediaService();
+    }
+
+    @Override public void onResume() {
+        super.onResume();
+        synchronized (this) {
+            // A playback request can race Android moving this activity out
+            // of the foreground. Retry if the system denied the start.
+            syncMediaService();
+        }
+    }
+
+    private void syncMediaService() {
+        if (mediaActive == mediaServiceRequested) return;
+        Intent service = new Intent(this, MediaPlaybackService.class);
+        if (mediaActive) {
+            try {
+                if (Build.VERSION.SDK_INT >= 26) startForegroundService(service);
+                else startService(service);
+            } catch (IllegalStateException e) {
+                Log.w("xanatoo", "Android deferred the media playback service", e);
+                return;
+            }
+        } else {
+            stopService(service);
+        }
+        mediaServiceRequested = mediaActive;
+    }
+
     // An input connection can still accept text while the keyboard is hidden.
     // Reuse SDL's editor so composition and text events keep their normal path.
     public void retrySoftKeyboard() {

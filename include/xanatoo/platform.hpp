@@ -19,6 +19,9 @@ void platform_init();
 
 // Enable or disable Android update checks; a no-op on other platforms.
 void platform_auto_updates(bool enabled);
+#ifdef __ANDROID__
+void platform_media_active(bool active);
+#endif
 
 // The document took a tap / an ImGui text field gained focus: bring up the
 // on-screen keyboard (Android); desktop keeps text input on permanently.

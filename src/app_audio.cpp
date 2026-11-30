@@ -29,6 +29,7 @@
 #include "xanatoo/audio.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/paths.hpp"
+#include "xanatoo/platform.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/util.hpp"
 #include "xanatoo/version.hpp"
@@ -340,12 +341,13 @@ void start_media(App& app) {
 }
 
 // The picture due now into the texture.
-void show_frame(App& app) {
+void show_frame(App& app, bool visible) {
   AudioPlayer& a = app.audio;
-  xanatoo::VideoFrame f;
-  if (!xanatoo::media_take_frame(*a.media, xanatoo::media_clock(*a.media, now_s()), f) ||
-      f.w <= 0 || f.h <= 0)
+  xanatoo::media_take_frame(*a.media, xanatoo::media_clock(*a.media, now_s()),
+                           a.pending_video_frame);
+  if (!visible || a.pending_video_frame.w <= 0 || a.pending_video_frame.h <= 0)
     return;
+  auto f = std::exchange(a.pending_video_frame, {});
   // Pictures one after the other give the rate when the file did not.
   if (const double d = f.pts - a.frame_pts; a.frame_pts >= 0 && d > 0.001 && d < 0.5 &&
                                             a.media->info.frame_rate <= 0)
@@ -1075,15 +1077,16 @@ void follow_section(App& app) {
 }
 }  // namespace
 
-void update_audio(App& app) {
+void update_audio(App& app, bool visible) {
   AudioPlayer& a = app.audio;
   // Fullscreen ends with the video: stopped, the panel closed, or a file
   // without pictures in the player (a new one may still be opening).
-  if (app.media_full.on &&
+  if (visible && app.media_full.on &&
       (!app.media_panel_open || a.state == AudioState::Idle ||
        (a.video_w <= 0 && a.state != AudioState::Loading)))
     toggle_media_fullscreen(app);
-  update_media_marks(app);
+  if (visible) update_media_marks(app);
+  else a.drag = AudioPlayer::Drag::None;
   // A drag in the panel follows the pointer until the button comes up.
   if (a.drag != AudioPlayer::Drag::None) {
     if (!xanatoo::sdl::left_button_down() || (!app.media_panel_open && !app.media_full.on)) {
@@ -1110,7 +1113,7 @@ void update_audio(App& app) {
         std::lock_guard lock(a.media->m);  // exact once a stream has all of it
         if (a.media->info.duration > 0) a.duration = a.media->info.duration;
       }
-      if (a.video_w > 0) show_frame(app);
+      if (a.video_w > 0) show_frame(app, visible);
       if (a.state == AudioState::Playing && xanatoo::media_finished(*a.media)) {
         bool failed;
         {
@@ -1149,7 +1152,12 @@ void update_audio(App& app) {
 }
 
 void shutdown_audio(App& app) {
+#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+  if (app.android_media_active) xanatoo::platform_media_active(false);
+  if (!app.android_background && app.media_full.on) toggle_media_fullscreen(app);
+#else
   if (app.media_full.on) toggle_media_fullscreen(app);
+#endif
   audio_stop(app);
 }
 

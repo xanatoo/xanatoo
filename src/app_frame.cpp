@@ -5972,14 +5972,36 @@ void note_program_selection(App& app) {
 
 void run_frame(App& app) {
   SDL_Event ev;
-  while (SDL_PollEvent(&ev)) handle_event(app, ev);
+  while (SDL_PollEvent(&ev)) {
+#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+    if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) app.android_background = true;
+    if (ev.type == SDL_EVENT_DID_ENTER_FOREGROUND) app.android_background = false;
+#endif
+    handle_event(app, ev);
+  }
+#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+  if (!app.running) return;
+  update_audio(app, !app.android_background);
+  const bool active = app.audio.state == AudioState::Loading ||
+                      app.audio.state == AudioState::Playing;
+  if (active != app.android_media_active) {
+    app.android_media_active = active;
+    xanatoo::platform_media_active(active);
+  }
+  if (app.android_background) {
+    SDL_Delay(20);
+    return;
+  }
+#endif
   update_touch(app);
   sync_nav_history(app);  // capture scroll before a completed fetch swaps pages
   poll_fetches(app);
   poll_download_folder_picks(app);
   poll_file_dialog(app);
   poll_subscriptions(app);
+#if !defined(__ANDROID__) || !defined(XANATOO_SDL3) || !XANATOO_SDL3
   update_audio(app);
+#endif
   sync_nav_history(app);  // apply Back/Forward restore after remote loads
   autosave_drafts(app);
   autosave_session(app);

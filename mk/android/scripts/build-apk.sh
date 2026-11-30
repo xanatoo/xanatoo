@@ -24,7 +24,6 @@ printf 'Android APK: %s/out/%s.apk (version %s, code %s)\n' \
   "$PWD" "$APP_NAME" "$APP_VERSION" "$VERSION_CODE"
 APP_DIR="$ANDROID_PROJECT_DIR/app"
 BT="$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION"
-PACKAGE_JAR="$ANDROID_HOME/platforms/android-$PACKAGE_PLATFORM/android.jar"
 COMPILE_JAR="$ANDROID_HOME/platforms/android-$COMPILE_PLATFORM/android.jar"
 
 # Preserve the timestamps of unchanged inputs for ndk-build. Compare
@@ -160,8 +159,9 @@ hash="$(cd "$A" && printf '%s\n' "$files" | xargs sha256sum | sha256sum | cut -c
 echo "==> $(printf '%s\n' "$files" | wc -l) data files in assets/xanatoo"
 
 mkdir -p out
+# The manifest declares a foreground service type introduced after minSdk.
 "$BT/aapt" package -f -M src/AndroidManifest.xml -S src/res -A assets \
-  -I "$PACKAGE_JAR" -F out/base.apk
+  -I "$COMPILE_JAR" -F out/base.apk
 mkdir -p out/classes
 mapfile -d "" -t java_sources < <(find "$APP_DIR/java" -name '*.java' -print0)
 javac -encoding UTF-8 --release 8 -classpath "$COMPILE_JAR:$SDL_ANDROID_LIBS/classes" \

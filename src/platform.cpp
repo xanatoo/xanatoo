@@ -160,6 +160,10 @@ void platform_pre_init() {
   // would drop unsaved edits); handle_event treats it like Escape, and like
   // history Back where Escape has nothing to close.
   SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  // SDL otherwise suspends both the event pump and the audio devices.
+  SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
+#endif
 }
 
 void platform_init() {
@@ -199,7 +203,7 @@ void platform_init() {
     SDL_Log("xanatoo: chdir %s failed", user.c_str());
 }
 
-void platform_auto_updates(bool enabled) {
+static void call_activity_bool(const char* name, bool enabled) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
@@ -209,14 +213,22 @@ void platform_auto_updates(bool enabled) {
 #endif
   if (!env || !activity) return;
   jclass cls = env->GetObjectClass(activity);
-  jmethodID method = env->GetMethodID(cls, "setAutoUpdates", "(Z)V");
+  jmethodID method = env->GetMethodID(cls, name, "(Z)V");
   if (method) env->CallVoidMethod(activity, method, enabled ? JNI_TRUE : JNI_FALSE);
   if (env->ExceptionCheck()) {
-    SDL_Log("xanatoo: could not set Android update preference");
+    SDL_Log("xanatoo: Android activity call failed: %s", name);
     env->ExceptionClear();
   }
   env->DeleteLocalRef(cls);
   env->DeleteLocalRef(activity);
+}
+
+void platform_auto_updates(bool enabled) {
+  call_activity_bool("setAutoUpdates", enabled);
+}
+
+void platform_media_active(bool active) {
+  call_activity_bool("setMediaActive", active);
 }
 
 void platform_request_keyboard(SDL_Window* window) {
