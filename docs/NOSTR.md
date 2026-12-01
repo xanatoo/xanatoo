@@ -95,8 +95,9 @@ cache writes and schema migration.
   from whether NIP-11 binds the group metadata to the relay. `[relay]` proves
   signed provenance at
   observation time, **not** current membership, moderation, freshness or
-  enforcement of the group's rules. NIP-42 authentication, encrypted private
-  messages and group creation/joining are not implemented.
+  enforcement of the group's rules. NIP-42 authentication is used only for
+  reading private messages (see "Direct messages"); group creation and
+  joining are not implemented.
 - Add active fetch/search controls separately; local search should remain
   functional offline. NIP-50 relay search is optional and capability-gated.
 

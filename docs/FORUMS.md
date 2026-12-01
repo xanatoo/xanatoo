@@ -158,5 +158,5 @@ web page extraction), offline, shaped after live replies (2026-11-24).
 
 - public-inbox (lore.kernel.org). Usenet / NNTP is its own client:
   `docs/NNTP.md`.
-- Subscriptions for forum listings; search engines for them except
-  LessWrong, Digg and Bluesky.
+- Search engines for them except LessWrong, Digg and Bluesky.
+  (Listings can be subscribed to: `docs/SUBSCRIPTIONS.md`.)

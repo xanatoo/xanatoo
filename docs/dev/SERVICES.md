@@ -1,7 +1,8 @@
 # Network and service clients
 
 Developer notes split out of `AGENTS.md`: shared network helpers and the
-service clients. Most clients are read-only, because reading public data is
+service clients. What each service supports, at a glance:
+`docs/SERVICE_STATUS.md` (update its row with a client change). Most clients are read-only, because reading public data is
 the easier first step; logging in and posting are allowed (Nostr already
 signs and publishes) but usually take more work, so add them as a separate
 step once the read-only side works.

@@ -49,6 +49,7 @@
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`; a short block of
   marked fields anywhere becomes a byline record (`map_marked_bylines`).
+- `docs/SERVICE_STATUS.md`: per-service support overview (keep rows current).
 - Next: Nostr DMs: a live check of AUTH on a
   recipient-only relay and of Publish inbox (kind 10050, never replaces
   an existing list; not pressed against public relays yet).

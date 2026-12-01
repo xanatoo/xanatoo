@@ -205,6 +205,8 @@ xanatoo is experimental. The HTML reader prioritizes text structure over
 browser fidelity: it does not execute JavaScript, apply site CSS, or support
 interactive web forms. Several services rely on public APIs and may stop
 working when those services change.
+[docs/SERVICE_STATUS.md](docs/SERVICE_STATUS.md) lists what each service
+supports (reading, search, subscriptions, posting, accounts).
 
 **Network security:** HTTPS and Nostr WSS connections now require a trusted
 server certificate and matching hostname. Missing CA stores and invalid
