@@ -223,6 +223,45 @@ void test_canonical_refs() {
   EXPECT_EQ(agent_key({"https://news.ycombinator.com/user?id=x", "x"}), "hn:user?id=x");
 }
 
+void test_xml_syntax() {
+  const std::string src =
+      "<doc><article><metadata>"
+      "<author ref=\"hn:user?id=mort96\">mort96</author> "
+      "<author>Ada</author> "
+      "<published datetime=\"2026-11-30\" href=\"hn:item?id=1\">Nov 30</published> "
+      "<updated datetime=\"2026-12-01\">Dec 1</updated>"
+      "</metadata><p>Body</p></article></doc>";
+  Document doc = parse_xml(src);
+  NodeId art = doc.get(doc.root).children.at(0);
+  NodeId meta = doc.get(art).children.at(0);
+  const auto& spans = doc.get(meta).spans;
+  EXPECT(metadata_is_record(doc.get(meta)));
+  EXPECT_EQ(spans.at(0).kind, InlineKind::Link);
+  EXPECT_EQ(spans.at(0).href, "hn:user?id=mort96");
+  EXPECT_EQ(spans.at(0).rel, "author");
+  EXPECT_EQ(spans.at(2).kind, InlineKind::Text);
+  EXPECT_EQ(spans.at(2).rel, "author");
+  EXPECT_EQ(spans.at(4).kind, InlineKind::Link);
+  EXPECT_EQ(spans.at(4).href, "hn:item?id=1");
+  EXPECT_EQ(spans.at(4).datetime, "2026-11-30");
+  Attribution a = attribution_of(doc, doc.get(art).children.at(1));
+  EXPECT_EQ(a.authors.size(), 2u);
+  EXPECT_EQ(a.published, "2026-11-30");
+  EXPECT_EQ(a.updated, "2026-12-01");
+  const std::string out = serialize_xml(doc);
+  EXPECT(out.find("<author ref=\"hn:user?id=mort96\">mort96</author>") != std::string::npos);
+  EXPECT(out.find("<author>Ada</author>") != std::string::npos);
+  EXPECT(out.find("<published href=\"hn:item?id=1\" datetime=\"2026-11-30\">") != std::string::npos ||
+         out.find("<published datetime=\"2026-11-30\" href=\"hn:item?id=1\">") != std::string::npos);
+  EXPECT(out.find("rel=") == std::string::npos);
+  EXPECT_EQ(serialize_xml(parse_xml(out)), out);
+  // Extra rel tokens survive; a plain <a rel="author"> is written as <author>.
+  Document d2 = parse_xml(
+      "<doc><p><author ref=\"x:y\" rel=\"me\">Y</author></p></doc>");
+  EXPECT_EQ(d2.get(d2.get(d2.root).children.at(0)).spans.at(0).rel, "author me");
+  EXPECT(serialize_xml(d2).find("<author ref=\"x:y\" rel=\"me\">Y</author>") != std::string::npos);
+}
+
 }  // namespace
 
 void test_attribution(int& passed, int& failed) {
@@ -232,6 +271,7 @@ void test_attribution(int& passed, int& failed) {
   test_multiple_and_dedup();
   test_records();
   test_canonical_refs();
+  test_xml_syntax();
   passed += g_passed;
   failed += g_failed;
 }

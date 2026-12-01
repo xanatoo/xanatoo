@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/parse.hpp"
 
 #include <charconv>
@@ -285,7 +286,11 @@ bool inline_kind(std::string_view s, InlineKind& kind) {
       {"strong", InlineKind::Strong}, {"strike", InlineKind::Strike},
       {"a", InlineKind::Link}, {"code", InlineKind::Code},
       {"cite", InlineKind::Cite}, {"fnref", InlineKind::FootnoteRef},
-      {"img", InlineKind::Image}, {"math", InlineKind::Math}};
+      {"img", InlineKind::Image}, {"math", InlineKind::Math},
+      // Byline fields (attribution.hpp): spans with a rel token; Link when
+      // they carry a ref / href, else Text.
+      {"author", InlineKind::Text}, {"published", InlineKind::Text},
+      {"updated", InlineKind::Text}};
   for (auto [name, value] : names) {
     if (s == name) {
       kind = value;
@@ -309,6 +314,37 @@ const char* inline_tag(InlineKind kind) {
     case InlineKind::Math: return "math";
   }
   throw std::invalid_argument("XML export: unknown inline kind");
+}
+
+// The byline field element a span is written as (<author>, <published>,
+// <updated>), or nullptr. Only spans that read back the same: a Link with a
+// target or a Text without one.
+const char* field_tag(const InlineSpan& sp) {
+  const bool link = sp.kind == InlineKind::Link && !sp.href.empty();
+  const bool text = sp.kind == InlineKind::Text && sp.href.empty();
+  if (!link && !text) return nullptr;
+  if (rel_has(sp.rel, kRelAuthor)) return "author";
+  if (rel_has(sp.rel, kRelPublished)) return "published";
+  if (rel_has(sp.rel, kRelUpdated)) return "updated";
+  return nullptr;
+}
+
+// `rel` without one token (space-separated).
+std::string rel_without(std::string_view rel, std::string_view token) {
+  std::string out;
+  size_t i = 0;
+  while (i < rel.size()) {
+    while (i < rel.size() && (rel[i] == ' ' || rel[i] == '\t')) ++i;
+    size_t j = i;
+    while (j < rel.size() && rel[j] != ' ' && rel[j] != '\t') ++j;
+    const std::string_view w = rel.substr(i, j - i);
+    if (!w.empty() && w != token) {
+      if (!out.empty()) out += ' ';
+      out += w;
+    }
+    i = j;
+  }
+  return out;
 }
 
 bool accepts_inline(NodeKind kind) {
@@ -355,8 +391,10 @@ void write_inlines(const Node& node, std::string& out) {
       escape_xml(sp.text, out, false);
       continue;
     }
+    const char* field = field_tag(sp);
+    const char* tag = field ? field : inline_tag(sp.kind);
     out += '<';
-    out += inline_tag(sp.kind);
+    out += tag;
     if (sp.role == InlineRole::Metadata) attr(out, "role", "metadata");
     if (const uint8_t m = sp.marks & ~kind_mark(sp.kind)) {
       std::string names;
@@ -364,8 +402,10 @@ void write_inlines(const Node& node, std::string& out) {
         if (m & bit) names += names.empty() ? name : " " + std::string(name);
       attr(out, "marks", names);
     }
-    if (!sp.href.empty()) attr(out, "href", sp.href);
-    if (!sp.rel.empty()) attr(out, "rel", sp.rel);
+    if (!sp.href.empty())
+      attr(out, field && std::string_view(field) == "author" ? "ref" : "href", sp.href);
+    const std::string rel = field ? rel_without(sp.rel, field) : sp.rel;
+    if (!rel.empty()) attr(out, "rel", rel);
     if (!sp.datetime.empty()) attr(out, "datetime", sp.datetime);
     if (sp.target != INVALID_NODE) attr_num(out, "target", sp.target);
     if (!sp.src.empty()) attr(out, "src", sp.src);
@@ -379,7 +419,7 @@ void write_inlines(const Node& node, std::string& out) {
       out += '>';
       escape_xml(sp.text, out, false);
       out += "</";
-      out += inline_tag(sp.kind);
+      out += tag;
       out += '>';
     }
   }
@@ -713,7 +753,8 @@ private:
             }
           if (!known) fail("unknown inline mark: " + std::string(word));
         }
-      } else if (key == "href") span.href = value;
+      } else if (key == "href" && tag.name != "author") span.href = value;
+      else if (key == "ref" && tag.name == "author") span.href = value;
       else if (key == "rel") span.rel = value;
       else if (key == "datetime") span.datetime = value;
       else if (key == "target") span.target = number<NodeId>(value, "target");
@@ -723,6 +764,11 @@ private:
       else if (key == "height") span.height = number<uint16_t>(value, "height");
       else if (key == "display") span.display = boolean(value);
       else fail("unknown inline attribute: " + key);
+    }
+    if (tag.name == "author" || tag.name == "published" || tag.name == "updated") {
+      if (!rel_has(span.rel, tag.name))
+        span.rel = span.rel.empty() ? tag.name : tag.name + " " + span.rel;
+      if (!span.href.empty()) span.kind = InlineKind::Link;
     }
     if (is_inline_object(kind)) {
       if (!tag.empty) {
