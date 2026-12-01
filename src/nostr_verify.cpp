@@ -117,7 +117,7 @@ bool top_field(std::string_view top, std::string_view key, bool is_string) {
 
 // NIP-01 tags are arrays of arrays containing only strings. Reject malformed
 // arrays instead of hashing an incomplete interpretation of a relay message.
-bool json_tags(std::string_view json, std::vector<std::vector<std::string>>& out) {
+bool json_tags_(std::string_view json, std::vector<std::vector<std::string>>& out) {
   size_t p = std::string_view::npos, search = 0;
   while ((search = json.find("\"tags\"", search)) != std::string_view::npos) {
     size_t prior = search;
@@ -189,6 +189,12 @@ void append_json_string(std::string& out, std::string_view value) {
 
 }  // namespace
 
+bool nostr_event_tags(std::string_view event_json,
+                      std::vector<std::vector<std::string>>& out) {
+  out.clear();
+  return json_tags_(event_json, out);
+}
+
 std::string nostr_json_string(std::string_view value) {
   std::string out;
   append_json_string(out, value);
@@ -209,7 +215,7 @@ std::optional<std::string> nostr_event_id(std::string_view event_json) {
   if (created_at < 0 || kind < 0 || kind > 65535) return std::nullopt;
   const std::string content = json_str_field(top, "content");
   std::vector<std::vector<std::string>> tags;
-  if (!json_tags(event_json, tags)) return std::nullopt;
+  if (!json_tags_(event_json, tags)) return std::nullopt;
 
   std::string canonical = "[0,";
   append_json_string(canonical, pubkey);

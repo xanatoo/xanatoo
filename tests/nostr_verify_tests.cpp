@@ -192,6 +192,35 @@ int main() {
     assert(!a.empty() && a != b);  // fresh nonce
     assert(nostr_nip44_decrypt(k, a) == "hi" && nostr_nip44_decrypt(k, b) == "hi");
   }
+
+  // NIP-17: one wrap for the recipient, one for the sender's own copy.
+  {
+    const std::string alice = nip44_vectors::kEncDec[1].sec1;
+    const std::string bob = nip44_vectors::kEncDec[1].sec2;
+    const std::string eve = nip44_vectors::kEncDec[2].sec1;
+    const std::string a_pub = nostr_pubkey_of(alice), b_pub = nostr_pubkey_of(bob);
+    const auto wraps = nostr_dm_wrap(alice, b_pub, "Hi \"Bob\" ✓", 1700000000, "Lunch");
+    assert(wraps.size() == 2 && wraps[0].pubkey == b_pub && wraps[1].pubkey == a_pub);
+    assert(wraps[0].rumor_id == wraps[1].rumor_id);
+    for (const auto& w : wraps) {
+      assert(nostr_verify_event(w.event) == NostrVerification::SignatureValid);
+      assert(json_int_field(json_top_level(w.event), "created_at") <= 1700000000);
+    }
+    assert(wraps[0].event.find(a_pub) == std::string::npos);  // the sender stays hidden
+    std::string why;
+    const auto got = nostr_dm_unwrap(bob, wraps[0].event, &why);
+    assert(got && got->sender == a_pub && got->content == "Hi \"Bob\" ✓");
+    assert(got->subject == "Lunch" && got->created_at == 1700000000);
+    assert(got->recipients == std::vector<std::string>{b_pub});
+    assert(got->id == wraps[0].rumor_id);
+    const auto mine = nostr_dm_unwrap(alice, wraps[1].event);
+    assert(mine && mine->content == got->content && mine->recipients == got->recipients);
+    assert(!nostr_dm_unwrap(eve, wraps[0].event, &why));
+    assert(!nostr_dm_unwrap(alice, wraps[0].event));  // not ours to open
+    assert(nostr_dm_wrap(alice, a_pub, "note", 1).size() == 1);  // note to self
+    assert(nostr_dm_wrap(alice, "xyz", "x", 1).empty());
+    assert(nostr_dm_wrap(alice, b_pub, "", 1).empty());
+  }
 #else
   assert(!nostr_signing_available());
   assert(nostr_generate_secret().empty());

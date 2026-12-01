@@ -74,6 +74,32 @@ std::optional<std::string> nostr_nip44_decrypt(std::string_view conversation_key
 // The padded plaintext size for `len` bytes (NIP-44 calc_padded_len).
 size_t nostr_nip44_padded_len(size_t len);
 
+// NIP-17 direct messages: a kind-14 rumor sealed (NIP-59 kind 13, signed
+// by us) and gift-wrapped (kind 1059, a throwaway key) once for the
+// recipient and once for our own copy. Publish each wrap to its
+// `pubkey`'s inbox relays (kind 10050). Empty on failure.
+struct NostrGiftWrap {
+  std::string pubkey;    // who can open it (hex)
+  std::string event;     // the kind-1059 event JSON
+  std::string rumor_id;  // the message's id, the same in every copy
+};
+std::vector<NostrGiftWrap> nostr_dm_wrap(std::string_view secret_hex,
+                                         std::string_view recipient_hex,
+                                         std::string_view text, int64_t now,
+                                         std::string_view subject = {});
+
+// A direct message opened from a gift wrap addressed to us: both
+// signatures checked, the seal's signer is the sender.
+struct NostrDm {
+  std::string id, sender, content, subject, reply_to;
+  std::vector<std::string> recipients;  // "p" tags (hex)
+  int64_t created_at = 0;
+  int kind = 14;  // 15: a file message
+};
+std::optional<NostrDm> nostr_dm_unwrap(std::string_view secret_hex,
+                                       std::string_view wrap_json,
+                                       std::string* err = nullptr);
+
 void nostr_wipe(std::string& secret);
 
 }  // namespace xanatoo

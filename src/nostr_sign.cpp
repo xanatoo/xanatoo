@@ -8,6 +8,7 @@
 
 #include "xanatoo/nostr_sign.hpp"
 #include "xanatoo/bech32.hpp"
+#include "xanatoo/json_min.hpp"
 #include "xanatoo/nostr_verify.hpp"
 #include "xanatoo/util.hpp"
 
@@ -932,11 +933,12 @@ std::optional<std::string> nostr_nip44_decrypt(std::string_view conversation_key
   return out;
 }
 
-std::string nostr_sign_event(std::string_view secret_hex, int kind,
-                             std::string_view content,
-                             const std::vector<std::vector<std::string>>& tags,
-                             int64_t created_at) {
-  const std::string pubkey = nostr_pubkey_of(secret_hex);
+namespace {
+
+// The NIP-01 fields after "id" (no braces), or empty.
+std::string event_body(std::string_view pubkey, int kind, std::string_view content,
+                       const std::vector<std::vector<std::string>>& tags,
+                       int64_t created_at) {
   if (pubkey.empty() || kind < 0 || kind > 65535 || created_at < 0) return {};
   std::string tags_json = "[";
   for (size_t i = 0; i < tags.size(); ++i) {
@@ -949,15 +951,123 @@ std::string nostr_sign_event(std::string_view secret_hex, int kind,
     tags_json += ']';
   }
   tags_json += ']';
-  const std::string body = "\"pubkey\":\"" + pubkey + "\",\"created_at\":" +
-                           std::to_string(created_at) + ",\"kind\":" +
-                           std::to_string(kind) + ",\"tags\":" + tags_json +
-                           ",\"content\":" + nostr_json_string(content);
+  return "\"pubkey\":\"" + std::string(pubkey) + "\",\"created_at\":" +
+         std::to_string(created_at) + ",\"kind\":" + std::to_string(kind) +
+         ",\"tags\":" + tags_json + ",\"content\":" + nostr_json_string(content);
+}
+
+// NIP-59: seals and wraps are dated up to two days back, so relays
+// cannot line them up with the message.
+int64_t tweaked_time(int64_t now) {
+  unsigned char r[4] = {};
+#if XANATOO_NOSTR_CRYPTO
+  if (!random_bytes(r, sizeof r)) return now;
+#endif
+  const uint32_t v = load_le_(r);
+  const int64_t back = int64_t(v % (2 * 24 * 3600));
+  return now > back ? now - back : now;
+}
+
+// The event's content, decrypted from `from_pubkey`'s NIP-44 payload.
+std::optional<std::string> open_layer(std::string_view secret_hex,
+                                      std::string_view event_json, int kind,
+                                      std::string* err) {
+  auto fail = [&](const char* why) -> std::optional<std::string> {
+    if (err) *err = why;
+    return std::nullopt;
+  };
+  const std::string top = json_top_level(event_json);
+  if (json_int_field(top, "kind") != kind) return fail("unexpected event kind");
+  if (nostr_verify_event(event_json) != NostrVerification::SignatureValid)
+    return fail("bad signature");
+  std::string key = nostr_nip44_conversation_key(secret_hex, json_str_field(top, "pubkey"));
+  if (key.empty()) return fail("bad key");
+  auto plain = nostr_nip44_decrypt(key, json_str_field(top, "content"), err);
+  nostr_wipe(key);
+  return plain;
+}
+
+}  // namespace
+
+std::string nostr_sign_event(std::string_view secret_hex, int kind,
+                             std::string_view content,
+                             const std::vector<std::vector<std::string>>& tags,
+                             int64_t created_at) {
+  const std::string pubkey = nostr_pubkey_of(secret_hex);
+  const std::string body = event_body(pubkey, kind, content, tags, created_at);
+  if (body.empty()) return {};
   const auto id = nostr_event_id("{" + body + "}");
   if (!id) return {};
   const std::string sig = nostr_sign_bip340(secret_hex, *id);
   if (sig.empty()) return {};
   return "{\"id\":\"" + *id + "\"," + body + ",\"sig\":\"" + sig + "\"}";
+}
+
+std::vector<NostrGiftWrap> nostr_dm_wrap(std::string_view secret_hex,
+                                         std::string_view recipient_hex,
+                                         std::string_view text, int64_t now,
+                                         std::string_view subject) {
+  const std::string me = nostr_pubkey_of(secret_hex);
+  const std::string to = ascii_lower(recipient_hex);
+  if (me.empty() || !from_hex(to, 32) || text.empty()) return {};
+  std::vector<std::vector<std::string>> tags{{"p", to}};
+  if (!subject.empty()) tags.push_back({"subject", std::string(subject)});
+  const std::string body = event_body(me, 14, text, tags, now);
+  const auto id = nostr_event_id("{" + body + "}");
+  if (!id) return {};
+  const std::string rumor = "{\"id\":\"" + *id + "\"," + body + "}";
+  std::vector<NostrGiftWrap> out;
+  for (const std::string& who : {to, me}) {
+    if (!out.empty() && who == to) break;  // a note to self: one copy
+    std::string key = nostr_nip44_conversation_key(secret_hex, who);
+    const std::string seal = nostr_sign_event(
+        secret_hex, 13, nostr_nip44_encrypt(key, rumor), {}, tweaked_time(now));
+    nostr_wipe(key);
+    std::string eph = nostr_generate_secret();
+    key = nostr_nip44_conversation_key(eph, who);
+    const std::string sealed = seal.empty() ? std::string() : nostr_nip44_encrypt(key, seal);
+    const std::string wrap = sealed.empty() ? std::string() :
+        nostr_sign_event(eph, 1059, sealed, {{"p", who}}, tweaked_time(now));
+    nostr_wipe(key);
+    nostr_wipe(eph);
+    if (wrap.empty()) return {};
+    out.push_back({who, wrap, *id});
+  }
+  return out;
+}
+
+std::optional<NostrDm> nostr_dm_unwrap(std::string_view secret_hex,
+                                       std::string_view wrap_json,
+                                       std::string* err) {
+  auto fail = [&](const char* why) -> std::optional<NostrDm> {
+    if (err) *err = why;
+    return std::nullopt;
+  };
+  const auto seal = open_layer(secret_hex, wrap_json, 1059, err);
+  if (!seal) return std::nullopt;
+  const auto rumor = open_layer(secret_hex, *seal, 13, err);
+  if (!rumor) return std::nullopt;
+  const std::string rtop = json_top_level(*rumor);
+  NostrDm dm;
+  dm.sender = json_str_field(rtop, "pubkey");
+  // The seal's signer is the author: a rumor naming anyone else is forged.
+  if (dm.sender != json_str_field(json_top_level(*seal), "pubkey"))
+    return fail("sender does not match the seal");
+  const auto id = nostr_event_id(*rumor);
+  if (!id || *id != json_str_field(rtop, "id")) return fail("bad message id");
+  dm.kind = int(json_int_field(rtop, "kind"));
+  if (dm.kind != 14 && dm.kind != 15) return fail("not a direct message");
+  dm.id = *id;
+  dm.created_at = json_int_field(rtop, "created_at");
+  dm.content = json_str_field(rtop, "content");
+  std::vector<std::vector<std::string>> tags;
+  nostr_event_tags(*rumor, tags);
+  for (const auto& t : tags) {
+    if (t.size() >= 2 && t[0] == "p") dm.recipients.push_back(t[1]);
+    else if (t.size() >= 2 && t[0] == "subject") dm.subject = t[1];
+    else if (t.size() >= 2 && t[0] == "e" && dm.reply_to.empty()) dm.reply_to = t[1];
+  }
+  return dm;
 }
 
 }  // namespace xanatoo

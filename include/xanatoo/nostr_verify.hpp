@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // secp256k1 crypto backend, chosen at build time (one of):
 //   XANATOO_NOSTR_SECP256K1=1      libsecp256k1 + Mbed TLS (Android, mbedtls builds)
@@ -33,6 +34,10 @@ enum class NostrVerification { Invalid, HashOnly, SignatureValid };
 // serialization and SHA-256. Returns nullopt for invalid event JSON.
 std::optional<std::string> nostr_event_id(std::string_view event_json);
 NostrVerification nostr_verify_event(std::string_view event_json);
+
+// The event's tags (arrays of strings only), or false.
+bool nostr_event_tags(std::string_view event_json,
+                      std::vector<std::vector<std::string>>& out);
 
 // `value` as a quoted JSON string with NIP-01's escapes (the canonical form
 // event ids are hashed over).
