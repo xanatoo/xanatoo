@@ -8432,6 +8432,56 @@ void test_html_page() {
       "<h3>Sub</h3><p id=\"more\">Deep</p><h2>Two</h2><p>Last</main>"
       "<footer>foot</footer></body></html>";
   EXPECT_EQ(html_page_title(page), "OG title");
+  EXPECT_EQ(html_page_author(page), "");
+  EXPECT_EQ(html_page_author("<head><meta name=\"Author\" content=\" Ann B \"></head>"), "Ann B");
+  EXPECT_EQ(html_page_author("<meta name=author content=\"https://ex.org/ann\">"), "");
+  {
+    // Bylines marked in the page: a rel=author / p-author link and dated
+    // <time>s; inside <metadata> they form the passage's byline record.
+    Document byl = parse_html_page(
+        "<html><head><meta name=author content=Site></head><body><main>"
+        "<p>By <a rel=author href=/ann>Ann</a> and <a class=\"p-author h-card\" "
+        "href=/bo>Bo</a> on <time class=dt-published datetime=2026-01-02>Jan 2</time>, "
+        "<time itemprop=dateModified datetime=2026-02-03>Feb 3</time>, "
+        "<time datetime=2026-03-04>Mar 4</time></p></main></body></html>",
+        "https://ex.org/p");
+    EXPECT_EQ(byl.meta.author, "Site");
+    std::vector<std::pair<std::string, std::string>> rels;
+    for (const auto& n : byl.nodes)
+      for (const auto& sp : n.spans)
+        if (!sp.rel.empty()) rels.push_back({sp.rel, sp.text});
+    EXPECT_EQ(rels.size(), 4u);
+    if (rels.size() == 4u) {
+      EXPECT_EQ(rels[0].first, "author");
+      EXPECT_EQ(rels[0].second, "Ann");
+      EXPECT_EQ(rels[1].first, "author");
+      EXPECT_EQ(rels[2].first, "published");
+      EXPECT_EQ(rels[3].first, "updated");
+    }
+    const Attribution by = attribution_of(byl, byl.root);
+    EXPECT_EQ(by.authors.size(), 1u);
+    if (!by.authors.empty()) EXPECT_EQ(by.authors[0].name, "Site");
+    // A WordPress byline block is a <metadata> record of its article.
+    Document wp = parse_html_page(
+        "<html><body><main><article><h1>Post</h1>"
+        "<div class=\"wp-block-post-author-name\"><a rel=author href=/ann>Ann</a></div>"
+        "<div class=\"wp-block-post-date\"><time class=dt-published "
+        "datetime=2026-01-02>Jan 2</time></div><p>Body text</p></article>"
+        "</main></body></html>",
+        "https://ex.org/p");
+    NodeId body = INVALID_NODE;
+    for (const auto& n : wp.nodes)
+      if (!n.spans.empty() && n.spans[0].text == "Body text") body = n.id;
+    EXPECT(body != INVALID_NODE);
+    if (body != INVALID_NODE) {
+      const Attribution post = attribution_of(wp, body);
+      EXPECT_EQ(post.authors.size(), 1u);
+      if (!post.authors.empty()) {
+        EXPECT_EQ(post.authors[0].name, "Ann");
+        EXPECT_EQ(post.authors[0].ref, "https://ex.org/ann");
+      }
+    }
+  }
   Document doc = parse_html_page(page, "https://ex.org/p");
   auto top = kids_of(doc, doc.root);
   // The <nav> before <main>, the title section, and the <footer>.

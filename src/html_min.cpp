@@ -7,6 +7,7 @@
 // markup never leaves empty blocks behind.
 
 #include "xanatoo/html_min.hpp"
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/table_grid.hpp"
 #include "xanatoo/util.hpp"
@@ -32,12 +33,27 @@ bool is_space(char c) {
 
 // The social relation of an <a> (types.hpp kRel*): Mastodon and other
 // fediverse servers mark hashtags `rel="tag"` / `class="… hashtag"` and
-// accounts `class="… mention"` (microformats h-card).
+// accounts `class="… mention"` (microformats h-card). Bylines mark their
+// author `rel="author"` or (microformats h-entry) `class="p-author"`.
 std::string_view html_social_rel(std::string_view attrs) {
   const std::string rel = ascii_lower(html_attr(attrs, "rel"));
   const std::string cls = ascii_lower(html_attr(attrs, "class"));
   if (rel_has(rel, kRelTag) || rel_has(cls, "hashtag")) return kRelTag;
   if (rel_has(rel, kRelMention) || rel_has(cls, "mention")) return kRelMention;
+  if (rel_has(rel, kRelAuthor) || rel_has(cls, "p-author") || rel_has(cls, "u-author"))
+    return kRelAuthor;
+  return {};
+}
+
+// The date a <time> marks (attribution.hpp): microformats `dt-published` /
+// `dt-updated`, schema.org `itemprop`, and HTML5's old `pubdate` flag.
+std::string_view html_time_rel(std::string_view attrs) {
+  const std::string cls = ascii_lower(html_attr(attrs, "class"));
+  const std::string prop = ascii_lower(html_attr(attrs, "itemprop"));
+  if (rel_has(cls, "dt-published") || rel_has(prop, "datepublished") ||
+      html_has_attr(attrs, "pubdate"))
+    return kRelPublished;
+  if (rel_has(cls, "dt-updated") || rel_has(prop, "datemodified")) return kRelUpdated;
   return {};
 }
 
@@ -291,6 +307,7 @@ class Builder {
   };
   std::vector<Link> links_;
   std::vector<std::string> times_;  // <time datetime="…">, independent of links
+  std::vector<std::string_view> time_rels_;  // … and the date each one marks
   bool pre_start_ = false;          // drop the newline right after <pre>
 };
 
@@ -461,8 +478,9 @@ void Builder::emit(std::string s) {
     marks &= static_cast<uint8_t>(~kind_mark(kind));
   }
   const bool link = kind == InlineKind::Link;
-  push_text(t, kind, std::move(s), link ? href : std::string{}, marks,
-            link ? rel : std::string_view{});
+  std::string_view span_rel = link ? rel : std::string_view{};
+  if (span_rel.empty() && !time_rels_.empty()) span_rel = time_rels_.back();
+  push_text(t, kind, std::move(s), link ? href : std::string{}, marks, span_rel);
 }
 
 void Builder::text(std::string_view raw) {
@@ -731,6 +749,7 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
   }
   if (tag == "time") {
     times_.push_back(html_attr(attrs, "datetime"));
+    time_rels_.push_back(html_time_rel(attrs));
     return;
   }
   if (tag == "em" || tag == "i" || tag == "cite" || tag == "dfn" ||
@@ -1093,6 +1112,7 @@ void Builder::close(const std::string& tag) {
   }
   if (tag == "time") {
     if (!times_.empty()) times_.pop_back();
+    if (!time_rels_.empty()) time_rels_.pop_back();
     return;
   }
   if (tag == "em" || tag == "i" || tag == "cite" || tag == "dfn" ||

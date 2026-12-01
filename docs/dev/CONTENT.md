@@ -225,6 +225,13 @@ the author source). HN lists and feed entries write records.
   Strong / Code / Strike spans; script / style / iframe dropped, unknown
   wrappers unwrapped. BlockQuote, ListItem and TableCell are leaves, so
   nested blocks inside them flatten to line breaks / "• " lines.
+- Bylines (`docs/AUTHORS.md`): `<a rel="author">` / `class="p-author"`
+  links get `rel` `author`; `<time>` with `dt-published` /
+  `itemprop="datePublished"` / `pubdate` (or `dt-updated` /
+  `dateModified`) marks its text `published` (`updated`). Inside a
+  `<metadata>` (WordPress byline blocks map to one) they are the passage's
+  byline record. `<meta name="author">` → `doc.meta.author`
+  (`html_page_author`), the page-wide fallback.
 - `HtmlOptions::images` (web pages, feeds): block-level `<img>` → Image
   node (remote ones load like any remote image; `html_img_src` prefers the
   `srcset` / `data-srcset` pick of `html_srcset_pick` — largest width up to

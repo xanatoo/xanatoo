@@ -31,6 +31,8 @@ inline constexpr std::string_view kExternalPrefix = "external:";
 
 // og:title, else <title>; plain text, empty when absent.
 std::string html_page_title(std::string_view html);
+// <meta name="author" content="…"> in <head> (a name, never a URL), or "".
+std::string html_page_author(std::string_view html);
 
 // Page → Document: a title Section (unless the content has its own <h1>)
 // holding the main content. Relative links resolve against <base href> or

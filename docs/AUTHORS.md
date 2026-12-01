@@ -387,8 +387,11 @@ Capability lookup is per service, by the ref's scheme
    `https://matrix.to/#/@user:server` (their Matrix client opens the DM);
    the item is left out for other services. Nostr NIP-17 DMs still need
    NIP-44 (secp256k1 ECDH, HKDF, ChaCha20) and kind 10050 relay lookup.
-8. HTML import: `rel="author"`, `<meta name="author">`, microformats,
-   only where marked.
+8. *(done)* HTML import, only where marked: `rel="author"` and
+   `p-author` / `u-author` links, `<time>` with `dt-published` /
+   `dt-updated`, `itemprop="datePublished"` / `dateModified` or `pubdate`;
+   they form a byline record inside `<metadata>` (WordPress byline blocks).
+   `<meta name="author">` (a name, not a URL) is `doc.meta.author`.
 
 ## Open questions
 

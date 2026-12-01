@@ -324,6 +324,21 @@ std::string html_page_title(std::string_view html) {
   return title;
 }
 
+std::string html_page_author(std::string_view html) {
+  std::string author;
+  scan_tags(html, [&](const TagRef& t) {
+    if (t.name == "meta" && ascii_lower(html_attr(t.attrs, "name")) == "author") {
+      author = html_to_plain(html_attr(t.attrs, "content"));
+      std::string_view a = author;
+      trim_ascii(a);
+      author = is_remote(a) ? std::string() : std::string(a);
+      return !author.empty();
+    }
+    return t.name == "body";
+  });
+  return author;
+}
+
 Document parse_html_page(std::string_view html, std::string_view page_url,
                          bool keep_chrome) {
   std::shared_ptr<const SiteHints> hints;
@@ -425,6 +440,7 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
       });
   NodeId parent = root;
   doc.meta.title = html_page_title(html);
+  doc.meta.author = html_page_author(html);
   if (std::string title = doc.meta.title; !title.empty() && !has_h1) {
     parent = doc.create(NodeKind::Section, root);
     doc.get(parent).level = 1;
