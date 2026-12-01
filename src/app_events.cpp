@@ -922,6 +922,9 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
       }
       app.context_speech_caret = in_strip ? std::nullopt
           : xanatoo::hit_test(p.layout, lx, my, p.scroll_y);
+      collect_context_authors(app, p,
+          app.context_speech_caret ? app.context_speech_caret->node
+                                   : app.context_reply_node);
       collect_context_quotes(app, p, app.context_speech_caret);
       // A bookmark's margin icon has a menu of its own.
       if (const AnnotationMark* note =

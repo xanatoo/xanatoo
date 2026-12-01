@@ -340,7 +340,9 @@ The context menu on any passage (not only on the name link) gets an
 **Author** submenu from `attribution_of`:
 
 - Open Profile (navigate to the ref), Copy Author Ref, Copy Name.
-- Show All by Author in this thread (highlight / filter like Find).
+- Next / Previous by Author: step through the page's passages whose own
+  byline names the agent (`nodes_by_agent`, wrapping), with "N passages on
+  this page". A highlight / filter of all of them like Find is later.
 - Send Message… when the service has one and an account is connected:
   Nostr (NIP-17 DM, signing account from Identities), Matrix (DM room),
   `mailto:` (hand off to the system mail client); Reddit / Lemmy later
@@ -371,7 +373,8 @@ Capability lookup is per service, by the ref's scheme
    picks the voice (speaker 0 and unknown: chosen voice; others: the
    same-language cast, wrapping). "Per-author voices" in the Voice menu
    (`speech_author_voices` in view.conf, on by default).
-5. Author submenu: Open Profile, Copy, Show All by Author.
+5. *(done)* Author submenus (one per author of the passage, up to four):
+   Open Profile, Copy Author Ref, Copy Name, Next / Previous by Author.
 6. Quotes (`quoted`, via quote links) and transclusion source lookup.
 7. Send Message for Nostr, then Matrix and `mailto:`.
 8. HTML import: `rel="author"`, `<meta name="author">`, microformats,

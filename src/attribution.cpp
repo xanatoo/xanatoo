@@ -229,6 +229,25 @@ std::string agent_key(const Agent& a) {
   return "name:" + std::string(n);
 }
 
+std::vector<NodeId> nodes_by_agent(const Document& doc, const std::string& key) {
+  std::vector<NodeId> out;
+  if (key.empty() || doc.root == INVALID_NODE) return out;
+  std::vector<NodeId> stack{doc.root};
+  while (!stack.empty()) {
+    const NodeId id = stack.back();
+    stack.pop_back();
+    const Node& n = doc.get(id);
+    for (const Agent& a : own_attribution(doc, id).authors)
+      if (agent_key(a) == key) {
+        out.push_back(id);
+        break;
+      }
+    for (auto it = n.children.rbegin(); it != n.children.rend(); ++it)
+      stack.push_back(*it);
+  }
+  return out;
+}
+
 Agent agent_from_mail_name(std::string_view from) {
   std::string_view f = from;
   trim_ascii(f);

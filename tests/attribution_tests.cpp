@@ -341,7 +341,31 @@ void test_sexpr_syntax() {
 
 }  // namespace
 
+static void test_nodes_by_agent() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  auto message = [&](NodeId parent, const std::string& user) {
+    NodeId m = doc.create(NodeKind::Message, parent);
+    doc.get(m).src = user;
+    doc.get(m).spans.resize(1);
+    doc.get(m).spans[0].kind = InlineKind::Link;
+    doc.get(m).spans[0].href = "https://news.ycombinator.com/user?id=" + user;
+    para(doc, m, "text");
+    return m;
+  };
+  NodeId a1 = message(thread, "ann");
+  NodeId b1 = message(a1, "bo");
+  NodeId a2 = message(b1, "ann");
+  NodeId a3 = message(thread, "ann");
+  EXPECT_EQ(nodes_by_agent(doc, "hn:user?id=ann"), (std::vector<NodeId>{a1, a2, a3}));
+  EXPECT_EQ(nodes_by_agent(doc, "hn:user?id=bo"), (std::vector<NodeId>{b1}));
+  EXPECT(nodes_by_agent(doc, "hn:user?id=cy").empty());
+  EXPECT(nodes_by_agent(doc, "").empty());
+}
+
 void test_attribution(int& passed, int& failed) {
+  test_nodes_by_agent();
   test_scoping();
   test_boundaries();
   test_messages();

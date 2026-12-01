@@ -155,6 +155,7 @@ enum class UiCommand {
   ConfirmDownload, // user accepted the download dialog (default folder)
   DownloadToFolder,// user chose "Download to…" (native folder picker)
   CancelDownload,  // user dismissed the download dialog
+  AuthorAction,    // arg = "<index into context_authors>:open|next|prev"
   DownloadAction,  // arg = action on App::download_menu (right-clicked
                    // Downloads row): open / open-tab / system / folder /
                    // copy-path / copy-url / cancel / forget
@@ -660,6 +661,12 @@ struct UiState {
   bool context_link_web = false;  // … and it is http(s): can be downloaded
   std::string context_link_rel;   // "mention" / "tag" (social links), or ""
   std::string context_link_text;  // … its text: "@alice", "#tag"
+  // The right-clicked passage's authors: one Author menu each.
+  struct ContextAuthor {
+    std::string name, ref;
+    size_t count = 0;  // passages of the page by them
+  };
+  std::vector<ContextAuthor> context_authors;
   // Blocks around the right-click, innermost first ("Article · Title"), and
   // the innermost Article / Section among them (-1 = none).
   std::vector<std::string> context_blocks;

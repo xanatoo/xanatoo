@@ -98,6 +98,10 @@ std::string canonical_agent_ref(std::string_view ref);
 // document; never merged across documents).
 std::string agent_key(const Agent& a);
 
+// Nodes that name the agent with key `key` (agent_key) in their own
+// byline (own_attribution), in document order: the passages "by" them.
+std::vector<NodeId> nodes_by_agent(const Document& doc, const std::string& key);
+
 // "Name <user@host>" (mail From:) → name and "mailto:user@host"; other
 // strings → the whole string as the name.
 Agent agent_from_mail_name(std::string_view from);

@@ -4765,6 +4765,37 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       menu_item_cmd("Reply…", UiCommand::OpenReply, cmd);
       ImGui::Separator();
     }
+    for (size_t i = 0; i < state.context_authors.size(); ++i) {
+      const auto& who = state.context_authors[i];
+      const std::string index = std::to_string(i);
+      std::string shown = who.name.empty() ? who.ref : who.name;
+      if (shown.size() > 48) shown = elide_middle(shown, 22);
+      const std::string title = "Author \xC2\xB7 " + shown + "##author" + index;
+      if (!ImGui::BeginMenu(title.c_str())) continue;
+      const auto action = [&](const char* label, const char* what, bool enabled) {
+        if (ImGui::MenuItem(label, nullptr, false, enabled)) {
+          cmd = UiCommand::AuthorAction;
+          result.arg = index + ":" + what;
+        }
+      };
+      action("Open Profile", "open", !who.ref.empty());
+      if (ImGui::MenuItem("Copy Author Ref", nullptr, false, !who.ref.empty())) {
+        cmd = UiCommand::CopyText;
+        result.arg = who.ref;
+      }
+      if (ImGui::MenuItem("Copy Name", nullptr, false, !who.name.empty())) {
+        cmd = UiCommand::CopyText;
+        result.arg = who.name;
+      }
+      ImGui::Separator();
+      action("Next by Author", "next", who.count > 1);
+      action("Previous by Author", "prev", who.count > 1);
+      const std::string count = std::to_string(who.count) +
+                                (who.count == 1 ? " passage" : " passages") + " on this page";
+      ImGui::TextDisabled("%s", count.c_str());
+      ImGui::EndMenu();
+    }
+    if (!state.context_authors.empty()) ImGui::Separator();
     if (!state.context_blocks.empty()) {
       // Cut the view to a block around the pointer (page//id:…); hovering
       // an item washes its block in the page.

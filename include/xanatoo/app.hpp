@@ -18,6 +18,7 @@
 #include <unordered_set>
 #include <vector>
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/cli.hpp"
 #include "xanatoo/download.hpp"
 #include "xanatoo/editor.hpp"
@@ -1724,6 +1725,13 @@ struct App {
   // "@alice.example" / "#tag", for Copy Handle / Copy Hashtag.
   std::string context_link_rel;
   std::string context_link_text;
+  // The right-clicked passage's authors (attribution_of) for the Author
+  // menus, the node whose byline named them, and how many passages of the
+  // page each one wrote (nodes_by_agent).
+  std::vector<xanatoo::Agent> context_authors;
+  std::vector<size_t> context_author_counts;
+  BufferId context_author_buf = kNoBuffer;
+  xanatoo::NodeId context_author_node = xanatoo::INVALID_NODE;
   // Blocks around the right-click (xanatoo::cut_blocks), innermost first,
   // in view `context_blocks_pane` showing `context_blocks_buf`; the one
   // whose menu item is hovered is washed in the page.
@@ -2093,6 +2101,10 @@ void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
 // Place `caret`'s line on the vertical middle of the pane. Speech Follow
 // uses this so the spoken line does not sit on the bottom edge.
 void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret);
+// Fill App::context_authors for the passage `node` of the focused view.
+void collect_context_authors(App& app, Pane& p, xanatoo::NodeId node);
+// Author menu action "<index>:open" / ":next" / ":prev" (app_nav.cpp).
+void context_author_action(App& app, const std::string& arg);
 void scroll_caret_to_top(App& app, Pane& p);
 float pane_max_scroll(App& app, const Pane& p);
 // Body/heading font size ± `steps` points (View → Zoom, pinch).

@@ -1669,4 +1669,63 @@ void activate_at_caret(App& app) {
   }
 }
 
+void collect_context_authors(App& app, Pane& p, xanatoo::NodeId node) {
+  app.context_authors.clear();
+  app.context_author_counts.clear();
+  app.context_author_buf = kNoBuffer;
+  app.context_author_node = xanatoo::INVALID_NODE;
+  const xanatoo::Document& doc = doc_of(app, p);
+  if (node == xanatoo::INVALID_NODE || node >= doc.next_id || doc.get(node).id != node)
+    return;
+  xanatoo::Attribution by = xanatoo::attribution_of(doc, node);
+  if (!by.known()) return;
+  // A long author list (a paper) gets menus for the first few.
+  if (by.authors.size() > 4) by.authors.resize(4);
+  for (const auto& a : by.authors)
+    app.context_author_counts.push_back(
+        xanatoo::nodes_by_agent(doc, xanatoo::agent_key(a)).size());
+  app.context_authors = std::move(by.authors);
+  app.context_author_buf = p.buf;
+  app.context_author_node = by.source;
+}
+
+void context_author_action(App& app, const std::string& arg) {
+  const size_t colon = arg.find(':');
+  if (colon == std::string::npos) return;
+  size_t index = 0;
+  for (char c : std::string_view(arg).substr(0, colon)) {
+    if (c < '0' || c > '9') return;
+    index = index * 10 + static_cast<size_t>(c - '0');
+  }
+  if (index >= app.context_authors.size()) return;
+  const xanatoo::Agent who = app.context_authors[index];
+  const std::string what = arg.substr(colon + 1);
+  if (what == "open") {
+    if (!who.ref.empty()) open_address(app, who.ref);
+    return;
+  }
+  Pane& p = focused_pane(app);
+  if (p.buf != app.context_author_buf || !find_buf(app, p.buf)) return;
+  const xanatoo::Document& doc = doc_of(app, p);
+  const auto nodes = xanatoo::nodes_by_agent(doc, xanatoo::agent_key(who));
+  if (nodes.empty()) return;
+  const auto at = std::find(nodes.begin(), nodes.end(), app.context_author_node);
+  size_t i = 0;
+  if (at != nodes.end()) {
+    const size_t cur = static_cast<size_t>(at - nodes.begin());
+    i = what == "prev" ? (cur + nodes.size() - 1) % nodes.size() : (cur + 1) % nodes.size();
+  } else if (what == "prev") {
+    i = nodes.size() - 1;
+  }
+  std::vector<xanatoo::NodeId> text;
+  xanatoo::collect_text_nodes(doc, nodes[i], text);
+  if (text.empty()) return;
+  const xanatoo::Caret caret{text.front(), 0, 0};
+  p.sel = {caret, caret};
+  scroll_caret_to_center(app, p, caret);
+  const std::string name = who.name.empty() ? who.ref : who.name;
+  flash_status(app, name + ": " + std::to_string(i + 1) + " of " +
+                        std::to_string(nodes.size()));
+}
+
 }  // namespace xanatoo::app

@@ -330,6 +330,12 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.context_link_web = app.context_link_web;
   ui_state.context_link_rel = app.context_link_rel;
   ui_state.context_link_text = app.context_link_text;
+  ui_state.context_authors.clear();
+  if (find_buf(app, app.context_author_buf))
+    for (size_t i = 0; i < app.context_authors.size(); ++i)
+      ui_state.context_authors.push_back({app.context_authors[i].name,
+                                          app.context_authors[i].ref,
+                                          app.context_author_counts[i]});
   ui_state.context_blocks.clear();
   ui_state.context_article = ui_state.context_section = -1;
   if (find_buf(app, app.context_blocks_buf) && app.context_blocks_pane >= 0 &&
@@ -2472,6 +2478,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         const std::string error = app.images.copy_to_clipboard(arg);
         flash_status(app, error.empty() ? "Copied image" : error);
       }
+      break;
+    case C::AuthorAction:
+      context_author_action(app, arg);
       break;
     case C::CopyText:
       if (!arg.empty()) {
