@@ -4966,7 +4966,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                            2.f * ImGui::GetStyle().FramePadding.x;
       const float right_edge = ImGui::GetWindowContentRegionMax().x;
       ImGui::AlignTextToFramePadding();
-      ImGui::TextUnformatted("Replying to");
+      ImGui::TextUnformatted(state.reply_dm ? "Message to" : "Replying to");
       ImGui::SameLine(0.f, ImGui::CalcTextSize(" ").x);
       ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.12f, 0.33f, 0.62f, 1.f));
       ImGui::TextUnformatted(who.c_str());
@@ -4996,7 +4996,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::GetWindowDrawList()->AddRectFilled(
             top, ImVec2(top.x + bar, bottom), IM_COL32(220, 140, 40, 200));
       }
-      if (state.reply_nostr)
+      if (state.reply_dm)
+        muted_wrapped(("Private (NIP-17): encrypted so only " + who +
+                       " and you can read it; relays see neither the sender nor the text.").c_str());
+      else if (state.reply_nostr)
         muted_wrapped(("Threaded under this message; " + who +
                        " and the people it tags are notified.").c_str());
       if (!state.reply_nostr) {
@@ -5089,7 +5092,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       const bool can_send = reply_input_[0] != '\0' && !state.reply_sending &&
           (!state.reply_nostr || state.reply_blocker.empty());
       ImGui::BeginDisabled(!can_send);
-      if (classic_button(state.reply_sending ? "Sending…" : "Send reply")) {
+      if (classic_button(state.reply_sending ? "Sending…" :
+                         state.reply_dm ? "Send message" : "Send reply")) {
         cmd = UiCommand::SendReply;
         result.arg = reply_input_;
       }
@@ -5098,6 +5102,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         muted_wrapped("Mockup: Send does not post anything");
       else if (!state.reply_status.empty())
         muted_wrapped(state.reply_status.c_str());
+      else if (state.reply_dm)
+        muted_wrapped("Sent to their inbox relays; it cannot be taken back.");
       else
         muted_wrapped("Signed and sent to public relays; it cannot be taken back.");
     }

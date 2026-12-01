@@ -695,6 +695,7 @@ struct UiState {
   std::string reply_author, reply_page, reply_label, reply_text;
   std::string reply_excerpt;     // start of the message being answered
   bool reply_nostr = false;      // the target is a Nostr note: Send posts
+  bool reply_dm = false;         // a Nostr direct message to reply_author
   std::string reply_account;     // unlocked active Nostr account, or empty
   std::string reply_blocker;     // why Send cannot post now
   bool reply_sending = false;

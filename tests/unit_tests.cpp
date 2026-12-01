@@ -1566,6 +1566,22 @@ void test_nostr_reply_tags() {
   EXPECT(nostr_reply_tags("xyz", a, {}).empty());
 }
 
+void test_nostr_dm_relay_tags() {
+  // A kind-10050 list: wss/ws only, one entry per relay, at most five.
+  const auto r = xanatoo::nostr_dm_relay_tags({{"relay", " wss://inbox.example/ "},
+                                      {"relay", "wss://inbox.example"},
+                                      {"relay", "https://not.a.relay"},
+                                      {"r", "wss://nip65.only"},
+                                      {"relay"},
+                                      {"relay", "ws://local:7777"},
+                                      {"relay", "wss://a"}, {"relay", "wss://b"},
+                                      {"relay", "wss://c"}, {"relay", "wss://d"}});
+  EXPECT_EQ(r.size(), size_t(5));
+  EXPECT_EQ(r[0], "wss://inbox.example");
+  EXPECT_EQ(r[1], "ws://local:7777");
+  EXPECT_EQ(r[4], "wss://c");
+}
+
 void test_nostr_reply_plan() {
   using namespace xanatoo;
   using V = std::vector<std::string>;
@@ -10645,6 +10661,7 @@ int main() {
   test_nostr_content();
   test_nostr_reply_tags();
   test_nostr_reply_plan();
+  test_nostr_dm_relay_tags();
   test_nostr_local_cache();
   test_parse_markup();
   test_parse_unclaimed_block_lines();

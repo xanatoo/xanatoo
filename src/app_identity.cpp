@@ -504,8 +504,10 @@ bool collect_post(App& app, NostrPost& post, const char* what) {
 
 void update_nostr_post(App& app) {
   collect_post(app, app.nostr_post, "Note");
-  if (collect_post(app, app.nostr_reply, "Reply")) {
+  const bool dm = !app.reply.dm_to.empty();
+  if (collect_post(app, app.nostr_reply, dm ? "Message" : "Reply")) {
     app.reply.text.clear();
+    if (dm) return;
     // Show it under the note: the thread asks the relays again.
     for (int pi : live_views(app))
       if (path_of(app, app.panes[pi]) == app.reply.page) refetch_page(app, pi);
@@ -513,6 +515,7 @@ void update_nostr_post(App& app) {
 }
 
 bool reply_is_nostr(const App& app) {
+  if (!app.reply.dm_to.empty()) return true;
   if (!xanatoo::is_nostr_ref(app.reply.page)) return false;
   const std::string& id = app.reply.label;
   return id.size() == 64 &&
@@ -561,6 +564,20 @@ void send_reply(App& app) {
   auto job = std::make_shared<NostrPostJob>();
   app.nostr_reply.pending = job;
   app.nostr_reply.results.clear();
+  if (!app.reply.dm_to.empty()) {
+    app.nostr_reply.status = "Looking up their inbox relays…";
+    std::thread([job, to = app.reply.dm_to, text = app.reply.text,
+                 secret = app.nostr_unlocked.at(app.nostr_active_identity)]() mutable {
+      try {
+        job->results = xanatoo::nostr_send_dm(to, text, secret, &job->error);
+      } catch (...) {
+        job->error = "failed";
+      }
+      xanatoo::nostr_wipe(secret);
+      job->done.store(true, std::memory_order_release);
+    }).detach();
+    return;
+  }
   app.nostr_reply.status = "Sending the reply…";
   std::thread([job, parent = app.reply.label, text = app.reply.text,
                page = app.reply.page,
@@ -575,6 +592,39 @@ void send_reply(App& app) {
     job->done.store(true, std::memory_order_release);
   }).detach();
 #endif
+}
+
+std::string agent_nostr_dm_key(const xanatoo::Agent& who) {
+#if defined(XANATOO_NOSTR) && XANATOO_NOSTR
+  const std::string ref = xanatoo::canonical_agent_ref(who.ref);
+  if (!xanatoo::starts_with(ref, "nostr:npub1")) return {};
+  return xanatoo::nostr_decode_pubkey(ref.substr(6)).value_or(std::string());
+#else
+  (void)who;
+  return {};
+#endif
+}
+
+void open_direct_message(App& app, const xanatoo::Agent& who) {
+  const std::string key = agent_nostr_dm_key(who);
+  if (key.empty()) return;
+  if (app.reply.dm_to != key) {
+    app.reply.text.clear();
+    if (!app.nostr_reply.pending) app.nostr_reply.status.clear();
+  }
+  app.reply.open = true;
+  focus_panel(app, WindowRole::Reply);
+  app.reply.buffer = kNoBuffer;
+  app.reply.node = xanatoo::INVALID_NODE;
+  app.reply.page = xanatoo::canonical_agent_ref(who.ref);
+  app.reply.label.clear();
+  app.reply.author = who.name.empty() ? app.reply.page : who.name;
+  app.reply.excerpt.clear();
+  app.reply.dm_to = key;
+  app.reply.anchor_y = -1.f;
+  ++app.reply.generation;
+  app.reply_win.scroll = 0.f;
+  place_windows(app);
 }
 
 void reply_ui_state(App& app, xanatoo::UiState& st) {

@@ -609,6 +609,7 @@ struct ReplyDraft {
   xanatoo::NodeId node = xanatoo::INVALID_NODE;
   std::string page, label, author, text;
   std::string excerpt;  // the start of the message's text, one line
+  std::string dm_to;    // hex pubkey: a Nostr direct message, not a reply
   float anchor_y = -1.f;  // track position while the card is virtualised away
   uint64_t generation = 0;  // new target: reset ImGui's text/selection state
 };
@@ -1818,6 +1819,10 @@ bool reply_is_nostr(const App& app);
 // Reply panel Send: posts to Nostr as the unlocked active account, else
 // says why it cannot (other services: the panel is still a mockup).
 void send_reply(App& app);
+// The author's Nostr key (hex) when Send Message… can write to them
+// (NIP-17), else empty; open_direct_message opens the Reply panel on it.
+std::string agent_nostr_dm_key(const xanatoo::Agent& who);
+void open_direct_message(App& app, const xanatoo::Agent& who);
 void reply_ui_state(App& app, xanatoo::UiState& st);
 
 // Write state_dir()/session.conf (at shutdown); restore it at startup when

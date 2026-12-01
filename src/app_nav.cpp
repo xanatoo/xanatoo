@@ -1710,6 +1710,10 @@ void context_author_action(App& app, const std::string& arg) {
     return;
   }
   if (what == "message") {
+    if (!agent_nostr_dm_key(who).empty()) {
+      open_direct_message(app, who);
+      return;
+    }
     const std::string url = xanatoo::agent_message_url(who);
     if (!url.empty()) xanatoo::open_external_url(url);
     return;

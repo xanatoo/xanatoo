@@ -163,9 +163,21 @@ also fetch kind-1111 comments (`#E`) and quoting chat replies (`#q`) and
 show them as messages; group timelines include comments. NIP-42 AUTH is not
 done, so relays that require it refuse (the per-relay answer says so).
 
+**Direct messages:** an author's Send Message… (Author menu) opens the
+Reply panel in message mode. Send builds a NIP-17 kind-14 rumor, seals it
+(kind 13, NIP-44 v2 to the recipient, signed by us) and gift-wraps it
+(kind 1059, NIP-44 from a fresh ephemeral key, `p` tag only; both
+timestamps moved back up to two days) — `nostr_dm_wrap` in
+`nostr_sign.cpp`. `nostr_send_dm` looks up the recipient's kind-10050
+inbox list (`nostr_dm_relay_tags`) and publishes there, and a second wrap
+to our own inbox (or publish relays) so our other clients see it. With
+no kind-10050 list nothing is sent: their client would not look anywhere
+else. `nostr_dm_unwrap` opens a wrap (tested both ways); showing received
+DMs is not wired up yet.
+
 Not yet: NIP-46 remote signers,
 relay preferences (NIP-65), profile editing (kind 0), follow lists
-(kind 3), deletion requests (kind 5), private messages.
+(kind 3), deletion requests (kind 5), a DM inbox.
 
 ## Groups, channels, forums and categorization
 

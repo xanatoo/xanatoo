@@ -336,7 +336,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
       ui_state.context_authors.push_back({app.context_authors[i].name,
                                           app.context_authors[i].ref,
                                           app.context_author_counts[i],
-                                          !xanatoo::agent_message_url(app.context_authors[i]).empty()});
+                                          !xanatoo::agent_message_url(app.context_authors[i]).empty() ||
+                                              !agent_nostr_dm_key(app.context_authors[i]).empty()});
   ui_state.context_blocks.clear();
   ui_state.context_article = ui_state.context_section = -1;
   if (find_buf(app, app.context_blocks_buf) && app.context_blocks_pane >= 0 &&
@@ -441,6 +442,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.reply_page = app.reply.page;
   ui_state.reply_label = app.reply.label;
   ui_state.reply_excerpt = app.reply.excerpt;
+  ui_state.reply_dm = !app.reply.dm_to.empty();
   ui_state.reply_text = app.reply.text;
   reply_ui_state(app, ui_state);
   if (app.reply.open) {
@@ -1272,6 +1274,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       app.reply.page = path_of(app, p);
       app.reply.label = message.label;
       app.reply.author = message.src;
+      app.reply.dm_to.clear();
       app.reply.excerpt = message_excerpt(d, id);
       app.reply.text.clear();
       if (!app.nostr_reply.pending) app.nostr_reply.status.clear();

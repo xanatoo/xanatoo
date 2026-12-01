@@ -386,11 +386,15 @@ Capability lookup is per service, by the ref's scheme
    author's voice; author menus and speech use both. A same-document
    `Transclude` node resolves at its target. Includes of other files
    still need the app to resolve them in the loaded source document.
-7. *(done for `mailto:` and Matrix)* Send Message…: `agent_message_url`
+7. *(done)* Send Message…: `agent_message_url`
    hands `mailto:` refs to the system mail client and Matrix users to
-   `https://matrix.to/#/@user:server` (their Matrix client opens the DM);
-   the item is left out for other services. Nostr NIP-17 DMs still need
-   NIP-44 (secp256k1 ECDH, HKDF, ChaCha20) and kind 10050 relay lookup.
+   `https://matrix.to/#/@user:server` (their Matrix client opens the DM).
+   Nostr authors (`agent_nostr_dm_key`) get the Reply panel in message
+   mode (`open_direct_message`): Send seals and gift-wraps a NIP-17 kind-14
+   message (NIP-44 v2, NIP-59) as the unlocked active account and sends it
+   to the recipient's kind-10050 inbox relays, plus a copy to the sender's
+   own; with no inbox list it refuses instead of guessing. The item is
+   left out for other services. Reading received DMs is not done yet.
 8. *(done)* HTML import, only where marked: `rel="author"` and
    `p-author` / `u-author` links, `<time>` with `dt-published` /
    `dt-updated`, `itemprop="datePublished"` / `dateModified` or `pubdate`;

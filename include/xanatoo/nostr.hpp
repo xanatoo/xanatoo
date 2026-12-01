@@ -81,6 +81,11 @@ NostrReplyPlan nostr_reply_plan(
     const std::vector<std::vector<std::string>>& parent_tags,
     std::string_view relay_hint = {}, std::string_view self = {});
 
+// The relay URLs of a kind-10050 DM inbox list's "relay" tags (ws/wss
+// only, deduplicated, at most five).
+std::vector<std::string> nostr_dm_relay_tags(
+    const std::vector<std::vector<std::string>>& tags);
+
 // What one relay said to a published event (nostr_publish).
 struct NostrPublishResult {
   std::string relay;
@@ -103,6 +108,15 @@ std::optional<Document> nostr_fetch_thread(std::string_view ref,
 std::vector<std::string> nostr_publish_relays();
 std::vector<NostrPublishResult> nostr_publish(std::string_view event_json,
                                               std::vector<std::string> relays = {});
+
+// A NIP-17 direct message (blocking): finds the recipient's inbox relays
+// (kind 10050; none → nothing is sent, *err says why), wraps the text
+// (nostr_dm_wrap) and publishes their copy there and ours to our inbox.
+// The results are the recipient's relays'.
+std::vector<NostrPublishResult> nostr_send_dm(std::string_view recipient_hex,
+                                              std::string_view text,
+                                              const std::string& secret_hex,
+                                              std::string* err);
 
 // A reply to event `parent_id` as `secret_hex` (blocking): finds the
 // parent in the cache or on relays, plans it (nostr_reply_plan plus `p`

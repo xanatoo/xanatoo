@@ -394,7 +394,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   `nostr_reply` (parent from `nostr_cached_event_json` or relays by id,
   `nostr_reply_plan`: NIP-10 kind 1 / NIP-C7 kind 9 / NIP-22 kind 1111;
   group replies only to the group relay; sign, publish) on `App::nostr_reply`; success
-  refetches the page. Explorer also has a NIP-29
+  refetches the page. With `ReplyDraft::dm_to` set (`open_direct_message`,
+  from the Author menu) it runs `nostr_send_dm` instead: NIP-17 / NIP-59
+  gift wraps (`nostr_dm_wrap`, NIP-44 v2 in `nostr_sign.cpp`: ECDH x via
+  `secp256k1_ec_pubkey_tweak_mul` or OpenSSL `EC_POINT_mul`, portable
+  HKDF / HMAC / ChaCha20) to the kind-10050 inbox relays. Explorer also has a NIP-29
   Groups tab, with `(relay,group ID)` identity, `kind:39000` metadata and
   `h`-tagged event counts. `nostr:groups@wss://relay` discovers public group
   metadata; clicking a group opens its relay-specific timeline. NIP-11 relay

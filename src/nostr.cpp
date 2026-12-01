@@ -1906,6 +1906,90 @@ std::vector<NostrPublishResult> nostr_reply(std::string_view parent_id,
   return in_group ? nostr_publish(ev, {relay}) : nostr_publish(ev);
 }
 
+namespace {
+
+// The newest kind-10050 list of `pubkey` among the default relays.
+std::vector<std::string> dm_inbox_relays(const std::string& pubkey) {
+  auto relays = default_relays();
+  relays.resize(std::min<size_t>(relays.size(), 6));
+  std::vector<std::map<std::string, NostrEvent>> found(relays.size());
+  std::vector<std::thread> workers;
+  const std::string req = "[\"REQ\",\"xanatoo-inbox\",{\"kinds\":[10050],\"authors\":[\"" +
+                          pubkey + "\"],\"limit\":1}]";
+  for (size_t i = 0; i < relays.size(); ++i)
+    workers.emplace_back([&, i] {
+      try {
+        WsConn c;
+        if (!ws_connect(c, relays[i], nullptr)) return;
+        if (ws_send_text(c, req)) collect_ws_events(c, found[i], 5, relays[i]);
+        c.close();
+      } catch (...) {
+      }
+    });
+  for (auto& w : workers) w.join();
+  const NostrEvent* best = nullptr;
+  for (const auto& by_id : found)
+    for (const auto& [id, ev] : by_id)
+      if (ev.kind == 10050 && ev.pubkey == pubkey &&
+          (!best || ev.created_at > best->created_at))
+        best = &ev;
+  return best ? nostr_dm_relay_tags(best->tags) : std::vector<std::string>{};
+}
+
+}  // namespace
+
+std::vector<NostrPublishResult> nostr_send_dm(std::string_view recipient_hex,
+                                              std::string_view text,
+                                              const std::string& secret_hex,
+                                              std::string* err) {
+  auto fail = [&](std::string msg) {
+    if (err) *err = std::move(msg);
+    return std::vector<NostrPublishResult>{};
+  };
+  const std::string to = ascii_lower(recipient_hex);
+  if (!is_hex64(to)) return fail("not a Nostr public key");
+  // NIP-17: no inbox list means their client does not read these yet.
+  const auto inbox = dm_inbox_relays(to);
+  if (inbox.empty())
+    return fail("they publish no DM inbox relays (kind 10050), so their "
+                "client would not see the message");
+  const auto wraps = nostr_dm_wrap(secret_hex, to, text,
+                                   static_cast<int64_t>(std::time(nullptr)));
+  if (wraps.empty()) return fail("the message could not be encrypted");
+  // Our own copy, for our other clients: our inbox, else the usual relays.
+  std::thread own;
+  if (wraps.size() > 1)
+    own = std::thread([ev = wraps[1].event, self = wraps[1].pubkey] {
+      try {
+        auto relays = dm_inbox_relays(self);
+        nostr_publish(ev, relays.empty() ? nostr_publish_relays() : relays);
+      } catch (...) {
+      }
+    });
+  auto out = nostr_publish(wraps[0].event, inbox);
+  if (own.joinable()) own.join();
+  return out;
+}
+
 #endif  // XANATOO_NOSTR
+
+std::vector<std::string> nostr_dm_relay_tags(
+    const std::vector<std::vector<std::string>>& tags) {
+  std::vector<std::string> out;
+  for (const auto& t : tags) {
+    if (t.size() < 2 || t[0] != "relay") continue;
+    std::string url = t[1];
+    {
+      std::string_view v = url;
+      trim_ascii(v);
+      url = std::string(v);
+    }
+    if (!starts_with_ci(url, "wss://") && !starts_with_ci(url, "ws://")) continue;
+    while (url.size() > 6 && url.back() == '/') url.pop_back();
+    if (std::find(out.begin(), out.end(), url) == out.end()) out.push_back(url);
+    if (out.size() == 5) break;  // a list is meant to be short
+  }
+  return out;
+}
 
 }  // namespace xanatoo

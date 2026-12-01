@@ -29,15 +29,18 @@
   voice (`speaker_attribution`); same-document includes resolve at their
   target. Cross-file includes: still open.
 - Send Message… in the Author menu: `mailto:` and Matrix (matrix.to)
-  hand off externally. Nostr NIP-17 DMs: open (needs NIP-44).
+  hand off externally. Nostr authors: NIP-17 DMs from the Reply panel
+  (NIP-44 v2 + NIP-59 gift wraps to kind-10050 inbox relays); reading
+  received DMs is still open.
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`.
-- Next: Nostr NIP-17 DMs (NIP-44); generic byline detection on pages
+- Next: reading received Nostr DMs (kind 1059 → `nostr_dm_unwrap`);
+  generic byline detection on pages
   that mark authors outside `<metadata>`; includes of other files.
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.
-- `xanatoo_tests`: 15554 passed.
+- `xanatoo_tests`: 15558 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 
