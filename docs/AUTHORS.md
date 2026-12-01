@@ -66,7 +66,7 @@ Rules:
   parameters, trailing slashes are dropped by the service's
   canonicalization; there is no generic lower-casing or URL normalization.
 - **Attribution is a claim, not proof.** Anyone can write
-  `rel="author" href="nostr:npub…"`. A verified Nostr signature, an API's
+  `<author ref="nostr:npub…">`. A verified Nostr signature, an API's
   account field, an e-mail `From:` and a local document's byline are
   different levels of evidence; verification (where it exists) is tracked
   apart from the document and shown in the Author submenu, never implied
@@ -77,89 +77,126 @@ Rules:
   microformats `p-author` / `dt-published` and JSON-LD can feed this later,
   but only what the page marks — no guessing from text.
 
-## Markup: the byline *is* the data
+## Markup: fields in `<metadata>`, layout writes the byline
 
-Three options were considered:
+### Where the line is
 
-1. `<article author="hn:user?id=x" date="…">` — attributes on the node.
-2. `<article><author>…</author><date>…</date>` — new child elements.
-3. Typed spans inside the existing `<metadata>` byline.
+| Concern | Belongs in |
+|---------|------------|
+| What something *is* (an author, a publication date) | an element: `<author>`, `<published>`, `<updated>` |
+| How a link relates to its target | `rel` on `<a>` (`mention`, `tag`): HTML's meaning of `rel` |
+| Something the writer chose to make clickable | `<a href>` |
+| Order, "by", separators, date format, which fields show | layout and style sheet |
 
-**Choice: 3.** `<metadata>` already exists, already "belongs to the
-enclosing composition" (XML.md), and producers (HN, feeds, Lobsters,
-StackExchange, …) already put the author link and the date into it. What
-is missing is only the *type* of those spans. HTML has the word for it:
-`rel="author"`. Spans already carry `rel` and `datetime`.
+An author is not a link: it is an entity the reader *can* make clickable
+because it knows what it is (SEMANTIC_MARKUP.md "entity"), and a
+name-only author ("Ada Lovelace") has nothing to link to. A date is not a
+linked resource either, so `rel="published"` on a date would misuse
+`rel`.
 
-```xml
-<article>
-  <h><a href="https://example.org/story">Story title</a></h>
-  <metadata>312 points by <a href="hn:user?id=mort96" rel="author">mort96</a>
-    · <a href="hn:item?id=42" rel="published" datetime="2026-11-30T09:12:00Z">yesterday</a>
-    · <a href="hn:item?id=42">87 comments</a></metadata>
-  …
-</article>
-```
+### Two modes of `<metadata>`
 
-Markdown (the `datetime=` key in `{…}` is new, see the migration plan):
+The Message header already works like an NNTP newsreader: the service
+stores author, date and reply as fields, and the layout writes
+"author · date · reply to …". Most other bylines are baked prose today
+(`hackernews.cpp` writes `"312 points by "`, `" · "` and a formatted
+date), so a saved page keeps the fetch-time wording and ignores the
+reader's date preference. The document itself is the intermediate layer
+once services write **fields**, not sentences:
 
-```markdown
-:::article
-:::heading [Story title](https://example.org/story)
-:::metadata 312 points by [mort96](hn:user?id=mort96){rel=author} · [yesterday](hn:item?id=42){rel=published datetime=2026-11-30T09:12:00Z}
-…
-:::
-```
+1. **Record** (services): `<metadata>` holds only fields — `<author>`,
+   `<published>`, `<updated>`, metadata text spans (`rel="score"`) and
+   links — with no prose between them (whitespace is ignored). The layout
+   writes the byline: "by" before the authors, ", " between authors,
+   " · " between the other fields. The glue is decoration, like the
+   Message header's separators: not in the document, not editable, not
+   copied as text.
 
-Why not attributes (1):
+   ```xml
+   <metadata>
+     <author ref="hn:user?id=mort96">mort96</author>
+     <published datetime="2026-11-30T09:12:00Z" href="hn:item?id=42">2026-11-30 09:12</published>
+     <text role="metadata" rel="score">312 points</text>
+     <a href="hn:item?id=42">87 comments</a>
+   </metadata>
+   ```
 
-- The byline is shown anyway. An attribute duplicates it, and the two
-  drift as soon as someone edits the visible name.
-- A span holds name **and** ref in one place (`text` / `href`);
-  an attribute holds one string, so the name needs a second attribute.
-- Several authors are several spans; attributes need a list syntax.
-- No new `Node` field (DESIGN-node-payloads.md: fewer overloaded fields,
-  not more).
+   shows as "by mort96 · 2026-11-30 09:12 · 312 points · 87 comments".
 
-Why not new `<author>` / `<date>` elements (2): they are a second, parallel
-way to write a byline, and `<datetime>` alone says nothing about *what* the
-date is (published? edited? event date?). A `rel` token says it.
+2. **Prose** (free-form writing): `<metadata>` contains text of its own,
+   and is shown exactly as written. The same elements mark the data inside:
 
-Principle: **attribution is visible.** What the reader claims about an
-author is something the page shows. A layout may still *elide* a repeated
-name (consecutive chat messages), but that is presentation of present
-data, not hidden data.
+   ```xml
+   <metadata>Notes by <author>Ada Lovelace</author>, <published datetime="1843">1843</published></metadata>
+   ```
 
-A structured form (`<metadata><author href="…">Ada</author><published
-datetime="…"/></metadata>`) was also weighed. It reads cleaner for
-machines and allows metadata nobody sees, but it is a second byline next
-to the visible one (or replaces the free-form byline every service writes
-today), and invisible claims are exactly what the reader should not make.
-The span form gives the same data to `attribution_of`; if a structured
-syntax is ever wanted, it can be sugar that parses into these spans.
+`attribution_of` reads `<author>` / `<published>` / `<updated>` in both
+modes; text to speech and the author menu do not care which one a byline
+uses. A record is told apart from prose by content alone
+(`metadata_is_record`): no text span without a type.
+
+The field's text is shown as stored in the first slice. Later the layout
+may format a `<published>` date by reader preference (relative, local,
+ISO) from its `datetime`; the stored text stays the fallback.
+
+### Elements and their spans
+
+The elements are surface syntax for ordinary inline spans, so every
+format, the binary codec, links, hover and the editor keep working:
+
+| XML | Span | Notes |
+|-----|------|-------|
+| `<author ref="R">Name</author>` | Link, `href` = R, `rel` ∋ `author` | click opens the profile |
+| `<author>Name</author>` | Text, `rel` ∋ `author` | name-only agent |
+| `<published datetime="D" href="P">Label</published>` | Link (with `href`) or Text, `rel` ∋ `published`, `datetime` = D | `href` = permalink |
+| `<updated …>` | as `published`, `rel` ∋ `updated` | last edit |
+
+Other attributes (`role`, `marks`, further `rel` tokens) are kept as on
+any inline tag. Markdown writes the same spans with its attribute suffix:
+`[mort96](hn:user?id=mort96){rel=author}`, and for spans without a link a
+bracketed span `[Ada Lovelace]{rel=author}`,
+`[1843]{rel=published datetime=1843}`. S-expressions (read only) take
+`(author :ref "R" "Name")` and `(published :datetime "D" "Label")`.
 
 Dates keep the precision the source has: `datetime="1895"` or
 `"2026-12"` is a year or month, never padded to midnight on the first.
 Fetch times and local revision times are storage data (revstore), not
-authored `published` / `updated` dates.
+authored `published` / `updated` dates. `<time>`-like dates in prose
+stay plain spans with `datetime`, saying nothing about the composition.
+
+### Rejected forms
+
+- `<article author="…" date="…">`: one string per attribute (no name
+  *and* ref, awkward for several authors), and it says nothing about how
+  the byline looks; it is fine as **Markdown sugar** for a record
+  (`:::article author="mort96 <hn:user?id=mort96>"`, later), as
+  `:::message from= date=` already is.
+- `rel="author"` / `rel="published"` on `<a>` (the first draft of this
+  note): makes the author a link and the date a link relation, and keeps
+  the byline as prose. Still read on import for HTML and old drafts.
+- A separate hidden record next to a visible prose byline: two sources
+  that drift. A record *is* the visible byline, written by the layout.
+
+Principle: **attribution is visible.** A record is always shown (a style
+may shrink it, a layout may elide a repeated chat name), so the reader
+never claims an author the page does not show.
 
 ### Vocabulary
 
-Span `rel` tokens (`types.hpp`, next to `kRelMention`):
+Span `rel` tokens behind the elements (`types.hpp`, next to
+`kRelMention`):
 
-| Token | On | Meaning |
-|-------|----|---------|
-| `author` | Link or metadata text span | an author of the enclosing composition; `href` = ref, `text` = name |
-| `published` | span with `datetime` | first publication |
-| `updated` | span with `datetime` | last edit |
-| `via` (later) | Link | reposter / boosted by / crossposted from |
-| `speaker` (later) | Link or text | who is represented as speaking in a quote (a character in a novel, a person in an interview), not its author |
-| `translator`, `editor` (later) | Link or text | other contributor roles, for books and imports |
+| Token | Element | Meaning |
+|-------|---------|---------|
+| `author` | `<author>` | an author of the enclosing composition; `href` = ref, `text` = name |
+| `published` | `<published>` | first publication; `datetime` |
+| `updated` | `<updated>` | last edit; `datetime` |
+| `via` (later) | | reposter / boosted by / crossposted from |
+| `speaker` (later) | | who is represented as speaking in a quote (a character in a novel, a person in an interview), not its author |
+| `translator`, `editor` (later) | | other contributor roles, for books and imports |
 
-`author` differs from `mention`: a mention is *someone the text talks
-about*, an author is *someone who wrote it*. Only `author`, `published`
-and `updated` are in the first slice; the later roles are listed so the
-model does not assume one role per agent.
+`author` differs from `mention`: a mention is a link the text makes to
+*someone it talks about*, an author is *someone who wrote it*.
 
 ## Scope: which nodes have authors
 
@@ -202,10 +239,10 @@ Resolution:
    (it wins) or a boundary (unknown).
 2. A `Message` is a composition with a fixed header: its header author
    span (slot 0) and date (`summary`, slot 1) are its attribution, exactly
-   as if they were a `Metadata` child. Producers set `rel="author"` on
-   slot 0 so both forms read the same; the resolver accepts slot 0 without
-   it for old documents. (When `Node` gets per-kind payloads, this becomes
-   `MessageData::author`.)
+   as if they were a record `Metadata` child (the Message header is the
+   oldest record byline). The name is `src`, the ref slot 0's `href`.
+   Later the Message header can become a real record child; the resolver
+   hides the difference.
 3. At the root, `DocumentMeta::author` (front matter `author:`, org
    `#+AUTHOR:`, `<doc author="…">`) is a name-only fallback. Front matter
    may add `author-ref:`.
@@ -218,7 +255,7 @@ Attribution { std::vector<Agent> authors; std::string published, updated;
 Agent       { std::string ref, name; }
 ```
 
-Several authors: all `rel="author"` spans of the winning node, in order.
+Several authors: all `<author>` spans of the winning node, in order.
 The first is the *primary* author (voice, "reply to").
 
 ## Quotes
@@ -316,15 +353,14 @@ Capability lookup is per service, by the ref's scheme
    `attribution_of`, `agent_key`; tests for inheritance, boundaries
    (nested Article, Message, BlockQuote), dates not inherited, Message
    slot 0, `[deleted]` as unknown, multiple authors, root fallback.
-2. Producers set the tokens: Message header slot 0 / date in every service
-   (`link_message_header` and its siblings), HN / feed / forum list
-   bylines, Nostr, Matrix, Lemmy, YouTube comments. Per service
-   `canonical_agent_ref` with tests (HN https → `hn:user`, npub
-   normalization, Reddit case).
-3. Serializers: XML already round-trips `rel` and `datetime`. Markdown's
-   `{…}` link suffix reads only `rel=` today and the S-expression writer
-   keeps no `datetime`: extend both to `{rel=published
-   datetime=…}` / `:datetime`, with round-trip tests.
+2. Syntax: XML `<author>` / `<published>` / `<updated>`; Markdown
+   `{rel=… datetime=…}` after links and bracketed spans `[x]{…}`;
+   S-expression `(author …)` / `(published …)`. Round-trip tests.
+3. Record layout: `metadata_is_record` and the byline glue in the
+   Metadata layout (decoration glyphs like the Message header's).
+   Producers write records: HN / feed / forum list bylines; Message
+   authors keep slot 0. Per service `canonical_agent_ref` with tests
+   (HN https → `hn:user`, npub normalization, Reddit case).
 4. Text to speech: voice key per sentence, first-appearance cast, panel
    option.
 5. Author submenu: Open Profile, Copy, Show All by Author.
@@ -335,9 +371,11 @@ Capability lookup is per service, by the ref's scheme
 
 ## Open questions
 
-- Should `Message` move to a real `Metadata` child, removing the
-  fixed-slot header special case? Cleaner, but touches every service and
-  the message layout; not needed for the first slices.
+- When does `Message` move to a real record `Metadata` child? Cleaner,
+  but touches every service and the message layout; not needed for the
+  first slices.
+- Glue words ("by") are English and fixed in the layout for now; a style
+  sheet property or locale table later.
 - `DocumentMeta::author` is one string: allow a list and refs in front
   matter, or leave documents to an explicit top-level `:::metadata`?
 - Voice assignment per buffer or per thread when one buffer holds several
