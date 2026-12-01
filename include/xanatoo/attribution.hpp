@@ -54,6 +54,22 @@ bool is_metadata_field(const InlineSpan& s);
 // written. An empty Metadata is not a record.
 bool metadata_is_record(const Node& metadata);
 
+// The glue a record shows before each span (one entry per span of
+// `metadata`): "by " / " by " before the first of a run of authors, ", "
+// between authors, " · " before other fields, "" for the first field.
+// Whitespace spans between fields are not shown (`shown[i]` false). Empty
+// vectors when `metadata` is not a record. Layout, speech and text exports
+// all write the same glue.
+struct RecordGlue {
+  std::vector<std::string_view> before;
+  std::vector<bool> shown;
+};
+RecordGlue record_glue(const Node& metadata);
+
+// A record's text as shown ("312 points by mort96 · 2026-11-30"); other
+// nodes: their spans' text.
+std::string record_text(const Node& metadata);
+
 // Name strings services use for missing accounts ("[deleted]", …): not an
 // agent when there is no ref either.
 bool is_placeholder_author(std::string_view name);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
 #include "xanatoo/layout.hpp"
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/autolink.hpp"
 #include "xanatoo/math_font.hpp"
@@ -2196,8 +2197,53 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const float start_y = y;
       const float inset = indent(BlockRole::Metadata);
       y += before(BlockRole::Metadata);
-      layout_role_text(doc, node, BlockRole::Metadata, x + inset, y,
-                       max_width - inset, out);
+      if (metadata_is_record(node)) {
+        // A record of fields (docs/AUTHORS.md): the layout writes the
+        // glue — "by " before the authors ("312 points by a, b"), ", "
+        // between them, " · " between other fields. Glue glyphs are decoration (no node), the
+        // rest map back to their field span; the whitespace between
+        // fields is not shown.
+        constexpr size_t kGlue = static_cast<size_t>(-1);
+        Node line = node;
+        line.spans.clear();
+        std::vector<size_t> owner;
+        auto glue = [&](std::string_view text) {
+          InlineSpan g;
+          g.text = std::string(text);
+          g.role = InlineRole::Metadata;  // coloured like the fields
+          line.spans.push_back(std::move(g));
+          owner.push_back(kGlue);
+        };
+        const RecordGlue rg = record_glue(node);
+        for (size_t i = 0; i < node.spans.size(); ++i) {
+          if (!rg.shown[i]) continue;
+          if (!rg.before[i].empty()) glue(rg.before[i]);
+          line.spans.push_back(node.spans[i]);
+          owner.push_back(i);
+        }
+        const size_t first_glyph = out.glyphs.size();
+        const size_t first_skip = out.skipped_lines.size();
+        layout_role_text(doc, line, BlockRole::Metadata, x + inset, y,
+                         max_width - inset, out);
+        for (size_t gi = first_glyph; gi < out.glyphs.size(); ++gi) {
+          PositionedGlyph& g = out.glyphs[gi];
+          const size_t o = g.span_index < owner.size() ? owner[g.span_index] : kGlue;
+          if (o == kGlue) g.node = INVALID_NODE;
+          else g.span_index = o;
+        }
+        // A skipped line starting in glue starts at the next field.
+        for (size_t k = first_skip; k < out.skipped_lines.size(); ++k) {
+          SkippedLine& l = out.skipped_lines[k];
+          size_t si = l.span_index;
+          while (si < owner.size() && owner[si] == kGlue) ++si;
+          if (si != l.span_index) l.char_index = 0;
+          l.span_index = static_cast<uint32_t>(
+              si < owner.size() ? owner[si] : node.spans.size());
+        }
+      } else {
+        layout_role_text(doc, node, BlockRole::Metadata, x + inset, y,
+                         max_width - inset, out);
+      }
       y += after(BlockRole::Metadata);
       out.boxes.push_back({id, x, start_y, max_width, y - start_y});
       break;

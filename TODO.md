@@ -2,18 +2,24 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
-## Status (2026-12-01) — Authors concept (proposal)
+## Status (2026-12-01) — Authors and bylines (steps 1–3)
 
-- `docs/AUTHORS.md`: authors are agents (canonical service ref + name),
-  written as `rel="author"` / `rel="published"` spans in the existing
-  `<metadata>` byline (no new attributes or elements), inherited down the
-  tree, Message header slot 0 as its byline, quotes via quote links,
-  transclusions from the source passage. Article / Message / quote are
-  scope boundaries; authors inherit, dates do not; placeholders such as
-  `[deleted]` are no agent; attribution is a claim, not proof. Uses:
-  per-author speech voices (first-appearance cast), Author context
-  submenu, Send Message later.
-- No code yet; next is step 1 of its migration plan (`attribution_of`).
+- `docs/AUTHORS.md` concept: authors are agents (canonical service ref +
+  name) in `<metadata>` bylines as `<author>` / `<published>` /
+  `<updated>` fields (spans with a rel token); Article / Message / quote
+  are scope boundaries; authors inherit, dates do not; `[deleted]` is no
+  agent; attribution is a claim, not proof.
+- Done: `attribution.hpp` (`attribution_of`, `own_attribution`,
+  `canonical_agent_ref` for HN / Nostr / Reddit / mailto, `agent_key`);
+  XML elements, Markdown `[x]{rel=… datetime=…}` and `{…}` after links,
+  S-expression `(author …)` forms; record bylines with layout glue
+  (`record_glue`, also used by speech and plain / gemtext export); HN lists
+  and feed entries write records.
+- Next (plan steps 4–8): per-author speech voices, Author submenu, quotes
+  and transclusion lookup, Send Message, HTML import. Forum list producers
+  (`forum_*.cpp`, Lemmy, Bluesky) still bake "by" / " · " prose into
+  Caption nodes; convert them to Metadata records.
+- `xanatoo_tests`: 15487 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

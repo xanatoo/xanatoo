@@ -203,6 +203,23 @@ void test_records() {
   Node empty;
   empty.kind = NodeKind::Metadata;
   EXPECT(!metadata_is_record(empty));
+  EXPECT(record_glue(empty).before.empty());
+
+  // The glue: "by" after another field, ", " between authors, " · " else.
+  Node hn;
+  hn.kind = NodeKind::Metadata;
+  hn.spans = {score, author("a", "hn:user?id=a"), author("b"), published("Nov 30"), link};
+  EXPECT_EQ(record_text(hn), "312 points by a, b \u00b7 Nov 30 \u00b7 87 comments");
+  Node first;
+  first.kind = NodeKind::Metadata;
+  first.spans = {author("Ann"), InlineSpan{}, published("2026")};
+  first.spans[1].text = "\n  ";
+  EXPECT_EQ(record_text(first), "by Ann \u00b7 2026");
+  EXPECT(!record_glue(first).shown[1]);
+  Document d = parse_xml("<doc><metadata><author>Ann</author> "
+                         "<published datetime=\"2026\">2026</published></metadata></doc>");
+  EXPECT(serialize_plain_text(d).find("by Ann \u00b7 2026") != std::string::npos);
+  EXPECT(serialize_gemtext(d).find("by Ann \u00b7 2026") != std::string::npos);
 }
 
 void test_canonical_refs() {

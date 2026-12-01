@@ -7,6 +7,7 @@
 // nodes (real headings for the outline); one without titles (micro-blogs)
 // a Thread of Message cards. Entry HTML goes through html_min.
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/media.hpp"  // is_playable_type
@@ -245,6 +246,38 @@ std::string format_date(std::string_view raw) {
     out += " UTC";
   else if (!zone.empty())
     out += " " + zone;
+  return out;
+}
+
+// The entry date as ISO 8601 for a datetime attribute: Atom dates as
+// given, RSS (RFC 822) dates converted; "" when not recognised.
+std::string iso_datetime(std::string_view raw) {
+  const std::string clean = trimmed(raw);
+  std::string_view d = clean;
+  if (d.size() >= 10 && d[4] == '-' && d[7] == '-') return clean;
+  std::string_view r = d;
+  if (size_t comma = r.find(','); comma != std::string_view::npos && comma < 5)
+    r.remove_prefix(comma + 1);
+  std::istringstream in{std::string(r)};
+  std::string day, mon, year, time, zone;
+  in >> day >> mon >> year >> time >> zone;
+  static const char* kMonths[] = {"jan", "feb", "mar", "apr", "may", "jun",
+                                  "jul", "aug", "sep", "oct", "nov", "dec"};
+  int m = 0;
+  for (int k = 0; k < 12; ++k)
+    if (ascii_lower(mon).rfind(kMonths[k], 0) == 0) m = k + 1;
+  if (m == 0 || year.size() != 4 || day.empty() || day.size() > 2 ||
+      time.size() < 5)
+    return {};
+  if (time.size() == 5) time += ":00";
+  char buf[40];
+  std::snprintf(buf, sizeof(buf), "%s-%02d-%02dT%s", year.c_str(), m,
+                std::atoi(day.c_str()), time.substr(0, 8).c_str());
+  std::string out = buf;
+  if (zone == "+0000" || zone == "GMT" || zone == "UT" || zone == "UTC" || zone == "Z")
+    out += "Z";
+  else if (zone.size() == 5 && (zone[0] == '+' || zone[0] == '-'))
+    out += zone.substr(0, 3) + ":" + zone.substr(3);
   return out;
 }
 
@@ -759,14 +792,23 @@ void build_articles(Document& doc, NodeId root, const FeedInfo& f,
     const std::string& author = !e.author.empty() ? e.author : f.author;
     const std::string date = format_date(e.date);
     if (!author.empty() || !date.empty()) {
+      // A record (docs/AUTHORS.md): the layout writes "by" and " · ".
       NodeId cap = doc.create(NodeKind::Metadata, art);
-      std::string meta = author;
-      if (!author.empty() && !date.empty()) meta += " · ";
-      meta += date;
-      InlineSpan ms;
-      ms.text = std::move(meta);
-      ms.role = InlineRole::Metadata;
-      doc.get(cap).spans.push_back(std::move(ms));
+      if (!author.empty()) {
+        InlineSpan as;
+        as.role = InlineRole::Metadata;
+        as.text = author;
+        as.rel = std::string(kRelAuthor);
+        doc.get(cap).spans.push_back(std::move(as));
+      }
+      if (!date.empty()) {
+        InlineSpan ds;
+        ds.role = InlineRole::Metadata;
+        ds.text = date;
+        ds.datetime = iso_datetime(e.date);
+        ds.rel = std::string(kRelPublished);
+        doc.get(cap).spans.push_back(std::move(ds));
+      }
     }
     append_entry_body(doc, art, e, src, url);
   }

@@ -7,6 +7,7 @@
 // Maps ranked stories into Thread + Article entries, and comment trees into
 // Thread + Message nodes.
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/html_min.hpp"
@@ -322,36 +323,40 @@ NodeId append_story(Document& doc, NodeId thread, const HnItem& st,
     doc.get(title).spans.push_back(std::move(source));
   }
 
+  // A record of fields (docs/AUTHORS.md): the layout writes "by" and the
+  // separators.
   NodeId foot = doc.create(NodeKind::Metadata, entry);
-  if (!rank.empty()) doc.append_text(foot, rank + " · ");
+  auto field = [&](std::string text, std::string_view rel) {
+    InlineSpan f;
+    f.role = InlineRole::Metadata;
+    f.text = std::move(text);
+    f.rel = std::string(rel);
+    doc.get(foot).spans.push_back(std::move(f));
+  };
+  if (!rank.empty()) field(rank, "rank");
+  field(std::to_string(st.points) + (st.points == 1 ? " point" : " points"),
+        kRelScore);
   if (!with_text) {
-    doc.append_text(foot, std::to_string(st.points) +
-                         (st.points == 1 ? " point" : " points"));
-    doc.append_text(foot, " by ");
-    if (st.author.empty()) {
-      doc.append_text(foot, "[deleted]");
-    } else {
+    // A missing account has no author field (not "[deleted]").
+    if (!st.author.empty()) {
       InlineSpan user;
       user.kind = InlineKind::Link;
       user.role = InlineRole::Metadata;
       user.text = st.author;
       user.href = user_url(st.author);
+      user.rel = std::string(kRelAuthor);
       doc.get(foot).spans.push_back(std::move(user));
     }
     if (!st.created.empty()) {
-      doc.append_text(foot, " · ");
       InlineSpan date;
       date.kind = InlineKind::Link;
       date.role = InlineRole::Metadata;
       date.text = format_time_iso(st.created);
       date.href = item_url(st.id);
       date.datetime = st.created;
+      date.rel = std::string(kRelPublished);
       doc.get(foot).spans.push_back(std::move(date));
     }
-    doc.append_text(foot, " · ");
-  } else {
-    doc.append_text(foot, std::to_string(st.points) +
-                         (st.points == 1 ? " point" : " points") + " · ");
   }
   InlineSpan discussion;
   discussion.role = InlineRole::Metadata;

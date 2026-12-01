@@ -107,8 +107,9 @@ once services write **fields**, not sentences:
 1. **Record** (services): `<metadata>` holds only fields — `<author>`,
    `<published>`, `<updated>`, metadata text spans (`rel="score"`) and
    links — with no prose between them (whitespace is ignored). The layout
-   writes the byline: "by" before the authors, ", " between authors,
-   " · " between the other fields. The glue is decoration, like the
+   writes the byline: "by" before the authors (" by " after another field,
+   as in "312 points by mort96"), ", " between authors, " · " between the
+   other fields (`record_glue`; speech and text exports use the same). The glue is decoration, like the
    Message header's separators: not in the document, not editable, not
    copied as text.
 
@@ -356,7 +357,7 @@ Capability lookup is per service, by the ref's scheme
 2. *(done)* Syntax: XML `<author>` / `<published>` / `<updated>`; Markdown
    `{rel=… datetime=…}` after links and bracketed spans `[x]{…}`;
    S-expression `(author …)` / `(published …)`. Round-trip tests.
-3. Record layout: `metadata_is_record` and the byline glue in the
+3. *(done; forum list producers still bake prose)* Record layout: `metadata_is_record` and the byline glue in the
    Metadata layout (decoration glyphs like the Message header's).
    Producers write records: HN / feed / forum list bylines; Message
    authors keep slot 0. Per service `canonical_agent_ref` with tests

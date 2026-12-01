@@ -86,6 +86,37 @@ bool metadata_is_record(const Node& metadata) {
   return any;
 }
 
+RecordGlue record_glue(const Node& metadata) {
+  RecordGlue out;
+  if (!metadata_is_record(metadata)) return out;
+  out.before.resize(metadata.spans.size());
+  out.shown.resize(metadata.spans.size());
+  bool any = false, prev_author = false;
+  for (size_t i = 0; i < metadata.spans.size(); ++i) {
+    const InlineSpan& sp = metadata.spans[i];
+    if (!is_metadata_field(sp)) continue;
+    const bool author = is_author_span(sp);
+    if (author && prev_author) out.before[i] = ", ";
+    else if (author) out.before[i] = any ? " by " : "by ";
+    else if (any) out.before[i] = " \u00b7 ";
+    out.shown[i] = true;
+    any = true;
+    prev_author = author;
+  }
+  return out;
+}
+
+std::string record_text(const Node& metadata) {
+  const RecordGlue g = record_glue(metadata);
+  std::string out;
+  for (size_t i = 0; i < metadata.spans.size(); ++i) {
+    if (!g.shown.empty() && !g.shown[i]) continue;
+    if (!g.before.empty()) out += g.before[i];
+    out += metadata.spans[i].text;
+  }
+  return out;
+}
+
 bool is_placeholder_author(std::string_view name) {
   trim_ascii(name);
   return name.empty() || name == "[deleted]" || name == "[removed]" ||

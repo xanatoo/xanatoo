@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/util.hpp"
@@ -33,8 +34,21 @@ bool sentence_closer(std::string_view c) {
 // engines with a maximum input size, preferring a whitespace break.
 void append_sentences(SpeechReader& reader, const xanatoo::Node& node) {
   std::vector<SpeechChar> chars;
+  // A byline record is read with its glue ("by Ann · 2026-10-27"); the glue
+  // maps to the start of the field it precedes.
+  const xanatoo::RecordGlue glue = xanatoo::record_glue(node);
   for (size_t span = 0; span < node.spans.size(); ++span) {
     const auto& s = node.spans[span];
+    if (!glue.shown.empty()) {
+      if (!glue.shown[span]) continue;
+      const std::string_view g = glue.before[span];
+      for (size_t i = 0; i < g.size();) {
+        const size_t first = i++;
+        while (i < g.size() && (static_cast<unsigned char>(g[i]) & 0xc0) == 0x80) ++i;
+        chars.push_back({g.substr(first, i - first),
+                         {node.id, span, 0}, {node.id, span, 0}});
+      }
+    }
     if (is_inline_object(s.kind)) {
       chars.push_back({" ", {node.id, span, 0}, {node.id, span, 1}});
       continue;

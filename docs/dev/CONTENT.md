@@ -206,6 +206,18 @@ before spacing for the gap. Article and section layout carries the paired row
 with the title in the unfolded view. The row has its own node and spans for
 link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
 
+Bylines (`docs/AUTHORS.md`, `attribution.hpp`): a Metadata node holding
+only fields (`<author>`, `<published>`, `<updated>`, typed metadata text
+such as `rel="score"`, links) is a *record* (`metadata_is_record`). Its
+layout drops the whitespace spans and inserts glue from `record_glue`
+("by " / " by " before authors, ", " between them, " · " otherwise) as
+decoration glyphs (`node = INVALID_NODE`, metadata role); field glyphs
+keep their span index. Speech (`app_speech.cpp`) and the plain / gemtext
+writers use the same glue (`record_text`). Other Metadata is prose, shown
+as written. `attribution_of(doc, node)` gives the effective authors and
+dates (Article / Message / BlockQuote are boundaries; dates do not pass
+the author source). HN lists and feed entries write records.
+
 ## HTML fragments (`html_min.hpp`)
 
 - `html_append_blocks`: tag soup → Paragraph / Heading / List / ListItem /

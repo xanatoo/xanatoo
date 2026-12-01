@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/html_page.hpp"
@@ -3607,8 +3608,7 @@ namespace {
 
 void plain_text_blocks(const Document& doc, NodeId id, std::string& out) {
   const Node& n = doc.get(id);
-  std::string text;
-  for (const auto& sp : n.spans) text += sp.text;
+  std::string text = record_text(n);  // spans' text; a byline with its glue
   while (!text.empty() && text.back() == '\n') text.pop_back();
   if (!text.empty()) {
     if (!out.empty()) out += "\n";
@@ -3794,6 +3794,7 @@ static void gemtext_escape_line(std::string& out, std::string_view text) {
 }
 
 static std::string gemtext_plain(const Node& n) {
+  if (metadata_is_record(n)) return record_text(n);
   std::string s;
   for (const auto& sp : n.spans) {
     if (sp.kind == InlineKind::FootnoteRef)

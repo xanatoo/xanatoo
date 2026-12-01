@@ -3,6 +3,7 @@
 //
 // Lightweight unit tests (no Catch/GTest). Run: ./xanatoo_tests
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/archive.hpp"
 #include "xanatoo/doc_codec.hpp"
 #include "xanatoo/about.hpp"
@@ -3458,6 +3459,71 @@ void test_layout_inline_metadata() {
     EXPECT_EQ(destination->node, parent);
     EXPECT(caret_screen_pos(ml, *destination, 0.f, 20.f).valid);
   }
+}
+
+
+// A record <metadata> (only fields) gets layout glue: "by A, B · date ·
+// 312 points"; the glue glyphs are decoration, fields map back to their
+// spans (docs/AUTHORS.md).
+namespace {
+const xanatoo::Node& doc_child(const xanatoo::Document& d, size_t i) {
+  return d.get(d.get(d.root).children.at(i));
+}
+}  // namespace
+
+void test_layout_metadata_record() {
+  using namespace xanatoo;
+  FontSet fonts;
+  std::string path = fontconfig_find("DejaVu Sans", 0, 0);
+  if (path.empty() || !fonts.load(nullptr, path, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_layout_metadata_record (no font)\n");
+    return;
+  }
+  Document doc = parse_xml(
+      "<doc><article><h>T</h><metadata>"
+      "<author ref=\"hn:user?id=a\">Al</author> <author>Bo</author> "
+      "<published datetime=\"2026-11-30\">Nov 30</published> "
+      "<text role=\"metadata\" rel=\"score\">3 points</text>"
+      "</metadata></article></doc>");
+  NodeId art = doc.get(doc.root).children.at(0);
+  NodeId meta = doc.get(art).children.at(1);
+  EXPECT(metadata_is_record(doc.get(meta)));
+  DocStyle st = builtin_style();
+  LayoutEngine engine(fonts, nullptr);
+  engine.set_style(&st);
+  LayoutResult lr = engine.layout(doc, 900.f);
+  float line_y = -1.f;
+  for (const PositionedGlyph& g : lr.glyphs)
+    if (g.node == meta) {
+      line_y = g.y;
+      break;
+    }
+  std::string shown, fields;
+  for (const PositionedGlyph& g : lr.glyphs) {
+    const char c = static_cast<char>(g.codepoint < 128 ? g.codepoint : '?');
+    if (g.node == meta) {
+      fields += c;
+      EXPECT(g.span_index != 1 && g.span_index != 3 && g.span_index != 5);
+    }
+    if ((g.node == meta || g.node == INVALID_NODE) && std::abs(g.y - line_y) < 0.5f)
+      shown += c;
+  }
+  EXPECT_EQ(fields, "AlBoNov 303 points");
+  EXPECT_EQ(shown, "by Al, Bo ? Nov 30 ? 3 points");
+  // A field keeps its link; the "by" glue is no link.
+  for (const PositionedGlyph& g : lr.glyphs) {
+    if (g.node == meta && g.codepoint == 'A') {
+      auto link = hit_test_link(doc, lr, g.x + 2.f, g.y - 4.f, 0.f);
+      EXPECT(link.has_value());
+      if (link) EXPECT_EQ(*link, "hn:user?id=a");
+    }
+    if (g.node == INVALID_NODE && g.codepoint == 'b')
+      EXPECT(!hit_test_link(doc, lr, g.x + 2.f, g.y - 4.f, 0.f).has_value());
+  }
+  // Prose metadata is shown as written.
+  Document prose = parse_xml(
+      "<doc><metadata>Notes by <author>Ada</author></metadata></doc>");
+  EXPECT(!metadata_is_record(doc_child(prose, 0)));
 }
 
 void test_nav_history_positions_and_forward_link() {
@@ -7488,7 +7554,13 @@ void test_parse_feeds() {
         EXPECT_EQ(plain_text(*rss, parts[0]), "First & best");
         EXPECT_EQ(rss->get(parts[0]).spans.at(0).href, "https://b.example/1");
         EXPECT(rss->get(parts[1]).kind == NodeKind::Metadata);
-        EXPECT_EQ(plain_text(*rss, parts[1]), "Ann · 2026-10-27 10:05 UTC");
+        // A byline record: the layout writes "by" / " · " (AUTHORS.md).
+        EXPECT_EQ(plain_text(*rss, parts[1]), "Ann2026-10-27 10:05 UTC");
+        EXPECT(metadata_is_record(rss->get(parts[1])));
+        const Attribution at = attribution_of(*rss, parts[2]);
+        EXPECT_EQ(at.authors.size(), 1u);
+        if (!at.authors.empty()) EXPECT_EQ(at.authors[0].name, "Ann");
+        EXPECT_EQ(at.published.substr(0, 16), "2026-10-27T10:05");
         EXPECT_EQ(plain_text(*rss, parts[2]), "Full text");
         EXPECT_EQ(plain_text(*rss, parts[4]), "\xE2\x96\xB6 Play: audio/mpeg (2.5 MB)");
       }
@@ -7519,7 +7591,8 @@ void test_parse_feeds() {
     if (arts.size() == 2) {
       const Node& e1 = atom->get(arts[0]);
       EXPECT_EQ(atom->get(e1.children.at(0)).spans.at(0).href, "https://a.example/e1");
-      EXPECT_EQ(plain_text(*atom, e1.children.at(1)), "Zed · 2026-10-01 08:30 UTC");
+      EXPECT_EQ(plain_text(*atom, e1.children.at(1)), "Zed2026-10-01 08:30 UTC");
+      EXPECT(metadata_is_record(atom->get(e1.children.at(1))));
       EXPECT_EQ(atom->get(e1.children.at(2)).spans.at(1).href, "https://a.example/x");
       const Node& e2 = atom->get(arts[1]);
       EXPECT_EQ(e2.children.size(), 4u);  // title, metadata, 2 text paragraphs
@@ -10592,6 +10665,7 @@ int main() {
   test_layout_code_block_spacing();
   test_layout_article_gaps();
   test_layout_inline_metadata();
+  test_layout_metadata_record();
   test_layout_figure_rows();
   test_layout_automatic_list_columns();
   test_nav_history_positions_and_forward_link();
