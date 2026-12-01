@@ -189,6 +189,7 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   next.lang = doc.meta.lang;
   std::vector<NodeId> nodes;
   collect_text_nodes(doc, next.cut == INVALID_NODE ? doc.root : next.cut, nodes);
+  const auto& links = view_quote_links(app, pane);
   const Caret origin = at.value_or(pane.sel.focus);
   std::optional<size_t> start;
   bool at_origin = false;
@@ -198,11 +199,13 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
     if (!speech_node_visible(app, doc, *buffer, next, id)) continue;
     const size_t first = next.sentences.size();
     append_sentences(next, doc.get(id));
-    if (next.sentences.size() > first) {
-      const auto by = xanatoo::attribution_of(doc, id);
-      const int speaker = by.known()
+    // Linked quotes read in the quoted author's voice, unknown quotes in
+    // the quoting one's.
+    for (size_t i = first; i < next.sentences.size(); ++i) {
+      const auto by = xanatoo::speaker_attribution(
+          doc, id, xanatoo::attribution_at(doc, next.sentences[i].range.anchor, links));
+      next.sentences[i].speaker = by.known()
           ? xanatoo::speaker_index(next.speakers, xanatoo::agent_key(by.authors[0])) : -1;
-      for (size_t i = first; i < next.sentences.size(); ++i) next.sentences[i].speaker = speaker;
     }
     if (!at_origin || start) continue;
     for (size_t i = first; i < next.sentences.size(); ++i) {

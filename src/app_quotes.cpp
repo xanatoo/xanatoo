@@ -176,6 +176,12 @@ void show_quote_in_context(App& app, int pi, size_t link) {
   refresh_context_panel(app);
 }
 
+const std::vector<xanatoo::QuoteLink>& view_quote_links(App& app, Pane& p) {
+  static const std::vector<xanatoo::QuoteLink> none;
+  DocBuffer* b = quote_buffer(app, p);
+  return b ? quote_links_of(*b) : none;
+}
+
 void collect_context_quotes(App& app, Pane& p,
                             std::optional<xanatoo::Caret> at) {
   app.context_quotes.clear();

@@ -12,6 +12,7 @@
 // (src = name, spans[0].href = ref, spans[1].datetime) counts as its own
 // byline.
 
+#include "xanatoo/quote_links.hpp"
 #include "xanatoo/types.hpp"
 
 #include <string>
@@ -83,8 +84,22 @@ Attribution own_attribution(const Document& doc, NodeId node);
 // from the first node that names any; Article, Message and BlockQuote are
 // boundaries (no outer author passes them; a BlockQuote also sets quoted).
 // Dates come from the first node on the walk that states one, never from
-// beyond the author source.
+// beyond the author source. A same-document Transclude node resolves at its
+// target (the source passage keeps its provenance).
 Attribution attribution_of(const Document& doc, NodeId node);
+
+// attribution_of for a position, with the thread's quote links
+// (find_quote_links): text inside a linked quote is by the quoted
+// message's author (quoted = true); a quote whose origin is outside the
+// thread (via_quote) is by nobody known (quoted = true).
+Attribution attribution_at(const Document& doc, const Caret& at,
+                           const std::vector<QuoteLink>& links);
+
+// Who is speaking at `node` when it is an unattributed quotation: the
+// attribution around the quote (the BlockQuote's parent, repeated for
+// nested ones). Otherwise `by` unchanged. Text to speech keeps the quoting
+// author's voice this way; author menus keep using `by`.
+Attribution speaker_attribution(const Document& doc, NodeId node, Attribution by);
 
 // Canonical form of an author ref, per service: Hacker News https profile
 // → hn:user?id=NAME, Nostr hex / npub / nprofile → nostr:npub1…, Reddit

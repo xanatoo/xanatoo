@@ -1669,15 +1669,20 @@ void activate_at_caret(App& app) {
   }
 }
 
-void collect_context_authors(App& app, Pane& p, xanatoo::NodeId node) {
+void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at,
+                             xanatoo::NodeId fallback) {
   app.context_authors.clear();
   app.context_author_counts.clear();
   app.context_author_buf = kNoBuffer;
   app.context_author_node = xanatoo::INVALID_NODE;
   const xanatoo::Document& doc = doc_of(app, p);
-  if (node == xanatoo::INVALID_NODE || node >= doc.next_id || doc.get(node).id != node)
-    return;
-  xanatoo::Attribution by = xanatoo::attribution_of(doc, node);
+  const auto alive = [&](xanatoo::NodeId n) {
+    return n != xanatoo::INVALID_NODE && n < doc.next_id && doc.get(n).id == n;
+  };
+  if (at && !alive(at->node)) at.reset();
+  if (!at && !alive(fallback)) return;
+  xanatoo::Attribution by = at ? xanatoo::attribution_at(doc, *at, view_quote_links(app, p))
+                               : xanatoo::attribution_of(doc, fallback);
   if (!by.known()) return;
   // A long author list (a paper) gets menus for the first few.
   if (by.authors.size() > 4) by.authors.resize(4);

@@ -375,7 +375,12 @@ Capability lookup is per service, by the ref's scheme
    (`speech_author_voices` in view.conf, on by default).
 5. *(done)* Author submenus (one per author of the passage, up to four):
    Open Profile, Copy Author Ref, Copy Name, Next / Previous by Author.
-6. Quotes (`quoted`, via quote links) and transclusion source lookup.
+6. *(done for same-document includes)* Quotes: `attribution_at` takes
+   the thread's quote links (a linked quote is by the quoted author,
+   `quoted`), `speaker_attribution` gives an unknown quote the quoting
+   author's voice; author menus and speech use both. A same-document
+   `Transclude` node resolves at its target. Includes of other files
+   still need the app to resolve them in the loaded source document.
 7. Send Message for Nostr, then Matrix and `mailto:`.
 8. HTML import: `rel="author"`, `<meta name="author">`, microformats,
    only where marked.

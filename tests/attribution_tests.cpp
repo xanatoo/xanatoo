@@ -364,8 +364,66 @@ static void test_nodes_by_agent() {
   EXPECT(nodes_by_agent(doc, "").empty());
 }
 
+static void test_quotes_and_transclusion() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  auto message = [&](NodeId parent, const std::string& user) {
+    NodeId m = doc.create(NodeKind::Message, parent);
+    doc.get(m).src = user;
+    doc.get(m).spans.resize(1);
+    doc.get(m).spans[0].kind = InlineKind::Link;
+    doc.get(m).spans[0].href = "https://news.ycombinator.com/user?id=" + user;
+    return m;
+  };
+  NodeId a = message(thread, "ann");
+  para(doc, a, "The quick brown fox jumps over the lazy dog every morning.");
+  NodeId b = message(a, "bo");
+  NodeId q = doc.create(NodeKind::BlockQuote, b);
+  doc.append_text(q, "quick brown fox jumps over the lazy dog");
+  NodeId reply = para(doc, b, "I doubt that.");
+  NodeId u = doc.create(NodeKind::BlockQuote, b);
+  doc.append_text(u, "Something nobody here wrote at all, really.");
+
+  // Without links a quote is by nobody known; the speaker is the quoter.
+  Attribution plain = attribution_of(doc, q);
+  EXPECT(!plain.known());
+  EXPECT(plain.quoted);
+  Attribution speaker = speaker_attribution(doc, q, plain);
+  EXPECT_EQ(speaker.authors.at(0).name, "bo");
+
+  // The quote link names the quoted message's author.
+  const auto links = find_quote_links(doc);
+  EXPECT_EQ(links.size(), 1u);
+  Attribution linked = attribution_at(doc, Caret{q, 0, 3}, links);
+  EXPECT_EQ(linked.authors.size(), 1u);
+  EXPECT_EQ(linked.authors.at(0).name, "ann");
+  EXPECT(linked.quoted);
+  EXPECT_EQ(attribution_at(doc, Caret{reply, 0, 0}, links).authors.at(0).name, "bo");
+  Attribution unlinked = attribution_at(doc, Caret{u, 0, 0}, links);
+  EXPECT(!unlinked.known());
+  EXPECT_EQ(speaker_attribution(doc, u, unlinked).authors.at(0).name, "bo");
+  // A known author is never replaced by the speaker.
+  EXPECT_EQ(speaker_attribution(doc, q, linked).authors.at(0).name, "ann");
+
+  // A same-document include is by the source passage's author.
+  Document d2;
+  d2.root = d2.create(NodeKind::Document);
+  NodeId art = d2.create(NodeKind::Article, d2.root);
+  byline(d2, art, {author("Cy")});
+  para(d2, art, "Kernel");
+  NodeId other = d2.create(NodeKind::Article, d2.root);
+  byline(d2, other, {author("Di")});
+  NodeId inc = d2.create(NodeKind::Transclude, other);
+  d2.get(inc).src = "#Kernel";
+  Attribution t = attribution_of(d2, inc);
+  EXPECT_EQ(t.authors.size(), 1u);
+  EXPECT_EQ(t.authors.at(0).name, "Cy");
+}
+
 void test_attribution(int& passed, int& failed) {
   test_nodes_by_agent();
+  test_quotes_and_transclusion();
   test_scoping();
   test_boundaries();
   test_messages();

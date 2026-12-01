@@ -2101,8 +2101,10 @@ void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
 // Place `caret`'s line on the vertical middle of the pane. Speech Follow
 // uses this so the spoken line does not sit on the bottom edge.
 void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret);
-// Fill App::context_authors for the passage `node` of the focused view.
-void collect_context_authors(App& app, Pane& p, xanatoo::NodeId node);
+// Fill App::context_authors for the position `at` (else the passage
+// `fallback`) of the focused view; linked quotes are by the quoted author.
+void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at,
+                             xanatoo::NodeId fallback);
 // Author menu action "<index>:open" / ":next" / ":prev" (app_nav.cpp).
 void context_author_action(App& app, const std::string& arg);
 void scroll_caret_to_top(App& app, Pane& p);
@@ -2443,6 +2445,9 @@ std::vector<BookmarkIcon> bookmark_icons(App& app, Pane& p);
 const BookmarkMark* bookmark_icon_at(App& app, Pane& p, float lx, float my);
 // Quote links (app_quotes.cpp, docs/QUOTES.md).
 const std::vector<xanatoo::QuoteLink>& quote_links_of(DocBuffer& b);
+// The quote links of the document a view shows (none for a source view or
+// a view laid out from another buffer).
+const std::vector<xanatoo::QuoteLink>& view_quote_links(App& app, Pane& p);
 std::vector<QuoteIcon> quote_icons(App& app, Pane& p);
 long quote_icon_at(App& app, Pane& p, float lx, float my);
 // Margin arrow, or a hit inside a linked quote / source span.

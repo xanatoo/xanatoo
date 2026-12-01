@@ -3,6 +3,7 @@
 
 #include "xanatoo/attribution.hpp"
 
+#include "xanatoo/editor.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/util.hpp"
 
@@ -154,6 +155,13 @@ Attribution own_attribution(const Document& doc, NodeId id) {
 }
 
 Attribution attribution_of(const Document& doc, NodeId id) {
+  // Includes of includes: follow a few levels, never a cycle.
+  for (int depth = 0; depth < 8 && id != INVALID_NODE &&
+                      doc.get(id).kind == NodeKind::Transclude; ++depth) {
+    const NodeId target = resolve_transclude_local(doc, doc.get(id).src);
+    if (target == INVALID_NODE || target == id) break;
+    id = target;
+  }
   Attribution out;
   bool dates = false;
   for (NodeId cur = id; cur != INVALID_NODE;) {
@@ -175,6 +183,40 @@ Attribution attribution_of(const Document& doc, NodeId id) {
     cur = n.parent;
   }
   return out;
+}
+
+Attribution attribution_at(const Document& doc, const Caret& at,
+                           const std::vector<QuoteLink>& links) {
+  // The innermost linked quote around the position.
+  const QuoteLink* best = nullptr;
+  for (const QuoteLink& l : links) {
+    if (caret_cmp(doc, l.quote.anchor, at) > 0 || caret_cmp(doc, at, l.quote.focus) > 0)
+      continue;
+    if (!best || caret_cmp(doc, best->quote.anchor, l.quote.anchor) <= 0) best = &l;
+  }
+  if (!best) return attribution_of(doc, at.node);
+  Attribution out;
+  if (!best->via_quote) out = attribution_of(doc, best->source_msg);
+  out.quoted = true;
+  return out;
+}
+
+Attribution speaker_attribution(const Document& doc, NodeId node, Attribution by) {
+  NodeId cur = node;
+  while (!by.known() && by.quoted && cur != INVALID_NODE) {
+    while (cur != INVALID_NODE && doc.get(cur).kind != NodeKind::BlockQuote)
+      cur = doc.get(cur).parent;
+    if (cur == INVALID_NODE) {
+      // A "> " line quote inside a paragraph: the paragraph's author.
+      by = attribution_of(doc, node);
+      by.quoted = false;
+      break;
+    }
+    cur = doc.get(cur).parent;
+    if (cur == INVALID_NODE) break;
+    by = attribution_of(doc, cur);
+  }
+  return by;
 }
 
 std::string canonical_agent_ref(std::string_view ref) {

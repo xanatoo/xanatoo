@@ -2,7 +2,7 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
-## Status (2026-12-01) — Authors and bylines (steps 1–5)
+## Status (2026-12-01) — Authors and bylines (steps 1–6)
 
 - `docs/AUTHORS.md` concept: authors are agents (canonical service ref +
   name) in `<metadata>` bylines as `<author>` / `<published>` /
@@ -21,11 +21,14 @@
 - Context menu "Author · name" submenus: Open Profile, Copy Author Ref,
   Copy Name, Next / Previous by Author (`nodes_by_agent`); checked under
   Xvfb. Highlighting all passages by an author is still open.
-- Next (plan steps 6–8): quotes
-  and transclusion lookup, Send Message, HTML import. Forum list producers
+- Quotes: `attribution_at` (quote links → the quoted author) for the
+  Author menu and speech; unknown quotes read in the quoting author's
+  voice (`speaker_attribution`); same-document includes resolve at their
+  target. Cross-file includes: still open.
+- Next (plan steps 7–8): Send Message, HTML import. Forum list producers
   (`forum_*.cpp`, Lemmy, Bluesky) still bake "by" / " · " prose into
   Caption nodes; convert them to Metadata records.
-- `xanatoo_tests`: 15510 passed.
+- `xanatoo_tests`: 15523 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 
