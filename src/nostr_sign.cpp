@@ -9,6 +9,7 @@
 #include "xanatoo/nostr_sign.hpp"
 #include "xanatoo/bech32.hpp"
 #include "xanatoo/nostr_verify.hpp"
+#include "xanatoo/util.hpp"
 
 #include <algorithm>
 #include <array>
@@ -133,6 +134,150 @@ void hchacha20(const unsigned char key[32], const unsigned char nonce[16],
 constexpr int kMaxLogN = 20;  // 2^20 scrypt rounds need 1 GiB
 
 #endif  // XANATOO_NOSTR_CRYPTO
+
+// ---- NIP-44 v2 primitives (portable: the backends only do the ECDH) -------
+
+uint32_t load_le_(const unsigned char* p) {
+  return uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 |
+         uint32_t(p[3]) << 24;
+}
+
+void chacha20_xor(const unsigned char key[32], const unsigned char nonce[12],
+                  unsigned char* data, size_t n) {
+  uint32_t in[16] = {0x61707865, 0x3320646e, 0x79622d32, 0x6b206574};
+  for (int i = 0; i < 8; ++i) in[4 + i] = load_le_(key + 4 * i);
+  in[12] = 0;  // block counter
+  for (int i = 0; i < 3; ++i) in[13 + i] = load_le_(nonce + 4 * i);
+  uint32_t x[16];
+  unsigned char block[64];
+  auto rot = [](uint32_t v, int s) { return (v << s) | (v >> (32 - s)); };
+  for (size_t off = 0; off < n; off += 64, ++in[12]) {
+    std::memcpy(x, in, sizeof x);
+    auto qr = [&](int a, int b, int c, int d) {
+      x[a] += x[b]; x[d] = rot(x[d] ^ x[a], 16);
+      x[c] += x[d]; x[b] = rot(x[b] ^ x[c], 12);
+      x[a] += x[b]; x[d] = rot(x[d] ^ x[a], 8);
+      x[c] += x[d]; x[b] = rot(x[b] ^ x[c], 7);
+    };
+    for (int i = 0; i < 10; ++i) {
+      qr(0, 4, 8, 12); qr(1, 5, 9, 13); qr(2, 6, 10, 14); qr(3, 7, 11, 15);
+      qr(0, 5, 10, 15); qr(1, 6, 11, 12); qr(2, 7, 8, 13); qr(3, 4, 9, 14);
+    }
+    for (int i = 0; i < 16; ++i) {
+      const uint32_t v = x[i] + in[i];
+      for (int b = 0; b < 4; ++b) block[4 * i + b] = static_cast<unsigned char>(v >> (8 * b));
+    }
+    const size_t m = std::min<size_t>(64, n - off);
+    for (size_t i = 0; i < m; ++i) data[off + i] ^= block[i];
+  }
+  cleanse(x, sizeof x);
+  cleanse(in, sizeof in);
+  cleanse(block, sizeof block);
+}
+
+Bytes sha256_of(const Bytes& data) {
+  return *from_hex(sha256_hex(std::string_view(
+                       reinterpret_cast<const char*>(data.data()), data.size())),
+                   32);
+}
+
+Bytes hmac_sha256(const Bytes& key, const Bytes& msg) {
+  Bytes k = key.size() > 64 ? sha256_of(key) : key;
+  k.resize(64, 0);
+  Bytes inner(64), outer(64);
+  for (int i = 0; i < 64; ++i) {
+    inner[i] = k[i] ^ 0x36;
+    outer[i] = k[i] ^ 0x5c;
+  }
+  inner.insert(inner.end(), msg.begin(), msg.end());
+  Bytes ih = sha256_of(inner);
+  outer.insert(outer.end(), ih.begin(), ih.end());
+  Bytes out = sha256_of(outer);
+  wipe(k); wipe(inner); wipe(outer); wipe(ih);
+  return out;
+}
+
+// HKDF-Expand (RFC 5869) with SHA-256.
+Bytes hkdf_expand(const Bytes& prk, const Bytes& info, size_t len) {
+  Bytes out, t;
+  for (unsigned char i = 1; out.size() < len; ++i) {
+    Bytes msg = t;
+    msg.insert(msg.end(), info.begin(), info.end());
+    msg.push_back(i);
+    wipe(t);
+    t = hmac_sha256(prk, msg);
+    wipe(msg);
+    out.insert(out.end(), t.begin(), t.end());
+  }
+  wipe(t);
+  out.resize(len);
+  return out;
+}
+
+constexpr char kB64[] =
+    "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+std::string base64_encode(const Bytes& b) {
+  std::string out;
+  out.reserve((b.size() + 2) / 3 * 4);
+  for (size_t i = 0; i < b.size(); i += 3) {
+    uint32_t v = uint32_t(b[i]) << 16;
+    if (i + 1 < b.size()) v |= uint32_t(b[i + 1]) << 8;
+    if (i + 2 < b.size()) v |= b[i + 2];
+    out += kB64[v >> 18 & 63];
+    out += kB64[v >> 12 & 63];
+    out += i + 1 < b.size() ? kB64[v >> 6 & 63] : '=';
+    out += i + 2 < b.size() ? kB64[v & 63] : '=';
+  }
+  return out;
+}
+
+// Strict padded base64 (no whitespace), or nullopt.
+std::optional<Bytes> base64_decode_strict(std::string_view s) {
+  if (s.size() % 4 != 0) return std::nullopt;
+  Bytes out;
+  out.reserve(s.size() / 4 * 3);
+  for (size_t i = 0; i < s.size(); i += 4) {
+    uint32_t v = 0;
+    int pad = 0;
+    for (int j = 0; j < 4; ++j) {
+      const char c = s[i + j];
+      const char* p = c ? std::strchr(kB64, c) : nullptr;
+      if (c == '=' && i + 4 == s.size() && j >= 2) {
+        ++pad;
+        v <<= 6;
+        continue;
+      }
+      if (!p || pad) return std::nullopt;
+      v = v << 6 | uint32_t(p - kB64);
+    }
+    out.push_back(static_cast<unsigned char>(v >> 16));
+    if (pad < 2) out.push_back(static_cast<unsigned char>(v >> 8));
+    if (pad < 1) out.push_back(static_cast<unsigned char>(v));
+  }
+  return out;
+}
+
+struct Nip44Keys {
+  Bytes chacha_key, chacha_nonce, hmac_key;
+  ~Nip44Keys() { wipe(chacha_key); wipe(chacha_nonce); wipe(hmac_key); }
+};
+
+Nip44Keys nip44_message_keys(const Bytes& conversation_key, const Bytes& nonce) {
+  Bytes k = hkdf_expand(conversation_key, nonce, 76);
+  Nip44Keys out;
+  out.chacha_key.assign(k.begin(), k.begin() + 32);
+  out.chacha_nonce.assign(k.begin() + 32, k.begin() + 44);
+  out.hmac_key.assign(k.begin() + 44, k.end());
+  wipe(k);
+  return out;
+}
+
+bool equal_ct(const unsigned char* a, const unsigned char* b, size_t n) {
+  unsigned char d = 0;
+  for (size_t i = 0; i < n; ++i) d |= a[i] ^ b[i];
+  return d == 0;
+}
 
 #if XANATOO_NOSTR_SECP256K1
 
@@ -418,6 +563,55 @@ bool scrypt_key(std::string_view password, const unsigned char salt[16],
 
 #endif  // backends
 
+// The x coordinate of secret·P, P the even-y point with x `pub_hex` (the
+// NIP-44 shared secret, unhashed), or empty.
+Bytes ecdh_x(std::string_view secret_hex, std::string_view pub_hex) {
+  auto x = from_hex(pub_hex, 32);
+  if (!x) return {};
+#if XANATOO_NOSTR_SECP256K1
+  const secp256k1_context* ctx = sign_ctx();
+  auto sk = from_hex(secret_hex, 32);
+  unsigned char in[33] = {0x02};
+  std::memcpy(in + 1, x->data(), 32);
+  secp256k1_pubkey pk;
+  unsigned char out[33];
+  size_t len = sizeof out;
+  const bool ok = ctx && sk && secp256k1_ec_pubkey_parse(ctx, &pk, in, 33) &&
+                  secp256k1_ec_pubkey_tweak_mul(ctx, &pk, sk->data()) &&
+                  secp256k1_ec_pubkey_serialize(ctx, out, &len, &pk,
+                                                SECP256K1_EC_COMPRESSED);
+  if (sk) wipe(*sk);
+  Bytes r;
+  if (ok) r.assign(out + 1, out + 33);
+  cleanse(out, sizeof out);
+  cleanse(&pk, sizeof pk);
+  return r;
+#elif XANATOO_NOSTR_VERIFY_OPENSSL
+  Curve c;
+  if (!c.ok()) return {};
+  Bn d = secret_scalar(c, secret_hex);
+  Bn bx(BN_new()), field(BN_new());
+  Point p = c.point(), r = c.point();
+  unsigned char out[32];
+  bool even = false;
+  // OpenSSL reduces an x ≥ p instead of rejecting it.
+  if (!d || !bx || !field || !p || !r || !BN_bin2bn(x->data(), 32, bx.get()) ||
+      !EC_GROUP_get_curve(c.group.get(), field.get(), nullptr, nullptr, c.ctx.get()) ||
+      BN_cmp(bx.get(), field.get()) >= 0 ||
+      !EC_POINT_set_compressed_coordinates(c.group.get(), p.get(), bx.get(), 0,
+                                           c.ctx.get()) ||
+      !EC_POINT_mul(c.group.get(), r.get(), nullptr, p.get(), d.get(), c.ctx.get()) ||
+      !point_xy(c, r.get(), out, even))
+    return {};
+  Bytes res(out, out + 32);
+  cleanse(out, sizeof out);
+  return res;
+#else
+  (void)secret_hex;
+  return {};
+#endif
+}
+
 }  // namespace
 
 void nostr_wipe(std::string& secret) {
@@ -646,6 +840,96 @@ std::optional<std::string> nostr_ncryptsec_decrypt(std::string_view ncryptsec,
   (void)password;
   return fail("this build cannot decrypt keys (no secp256k1 crypto backend)");
 #endif
+}
+
+size_t nostr_nip44_padded_len(size_t len) {
+  if (len <= 32) return 32;
+  size_t next = 1;
+  while (next < len) next <<= 1;
+  const size_t chunk = next <= 256 ? 32 : next / 8;
+  return chunk * ((len - 1) / chunk + 1);
+}
+
+std::string nostr_nip44_conversation_key(std::string_view secret_hex,
+                                         std::string_view pubkey_hex) {
+  Bytes shared = ecdh_x(secret_hex, pubkey_hex);
+  if (shared.size() != 32) return {};
+  const std::string_view salt = "nip44-v2";
+  Bytes prk = hmac_sha256(Bytes(salt.begin(), salt.end()), shared);
+  std::string out = to_hex(prk.data(), prk.size());
+  wipe(shared);
+  wipe(prk);
+  return out;
+}
+
+std::string nostr_nip44_encrypt(std::string_view conversation_key_hex,
+                                std::string_view plaintext,
+                                std::string_view nonce_hex) {
+  if (plaintext.empty() || plaintext.size() > 65535) return {};
+  auto ck = from_hex(conversation_key_hex, 32);
+  if (!ck) return {};
+  std::optional<Bytes> nonce;
+  if (nonce_hex.empty()) {
+#if XANATOO_NOSTR_CRYPTO
+    nonce = Bytes(32);
+    if (!random_bytes(nonce->data(), 32)) nonce.reset();
+#endif
+  } else {
+    nonce = from_hex(nonce_hex, 32);
+  }
+  if (!nonce) {
+    wipe(*ck);
+    return {};
+  }
+  const Nip44Keys k = nip44_message_keys(*ck, *nonce);
+  wipe(*ck);
+  Bytes padded(2 + nostr_nip44_padded_len(plaintext.size()), 0);
+  padded[0] = static_cast<unsigned char>(plaintext.size() >> 8);
+  padded[1] = static_cast<unsigned char>(plaintext.size());
+  std::memcpy(padded.data() + 2, plaintext.data(), plaintext.size());
+  chacha20_xor(k.chacha_key.data(), k.chacha_nonce.data(), padded.data(), padded.size());
+  Bytes aad = *nonce;
+  aad.insert(aad.end(), padded.begin(), padded.end());
+  const Bytes mac = hmac_sha256(k.hmac_key, aad);
+  Bytes payload{2};
+  payload.insert(payload.end(), nonce->begin(), nonce->end());
+  payload.insert(payload.end(), padded.begin(), padded.end());
+  payload.insert(payload.end(), mac.begin(), mac.end());
+  return base64_encode(payload);
+}
+
+std::optional<std::string> nostr_nip44_decrypt(std::string_view conversation_key_hex,
+                                               std::string_view payload,
+                                               std::string* err) {
+  auto fail = [&](const char* why) -> std::optional<std::string> {
+    if (err) *err = why;
+    return std::nullopt;
+  };
+  if (payload.empty() || payload[0] == '#') return fail("unknown encryption version");
+  if (payload.size() < 132 || payload.size() > 87472) return fail("invalid payload size");
+  auto data = base64_decode_strict(payload);
+  if (!data) return fail("invalid base64");
+  if (data->size() < 99 || data->size() > 65603) return fail("invalid data size");
+  if ((*data)[0] != 2) return fail("unknown encryption version");
+  auto ck = from_hex(conversation_key_hex, 32);
+  if (!ck) return fail("invalid conversation key");
+  const Bytes nonce(data->begin() + 1, data->begin() + 33);
+  const Nip44Keys k = nip44_message_keys(*ck, nonce);
+  wipe(*ck);
+  const size_t ct_len = data->size() - 33 - 32;
+  Bytes aad(data->begin() + 1, data->begin() + 33 + long(ct_len));
+  const Bytes mac = hmac_sha256(k.hmac_key, aad);
+  if (!equal_ct(mac.data(), data->data() + 33 + ct_len, 32)) return fail("invalid MAC");
+  Bytes padded(data->begin() + 33, data->begin() + 33 + long(ct_len));
+  chacha20_xor(k.chacha_key.data(), k.chacha_nonce.data(), padded.data(), padded.size());
+  const size_t len = size_t(padded[0]) << 8 | padded[1];
+  if (len == 0 || padded.size() != 2 + nostr_nip44_padded_len(len)) {
+    wipe(padded);
+    return fail("invalid padding");
+  }
+  std::string out(reinterpret_cast<const char*>(padded.data()) + 2, len);
+  wipe(padded);
+  return out;
 }
 
 std::string nostr_sign_event(std::string_view secret_hex, int kind,

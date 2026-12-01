@@ -6,6 +6,8 @@
 #include "xanatoo/nostr_nip11.hpp"
 #include "xanatoo/nostr_sign.hpp"
 #include "xanatoo/json_min.hpp"
+#include "xanatoo/util.hpp"
+#include "nostr_nip44_vectors.hpp"
 #include <cassert>
 #include <iostream>
 #include <string>
@@ -173,10 +175,51 @@ int main() {
   std::string tampered = enc;
   tampered[tampered.size() - 10] = tampered[tampered.size() - 10] == 'q' ? 'p' : 'q';
   assert(!nostr_ncryptsec_decrypt(tampered, "pässwörd"));
+
+  // NIP-44 v2: ECDH conversation keys, then a random-nonce round trip.
+  for (const auto& v : nip44_vectors::kConvKeys)
+    assert(nostr_nip44_conversation_key(v.sec1, v.pub2) == v.key);
+  for (const auto& v : nip44_vectors::kBadConvKeys)
+    assert(nostr_nip44_conversation_key(v.sec1, v.pub2).empty());
+  for (const auto& v : nip44_vectors::kEncDec) {
+    const std::string k1 = nostr_nip44_conversation_key(v.sec1, nostr_pubkey_of(v.sec2));
+    const std::string k2 = nostr_nip44_conversation_key(v.sec2, nostr_pubkey_of(v.sec1));
+    assert(k1 == v.key && k2 == v.key);
+  }
+  {
+    const std::string k = nip44_vectors::kEncDec[0].key;
+    const std::string a = nostr_nip44_encrypt(k, "hi"), b = nostr_nip44_encrypt(k, "hi");
+    assert(!a.empty() && a != b);  // fresh nonce
+    assert(nostr_nip44_decrypt(k, a) == "hi" && nostr_nip44_decrypt(k, b) == "hi");
+  }
 #else
   assert(!nostr_signing_available());
   assert(nostr_generate_secret().empty());
   assert(!nostr_ncryptsec_decrypt(nip49, "nostr"));
+  assert(nostr_nip44_conversation_key(nip44_vectors::kConvKeys[0].sec1,
+                                      nip44_vectors::kConvKeys[0].pub2).empty());
 #endif
+  // NIP-44 v2 with fixed nonces needs no curve arithmetic.
+  for (const auto& p : nip44_vectors::kPadded)
+    assert(nostr_nip44_padded_len(p.len) == p.padded);
+  for (const auto& v : nip44_vectors::kEncDec) {
+    assert(nostr_nip44_encrypt(v.key, v.plaintext, v.nonce) == v.payload);
+    assert(nostr_nip44_decrypt(v.key, v.payload) == v.plaintext);
+  }
+  for (const auto& v : nip44_vectors::kLong) {
+    std::string msg;
+    for (unsigned long i = 0; i < v.repeat; ++i) msg += v.pattern;
+    assert(sha256_hex(msg) == v.plaintext_sha256);
+    const std::string payload = nostr_nip44_encrypt(v.key, msg, v.nonce);
+    assert(sha256_hex(payload) == v.payload_sha256);
+    assert(nostr_nip44_decrypt(v.key, payload) == msg);
+  }
+  for (const auto& v : nip44_vectors::kBadDecrypt) {
+    std::string why;
+    assert(!nostr_nip44_decrypt(v.key, v.payload, &why) && !why.empty());
+  }
+  for (unsigned long n : nip44_vectors::kBadLengths)
+    assert(nostr_nip44_encrypt(nip44_vectors::kEncDec[0].key, std::string(n, 'a'),
+                               nip44_vectors::kEncDec[0].nonce).empty());
   std::cout << "NIP-01/BIP-340 verifier smoke: PASS\n";
 }

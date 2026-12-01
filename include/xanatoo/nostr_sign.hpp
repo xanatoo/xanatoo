@@ -58,6 +58,22 @@ std::string nostr_sign_event(std::string_view secret_hex, int kind,
                              int64_t created_at);
 
 // Overwrite a secret held in a string before dropping it.
+// NIP-44 v2 encryption (the payload of NIP-17 seals and gift wraps).
+// The conversation key (hex) of our secret and their x-only public key —
+// the same from either side — or empty (bad key, no crypto backend).
+std::string nostr_nip44_conversation_key(std::string_view secret_hex,
+                                         std::string_view pubkey_hex);
+// The base64 payload of 1..65535 bytes of `plaintext`, or empty. The
+// nonce (32 bytes hex) is random unless given (test vectors).
+std::string nostr_nip44_encrypt(std::string_view conversation_key_hex,
+                                std::string_view plaintext,
+                                std::string_view nonce_hex = {});
+std::optional<std::string> nostr_nip44_decrypt(std::string_view conversation_key_hex,
+                                               std::string_view payload,
+                                               std::string* err = nullptr);
+// The padded plaintext size for `len` bytes (NIP-44 calc_padded_len).
+size_t nostr_nip44_padded_len(size_t len);
+
 void nostr_wipe(std::string& secret);
 
 }  // namespace xanatoo
