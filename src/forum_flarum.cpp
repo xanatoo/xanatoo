@@ -84,30 +84,19 @@ Document flarum_list_document(const Json& reply, const ForumRef& ref) {
     NodeId head = doc.create(NodeKind::Header, art);
     add_link(doc, head, str(*a, "title"), fl_ref(ref, "d/" + id));
     if (json_get(*a, "isSticky") && json_get(*a, "isSticky")->b) add_meta(doc, head, " (sticky)");
+    // A byline record (author first: "by X · N replies", not "N replies by X").
     NodeId cap = doc.create(NodeKind::Metadata, art);
-    add_meta(doc, cap, count(std::max(0LL, num(*a, "commentCount") - 1), "reply", "replies"));
-    if (auto u = users.find(rel_id(d, "user")); u != users.end()) {
-      add_sep(doc, cap);
-      add_meta(doc, cap, "by ");
-      add_link(doc, cap, u->second.name, "https://" + ref.host + "/u/" + u->second.username,
-               InlineRole::Metadata);
-    }
-    const std::string last = str(*a, "lastPostedAt");
-    if (!last.empty()) {
-      add_sep(doc, cap);
-      InlineSpan date;
-      date.role = InlineRole::Metadata;
-      date.text = "last post " + short_time(last);
-      date.datetime = last;
-      doc.get(cap).spans.push_back(std::move(date));
-    }
+    if (auto u = users.find(rel_id(d, "user")); u != users.end())
+      add_author(doc, cap, u->second.name, "https://" + ref.host + "/u/" + u->second.username);
+    add_field(doc, cap, count(std::max(0LL, num(*a, "commentCount") - 1), "reply", "replies"),
+              "replies");
+    if (const std::string last = str(*a, "lastPostedAt"); !last.empty())
+      add_field(doc, cap, "last post " + short_time(last), "activity", last);
     if (const Json* rel = json_get(d, "relationships"))
       if (const Json* t = json_get(*rel, "tags"))
         for (const Json& tag : arr(*t, "data"))
-          if (auto it = tags.find(str(tag, "id")); it != tags.end()) {
-            add_sep(doc, cap);
-            add_meta(doc, cap, it->second);
-          }
+          if (auto it = tags.find(str(tag, "id")); it != tags.end())
+            add_field(doc, cap, it->second, "label");
   }
   if (items.empty()) add_note(doc, doc.root, "No discussions.");
   const Json* links = json_get(reply, "links");

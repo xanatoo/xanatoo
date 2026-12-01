@@ -41,10 +41,6 @@ std::string url_host(const std::string& url) {
   return h;
 }
 
-void add_user(Document& doc, NodeId cap, const std::string& user) {
-  add_link(doc, cap, user, lob_ref("~" + user + "/stories"), InlineRole::Metadata);
-}
-
 void add_tags(Document& doc, NodeId cap, const Json& story) {
   for (const Json& t : arr(story, "tags")) {
     if (t.type != Json::Type::String) continue;
@@ -87,17 +83,11 @@ Document lobsters_list_document(const Json& reply, const ForumRef& ref) {
     doc.get(art).label = str(s, "short_id");
     add_title(doc, art, s, false);
     NodeId cap = doc.create(NodeKind::Metadata, art);
-    add_meta(doc, cap, count(num(s, "score"), "point", "points") + " by ");
-    add_user(doc, cap, str(s, "submitter_user"));
-    const std::string created = str(s, "created_at");
-    if (!created.empty()) {
-      add_sep(doc, cap);
-      InlineSpan date;
-      date.role = InlineRole::Metadata;
-      date.text = short_time(created);
-      date.datetime = created;
-      doc.get(cap).spans.push_back(std::move(date));
-    }
+    add_field(doc, cap, count(num(s, "score"), "point", "points"), kRelScore);
+    if (const std::string user = str(s, "submitter_user"); !user.empty())
+      add_author(doc, cap, user, lob_ref("~" + user + "/stories"));
+    if (const std::string created = str(s, "created_at"); !created.empty())
+      add_field(doc, cap, short_time(created), kRelPublished, created);
     add_tags(doc, cap, s);
     add_sep(doc, cap);
     const long long n = num(s, "comment_count");

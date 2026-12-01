@@ -5,6 +5,7 @@
 // forms, and the document mappers fed with cut-down recorded API replies.
 // Part of xanatoo_tests (test_forums is called from unit_tests.cpp).
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/forums.hpp"
 #include "xanatoo/forge.hpp"
 #include "xanatoo/native.hpp"
@@ -217,6 +218,26 @@ void test_refs() {
   EXPECT_EQ(forum_ref_from_web_url("https://discourse.nixos.org/t/x/1"), "");
 }
 
+// Byline records (docs/AUTHORS.md): every Metadata node of a listing is
+// a record of fields (no "by" / " · " prose), and the first Article's
+// authors come from it.
+bool records_only(const Document& d) {
+  for (const Node& n : d.nodes)
+    if (n.kind == NodeKind::Metadata && !metadata_is_record(n)) return false;
+  return true;
+}
+
+std::string first_authors(const Document& d) {
+  for (const Node& n : d.nodes)
+    if (n.kind == NodeKind::Article) {
+      std::string out;
+      for (const Agent& a : attribution_of(d, n.id).authors)
+        out += (out.empty() ? "" : ",") + a.name + "<" + a.ref + ">";
+      return out;
+    }
+  return {};
+}
+
 void test_discourse() {
   const ForumRef list_ref = ref("discourse:discourse.nixos.org");
   Json list = parse(R"({"users":[{"id":7,"username":"alice"}],
@@ -234,6 +255,8 @@ void test_discourse() {
   EXPECT(lt.find("Zero Hydra Failures & more") != std::string::npos);
   EXPECT(lt.find("3 replies") != std::string::npos);
   EXPECT(lt.find("Hi everyone, today…") != std::string::npos);
+  EXPECT(records_only(l));
+  EXPECT_EQ(first_authors(l), "alice<https://discourse.nixos.org/u/alice>");
 
   // Page 2 of a topic whose post numbers have a gap (post 3 deleted).
   Json topic = parse(R"({"id":81027,"title":"ZHF","slug":"zhf","posts_count":4,"chunk_size":2,
@@ -290,6 +313,8 @@ void test_lobsters() {
   EXPECT(has_href(l, "lobsters:s/a1"));
   EXPECT(has_href(l, "lobsters:~u/stories"));
   EXPECT(!has_href(l, "lobsters:newest?page=2"));  // fewer than 25 stories
+  EXPECT(records_only(l));
+  EXPECT_EQ(first_authors(l), "u<lobsters:~u/stories>");
 }
 
 void test_fourchan() {
@@ -607,6 +632,8 @@ void test_flarum() {
   EXPECT(lt.find("2 replies") != std::string::npos);
   EXPECT(lt.find("Extensions") != std::string::npos);
   EXPECT(count_kind(l, NodeKind::Article) == 1);
+  EXPECT(records_only(l));
+  EXPECT_EQ(first_authors(l), "ann<https://discuss.flarum.org/u/ann>");
 }
 
 
@@ -681,6 +708,8 @@ void test_lesswrong() {
   const std::string lt = all_text(l);
   EXPECT(lt.find("(example.org)") != std::string::npos);
   EXPECT(lt.find("[Question] T") != std::string::npos);
+  EXPECT(records_only(l));
+  EXPECT_EQ(first_authors(l), "So8res<lesswrong:users/so8res>,X<lesswrong:users/x>");
   // "Frontpage · New · …" are on the service strip, not in the page.
   EXPECT(count_kind(l, NodeKind::Chrome) == 0);
   EXPECT(!has_href(l, "lesswrong:new"));
@@ -781,6 +810,7 @@ void test_digg() {
       "nextCursor":"c1+/=","asOf":"2026-11-22T18:20:00Z","view":"trending","range":null,
       "unavailableCount":0})");
   Document f = digg_list_document(feed, ref("digg:"), images);
+  EXPECT(records_only(f));
   EXPECT(has_href(f, std::string("digg:post/") + kPost));
   EXPECT(has_href(f, "digg:tech"));
   EXPECT(has_href(f, "https://digg.com/tech/7xbz1s0w"));
@@ -867,6 +897,7 @@ void test_digg() {
        "diggCount":0,"replyCount":0,"createdAt":"2026-11-16T22:00:00+00:00","editedAt":"2026-11-16T22:05:00+00:00"}],
       "replyCount":1,"nextCursor":null})"));
   Document d = digg_post_document(post, ref("digg:tech/7xbz1s0w"), extra);
+  EXPECT(records_only(d));
   EXPECT_EQ(d.meta.title, "Delta lifts ground stop");
   const std::string text = all_text(d);
   EXPECT(has_href(d, "https://digg.com/tech/7xbz1s0w"));

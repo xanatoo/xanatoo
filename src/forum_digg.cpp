@@ -492,14 +492,10 @@ void add_title(Document& doc, NodeId para, const std::string& text,
 }
 
 void add_date(Document& doc, NodeId cap, const std::string& iso,
-              std::string_view prefix = {}) {
+              std::string_view prefix = {}, std::string_view rel = kRelPublished) {
   if (iso.empty()) return;
   add_sep(doc, cap);
-  InlineSpan span;
-  span.role = InlineRole::Metadata;
-  span.text = std::string(prefix) + short_time(iso);
-  span.datetime = iso;
-  doc.get(cap).spans.push_back(std::move(span));
+  add_field(doc, cap, std::string(prefix) + short_time(iso), rel, iso);
 }
 
 NodeId add_image(Document& doc, NodeId parent, std::string src,
@@ -512,19 +508,17 @@ NodeId add_image(Document& doc, NodeId parent, std::string src,
 
 void add_caption(Document& doc, NodeId art, const Story& s,
                  std::string_view current_topic, bool detail) {
-  const NodeId cap = doc.create(NodeKind::Caption, art);
+  // A record of fields (the layout writes the separators).
+  const NodeId cap = doc.create(NodeKind::Metadata, art);
   if (!s.topic.empty() && s.topic != current_topic)
     add_link(doc, cap, topic_name(s.topic), feed_ref(s.topic), InlineRole::Metadata);
-  auto field = [&](const std::string& text) {
-    add_sep(doc, cap);
-    add_meta(doc, cap, text);
-  };
-  if (s.score > 0) field("score " + std::to_string(s.score));
-  if (s.sources > 0) field(count(s.sources, "source", "sources"));
-  if (s.authors > 0) field(count(s.authors, "author", "authors"));
+  if (s.score > 0) add_field(doc, cap, "score " + std::to_string(s.score), kRelScore);
+  if (s.sources > 0) add_field(doc, cap, count(s.sources, "source", "sources"), "sources");
+  // Writers cited by the story, not its authors: a count, never a byline.
+  if (s.authors > 0) add_field(doc, cap, count(s.authors, "author", "authors"), "cited");
   add_date(doc, cap, s.published);
   if (detail && short_time(s.updated) != short_time(s.published))
-    add_date(doc, cap, s.updated, "updated ");
+    add_date(doc, cap, s.updated, "updated ", kRelUpdated);
   if (!s.web.empty()) {
     add_sep(doc, cap);
     InlineSpan web;
@@ -535,7 +529,7 @@ void add_caption(Document& doc, NodeId art, const Story& s,
     web.href = s.web;
     doc.get(cap).spans.push_back(std::move(web));
   }
-  if (doc.get(cap).spans.empty()) add_meta(doc, cap, "Digg");
+  if (doc.get(cap).spans.empty()) add_field(doc, cap, "Digg", "site");
 }
 
 void add_feed_entry(Document& doc, NodeId thread, const Story& s,
@@ -603,21 +597,22 @@ void add_source(Document& doc, NodeId section, const Json& s) {
   const NodeId art = doc.create(NodeKind::Article, section);
   doc.get(art).label = str(s, "id");
   add_title(doc, doc.create(NodeKind::Paragraph, art), title, url);
-  const NodeId cap = doc.create(NodeKind::Caption, art);
-  auto field = [&](const std::string& text) {
+  // A byline record: the source's author (an X handle) and site.
+  const NodeId cap = doc.create(NodeKind::Metadata, art);
+  auto field = [&](const std::string& text, std::string_view rel) {
     if (text.empty() || text == title) return;
-    add_sep(doc, cap);
-    add_meta(doc, cap, text);
+    if (rel == kRelAuthor) add_author(doc, cap, text, {});
+    else add_field(doc, cap, text, rel);
   };
   if (x) {
-    field(handle);
-    field("X");
+    field(handle, kRelAuthor);
+    field("X", "site");
   } else {
-    field(author);
-    field(host);
+    field(author, kRelAuthor);
+    field(host, "site");
   }
   add_date(doc, cap, str(s, "publishedAt"));
-  if (doc.get(cap).spans.empty()) add_meta(doc, cap, "Web page");
+  if (doc.get(cap).spans.empty()) add_field(doc, cap, "Web page", "site");
   append_plain(doc, art, str(s, "text"));
 }
 
@@ -649,7 +644,7 @@ void add_comment(Document& doc, NodeId parent, const Json& c, CommentList& list)
   if (str(c, "state") == "unavailable") add_note(doc, msg, "Comment not available.");
   else if (gif && gif->type != Json::Type::Null) add_note(doc, msg, "GIF on Digg's page.");
   if (const std::string edited = str(c, "editedAt"); !edited.empty())
-    add_date(doc, doc.create(NodeKind::Caption, msg), edited, "edited ");
+    add_date(doc, doc.create(NodeKind::Caption, msg), edited, "edited ", kRelUpdated);
 }
 
 // The comments of `reply`, each with the replies that came along, or a link

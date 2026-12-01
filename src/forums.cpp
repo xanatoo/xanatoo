@@ -574,7 +574,31 @@ void add_meta(Document& doc, NodeId node, const std::string& text) {
 }
 
 void add_sep(Document& doc, NodeId node) {
+  if (doc.get(node).kind == NodeKind::Metadata) return;
   if (!doc.get(node).spans.empty()) add_meta(doc, node, " · ");
+}
+
+void add_field(Document& doc, NodeId record, const std::string& text,
+               std::string_view rel, const std::string& datetime) {
+  if (text.empty()) return;
+  InlineSpan s;
+  s.role = InlineRole::Metadata;
+  s.text = text;
+  s.rel = std::string(rel);
+  s.datetime = datetime;
+  doc.get(record).spans.push_back(std::move(s));
+}
+
+void add_author(Document& doc, NodeId record, const std::string& name,
+                const std::string& href) {
+  if (name.empty()) return;
+  InlineSpan s;
+  s.kind = href.empty() ? InlineKind::Text : InlineKind::Link;
+  s.role = InlineRole::Metadata;
+  s.text = name;
+  s.href = href;
+  s.rel = std::string(kRelAuthor);
+  doc.get(record).spans.push_back(std::move(s));
 }
 
 NodeId add_message(Document& doc, NodeId parent, const MsgHead& h) {

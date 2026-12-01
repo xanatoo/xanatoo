@@ -6,6 +6,7 @@
 
 #include "xanatoo/forums.hpp"
 #include "xanatoo/json_dom.hpp"
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/service_bar.hpp"
 #include "xanatoo/types.hpp"
 
@@ -39,8 +40,17 @@ void add_text(Document& doc, NodeId node, const std::string& text,
 void add_link(Document& doc, NodeId node, const std::string& text,
               const std::string& href, InlineRole role = InlineRole::Normal);
 void add_meta(Document& doc, NodeId node, const std::string& text);
-// " · " when `node` already has spans.
+// " · " when `node` already has spans; nothing in a Metadata record,
+// whose separators the layout writes.
 void add_sep(Document& doc, NodeId node);
+// Byline records (docs/AUTHORS.md): a list entry's facts as fields of a
+// Metadata node; the layout writes "by" and " · " between them.
+// A text field: `rel` names it ("score", kRelPublished, …; never empty).
+void add_field(Document& doc, NodeId record, const std::string& text,
+               std::string_view rel, const std::string& datetime = {});
+// The author field: a profile link (plain name without `href`).
+void add_author(Document& doc, NodeId record, const std::string& name,
+                const std::string& href);
 
 // The fields of a Message header (see types.hpp, Message).
 struct MsgHead {

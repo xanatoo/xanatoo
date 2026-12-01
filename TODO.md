@@ -33,10 +33,11 @@
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`.
 - Next: Nostr NIP-17 DMs (NIP-44); generic byline detection on pages
-  that mark authors outside `<metadata>`; forum list producers
-  (`forum_*.cpp`, Lemmy, Bluesky) still bake "by" / " · " prose into
-  Caption nodes; convert them to Metadata records.
-- `xanatoo_tests`: 15544 passed.
+  that mark authors outside `<metadata>`; includes of other files.
+- Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
+  Digg) write byline records (`add_author` / `add_field`); tests check
+  every Metadata node is a record and the first entry's authors.
+- `xanatoo_tests`: 15554 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

@@ -87,39 +87,25 @@ Document discourse_list_document(const Json& reply, const ForumRef& ref) {
     for (char& c : excerpt)
       if (c == '\n') c = ' ';
     if (!excerpt.empty()) append_plain(doc, art, excerpt);
-    NodeId cap = doc.create(NodeKind::Caption, art);
-    add_meta(doc, cap, count(std::max(0LL, num(t, "posts_count") - 1), "reply", "replies"));
-    add_sep(doc, cap);
-    add_meta(doc, cap, count(num(t, "views"), "view", "views"));
-    if (long long likes = num(t, "like_count"); likes > 0) {
-      add_sep(doc, cap);
-      add_meta(doc, cap, count(likes, "like", "likes"));
-    }
-    // The original poster is the first of "posters".
+    // A byline record; the original poster is the first of "posters" and
+    // leads, so the counts after it do not read as "N likes by them".
+    NodeId cap = doc.create(NodeKind::Metadata, art);
     const std::vector<Json>& posters = arr(t, "posters");
     if (!posters.empty()) {
       auto it = users.find(num(posters[0], "user_id"));
-      if (it != users.end()) {
-        add_sep(doc, cap);
-        add_meta(doc, cap, "by ");
-        add_link(doc, cap, it->second, "https://" + ref.host + "/u/" + it->second,
-                 InlineRole::Metadata);
-      }
+      if (it != users.end())
+        add_author(doc, cap, it->second, "https://" + ref.host + "/u/" + it->second);
     }
-    const std::string last = str(t, "last_posted_at");
-    if (!last.empty()) {
-      add_sep(doc, cap);
-      InlineSpan date;
-      date.role = InlineRole::Metadata;
-      date.text = "last post " + short_time(last);
-      date.datetime = last;
-      doc.get(cap).spans.push_back(std::move(date));
-    }
-    if (long long cat = num(t, "category_id"); cat > 0) {
-      add_sep(doc, cap);
+    add_field(doc, cap, count(std::max(0LL, num(t, "posts_count") - 1), "reply", "replies"),
+              "replies");
+    add_field(doc, cap, count(num(t, "views"), "view", "views"), "views");
+    if (long long likes = num(t, "like_count"); likes > 0)
+      add_field(doc, cap, count(likes, "like", "likes"), kRelScore);
+    if (const std::string last = str(t, "last_posted_at"); !last.empty())
+      add_field(doc, cap, "last post " + short_time(last), "activity", last);
+    if (long long cat = num(t, "category_id"); cat > 0)
       add_link(doc, cap, "category", ref_for(ref, "c/" + std::to_string(cat)),
                InlineRole::Metadata);
-    }
   }
   if (topics.empty()) add_note(doc, doc.root, "No topics.");
   const bool more = list && !str(*list, "more_topics_url").empty();

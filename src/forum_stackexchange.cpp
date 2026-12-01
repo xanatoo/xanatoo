@@ -70,28 +70,18 @@ Document se_list_document(const Json& reply, const ForumRef& ref) {
     NodeId head = doc.create(NodeKind::Header, art);
     add_link(doc, head, html_decode_entities(str(q, "title")),
              se_ref(ref, "questions/" + id));
+    // A byline record: "… · asked 3h ago by name".
     NodeId cap = doc.create(NodeKind::Metadata, art);
-    add_meta(doc, cap, count(num(q, "score"), "vote", "votes"));
-    add_sep(doc, cap);
+    add_field(doc, cap, count(num(q, "score"), "vote", "votes"), kRelScore);
     std::string answers = count(num(q, "answer_count"), "answer", "answers");
     if (num(q, "accepted_answer_id") > 0) answers += " ✓";
-    add_meta(doc, cap, answers);
-    add_sep(doc, cap);
-    add_meta(doc, cap, count(num(q, "view_count"), "view", "views"));
+    add_field(doc, cap, answers, "answers");
+    add_field(doc, cap, count(num(q, "view_count"), "view", "views"), "views");
     add_tags(doc, cap, q, ref);
-    const std::string asked = iso_from_unix(num(q, "creation_date"));
-    if (!asked.empty()) {
-      add_sep(doc, cap);
-      InlineSpan date;
-      date.role = InlineRole::Metadata;
-      date.text = "asked " + short_time(asked);
-      date.datetime = asked;
-      doc.get(cap).spans.push_back(std::move(date));
-    }
-    if (const std::string who = owner_name(q); !who.empty()) {
-      add_meta(doc, cap, " by ");
-      add_link(doc, cap, who, owner_link(q), InlineRole::Metadata);
-    }
+    if (const std::string asked = iso_from_unix(num(q, "creation_date")); !asked.empty())
+      add_field(doc, cap, "asked " + short_time(asked), kRelPublished, asked);
+    if (const std::string who = owner_name(q); !who.empty())
+      add_author(doc, cap, who, owner_link(q));
   }
   if (items.empty()) add_note(doc, doc.root, "No questions.");
   const Json* more = json_get(reply, "has_more");
@@ -227,18 +217,10 @@ Document se_user_document(const Json& user, const Json& posts,
     if (title.empty()) title = answer ? "Answer " + id : "Question " + id;
     add_link(doc, head, title, href);
     NodeId cap = doc.create(NodeKind::Metadata, art);
-    add_meta(doc, cap, answer ? "answer" : "question");
-    add_sep(doc, cap);
-    add_meta(doc, cap, count(num(p, "score"), "vote", "votes"));
-    const std::string when = iso_from_unix(num(p, "creation_date"));
-    if (!when.empty()) {
-      add_sep(doc, cap);
-      InlineSpan date;
-      date.role = InlineRole::Metadata;
-      date.text = short_time(when);
-      date.datetime = when;
-      doc.get(cap).spans.push_back(std::move(date));
-    }
+    add_field(doc, cap, answer ? "answer" : "question", "type");
+    add_field(doc, cap, count(num(p, "score"), "vote", "votes"), kRelScore);
+    if (const std::string when = iso_from_unix(num(p, "creation_date")); !when.empty())
+      add_field(doc, cap, short_time(when), kRelPublished, when);
   }
   if (items.empty()) add_note(doc, doc.root, "No posts.");
   const Json* more = json_get(posts, "has_more");

@@ -365,9 +365,11 @@ Capability lookup is per service, by the ref's scheme
 2. *(done)* Syntax: XML `<author>` / `<published>` / `<updated>`; Markdown
    `{rel=… datetime=…}` after links and bracketed spans `[x]{…}`;
    S-expression `(author …)` / `(published …)`. Round-trip tests.
-3. *(done; forum list producers still bake prose)* Record layout: `metadata_is_record` and the byline glue in the
+3. *(done)* Record layout: `metadata_is_record` and the byline glue in the
    Metadata layout (decoration glyphs like the Message header's).
-   Producers write records: HN / feed / forum list bylines; Message
+   Producers write records: HN / feed / forum list bylines (Discourse,
+   Flarum, Lobsters, LessWrong, Stack Exchange, Digg; Lemmy and Bluesky
+   lists are Messages, whose header names the author); Message
    authors keep slot 0. Per service `canonical_agent_ref` with tests
    (HN https → `hn:user`, npub normalization, Reddit case; the function
    and its tests landed with step 1).

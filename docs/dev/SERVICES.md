@@ -549,7 +549,10 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   is `lesswrong:search?query=Q` (`ForumRef::query`, decoded) over the
   site's `/api/search`, also the `lw` search engine.
 - Shared builders in `src/forum_common.hpp` (`add_message` fills the Message
-  header slots, `start_document`, `add_pager`, `map_links`); new sites add
+  header slots, `start_document`, `add_pager`, `map_links`); listing
+  bylines are Metadata records built with `add_author` / `add_field`
+  (rel'd fields, no "by" / " · " text; `add_sep` skips records, the
+  layout writes the glue — `docs/AUTHORS.md`); new sites add
   a mapper file, a `kSites` row and a `forum_fetch` case.
 - Ref schemes must start with a letter (`looks_like_local_path`): hence
   `fourchan:`, not `4chan:`.

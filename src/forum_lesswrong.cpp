@@ -74,12 +74,7 @@ std::string karma(long long n) { return std::to_string(n) + " karma"; }
 
 void add_date(Document& doc, NodeId cap, const std::string& iso) {
   if (iso.empty()) return;
-  add_sep(doc, cap);
-  InlineSpan date;
-  date.role = InlineRole::Metadata;
-  date.text = short_time(iso);
-  date.datetime = iso;
-  doc.get(cap).spans.push_back(std::move(date));
+  add_field(doc, cap, short_time(iso), kRelPublished, iso);
 }
 
 void add_tags(Document& doc, NodeId cap, const Json& post) {
@@ -91,17 +86,13 @@ void add_tags(Document& doc, NodeId cap, const Json& post) {
   }
 }
 
-// Author names of a post (user + coauthors) as links.
+// Author fields of a byline record (the layout joins them with ", ").
 void add_authors(Document& doc, NodeId cap, const Json& post) {
   const Json* u = json_get(post, "user");
   if (u && u->type == Json::Type::Object)
-    add_link(doc, cap, str(*u, "displayName"), user_ref(str(*u, "slug")),
-             InlineRole::Metadata);
-  for (const Json& c : arr(post, "coauthors")) {
-    add_meta(doc, cap, ", ");
-    add_link(doc, cap, str(c, "displayName"), user_ref(str(c, "slug")),
-             InlineRole::Metadata);
-  }
+    add_author(doc, cap, str(*u, "displayName"), user_ref(str(*u, "slug")));
+  for (const Json& c : arr(post, "coauthors"))
+    add_author(doc, cap, str(c, "displayName"), user_ref(str(c, "slug")));
 }
 
 // One post of a listing: title line + caption.
@@ -115,7 +106,7 @@ void add_post_entry(Document& doc, NodeId thread, const Json& p) {
   if (const std::string host = url_host(str(p, "url")); !host.empty())
     add_meta(doc, head, " (" + host + ")");
   NodeId cap = doc.create(NodeKind::Metadata, art);
-  add_meta(doc, cap, karma(num(p, "baseScore")) + " · ");
+  add_field(doc, cap, karma(num(p, "baseScore")), kRelScore);
   add_authors(doc, cap, p);
   add_date(doc, cap, str(p, "postedAt"));
   add_tags(doc, cap, p);
@@ -239,7 +230,7 @@ Document lesswrong_post_document(const Json& reply, const ForumRef& ref) {
   NodeId post = add_message(doc, thread, head);
   NodeId hd = doc.create(NodeKind::Header, post);
   doc.append_text(hd, title, InlineKind::Strong);
-  NodeId cap = doc.create(NodeKind::Caption, post);
+  NodeId cap = doc.create(NodeKind::Metadata, post);
   add_authors(doc, cap, *p);
   if (const std::string url = str(*p, "url"); !url.empty()) {
     add_sep(doc, cap);
@@ -392,9 +383,8 @@ Document lesswrong_search_document(const Json& reply, const ForumRef& ref) {
       if (const std::string host = url_host(str(h, "url")); !host.empty())
         add_meta(doc, head, " (" + host + ")");
       NodeId cap = doc.create(NodeKind::Metadata, art);
-      add_meta(doc, cap, karma(num(h, "baseScore")) + " · ");
-      add_link(doc, cap, str(h, "authorDisplayName"), user_ref(str(h, "authorSlug")),
-               InlineRole::Metadata);
+      add_field(doc, cap, karma(num(h, "baseScore")), kRelScore);
+      add_author(doc, cap, str(h, "authorDisplayName"), user_ref(str(h, "authorSlug")));
       add_date(doc, cap, str(h, "postedAt"));
       add_tags(doc, cap, h);
       add_sep(doc, cap);
