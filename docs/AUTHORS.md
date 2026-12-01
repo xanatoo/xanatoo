@@ -348,19 +348,20 @@ Capability lookup is per service, by the ref's scheme
 
 ## Migration plan
 
-1. `types.hpp`: `kRelAuthor`, `kRelPublished`, `kRelUpdated`.
-   `attribution.hpp/.cpp`: `Agent`, `Attribution`, `own_attribution`,
+1. *(done)* `attribution.hpp`: `kRelAuthor`, `kRelPublished`, `kRelUpdated`;
+   `attribution.cpp`: `Agent`, `Attribution`, `own_attribution`,
    `attribution_of`, `agent_key`; tests for inheritance, boundaries
    (nested Article, Message, BlockQuote), dates not inherited, Message
    slot 0, `[deleted]` as unknown, multiple authors, root fallback.
-2. Syntax: XML `<author>` / `<published>` / `<updated>`; Markdown
+2. *(done)* Syntax: XML `<author>` / `<published>` / `<updated>`; Markdown
    `{rel=… datetime=…}` after links and bracketed spans `[x]{…}`;
    S-expression `(author …)` / `(published …)`. Round-trip tests.
 3. Record layout: `metadata_is_record` and the byline glue in the
    Metadata layout (decoration glyphs like the Message header's).
    Producers write records: HN / feed / forum list bylines; Message
    authors keep slot 0. Per service `canonical_agent_ref` with tests
-   (HN https → `hn:user`, npub normalization, Reddit case).
+   (HN https → `hn:user`, npub normalization, Reddit case; the function
+   and its tests landed with step 1).
 4. Text to speech: voice key per sentence, first-appearance cast, panel
    option.
 5. Author submenu: Open Profile, Copy, Show All by Author.

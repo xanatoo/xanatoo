@@ -54,6 +54,10 @@ NodeId byline(Document& doc, NodeId parent, std::vector<InlineSpan> spans) {
   return m;
 }
 
+const std::vector<InlineSpan>& doc_first_spans(const Document& d) {
+  return d.get(d.get(d.root).children.at(0)).spans;
+}
+
 NodeId para(Document& doc, NodeId parent, const std::string& text) {
   NodeId p = doc.create(NodeKind::Paragraph, parent);
   doc.append_text(p, text);
@@ -262,6 +266,62 @@ void test_xml_syntax() {
   EXPECT(serialize_xml(d2).find("<author ref=\"x:y\" rel=\"me\">Y</author>") != std::string::npos);
 }
 
+void test_markdown_syntax() {
+  const std::string src =
+      ":::metadata\n"
+      "[mort96](hn:user?id=mort96){rel=author} [Ada]{rel=author} "
+      "[Nov 30](hn:item?id=1){rel=published datetime=2026-11-30}\n"
+      ":::\n\nBody with [glossary](#g){rel=glossary} link.\n";
+  Document doc = parse_markup(src);
+  NodeId meta = doc.get(doc.root).children.at(0);
+  EXPECT_EQ(doc.get(meta).kind, NodeKind::Metadata);
+  const auto& sp = doc.get(meta).spans;
+  EXPECT_EQ(sp.size(), 5u);
+  EXPECT_EQ(sp.at(0).kind, InlineKind::Link);
+  EXPECT_EQ(sp.at(0).rel, "author");
+  EXPECT_EQ(sp.at(2).kind, InlineKind::Text);
+  EXPECT_EQ(sp.at(2).text, "Ada");
+  EXPECT_EQ(sp.at(2).rel, "author");
+  EXPECT_EQ(sp.at(4).datetime, "2026-11-30");
+  EXPECT_EQ(sp.at(4).rel, "published");
+  EXPECT(metadata_is_record(doc.get(meta)));
+  Attribution a = own_attribution(doc, doc.root);
+  EXPECT_EQ(a.authors.size(), 2u);
+  EXPECT_EQ(a.published, "2026-11-30");
+  const std::string out = serialize_markup(doc);
+  EXPECT(out.find("[Ada]{rel=author}") != std::string::npos);
+  EXPECT(out.find("{rel=published datetime=2026-11-30}") != std::string::npos);
+  EXPECT(out.find("{rel=glossary}") != std::string::npos);
+  EXPECT_EQ(serialize_markup(parse_markup(out)), out);
+  // Older multi-token rel and quoted values.
+  Document d2 = parse_markup("[x](y){rel=a b} [z]{rel=\"c d\" datetime=2026}\n");
+  const auto& s2 = doc_first_spans(d2);
+  EXPECT_EQ(s2.at(0).rel, "a b");
+  EXPECT_EQ(s2.at(2).rel, "c d");
+  EXPECT_EQ(s2.at(2).datetime, "2026");
+  EXPECT(serialize_markup(d2).find("[z]{rel=\"c d\" datetime=2026}") != std::string::npos);
+  // Brackets without attributes stay text.
+  Document d3 = parse_markup("see [note]{.class} here\n");
+  EXPECT(doc_first_spans(d3).at(0).rel.empty());
+}
+
+void test_sexpr_syntax() {
+  Document doc = parse_sexpr(
+      "(document (article (metadata (author :ref \"hn:user?id=x\" \"x\") \" \" "
+      "(author \"Ada\") (published :datetime \"2026-11-30\" \"Nov 30\")) "
+      "(p \"Body\")))");
+  NodeId art = doc.get(doc.root).children.at(0);
+  NodeId meta = doc.get(art).children.at(0);
+  EXPECT_EQ(doc.get(meta).kind, NodeKind::Metadata);
+  Attribution a = attribution_of(doc, doc.get(art).children.at(1));
+  EXPECT_EQ(a.authors.size(), 2u);
+  EXPECT_EQ(a.authors.at(0).ref, "hn:user?id=x");
+  EXPECT_EQ(a.authors.at(1).name, "Ada");
+  EXPECT_EQ(a.published, "2026-11-30");
+  EXPECT(metadata_is_record(doc.get(meta)));
+  EXPECT(serialize_xml(doc).find("<author ref=\"hn:user?id=x\">x</author>") != std::string::npos);
+}
+
 }  // namespace
 
 void test_attribution(int& passed, int& failed) {
@@ -272,6 +332,8 @@ void test_attribution(int& passed, int& failed) {
   test_records();
   test_canonical_refs();
   test_xml_syntax();
+  test_markdown_syntax();
+  test_sexpr_syntax();
   passed += g_passed;
   failed += g_failed;
 }

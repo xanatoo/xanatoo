@@ -60,7 +60,9 @@ error view in the app instead of an editable replacement for the source.
 | Discussion | `thread`, `message` |
 
 Inline content within text-bearing blocks: `em`, `strong`, `strike`, `code`,
-`a`, `cite`, `fnref`, `img`, `math`, and `text` (when a text span has metadata).
+`a`, `cite`, `fnref`, `img`, `math`, `text` (when a text span has metadata),
+and the byline fields `author`, `published`, `updated` (see "Authors and
+dates" below).
 An `<image>` is a block node; `<img>` is an inline object. As in XHTML 2, `<h>`
 is the unranked semantic title (its rank follows from the enclosing
 `<section>`s), while `<h1>`…`<h6>` are legacy ranked headings; a ranked
@@ -161,6 +163,31 @@ Mentions, hashtags and scores are ordinary spans with a `rel` token
   style sheet roles `mention` and `hashtag` colour them
   (`docs/STYLESHEETS.md`). The link context menu adds Copy Handle /
   Copy Hashtag.
+
+### Authors and dates
+
+Bylines are typed fields in `<metadata>` (`docs/AUTHORS.md`):
+
+```xml
+<article><h>Title</h>
+  <metadata><author ref="hn:user?id=mort96">mort96</author>
+    <author>Ada</author>
+    <published datetime="2026-11-30T09:12Z" href="hn:item?id=1">Nov 30</published>
+    <updated datetime="2026-12-01">Dec 1</updated></metadata>
+  …</article>
+```
+
+- They are spans with the `rel` token `author` / `published` / `updated`
+  (`attribution.hpp` `kRelAuthor` …): an `<author ref>` is a Link whose href
+  is the ref, `<published href>` a Link, the others Text. A plain
+  `<a rel="author">` reads the same and is written as `<author>`; extra
+  `rel` tokens stay in `rel`.
+- `ref` is the canonical account address (`canonical_agent_ref`);
+  `datetime` is ISO 8601, any precision; the text is the label shown.
+- Markdown: `[mort96](hn:user?id=mort96){rel=author}`, `[Ada]{rel=author}`,
+  `[Nov 30](hn:item?id=1){rel=published datetime=2026-11-30T09:12Z}`.
+  S-expressions: `(author :ref "hn:user?id=mort96" "mort96")`,
+  `(published :datetime "2026-11-30" "Nov 30")`.
 
 ## Editing and round trips
 

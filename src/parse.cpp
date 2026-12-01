@@ -322,6 +322,82 @@ void push_styled(Node& node, std::string_view inner, InlineKind kind,
 }
 
 // Parse inline spans for a single paragraph/heading line.
+// `{rel=author datetime=2026-12-01}` at `pos` (the '{'): the span
+// attributes Markdown carries after a link or a bracketed span. Values may
+// be quoted ("a b"); bare words after rel= add further rel tokens (older
+// `{rel=a b}`). Returns the index after '}' or npos when `pos` holds no
+// attribute block with a known key.
+size_t parse_md_span_attrs(std::string_view text, size_t pos, InlineSpan& s) {
+  if (pos >= text.size() || text[pos] != '{') return std::string_view::npos;
+  const size_t close = text.find('}', pos + 1);
+  if (close == std::string_view::npos) return std::string_view::npos;
+  std::string_view body = text.substr(pos + 1, close - pos - 1);
+  std::string rel, datetime;
+  bool known = false;
+  std::string* last = nullptr;
+  size_t i = 0;
+  while (i < body.size()) {
+    while (i < body.size() && body[i] == ' ') ++i;
+    if (i >= body.size()) break;
+    size_t j = i;
+    while (j < body.size() && body[j] != ' ' && body[j] != '=') ++j;
+    std::string_view key = body.substr(i, j - i);
+    std::string value;
+    const bool has_value = j < body.size() && body[j] == '=';
+    if (has_value) {
+      ++j;
+      if (j < body.size() && body[j] == '"') {
+        const size_t q = body.find('"', j + 1);
+        if (q == std::string_view::npos) return std::string_view::npos;
+        value = std::string(body.substr(j + 1, q - j - 1));
+        j = q + 1;
+      } else {
+        const size_t e = std::min(body.find(' ', j), body.size());
+        value = std::string(body.substr(j, e - j));
+        j = e;
+      }
+    }
+    if (has_value && key == "rel") {
+      rel = value;
+      last = &rel;
+      known = true;
+    } else if (has_value && key == "datetime") {
+      datetime = value;
+      last = nullptr;
+      known = true;
+    } else if (!has_value && last) {
+      *last += ' ';
+      *last += key;
+    } else {
+      last = nullptr;  // other keys (Pandoc classes, …) are not kept
+    }
+    i = j;
+  }
+  if (!known) return std::string_view::npos;
+  s.rel = std::move(rel);
+  s.datetime = std::move(datetime);
+  return close + 1;
+}
+
+// The attribute block written after a span, or "".
+std::string md_span_attrs(const InlineSpan& sp) {
+  std::string out;
+  auto add = [&](const char* key, const std::string& v) {
+    if (v.empty()) return;
+    out += out.empty() ? "{" : " ";
+    out += key;
+    out += '=';
+    const bool quote = v.find_first_of(" {}\"") != std::string::npos;
+    if (quote) out += '"';
+    out += v;
+    if (quote) out += '"';
+  };
+  add("rel", sp.rel);
+  add("datetime", sp.datetime);
+  if (!out.empty()) out += '}';
+  return out;
+}
+
 void parse_inlines_at(Node& node, std::string_view text, int depth) {
   if (depth > kMaxInlineDepth) {
     InlineSpan s;
@@ -466,6 +542,38 @@ void parse_inlines_at(Node& node, std::string_view text, int depth) {
         continue;
       }
     }
+    // [text]{rel=author datetime=…}: a typed span without a target
+    // (byline fields, attribution.hpp).
+    if (text[i] == '[') {
+      size_t close = i + 1;
+      while (close < text.size() && text[close] != ']') {
+        if (text[close] == '[') break;
+        close += text[close] == '\\' ? 2 : 1;
+      }
+      InlineSpan s;
+      const size_t next = close < text.size() && text[close] == ']' && close > i + 1
+                              ? parse_md_span_attrs(text, close + 1, s)
+                              : std::string_view::npos;
+      if (next != std::string_view::npos) {
+        flush_plain();
+        std::string_view label = text.substr(i + 1, close - (i + 1));
+        if (label.find_first_of("*_~`\\") != std::string_view::npos) {
+          Node tmp;
+          parse_inlines_at(tmp, label, depth + 1);
+          for (InlineSpan& part : tmp.spans) {
+            InlineSpan ts = s;
+            ts.marks = span_marks(part);
+            ts.text = std::move(part.text);
+            node.spans.push_back(std::move(ts));
+          }
+        } else {
+          s.text = std::string(label);
+          node.spans.push_back(std::move(s));
+        }
+        i = next;
+        continue;
+      }
+    }
     // [text](url) or [text](#id) or [text](cite:key); optional {rel=…}
     if (text[i] == '[') {
       size_t mid = text.find("](", i + 1);
@@ -492,16 +600,10 @@ void parse_inlines_at(Node& node, std::string_view text, int depth) {
             s.href = std::move(href);
           }
           size_t next = end + 1;
-          // Optional {rel=glossary} after the closing paren
-          if (next < text.size() && text[next] == '{') {
-            size_t rpos = text.find("rel=", next);
-            size_t bend = text.find('}', next);
-            if (rpos != std::string_view::npos && bend != std::string_view::npos &&
-                rpos < bend) {
-              rpos += 4;
-              s.rel = std::string(text.substr(rpos, bend - rpos));
-              next = bend + 1;
-            }
+          // Optional {rel=glossary datetime=…} after the closing paren
+          if (s.kind == InlineKind::Link) {
+            const size_t after = parse_md_span_attrs(text, next, s);
+            if (after != std::string_view::npos) next = after;
           }
           if (s.kind == InlineKind::Link &&
               label.find_first_of("*_~`\\") != std::string_view::npos) {
@@ -1808,11 +1910,7 @@ void serialize_inlines(const Node& node, std::string& out) {
         out += "](";
         out += sp.href;
         out += ")";
-        if (!sp.rel.empty()) {
-          out += "{rel=";
-          out += sp.rel;
-          out += "}";
-        }
+        out += md_span_attrs(sp);
         break;
       case InlineKind::Cite:
         out += "[";
@@ -1843,6 +1941,14 @@ void serialize_inlines(const Node& node, std::string& out) {
         break;
       }
       default:  // Text, and the styling kinds (their faces are the groups)
+        if (sp.kind == InlineKind::Text &&
+            (!sp.rel.empty() || !sp.datetime.empty())) {
+          out += "[";
+          escape_md_plain(sp.text, out);
+          out += "]";
+          out += md_span_attrs(sp);
+          break;
+        }
         escape_md_plain(sp.text, out);
         break;
     }
@@ -2583,8 +2689,34 @@ void append_inline_from_sexpr(Node& node, const SExpr& e) {
       !is_atom(head, "code") && !is_atom(head, "a") &&
       !is_atom(head, "cite") && !is_atom(head, "fnref") &&
       !is_atom(head, "text") && !is_atom(head, "img") &&
-      !is_atom(head, "image") && !is_atom(head, "math"))
+      !is_atom(head, "image") && !is_atom(head, "math") &&
+      !is_atom(head, "author") && !is_atom(head, "published") &&
+      !is_atom(head, "updated"))
     return;
+
+  if (is_atom(head, "author") || is_atom(head, "published") ||
+      is_atom(head, "updated")) {
+    // Byline fields (attribution.hpp): (author :ref "hn:user?id=x" "x"),
+    // (published :datetime "2026-12-01" :href "…" "Dec 1").
+    InlineSpan sp;
+    sp.kind = InlineKind::Text;
+    sp.rel = head.text;
+    for (size_t i = 1; i < e.kids.size(); ++i) {
+      const SExpr& k = e.kids[i];
+      if (k.kind == SExpr::Kind::Atom && !k.text.empty() && k.text[0] == ':' &&
+          i + 1 < e.kids.size()) {
+        const std::string v = sexpr_text(e.kids[++i]);
+        if (k.text == ":ref" || k.text == ":href") sp.href = v;
+        else if (k.text == ":datetime") sp.datetime = v;
+        else if (k.text == ":rel") sp.rel += " " + v;
+        continue;
+      }
+      sp.text += sexpr_text(k);
+    }
+    if (!sp.href.empty()) sp.kind = InlineKind::Link;
+    node.spans.push_back(std::move(sp));
+    return;
+  }
 
   if (is_atom(head, "math")) {
     // (math "x^2" :display t) in running text
@@ -2670,6 +2802,7 @@ void append_inline_from_sexpr(Node& node, const SExpr& e) {
       const std::string& k = e.kids[i].text;
       if (k == ":rel" || k == ":relation") sp.rel = sexpr_text(e.kids[i + 1]);
       else if (k == ":href") sp.href = sexpr_text(e.kids[i + 1]);
+      else if (k == ":datetime") sp.datetime = sexpr_text(e.kids[i + 1]);
       i += 2;
     }
     for (; i < e.kids.size(); ++i) {
