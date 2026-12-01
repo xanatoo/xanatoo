@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — History panel walks add no visits
+
+- Opening a visit from the History panel that no view's trail holds (one
+  from another tab or an earlier session) now resumes that visit
+  (`visit_resume`) instead of recording a new `history` visit; before, only
+  visits from the current tab were resumed, so walking old Bluesky visits
+  with ↑/↓ added a row per step. Shift / Ctrl+Enter still open anew.
+
 ## Status (2026-12-01) — Media playback speed
 
 - Media player speed 0.5×–3× without a pitch change: `TimeStretch`

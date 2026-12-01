@@ -292,7 +292,8 @@ process's commit (selection follows its visit). Click / Enter on a visit
 still in a view's Back / Forward trail steps that trail to it (focusing
 the view; `nav_rewind_to_visit`), like pressing Back several times, so no
 new visit is recorded. Other visits are opened in the focused view and
-its new entry takes the picked visit's id (`App::visit_resume` →
+its new entry takes the picked visit's id, also when the visit was
+recorded in another tab or an earlier session (`App::visit_resume` →
 `NavHistory::pending_resume`, handled first in `record_visit`): again no
 new row, and links followed from there continue that visit's branch.
 Middle-click, Ctrl+Enter and the other mode (Shift) open the page anew

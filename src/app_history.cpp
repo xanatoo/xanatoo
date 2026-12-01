@@ -230,12 +230,13 @@ void open_line(App& app, int line, bool invert = false) {
     for (size_t k = 0; k < e.count; ++k) ids.push_back(h.visits[e.first + k].id);
     if (nav_rewind_to_visit(app, ids)) return;
   }
-  // Rewinding to a visit no view holds any more: the view goes back to
-  // that visit (no new one). Otherwise a new `history` visit continues
-  // the picked one's trail (its newest visit).
+  // Rewinding to a visit no view holds any more (also one from another
+  // tab or an earlier session): the view goes back to that visit, no new
+  // one, so walking the panel never adds rows. Otherwise a new `history`
+  // visit continues the picked one's trail (its newest visit).
   app.visit_hint = xanatoo::VisitKind::History;
   app.visit_from = h.visits[e.first].id;
-  app.visit_resume = rewind && h.visits[e.first].window == current_tab(app);
+  app.visit_resume = rewind;
   // The page as that visit saw it (snapshot.hpp); the live page when it
   // was not kept. Reload shows the page now.
   if (const int64_t obs = h.visits[e.first].observation)
