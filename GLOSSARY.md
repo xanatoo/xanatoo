@@ -607,8 +607,8 @@ context menu, pinch = zoom, two fingers on a gutter = drag it.
 
 ## 7. Networking and protocols
 
-See `docs/TLS.md` and `docs/dev/SERVICES.md`. All network clients are
-read-only: they never post or log in.
+See `docs/TLS.md` and `docs/dev/SERVICES.md`. Most network clients are
+read-only so far; logging in and posting are allowed but usually come later.
 
 **Accept-Language** — The HTTP header naming preferred languages, set from
 the user's preferred language list.

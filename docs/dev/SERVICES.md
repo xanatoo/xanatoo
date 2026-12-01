@@ -1,11 +1,18 @@
 # Network and service clients
 
 Developer notes split out of `AGENTS.md`: shared network helpers and the
-read-only service clients. Every client is read-only: never post or log in.
+service clients. Most clients are read-only, because reading public data is
+the easier first step; logging in and posting are allowed (Nostr already
+signs and publishes) but usually take more work, so add them as a separate
+step once the read-only side works.
 
 ## Shared network helpers
 
-- `include/xanatoo/tls.hpp` — `TlsStream` (connect over a socket fd with SNI, peer certificate SHA-256, write_all / read / pending; owns the fd). Backends `src/tls_openssl.cpp` (desktop default) and `src/tls_mbedtls.cpp` (Android; `-DXANATOO_TLS=mbedtls`). Certificate-chain/hostname verification defaults ON; Gemini explicitly opts out of CA verification and enforces `gemini_tofu.cpp` pins before sending URLs. Never call OpenSSL / Mbed TLS directly elsewhere.
+- `include/xanatoo/tls.hpp` — `TlsStream` (connect over a socket fd with SNI, peer certificate SHA-256, write_all / read / pending; owns the fd). Backends `src/tls_openssl.cpp` (desktop default) and `src/tls_mbedtls.cpp` (Android; `-DXANATOO_TLS=mbedtls`). Certificate-chain/hostname verification defaults ON; Gemini explicitly opts out of CA verification and enforces `gemini_tofu.cpp` pins before sending URLs. Other code may use OpenSSL / Mbed TLS crypto directly (hashes, ciphers,
+  signatures), but has to build with both backends, including the old OpenSSL
+  of the R36S sysroot (below) and the Mbed TLS of the Android build; when one
+  backend lacks a primitive, add a fallback or gate the feature on the backend
+  in CMake (as Nostr does with libsecp256k1).
 - The R36S ArkOS sysroot uses OpenSSL older than 3.0: fetch peer certificates
   through `peer_certificate_owned` in `tls_openssl.cpp`, which selects the
   available OpenSSL API and requires `X509_free` on the returned reference.
@@ -490,7 +497,7 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Read-only InnerTube client (unofficial JSON API, no key/account) for
   channel / playlist video lists and video comments: `youtube:@handle`,
   `youtube:watch?v=ID`, … Parsers are pure (`json_dom.hpp`) and tested with
-  recorded replies; never post or log in. See `docs/YOUTUBE.md`.
+  recorded replies; no posting or login yet. See `docs/YOUTUBE.md`.
 - The Services menu and `examples/services.md` link to the bundled
   channel directory at `examples/services/youtube.md`. The menu uses a
   `youtube:@handle` probe to reflect build support.
@@ -503,8 +510,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Read-only PeerTube / Odysee / Dailymotion / media.ccc.de clients over
   public JSON APIs: `peertube:HOST/w/ID`, `odysee:@chan:8/slug:e`,
   `dailymotion:xID`, `mediaccc:c/38c3` / `mediaccc:v/SLUG`, plus
-  channel and search refs and comments. Parsers are pure and tested; never
-  post or log in. See `docs/VIDEO_SITES.md`.
+  channel and search refs and comments. Parsers are pure and tested; no
+  posting or login yet. See `docs/VIDEO_SITES.md`.
 - Odysee builds a video page after resolving the claim, probing the HLS
   playlist (or looking up the MP4 fallback), and fetching comments in
   sequence. A slow comments request can delay the title and Play link even
