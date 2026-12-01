@@ -2885,7 +2885,9 @@ void audio_toggle_ab(App& app);
 // Loop on / off: the A–B section while the markers are on, else the file.
 void audio_toggle_loop(App& app);
 // Per frame: finished loads start playing, the end of the file is noted.
-void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at);
+// Speech cursor at `at` (else the caret); `play` starts reading there,
+// otherwise playback keeps its current play / pause state.
+void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at, bool play = true);
 void speech_toggle(App& app);
 void toggle_speech_follow(App& app);
 void stop_speech(App& app);

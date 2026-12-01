@@ -281,7 +281,7 @@ enum class UiCommand {
   ToggleBacklinks,
   ToggleSitemap,  // site structure panel of the focused web page
   SpeechTransport,   // speech player: play/pause, stop or skip
-  PlaceSpeechCursor,  // open speech at the document caret or context click
+  PlaceSpeechCursor,  // read aloud from the document caret or context click
   AudioToggle,        // sound player: play / pause
   AudioStop,          // sound player: stop and hide
   AudioSkip,          // sound player: arg = seconds forward (negative: back)

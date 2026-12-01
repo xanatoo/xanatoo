@@ -598,8 +598,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "Current and finished downloads. Click to open, right-click for the "
      "folder, copy or cancel."},
     {"@panel:speech", "Text to Speech panel",
-     "Shows the sentence being read. Read from the document caret or set a "
-     "speech cursor on a sentence. Seek in the passage and adjust volume, "
+     "Shows the sentence being read. Read from the document caret, or "
+     "right-click a sentence and choose Read Aloud from Here. Seek in the passage and adjust volume, "
      "speed, and voice. The highlight fills as the sentence is spoken. "
      "Use Follow to keep the spoken line in the center."},
     {"@panel:media", "Media panel",

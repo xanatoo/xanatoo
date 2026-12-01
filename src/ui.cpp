@@ -4169,7 +4169,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (menu_item_with_icon("History", "history", "Ctrl+Shift+H", state.history_open))
         cmd = UiCommand::ToggleHistory;
       ImGui::Separator();
-      menu_item_cmd("Set Speech Cursor", UiCommand::PlaceSpeechCursor, cmd);
+      menu_item_cmd("Read Aloud from Caret", UiCommand::PlaceSpeechCursor, cmd);
       // The status line's sound player (a link to an audio file starts it).
       if (ImGui::BeginMenu("Text to Speech", state.speech_open)) {
         auto transport = [&](const char* label, const char* action, bool enabled = true) {
@@ -4663,7 +4663,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     context_open_ = false;
   }
   if (ImGui::BeginPopup("##doc_context")) {
-    if (state.context_speech && ImGui::MenuItem("Set Speech Cursor")) {
+    if (state.context_speech && ImGui::MenuItem("Read Aloud from Here")) {
       cmd = UiCommand::PlaceSpeechCursor;
       result.arg = "context";
     }

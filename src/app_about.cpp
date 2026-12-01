@@ -245,8 +245,8 @@ AboutSection sound() {
 #if defined(__ANDROID__) || defined(__linux__)
   std::string speech =
       "Open Panels → Text to Speech, or right-click or long-press a "
-      "sentence and choose Set Speech Cursor. Press Play to read from the "
-      "highlight. The panel shows the sentence being read. "
+      "sentence and choose Read Aloud from Here. Reading starts at once; "
+      "Play and Pause control it. The panel shows the sentence being read. "
       "Drag the estimated timeline to jump through the passage. "
       "The highlight fills as the sentence is spoken. "
       "Use Follow to keep the spoken line in the center. "

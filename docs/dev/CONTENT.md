@@ -815,11 +815,11 @@ the author source). HN lists and feed entries write records.
 ## Text to speech
 
 - **Panels → Text to Speech** opens a dedicated panel. Play begins at the
-  document caret if no speech cursor has been set. **Go → Set Speech
-  Cursor** uses the caret. Right-click or long-press
-  a sentence and choose **Set Speech Cursor** to start there. Play starts
-  at the highlighted sentence. Setting the cursor while reading moves
-  playback to the new sentence. The Sound section of `about:` describes
+  document caret if no speech cursor has been set. **Go → Read Aloud
+  from Caret** sets the speech cursor at the caret and starts reading.
+  Right-click or long-press a sentence and choose **Read Aloud from
+  Here** to set the cursor there and start reading at once. Play resumes
+  at the highlighted sentence. The Sound section of `about:` describes
   the feature and the current platform's setup.
 - `app_speech.cpp` maps sentence ranges to document carets, including
   sentences across inline styling. The highlight is independent of the

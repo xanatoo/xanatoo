@@ -2114,7 +2114,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       title = "Nothing playing";
       if (L.speech) {
         title = "Read the document aloud";
-        info = "Play from the caret or set a speech cursor.";
+        info = "Play from the caret, or right-click a sentence: Read Aloud from Here.";
         break;
       }
       info = xanatoo::media_backend_available()

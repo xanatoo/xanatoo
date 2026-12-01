@@ -175,7 +175,7 @@ void show_cursor(App& app) {
 
 }  // namespace
 
-void place_speech_cursor(App& app, std::optional<Caret> at) {
+void place_speech_cursor(App& app, std::optional<Caret> at, bool play) {
   Pane& pane = focused_pane(app);
   const auto* buffer = find_buf(app, pane.buf);
   if (!buffer) return;
@@ -223,7 +223,7 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   }
   next.current = start.value_or(at_origin ? next.sentences.size() - 1 : 0);
 
-  const bool keep_playing = app.speech.playing;
+  const bool keep_playing = play || app.speech.playing;
   audio_stop(app);
   app.speech = std::move(next);
   app.speech.playing = keep_playing;
@@ -292,7 +292,7 @@ void speech_seek(App& app, double seconds) {
 void speech_toggle(App& app) {
   auto& s = app.speech;
   if (s.sentences.empty()) {
-    place_speech_cursor(app, std::nullopt);
+    place_speech_cursor(app, std::nullopt, false);
     if (s.sentences.empty()) return;
   }
   if (s.finished) speech_seek(app, 0);
