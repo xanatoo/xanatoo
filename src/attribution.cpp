@@ -155,13 +155,28 @@ Attribution own_attribution(const Document& doc, NodeId id) {
   return out;
 }
 
-Attribution attribution_of(const Document& doc, NodeId id) {
+Attribution attribution_of(const Document& doc, NodeId id, const IncludeLoader& load) {
   // Includes of includes: follow a few levels, never a cycle.
   for (int depth = 0; depth < 8 && id != INVALID_NODE &&
                       doc.get(id).kind == NodeKind::Transclude; ++depth) {
-    const NodeId target = resolve_transclude_local(doc, doc.get(id).src);
-    if (target == INVALID_NODE || target == id) break;
-    id = target;
+    const std::string& src = doc.get(id).src;
+    const size_t hash = src.find('#');
+    const NodeId local = resolve_transclude_local(doc, src);
+    if (local == INVALID_NODE && !src.empty() && hash != 0) {
+      // Another file: its passage keeps its own provenance.
+      const Document* other = load ? load(src.substr(0, hash)) : nullptr;
+      if (!other || other->root == INVALID_NODE) return {};
+      const NodeId target = hash == std::string::npos ? other->root :
+          transclude_text_node(*other, find_anchor_node(*other, src.substr(hash)));
+      if (target == INVALID_NODE) return {};
+      // Its own includes are relative to it: not followed further.
+      Attribution out = attribution_of(*other, target);
+      if (out.source != INVALID_NODE) out.source = id;
+      if (out.date_source != INVALID_NODE) out.date_source = id;
+      return out;
+    }
+    if (local == INVALID_NODE || local == id) break;
+    id = local;
   }
   Attribution out;
   bool dates = false;
@@ -187,7 +202,7 @@ Attribution attribution_of(const Document& doc, NodeId id) {
 }
 
 Attribution attribution_at(const Document& doc, const Caret& at,
-                           const std::vector<QuoteLink>& links) {
+                           const std::vector<QuoteLink>& links, const IncludeLoader& load) {
   // The innermost linked quote around the position.
   const QuoteLink* best = nullptr;
   for (const QuoteLink& l : links) {
@@ -195,7 +210,7 @@ Attribution attribution_at(const Document& doc, const Caret& at,
       continue;
     if (!best || caret_cmp(doc, best->quote.anchor, l.quote.anchor) <= 0) best = &l;
   }
-  if (!best) return attribution_of(doc, at.node);
+  if (!best) return attribution_of(doc, at.node, load);
   Attribution out;
   if (!best->via_quote) out = attribution_of(doc, best->source_msg);
   out.quoted = true;

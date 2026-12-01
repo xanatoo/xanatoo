@@ -419,6 +419,39 @@ static void test_quotes_and_transclusion() {
   Attribution t = attribution_of(d2, inc);
   EXPECT_EQ(t.authors.size(), 1u);
   EXPECT_EQ(t.authors.at(0).name, "Cy");
+  d2.get(inc).src = "Kernel";  // a bare anchor is local first
+  EXPECT_EQ(attribution_of(d2, inc).authors.at(0).name, "Cy");
+
+  // An include of another file is by that file's author, never the host's.
+  Document ext;
+  ext.root = ext.create(NodeKind::Document);
+  ext.meta.author = "Eve";
+  NodeId ea = ext.create(NodeKind::Article, ext.root);
+  byline(ext, ea, {author("Fay"), published("2025-04-01")});
+  para(ext, ea, "Shell");
+  para(ext, ext.root, "Loose");
+  std::string asked;
+  const IncludeLoader load = [&](const std::string& path) -> const Document* {
+    asked = path;
+    return path == "other.md" ? &ext : nullptr;
+  };
+  d2.get(inc).src = "other.md#Shell";
+  Attribution x = attribution_of(d2, inc, load);
+  EXPECT_EQ(asked, "other.md");
+  EXPECT_EQ(x.authors.size(), 1u);
+  EXPECT_EQ(x.authors.at(0).name, "Fay");
+  EXPECT_EQ(x.published, "2025-04-01");
+  EXPECT_EQ(x.source, inc);
+  EXPECT_EQ(x.date_source, inc);
+  EXPECT_EQ(attribution_at(d2, Caret{inc, 0, 0}, {}, load).authors.at(0).name, "Fay");
+  d2.get(inc).src = "other.md";  // the whole file: its document author
+  EXPECT_EQ(attribution_of(d2, inc, load).authors.at(0).name, "Eve");
+  d2.get(inc).src = "other.md#Loose";
+  EXPECT_EQ(attribution_of(d2, inc, load).authors.at(0).name, "Eve");
+  d2.get(inc).src = "missing.md#Shell";
+  EXPECT(!attribution_of(d2, inc, load).known());
+  d2.get(inc).src = "other.md#Shell";
+  EXPECT(!attribution_of(d2, inc).known());  // no loader
 }
 
 static void test_agent_message_url() {

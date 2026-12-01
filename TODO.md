@@ -40,7 +40,8 @@
 - Quotes: `attribution_at` (quote links → the quoted author) for the
   Author menu and speech; unknown quotes read in the quoting author's
   voice (`speaker_attribution`); same-document includes resolve at their
-  target. Cross-file includes: still open.
+  target; includes of other files in that file (`IncludeLoader`, Author
+  menu). External include mirrors show no byline and are not read aloud.
 - Send Message… in the Author menu: `mailto:` and Matrix (matrix.to)
   hand off externally. Nostr authors: NIP-17 DMs from the Reply panel
   (NIP-44 v2 + NIP-59 gift wraps to kind-10050 inbox relays); received
@@ -48,13 +49,13 @@
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`; a short block of
   marked fields anywhere becomes a byline record (`map_marked_bylines`).
-- Next: includes of other files. Nostr DMs: a live check of AUTH on a
+- Next: Nostr DMs: a live check of AUTH on a
   recipient-only relay and of Publish inbox (kind 10050, never replaces
   an existing list; not pressed against public relays yet).
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.
-- `xanatoo_tests`: 15611 passed.
+- `xanatoo_tests`: 15634 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

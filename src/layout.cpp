@@ -97,6 +97,10 @@ void clear_external_doc_cache() {
   clear_external_doc_cache_impl();
 }
 
+const Document* include_document(const std::string& path) {
+  return load_external_doc(path);
+}
+
 static const DocStyle& default_style() {
   static const DocStyle style = builtin_style();
   return style;

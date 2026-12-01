@@ -285,9 +285,13 @@ A transclusion is a window onto another passage, so its author is the
 **source passage's** author, resolved in the source document (walking up
 from the target node there), never the including document's. This is the
 Xanadu point of transclusion over copying: the quote keeps its provenance.
-The Transclude node itself has no attribution; the app-level resolver
-(`app_passage.cpp` already resolves the target) continues in the source
-document. Copy-pasted text has no such link and gets the author of where it
+The Transclude node itself has no attribution. A same-document include
+resolves at its target; an include of another file (`other.md#anchor`,
+or `other.md` for the whole file) resolves in that file through an
+`IncludeLoader` (the app passes the layout's cached `include_document`,
+relative to the including file's directory), and the result names the
+Transclude node as its source. A missing file, or no loader, leaves the
+passage unattributed rather than giving it the includer's author. Copy-pasted text has no such link and gets the author of where it
 was pasted. Later, **Paste as Quotation** makes the choice explicit: it
 inserts a `BlockQuote` whose metadata carries the source's effective
 author and a link to the source passage (the Reply composer's Quote
@@ -380,12 +384,12 @@ Capability lookup is per service, by the ref's scheme
    (`speech_author_voices` in view.conf, on by default).
 5. *(done)* Author submenus (one per author of the passage, up to four):
    Open Profile, Copy Author Ref, Copy Name, Next / Previous by Author.
-6. *(done for same-document includes)* Quotes: `attribution_at` takes
+6. *(done)* Quotes: `attribution_at` takes
    the thread's quote links (a linked quote is by the quoted author,
    `quoted`), `speaker_attribution` gives an unknown quote the quoting
    author's voice; author menus and speech use both. A same-document
-   `Transclude` node resolves at its target. Includes of other files
-   still need the app to resolve them in the loaded source document.
+   `Transclude` node resolves at its target, an include of another file
+   in that file (`IncludeLoader`; the Author menu passes one).
 7. *(done)* Send Message…: `agent_message_url`
    hands `mailto:` refs to the system mail client and Matrix users to
    `https://matrix.to/#/@user:server` (their Matrix client opens the DM).

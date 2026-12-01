@@ -1681,8 +1681,16 @@ void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at
   };
   if (at && !alive(at->node)) at.reset();
   if (!at && !alive(fallback)) return;
-  xanatoo::Attribution by = at ? xanatoo::attribution_at(doc, *at, view_quote_links(app, p))
-                               : xanatoo::attribution_of(doc, fallback);
+  // Includes of other files: relative to this one's directory.
+  const std::string file = content_file(buf(app, p.buf));
+  const xanatoo::IncludeLoader load = [&file](const std::string& path) {
+    std::filesystem::path resolved = path;
+    if (!file.empty() && resolved.is_relative())
+      resolved = std::filesystem::path(file).parent_path() / resolved;
+    return xanatoo::include_document(resolved.string());
+  };
+  xanatoo::Attribution by = at ? xanatoo::attribution_at(doc, *at, view_quote_links(app, p), load)
+                               : xanatoo::attribution_of(doc, fallback, load);
   if (!by.known()) return;
   // A long author list (a paper) gets menus for the first few.
   if (by.authors.size() > 4) by.authors.resize(4);

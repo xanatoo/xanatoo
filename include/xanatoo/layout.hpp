@@ -254,6 +254,9 @@ struct LayoutViewport {
 // Drop cached external documents used by :::include path.md[…].
 // Call after reload so changed includes are picked up.
 void clear_external_doc_cache();
+// The parsed file of `:::include path.md[#anchor]` (path as resolved by
+// the caller), from the cache the layout shares; nullptr when unreadable.
+const Document* include_document(const std::string& path);
 
 // An image address in a block's text (LayoutOptions::auto_images): a bare
 // http(s):// URL of an image file in plain text (`link` false), or a link to

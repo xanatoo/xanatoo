@@ -15,6 +15,7 @@
 #include "xanatoo/quote_links.hpp"
 #include "xanatoo/types.hpp"
 
+#include <functional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -85,15 +86,23 @@ Attribution own_attribution(const Document& doc, NodeId node);
 // boundaries (no outer author passes them; a BlockQuote also sets quoted).
 // Dates come from the first node on the walk that states one, never from
 // beyond the author source. A same-document Transclude node resolves at its
-// target (the source passage keeps its provenance).
-Attribution attribution_of(const Document& doc, NodeId node);
+// target (the source passage keeps its provenance). An include of another
+// file (`other.md#anchor`, `other.md`) resolves in that file through
+// `load` (the path as written; nullptr when it cannot be read) at the
+// anchor or the file's root; source / date_source are then the Transclude
+// node. Without `load`, or when the file is missing, it is unknown — never
+// the including document's author.
+using IncludeLoader = std::function<const Document*(const std::string& path)>;
+Attribution attribution_of(const Document& doc, NodeId node,
+                           const IncludeLoader& load = {});
 
 // attribution_of for a position, with the thread's quote links
 // (find_quote_links): text inside a linked quote is by the quoted
 // message's author (quoted = true); a quote whose origin is outside the
 // thread (via_quote) is by nobody known (quoted = true).
 Attribution attribution_at(const Document& doc, const Caret& at,
-                           const std::vector<QuoteLink>& links);
+                           const std::vector<QuoteLink>& links,
+                           const IncludeLoader& load = {});
 
 // Who is speaking at `node` when it is an unattributed quotation: the
 // attribution around the quote (the BlockQuote's parent, repeated for
