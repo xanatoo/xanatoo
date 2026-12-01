@@ -56,6 +56,21 @@ Rules:
 - **Reposter is not author.** A repost, crosspost or boost keeps the
   original author; the reposter is a separate relation (`rel="via"`,
   later).
+- **Placeholders are not agents.** `[deleted]`, `[removed]`, a 4chan
+  "Anonymous" without a poster ID: no agent (unknown author), never one
+  shared identity for everyone deleted or anonymous. A stable pseudonymous
+  ID the service gives (4chan thread poster ID) is a ref like any other.
+- **The name is a snapshot** from fetch or writing time. A profile lookup
+  may show the current name beside it, but never rewrites the document.
+- **Identity, not locator.** Relay hints in an `nprofile`, query
+  parameters, trailing slashes are dropped by the service's
+  canonicalization; there is no generic lower-casing or URL normalization.
+- **Attribution is a claim, not proof.** Anyone can write
+  `rel="author" href="nostr:npub…"`. A verified Nostr signature, an API's
+  account field, an e-mail `From:` and a local document's byline are
+  different levels of evidence; verification (where it exists) is tracked
+  apart from the document and shown in the Author submenu, never implied
+  by the markup.
 - Wikipedia articles, generic web pages, and most local documents have no
   per-passage author; that is the normal case, not an error.
   Outside `.html`: `rel="author"` links, `<meta name="author">`,
@@ -115,6 +130,19 @@ author is something the page shows. A layout may still *elide* a repeated
 name (consecutive chat messages), but that is presentation of present
 data, not hidden data.
 
+A structured form (`<metadata><author href="…">Ada</author><published
+datetime="…"/></metadata>`) was also weighed. It reads cleaner for
+machines and allows metadata nobody sees, but it is a second byline next
+to the visible one (or replaces the free-form byline every service writes
+today), and invisible claims are exactly what the reader should not make.
+The span form gives the same data to `attribution_of`; if a structured
+syntax is ever wanted, it can be sugar that parses into these spans.
+
+Dates keep the precision the source has: `datetime="1895"` or
+`"2026-12"` is a year or month, never padded to midnight on the first.
+Fetch times and local revision times are storage data (revstore), not
+authored `published` / `updated` dates.
+
 ### Vocabulary
 
 Span `rel` tokens (`types.hpp`, next to `kRelMention`):
@@ -125,9 +153,13 @@ Span `rel` tokens (`types.hpp`, next to `kRelMention`):
 | `published` | span with `datetime` | first publication |
 | `updated` | span with `datetime` | last edit |
 | `via` (later) | Link | reposter / boosted by / crossposted from |
+| `speaker` (later) | Link or text | who is represented as speaking in a quote (a character in a novel, a person in an interview), not its author |
+| `translator`, `editor` (later) | Link or text | other contributor roles, for books and imports |
 
 `author` differs from `mention`: a mention is *someone the text talks
-about*, an author is *someone who wrote it*.
+about*, an author is *someone who wrote it*. Only `author`, `published`
+and `updated` are in the first slice; the later roles are listed so the
+model does not assume one role per agent.
 
 ## Scope: which nodes have authors
 
@@ -135,11 +167,39 @@ Any composition node may carry attribution through **its own direct
 `Metadata` children**: `Document`, `Article`, `Section`, `Thread`,
 `Message`, `Aside`, `Figure`, `BlockQuote`, `Note`.
 
-Resolution (`attribution_of(doc, node)`, pure, testable without SDL):
+Two functions, both pure and testable without SDL, kept apart on purpose:
 
-1. Walk from the node to the root. The first node that has its own
-   attribution wins. A `Section` in an `Article` inherits the article's
-   author; an anthology chapter can name its own.
+- `own_attribution(doc, node)`: what the node itself states (its
+  `Metadata` children, a Message's header). Serializers, the Properties
+  view and "edit byline" use this.
+- `attribution_of(doc, node)`: the *effective* attribution after scoping,
+  for text to speech, menus and filters.
+
+Scoping, like lexical scope in a program:
+
+| Node | Author |
+|------|--------|
+| `Document` | root scope |
+| `Section`, `Aside`, `Figure`, `Note`, paragraphs | inherit, or override with own metadata |
+| `Article`, `Message`, `BlockQuote` | **boundary**: own metadata or unknown, never the outer author |
+| `Thread` | its title / own metadata only; does not attribute its messages |
+| `Transclude` | the source passage's (below) |
+
+The boundary matters for aggregators: a feed or HN list is a document of
+`Article`s, and an entry without a byline must not become the feed's
+author (a feed producer copies a feed-level author into entries that
+lack one, as Atom specifies, instead). An anthology's chapters are
+`Section`s and inherit the book's author unless they name their own.
+
+Inheritance is per property: **authors inherit, dates do not.** A
+paragraph has an effective author but no publication date of its own;
+`attribution_of` reports the date of the node that stated it together
+with that node (`source`).
+
+Resolution:
+
+1. Walk from the node towards the root until a node with own attribution
+   (it wins) or a boundary (unknown).
 2. A `Message` is a composition with a fixed header: its header author
    span (slot 0) and date (`summary`, slot 1) are its attribution, exactly
    as if they were a `Metadata` child. Producers set `rel="author"` on
@@ -173,7 +233,11 @@ enclosing author would be wrong.
   `quoted = true`. This is derived data like the links themselves,
   computed per document generation.
 - Otherwise: unknown author, `quoted = true`. Consumers decide; the text
-  to speech default is to keep the surrounding voice.
+  to speech default is to keep the surrounding voice. Selecting or
+  copying such a quote never offers the surrounding author as its author.
+- Later, `rel="speaker"` in a quote's metadata names who speaks (dialogue
+  in fiction, interviews); text to speech prefers the speaker over the
+  author for voice choice.
 - Native references (Nostr `q` tags, Discourse `[quote="user, post:N"]`)
   can later fill the same slot without searching.
 
@@ -186,7 +250,22 @@ Xanadu point of transclusion over copying: the quote keeps its provenance.
 The Transclude node itself has no attribution; the app-level resolver
 (`app_passage.cpp` already resolves the target) continues in the source
 document. Copy-pasted text has no such link and gets the author of where it
-was pasted.
+was pasted. Later, **Paste as Quotation** makes the choice explicit: it
+inserts a `BlockQuote` whose metadata carries the source's effective
+author and a link to the source passage (the Reply composer's Quote
+button can do the same). Provenance is never inferred from equal strings
+outside the quote-link matcher.
+
+The source is resolved against the source document's tree, not the
+displayed tree: walking up from a transcluded node in the layout would
+reach the includer. Nested transclusions repeat this per level.
+
+Later, attributions could also come from outside the document (an
+annotation in the sidestore targeting `hash:…#chapter-1`), for
+read-only or content-addressed sources. Such a claim keeps its own
+provenance and is shown next to the document's, never silently over it;
+`attribution_of` should take its input through one place so this can be
+added.
 
 ## Uses
 
@@ -210,6 +289,9 @@ was pasted.
   speaker change.
 - Piper: switching voices loads a model; keep the per-sentence
   `set_voice` only when the voice changes.
+- Voice assignments are reader state, never written into the document.
+  Considered and not first: hashing the ref (stable across documents but
+  collides inside one thread and moves the OP off the chosen voice).
 
 ### Author actions
 
@@ -230,9 +312,10 @@ Capability lookup is per service, by the ref's scheme
 ## Migration plan
 
 1. `types.hpp`: `kRelAuthor`, `kRelPublished`, `kRelUpdated`.
-   `attribution.hpp/.cpp`: `Agent`, `Attribution`, `attribution_of`,
-   `agent_key`; tests for inheritance, Message slot 0, multiple authors,
-   root fallback, BlockQuote metadata.
+   `attribution.hpp/.cpp`: `Agent`, `Attribution`, `own_attribution`,
+   `attribution_of`, `agent_key`; tests for inheritance, boundaries
+   (nested Article, Message, BlockQuote), dates not inherited, Message
+   slot 0, `[deleted]` as unknown, multiple authors, root fallback.
 2. Producers set the tokens: Message header slot 0 / date in every service
    (`link_message_header` and its siblings), HN / feed / forum list
    bylines, Nostr, Matrix, Lemmy, YouTube comments. Per service

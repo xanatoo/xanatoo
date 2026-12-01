@@ -8,8 +8,11 @@
   written as `rel="author"` / `rel="published"` spans in the existing
   `<metadata>` byline (no new attributes or elements), inherited down the
   tree, Message header slot 0 as its byline, quotes via quote links,
-  transclusions from the source passage. Uses: per-author speech voices
-  (first-appearance cast), Author context submenu, Send Message later.
+  transclusions from the source passage. Article / Message / quote are
+  scope boundaries; authors inherit, dates do not; placeholders such as
+  `[deleted]` are no agent; attribution is a claim, not proof. Uses:
+  per-author speech voices (first-appearance cast), Author context
+  submenu, Send Message later.
 - No code yet; next is step 1 of its migration plan (`attribution_of`).
 
 ## Status (2026-12-01) — Speech follow centering
