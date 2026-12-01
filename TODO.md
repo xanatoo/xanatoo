@@ -2,6 +2,19 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — Link colours by rel
+
+- Style roles `author`, `mention`, `hashtag`, `date`, `score` colour spans
+  by their rel token (`RelRole`, `rel_role_of`, `DocStyle::rel_style`),
+  link or plain text, over link / metadata / role-context colours. The
+  built-in style and default.xss give each its own colour; night (tokens,
+  night-amber redefines two) and blue-hour have dark ones.
+- A later `link` colour drops inherited author / mention / hashtag colours,
+  a later `metadata` colour drops date / score (like visited-link), so the
+  site sheets that recolour links (hackernews, reddit, …) look as before.
+- Later: roles by link target (external site, internal page, service ref)
+  if wanted; high-contrast and the light site sheets could opt in.
+
 ## Status (2026-12-01) — EEVblog forum hints
 
 - `sites/eevblog.xsite`: SMF menu, breadcrumbs, pagination, login/search,

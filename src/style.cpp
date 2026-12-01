@@ -3,6 +3,7 @@
 
 #include "xanatoo/style.hpp"
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/sexpr.hpp"
 #include "xanatoo/view_settings.hpp"
@@ -67,6 +68,16 @@ struct InlineName {
   const char* name;
   InlineKind kind;
 };
+struct RelRoleName {
+  const char* name;
+  RelRole role;
+};
+constexpr RelRoleName kRelRoles[] = {
+    {"author", RelRole::Author}, {"mention", RelRole::Mention},
+    {"hashtag", RelRole::Hashtag}, {"date", RelRole::Date},
+    {"score", RelRole::Score},
+};
+
 constexpr InlineName kInlineRoles[] = {
     {"text", InlineKind::Text},     {"emphasis", InlineKind::Emphasis},
     {"strong", InlineKind::Strong}, {"strike", InlineKind::Strike},
@@ -353,24 +364,32 @@ class SheetReader {
       // A new link colour drops a visited colour set before it (by a
       // parent sheet): visited links then fade the new colour instead.
       if (r.kind == InlineKind::Link &&
-          (is.has_color != had || !(is.color == before)))
+          (is.has_color != had || !(is.color == before))) {
         style_.visited.has_color = false;
+        // Account-like links (author, mention, hashtag) were picked to
+        // stand apart from the old link colour, maybe on another paper.
+        for (RelRole rr : {RelRole::Author, RelRole::Mention, RelRole::Hashtag})
+          style_[rr].has_color = false;
+      }
       return;
     }
     if (name == "metadata") {
+      const bool had = style_.metadata.has_color;
+      const Rgba before = style_.metadata.color;
       inline_props(f, style_.metadata);
+      // Likewise dates and scores follow a new metadata colour.
+      if (style_.metadata.has_color != had || !(style_.metadata.color == before))
+        for (RelRole rr : {RelRole::Date, RelRole::Score})
+          style_[rr].has_color = false;
       return;
     }
     if (name == "visited-link") {
       inline_props(f, style_.visited);
       return;
     }
-    if (name == "mention") {
-      inline_props(f, style_.mention);
-      return;
-    }
-    if (name == "hashtag") {
-      inline_props(f, style_.hashtag);
+    for (const auto& r : kRelRoles) {
+      if (name != r.name) continue;
+      inline_props(f, style_[r.role]);
       return;
     }
     warn("unknown role " + name);
@@ -518,6 +537,16 @@ std::string style_asset_path(const std::string& name) {
     if (fs::is_regular_file(p, ec)) return p.string();
   }
   return name;
+}
+
+std::optional<RelRole> rel_role_of(std::string_view rel) {
+  if (rel.empty()) return std::nullopt;
+  if (rel_has(rel, kRelAuthor)) return RelRole::Author;
+  if (rel_has(rel, kRelMention)) return RelRole::Mention;
+  if (rel_has(rel, kRelTag)) return RelRole::Hashtag;
+  if (rel_has(rel, kRelPublished) || rel_has(rel, kRelUpdated)) return RelRole::Date;
+  if (rel_has(rel, kRelScore)) return RelRole::Score;
+  return std::nullopt;
 }
 
 DocStyle builtin_style() {
@@ -692,6 +721,15 @@ DocStyle builtin_style() {
   inl(InlineKind::FootnoteRef) = {true, {30, 90, 180, 255}, {0, 0, 0, 0}, false};
   inl(InlineKind::Code) = {true, {130, 55, 30, 255}, {245, 235, 220, 200}, false};
   inl(InlineKind::Strike) = {true, {90, 90, 95, 255}, {0, 0, 0, 0}, false};
+  const auto rel = [&](RelRole r, Rgba c) {
+    s[r].has_color = true;
+    s[r].color = c;
+  };
+  rel(RelRole::Author, {11, 122, 110, 255});
+  rel(RelRole::Mention, {160, 82, 15, 255});
+  rel(RelRole::Hashtag, {47, 125, 50, 255});
+  rel(RelRole::Date, {74, 101, 133, 255});
+  rel(RelRole::Score, {163, 50, 60, 255});
   return s;
 }
 
@@ -868,8 +906,7 @@ void copy_style_group(DocStyle& dst, const DocStyle& src, unsigned groups) {
   for (size_t i = 0; i < kInlineKindCount; ++i) inl(dst.inl[i], src.inl[i]);
   inl(dst.metadata, src.metadata);
   inl(dst.visited, src.visited);
-  inl(dst.mention, src.mention);
-  inl(dst.hashtag, src.hashtag);
+  for (size_t i = 0; i < kRelRoleCount; ++i) inl(dst.rel_roles[i], src.rel_roles[i]);
 }
 
 bool load_style(const StyleChoice& choice, DocStyle& out, std::string* error) {

@@ -2957,11 +2957,13 @@ void test_style_sheets_shipped() {
   }
   EXPECT(def.metadata.has_color == builtin.metadata.has_color);
   EXPECT(def.metadata.color == builtin.metadata.color);
-  for (auto [a, b] : {std::pair{&def.mention, &builtin.mention},
-                      std::pair{&def.hashtag, &builtin.hashtag}})
+  for (size_t i = 0; i < kRelRoleCount; ++i) {
+    const InlineStyle* a = &def.rel_roles[i];
+    const InlineStyle* b = &builtin.rel_roles[i];
     EXPECT(a->has_color == b->has_color && a->has_font == b->has_font &&
            (!a->has_color || a->color == b->color) &&
            (!a->has_font || a->font == b->font));
+  }
   EXPECT(def.metadata.has_font == builtin.metadata.has_font);
   EXPECT(def.metadata.font == builtin.metadata.font);
   EXPECT(def.visited.has_color == builtin.visited.has_color);
@@ -5916,17 +5918,43 @@ void test_social_markup() {
 
   // Style roles: colour and font over the link's.
   DocStyle st = builtin_style();
-  EXPECT(st.social("mention") == &st.mention);
-  EXPECT(st.social("tag") == &st.hashtag);
-  EXPECT(st.social("glossary") == nullptr);
+  EXPECT(st.rel_style("mention") == &st[RelRole::Mention]);
+  EXPECT(st.rel_style("tag") == &st[RelRole::Hashtag]);
+  EXPECT(st.rel_style("author") == &st[RelRole::Author]);
+  EXPECT(st.rel_style("published") == &st[RelRole::Date]);
+  EXPECT(st.rel_style("updated") == &st[RelRole::Date]);
+  EXPECT(st.rel_style("score") == &st[RelRole::Score]);
+  EXPECT(st.rel_style("author mention") == &st[RelRole::Author]);
+  EXPECT(st.rel_style("glossary") == nullptr);
+  EXPECT(st.rel_style("") == nullptr);
+  // The built-in look sets them apart from links and metadata.
   const Rgba link = st.text_color(BlockRole::Paragraph, InlineKind::Link);
-  EXPECT(st.text_color(BlockRole::Paragraph, InlineKind::Link,
-                       InlineRole::Normal, "tag") == link);
+  const Rgba meta = st.text_color(BlockRole::Paragraph, InlineKind::Text,
+                                  InlineRole::Metadata);
+  std::vector<Rgba> seen{link, meta};
+  for (std::string_view rel : {"author", "mention", "tag", "published", "score"}) {
+    const Rgba c = st.text_color(BlockRole::Paragraph, InlineKind::Link,
+                                 InlineRole::Metadata, rel);
+    EXPECT(std::find(seen.begin(), seen.end(), c) == seen.end());
+    seen.push_back(c);
+  }
   apply_style_source(st, "(stylesheet (role hashtag (color \"#102030\") (font bold)))");
   EXPECT(st.text_color(BlockRole::Paragraph, InlineKind::Link,
                        InlineRole::Normal, "tag") == (Rgba{16, 32, 48, 255}));
-  EXPECT(st.hashtag.has_font && st.hashtag.font == FontRole::BodyBold);
+  EXPECT(st[RelRole::Hashtag].has_font && st[RelRole::Hashtag].font == FontRole::BodyBold);
   EXPECT(st.warnings.empty());
+  // A sheet that recolours links drops inherited account colours (they
+  // were chosen against the old link colour), keeps ones it sets after.
+  DocStyle dark = builtin_style();
+  apply_style_source(dark, "(stylesheet (role link (color \"#7fb4ff\")) "
+                           "(role mention (color \"#e8c06a\")))");
+  EXPECT(!dark[RelRole::Author].has_color && !dark[RelRole::Hashtag].has_color);
+  EXPECT(dark[RelRole::Mention].has_color);
+  EXPECT(dark.text_color(BlockRole::Paragraph, InlineKind::Link,
+                         InlineRole::Normal, "author") == (Rgba{127, 180, 255, 255}));
+  EXPECT(dark[RelRole::Date].has_color && dark[RelRole::Score].has_color);
+  apply_style_source(dark, "(stylesheet (role metadata (color \"#969da7\")))");
+  EXPECT(!dark[RelRole::Date].has_color && !dark[RelRole::Score].has_color);
 }
 
 void test_html_min() {

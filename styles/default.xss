@@ -83,11 +83,15 @@
   ;; Links to pages visited before. After `link`: a later link colour drops
   ;; it, and without one visited links fade the link colour towards the paper.
   (role visited-link (color "#80408c"))
-  ;; Links of social posts: accounts (rel="mention") and hashtags
-  ;; (rel="tag"); colour and font over the link's, underline the link's.
-  ;; Unset here, so they look like any other link:
-  ;; (role mention (color "#1e5ab4"))
-  ;; (role hashtag (color "#1e5ab4"))
+  ;; Spans by their rel: colour and font over the link's and metadata's,
+  ;; underline the link's. After `link` / `metadata`: a later link colour
+  ;; drops author / mention / hashtag, a later metadata colour drops date /
+  ;; score, so a sheet that recolours links need not repeat them.
+  (role author  (color "#0b7a6e"))  ; byline authors (rel="author")
+  (role mention (color "#a0520f"))  ; accounts (rel="mention")
+  (role hashtag (color "#2f7d32"))  ; hashtags (rel="tag")
+  (role date    (color "#4a6585"))  ; byline dates (rel="published" / "updated")
+  (role score   (color "#a3323c"))  ; points, likes (rel="score")
   (role cite   (color "#5a328c") (underline #t))
   (role footnote-ref (color "#1e5ab4"))
   (role code   (color "#82371e") (background (rgba 245 235 220 200)))

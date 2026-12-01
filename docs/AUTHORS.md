@@ -181,6 +181,8 @@ stay plain spans with `datetime`, saying nothing about the composition.
 Principle: **attribution is visible.** A record is always shown (a style
 may shrink it, a layout may elide a repeated chat name), so the reader
 never claims an author the page does not show.
+Style sheets colour the fields by their token: roles `author` and `date`
+(with `mention`, `hashtag`, `score`; `docs/STYLESHEETS.md`).
 
 ### Vocabulary
 

@@ -150,7 +150,7 @@ static FontRole span_font(const DocStyle& style, FontRole base,
   if (inl.has_font) r = inl.font;
   if (span.role == InlineRole::Metadata && style.metadata.has_font)
     r = style.metadata.font;
-  if (const InlineStyle* so = style.social(span.rel); so && so->has_font)
+  if (const InlineStyle* so = style.rel_style(span.rel); so && so->has_font)
     r = so->font;
   return r;
 }
@@ -3913,7 +3913,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
       pg.font = c.role;
       const InlineSpan& cspan = node.spans[c.span_idx];
       const InlineRole semantic = cspan.role;
-      const InlineStyle* social = style_->social(cspan.rel);
+      const InlineStyle* social = style_->rel_style(cspan.rel);
       pg.color = ctx_color && !(*style_)[c.kind].has_color &&
                              !(semantic == InlineRole::Metadata &&
                                style_->metadata.has_color) &&

@@ -12,4 +12,6 @@
   (define paper  "#221d18")
   (define ink    "#e6d9c3")
   (define accent "#ffb454")
-  (define starter "#7fcbb8"))   ; thread starter: teal, apart from amber
+  (define starter "#7fcbb8")    ; thread starter: teal, apart from amber
+  (define author-ink  "#8fc4ff")  ; apart from the teal starter
+  (define mention-ink "#e59ad0"))  ; apart from the amber links

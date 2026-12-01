@@ -16,6 +16,12 @@
   (define starter "#f0a060")   ; thread starter, apart from accent
   (define panel   (rgba 255 255 255 18))
   (define line    "#3b424c")
+  ;; Spans by their rel (bylines, accounts, hashtags, scores).
+  (define author-ink  "#62cdbd")
+  (define mention-ink "#e8c06a")
+  (define tag-ink     "#93d38a")
+  (define date-ink    "#a9b8cc")
+  (define score-ink   "#f08f98")
 
   (page (background paper) (color ink) (selection (rgba 90 130 200 110)))
 
@@ -40,6 +46,11 @@
 
   (role link   (color accent) (underline #t))
   (role cite   (color accent2) (underline #t))
+  (role author  (color author-ink))
+  (role mention (color mention-ink))
+  (role hashtag (color tag-ink))
+  (role date    (color date-ink))
+  (role score   (color score-ink))
   (role footnote-ref (color accent))
   (role code   (color "#f0b27a") (background panel))
   (role strike (color dim)))

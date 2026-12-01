@@ -287,12 +287,30 @@ metadata role's `font` and `color` override the inline-kind and block
 styles; otherwise those existing styles apply. The built-in style gives
 metadata small, muted text.
 
-**Mentions and hashtags:** `(role mention …)` styles links to an account
-(`rel="mention"`), `(role hashtag …)` links to a hashtag feed
-(`rel="tag"`), as Bluesky, Nostr, Mastodon / fediverse HTML and Reddit
-mark them (docs/XML.md "Social markup"). Their `color` and `font` override
-the link's (and metadata's); underline stays the link's. The built-in style
-sets neither, so they look like ordinary links.
+**Spans by their rel:** five roles colour what a span *is*, whether it is
+a link or plain text:
+
+| Role | Spans | Built-in colour |
+|------|-------|-----------------|
+| `author` | byline authors (`rel="author"`, `docs/AUTHORS.md`) | teal `#0b7a6e` |
+| `mention` | links to an account (`rel="mention"`) | amber `#a0520f` |
+| `hashtag` | links to a hashtag feed (`rel="tag"`) | green `#2f7d32` |
+| `date` | byline dates (`rel="published"` / `"updated"`) | slate `#4a6585` |
+| `score` | points, likes, reply counts (`rel="score"`) | red `#a3323c` |
+
+Mentions and hashtags are marked as Bluesky, Nostr, Mastodon / fediverse
+HTML and Reddit mark them (docs/XML.md "Social markup"). A span with several
+tokens takes the first role in the table's order. Their `color` and `font`
+override the link's, metadata's and a role context's (`message-meta`);
+underline stays the link's.
+
+They are picked against the link and metadata colours, so a later `link`
+colour (in the same sheet or one that inherits it) drops `author`,
+`mention` and `hashtag` colours set before it, and a later `metadata` colour
+drops `date` and `score`, like `visited-link`. A sheet that recolours links
+without naming these roles shows them as links / metadata again; to keep
+them distinct, set them after `link` (`night.xss` uses tokens,
+`night-amber.xss` redefines two).
 
 **Visited links:** `(role visited-link (color "#80408c"))` colours links
 whose page is in the visit log (or was shown this session). Only `color`

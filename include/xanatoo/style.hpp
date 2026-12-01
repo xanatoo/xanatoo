@@ -16,6 +16,7 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -115,6 +116,16 @@ struct InlineStyle {
   FontRole font = FontRole::Body;
 };
 
+// What a span is by its rel, for its colour: a byline's author
+// (attribution.hpp kRelAuthor), an account (kRelMention), a hashtag
+// (kRelTag), a byline date (kRelPublished / kRelUpdated), a score
+// (kRelScore). Sheet roles `author`, `mention`, `hashtag`, `date`, `score`.
+enum class RelRole : uint8_t { Author, Mention, Hashtag, Date, Score };
+inline constexpr size_t kRelRoleCount = 5;
+// The role of a span with `rel`; the first match in the order above when
+// it carries several tokens.
+std::optional<RelRole> rel_role_of(std::string_view rel);
+
 // A named, explicitly applied group of role overrides. The parsed forms
 // and late-bound tokens are reused when composing nested scopes, so only
 // properties mentioned by the variant change in the child scope.
@@ -162,10 +173,10 @@ struct DocStyle {
   BlockStyle block[kBlockRoleCount];
   InlineStyle inl[kInlineKindCount];
   InlineStyle metadata;  // semantic inline role, can also apply to links
-  // Links of social posts by their rel (types.hpp kRelMention / kRelTag):
-  // colour and font over the link's; underline stays the link's.
-  InlineStyle mention;
-  InlineStyle hashtag;
+  // Spans by their rel (RelRole): bylines' authors and dates, accounts,
+  // hashtags, scores. Colour and font over the link's and metadata's;
+  // underline stays the link's.
+  InlineStyle rel_roles[kRelRoleCount];
   // Links whose page was visited before (`visited-link`). Without a colour
   // the link colour is faded towards the paper (visited_link_color).
   InlineStyle visited;
@@ -184,18 +195,20 @@ struct DocStyle {
   const InlineStyle& operator[](InlineKind k) const {
     return inl[static_cast<size_t>(k)];
   }
-  // The mention / hashtag style of a span with `rel`, or nullptr.
-  const InlineStyle* social(std::string_view rel) const {
-    if (rel.empty()) return nullptr;
-    if (rel_has(rel, kRelMention)) return &mention;
-    if (rel_has(rel, kRelTag)) return &hashtag;
-    return nullptr;
+  InlineStyle& operator[](RelRole r) { return rel_roles[static_cast<size_t>(r)]; }
+  const InlineStyle& operator[](RelRole r) const {
+    return rel_roles[static_cast<size_t>(r)];
+  }
+  // The rel role style of a span with `rel` (rel_role_of), or nullptr.
+  const InlineStyle* rel_style(std::string_view rel) const {
+    const auto r = rel_role_of(rel);
+    return r ? &(*this)[*r] : nullptr;
   }
   // Glyph colour for inline `k` inside a block of role `r`.
   Rgba text_color(BlockRole r, InlineKind k,
                   InlineRole role = InlineRole::Normal,
                   std::string_view rel = {}) const {
-    if (const InlineStyle* so = social(rel); so && so->has_color)
+    if (const InlineStyle* so = rel_style(rel); so && so->has_color)
       return so->color;
     if (role == InlineRole::Metadata && metadata.has_color)
       return metadata.color;

@@ -160,7 +160,8 @@ Mentions, hashtags and scores are ordinary spans with a `rel` token
   references, fediverse `class="mention"` / `rel="tag"` HTML, Reddit's
   `u/NAME` Markdown). Plain `@word` / `#word` text is never guessed.
 - Markdown keeps the token as `[@bob](bsky:did:plc:b){rel=mention}`. The
-  style sheet roles `mention` and `hashtag` colour them
+  style sheet roles `mention`, `hashtag` and `score` (and `author` / `date`
+  for bylines) colour them
   (`docs/STYLESHEETS.md`). The link context menu adds Copy Handle /
   Copy Hashtag.
 
