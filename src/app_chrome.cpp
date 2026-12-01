@@ -28,6 +28,7 @@
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/reddit.hpp"
 #include "xanatoo/search_results.hpp"
