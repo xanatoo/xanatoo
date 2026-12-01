@@ -7,7 +7,9 @@
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
+#include "xanatoo/util.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -364,6 +366,46 @@ static void test_nodes_by_agent() {
   EXPECT(nodes_by_agent(doc, "").empty());
 }
 
+static void test_text_nodes_by_agent() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  std::vector<NodeId> paras;
+  auto message = [&](NodeId parent, const std::string& user) {
+    NodeId m = doc.create(NodeKind::Message, parent);
+    doc.get(m).src = user;
+    doc.get(m).spans.resize(1);
+    doc.get(m).spans[0].kind = InlineKind::Link;
+    doc.get(m).spans[0].href = "https://news.ycombinator.com/user?id=" + user;
+    paras.push_back(para(doc, m, "text by " + user));
+    return m;
+  };
+  NodeId a1 = message(thread, "ann");
+  NodeId quote = doc.create(NodeKind::BlockQuote, a1);
+  NodeId quoted = para(doc, quote, "someone else");
+  NodeId b1 = message(a1, "bo");
+  message(b1, "ann");
+  message(thread, "ann");
+  const auto has = [](const std::vector<NodeId>& v, NodeId id) {
+    return std::find(v.begin(), v.end(), id) != v.end();
+  };
+  const auto ann = text_nodes_by_agent(doc, "hn:user?id=ann");
+  EXPECT(has(ann, paras[0]) && has(ann, paras[2]) && has(ann, paras[3]));
+  // Not the nested reply by someone else, nor the quotation.
+  EXPECT(!has(ann, paras[1]) && !has(ann, quoted));
+  // Document order, every entry a text node.
+  std::vector<NodeId> all;
+  collect_text_nodes(doc, doc.root, all);
+  std::vector<NodeId> ordered;
+  for (NodeId id : all)
+    if (has(ann, id)) ordered.push_back(id);
+  EXPECT_EQ(ann, ordered);
+  const auto bo = text_nodes_by_agent(doc, "hn:user?id=bo");
+  EXPECT(has(bo, paras[1]) && !has(bo, paras[0]) && !has(bo, paras[2]));
+  EXPECT(text_nodes_by_agent(doc, "hn:user?id=cy").empty());
+  EXPECT(text_nodes_by_agent(doc, "").empty());
+}
+
 static void test_quotes_and_transclusion() {
   Document doc;
   doc.root = doc.create(NodeKind::Document);
@@ -466,6 +508,7 @@ static void test_agent_message_url() {
 void test_attribution(int& passed, int& failed) {
   test_agent_message_url();
   test_nodes_by_agent();
+  test_text_nodes_by_agent();
   test_quotes_and_transclusion();
   test_scoping();
   test_boundaries();

@@ -126,6 +126,12 @@ std::string agent_key(const Agent& a);
 // byline (own_attribution), in document order: the passages "by" them.
 std::vector<NodeId> nodes_by_agent(const Document& doc, const std::string& key);
 
+// Text nodes the agent wrote (attribution_of names them; quotations and
+// other scope boundaries without their own byline are not theirs), in
+// document order: what "Highlight by Author" washes. Includes are not
+// followed.
+std::vector<NodeId> text_nodes_by_agent(const Document& doc, const std::string& key);
+
 // "Name <user@host>" (mail From:) → name and "mailto:user@host"; other
 // strings → the whole string as the name.
 Agent agent_from_mail_name(std::string_view from);

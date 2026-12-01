@@ -1702,6 +1702,13 @@ void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at
   app.context_author_node = by.source;
 }
 
+// Switch Highlight by Author off; the new version redraws the view.
+static void author_marks_off(AuthorMarks& m) {
+  const uint64_t version = m.version + 1;
+  m = AuthorMarks{};
+  m.version = version;
+}
+
 void context_author_action(App& app, const std::string& arg) {
   const size_t colon = arg.find(':');
   if (colon == std::string::npos) return;
@@ -1728,6 +1735,24 @@ void context_author_action(App& app, const std::string& arg) {
   }
   Pane& p = focused_pane(app);
   if (p.buf != app.context_author_buf || !find_buf(app, p.buf)) return;
+  const std::string name = who.name.empty() ? who.ref : who.name;
+  if (what == "highlight") {
+    AuthorMarks& m = p.author_marks;
+    const std::string key = xanatoo::agent_key(who);
+    if (m.key == key && m.buf == p.buf) {
+      author_marks_off(m);
+      flash_status(app, "Author highlight off");
+      return;
+    }
+    author_marks_off(m);
+    m.key = key;
+    m.name = name;
+    m.buf = p.buf;
+    const size_t n = xanatoo::nodes_by_agent(doc_of(app, p), key).size();
+    flash_status(app, "Highlighting " + name + ": " + std::to_string(n) +
+                          (n == 1 ? " passage" : " passages"));
+    return;
+  }
   const xanatoo::Document& doc = doc_of(app, p);
   const auto nodes = xanatoo::nodes_by_agent(doc, xanatoo::agent_key(who));
   if (nodes.empty()) return;
@@ -1745,9 +1770,35 @@ void context_author_action(App& app, const std::string& arg) {
   const xanatoo::Caret caret{text.front(), 0, 0};
   p.sel = {caret, caret};
   scroll_caret_to_center(app, p, caret);
-  const std::string name = who.name.empty() ? who.ref : who.name;
   flash_status(app, name + ": " + std::to_string(i + 1) + " of " +
                         std::to_string(nodes.size()));
+}
+
+const std::vector<xanatoo::Selection>& author_ranges(App& app, Pane& p) {
+  AuthorMarks& m = p.author_marks;
+  if (m.key.empty()) return m.ranges;
+  const DocBuffer* b = find_buf(app, p.buf);
+  if (!b || p.buf != m.buf) {
+    author_marks_off(m);
+    return m.ranges;
+  }
+  const xanatoo::Document& d = doc_of(app, p);
+  if (m.doc == &d && m.doc_gen == b->doc_gen && m.nodes == d.nodes.size())
+    return m.ranges;
+  m.doc = &d;
+  m.doc_gen = b->doc_gen;
+  m.nodes = d.nodes.size();
+  m.ranges.clear();
+  // One range per text node: highlight ranges are compared by node id,
+  // which need not follow document order across nodes. The end caret is
+  // past the last span, so every glyph of the node falls inside.
+  for (const xanatoo::NodeId id : xanatoo::text_nodes_by_agent(d, m.key)) {
+    const size_t spans = d.get(id).spans.size();
+    if (spans == 0) continue;
+    m.ranges.push_back({xanatoo::Caret{id, 0, 0}, xanatoo::Caret{id, spans, 0}});
+  }
+  ++m.version;
+  return m.ranges;
 }
 
 }  // namespace xanatoo::app

@@ -187,6 +187,14 @@ static uint64_t tab_document_bytes(const DocBuffer& buffer) {
   return bytes;
 }
 
+// Highlight by Author is on for `who` in the focused view.
+static bool highlighting_author(App& app, const xanatoo::Agent& who) {
+  const Pane& p = focused_pane(app);
+  return !p.author_marks.key.empty() && p.author_marks.buf == p.buf &&
+         p.buf == app.context_author_buf &&
+         p.author_marks.key == xanatoo::agent_key(who);
+}
+
 static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   sync_pinned_style(app);
   const DocBuffer& focused_buffer = buf(app, focused_pane(app).buf);
@@ -337,7 +345,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
                                           app.context_authors[i].ref,
                                           app.context_author_counts[i],
                                           !xanatoo::agent_message_url(app.context_authors[i]).empty() ||
-                                              !agent_nostr_dm_key(app.context_authors[i]).empty()});
+                                              !agent_nostr_dm_key(app.context_authors[i]).empty(),
+                                          highlighting_author(app, app.context_authors[i])});
   ui_state.context_blocks.clear();
   ui_state.context_article = ui_state.context_section = -1;
   if (find_buf(app, app.context_blocks_buf) && app.context_blocks_pane >= 0 &&
@@ -4984,6 +4993,12 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
         app.renderer.glyph_extents());
     matches.color = app.style.find_match;
   }
+  xanatoo::SelectionWash author;
+  if (const auto& ranges = author_ranges(app, pane); !ranges.empty()) {
+    author.rects = xanatoo::find_highlight_rects(pane.layout, ranges, {}, scroll,
+                                                 app.renderer.glyph_extents());
+    author.color = app.style.author_mark;
+  }
   xanatoo::SelectionWash wash;
   if (!pane.sel.empty()) {
     wash.rects = xanatoo::selection_rects(pane.layout, pane.sel, scroll,
@@ -5008,7 +5023,7 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
   app.renderer.draw(pane.layout, scroll, ox, &wash,
                     visited.size() == pane.layout.glyphs.size() ? &visited
                                                                 : nullptr,
-                    &matches, &speech, &speech_read);
+                    &matches, &speech, &speech_read, &author);
 }
 
 void release_raster(PaneRaster& r) {
@@ -5062,6 +5077,8 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
     find_hits(app, pane);
     search_version = pane.search_ticks.version;
   }
+  author_ranges(app, pane);
+  const uint64_t author_version = pane.author_marks.version;
   update_visited_links(app, i);
   const uint64_t visited = pane.visited_links.version;
   const bool same_content = r.valid && r.visited_version == visited &&
@@ -5072,7 +5089,8 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
                             r.speech_read.focus == speech.read.focus &&
                             r.sel.anchor == sel.anchor &&
                             r.sel.focus == sel.focus && r.search_tint == tint &&
-                            r.search_version == search_version;
+                            r.search_version == search_version &&
+                            r.author_version == author_version;
   if (same_content && r.scroll == scroll) return true;
 
   SDL_Texture* prev_target = SDL_GetRenderTarget(app.sdl);
@@ -5106,6 +5124,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   r.speech_read = speech.read;
   r.search_tint = tint;
   r.search_version = search_version;
+  r.author_version = author_version;
   r.visited_version = visited;
   return true;
 }

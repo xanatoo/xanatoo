@@ -200,6 +200,7 @@ struct PaneRaster {
   xanatoo::Selection speech_read{};  // already spoken prefix of that sentence
   bool search_tint = false;
   uint64_t search_version = 0;
+  uint64_t author_version = 0;  // Pane::author_marks.version
   uint64_t visited_version = 0;  // Pane::visited_links.version
 };
 
@@ -279,6 +280,20 @@ struct SearchTicks {
   uint64_t doc_gen = 0;
   size_t nodes = 0;
   std::vector<xanatoo::Selection> hits;
+  uint64_t version = 0;
+};
+
+// "Highlight by Author" in a view: the agent (agent_key) whose passages
+// are washed, one range per text node (text_nodes_by_agent), rebuilt when
+// the document changes; turned off when the view shows another buffer.
+struct AuthorMarks {
+  std::string key;   // empty: off
+  std::string name;  // for the status line
+  BufferId buf = kNoBuffer;
+  const xanatoo::Document* doc = nullptr;
+  uint64_t doc_gen = 0;
+  size_t nodes = 0;
+  std::vector<xanatoo::Selection> ranges;
   uint64_t version = 0;
 };
 
@@ -470,6 +485,7 @@ struct Pane {
   ScrollMarks scroll_marks;
   StatsCache stats;
   SearchTicks search_ticks;
+  AuthorMarks author_marks;
 };
 
 // Placement of a floating window. Left / Right dock it into a side column
@@ -2116,8 +2132,12 @@ void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret);
 // `fallback`) of the focused view; linked quotes are by the quoted author.
 void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at,
                              xanatoo::NodeId fallback);
-// Author menu action "<index>:open" / ":next" / ":prev" (app_nav.cpp).
+// Author menu action "<index>:open" / ":message" / ":next" / ":prev" /
+// ":highlight" (toggles Highlight by Author in the focused view) (app_nav.cpp).
 void context_author_action(App& app, const std::string& arg);
+// The view's Highlight by Author ranges (empty when off); switches the
+// highlight off once the view shows another buffer.
+const std::vector<xanatoo::Selection>& author_ranges(App& app, Pane& p);
 void scroll_caret_to_top(App& app, Pane& p);
 float pane_max_scroll(App& app, const Pane& p);
 // Body/heading font size ± `steps` points (View → Zoom, pinch).

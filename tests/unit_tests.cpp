@@ -2940,7 +2940,7 @@ void test_style_sheets_shipped() {
   const DocStyle builtin = builtin_style();
   EXPECT(def.paper == builtin.paper && def.ink == builtin.ink);
   EXPECT(def.selection == builtin.selection && def.mark == builtin.mark &&
-         def.bookmark == builtin.bookmark);
+         def.bookmark == builtin.bookmark && def.author_mark == builtin.author_mark);
   EXPECT(def.find_match == builtin.find_match &&
          def.find_current == builtin.find_current);
   for (size_t i = 0; i < kBlockRoleCount; ++i) {

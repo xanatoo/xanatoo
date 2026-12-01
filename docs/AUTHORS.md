@@ -348,7 +348,13 @@ The context menu on any passage (not only on the name link) gets an
 - Open Profile (navigate to the ref), Copy Author Ref, Copy Name.
 - Next / Previous by Author: step through the page's passages whose own
   byline names the agent (`nodes_by_agent`, wrapping), with "N passages on
-  this page". A highlight / filter of all of them like Find is later.
+  this page".
+- Highlight by Author (a check item): washes, in the focused view, every
+  text node the agent wrote (`text_nodes_by_agent`, the same rule as
+  `attribution_of`: nested replies by others and quotations stay plain) in
+  the style sheet's `author-mark` colour. It is per view, follows edits,
+  and switches off when the view shows another buffer. Scrollbar ticks
+  and a filter (show only their passages) are later.
 - Send Message… when the service has one (`agent_message_url`; for now
   `mailto:` and Matrix hand off to an external client):
   Nostr (NIP-17 DM, signing account from Identities), Matrix (DM room),

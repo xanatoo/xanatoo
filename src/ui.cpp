@@ -4791,6 +4791,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::Separator();
       action("Next by Author", "next", who.count > 1);
       action("Previous by Author", "prev", who.count > 1);
+      if (ImGui::MenuItem("Highlight by Author", nullptr, who.highlighted)) {
+        cmd = UiCommand::AuthorAction;
+        result.arg = index + ":highlight";
+      }
       const std::string count = std::to_string(who.count) +
                                 (who.count == 1 ? " passage" : " passages") + " on this page";
       ImGui::TextDisabled("%s", count.c_str());

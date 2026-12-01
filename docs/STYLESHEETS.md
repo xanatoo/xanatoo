@@ -67,7 +67,7 @@ style button, and the *Colours* / *Fonts* tabs of the Style Sheets panel)
 take that part of the look from a second sheet, while the applied sheet
 keeps the rest:
 
-- *Colours*: page background / text / selection / mark / bookmark
+- *Colours*: page background / text / selection / mark / bookmark / author-mark
   colours, the desk and paper images, and every role's `color`,
   `background`, `border` and `underline`.
 - *Fonts*: the whole `(fonts …)` form (families, weight, scales) and every
@@ -124,6 +124,7 @@ Lowest priority first; a later directory replaces a sheet of the same name:
         (find-current (rgba 230 170 55 165)) ; the current Find match
         (mark (rgba 230 160 30 70))        ;   the passage of the address (#…)
         (bookmark (rgba 90 180 110 60))    ;   bookmarks inside the page
+        (author-mark (rgba 150 110 220 55)) ;  Highlight by Author passages
         (margin-background "#4a5568")      ; desk around the page (see below)
         (margin-image "felt.png")          ; pattern tiled over the desk
         (image "paper.png"))               ; pattern tiled over the paper

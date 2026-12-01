@@ -217,6 +217,9 @@ writers use the same glue (`record_text`). Other Metadata is prose, shown
 as written. `attribution_of(doc, node)` gives the effective authors and
 dates (Article / Message / BlockQuote are boundaries; dates do not pass
 the author source). HN lists and feed entries write records.
+`text_nodes_by_agent` is the same rule top down (one walk, for Highlight
+by Author: `Pane::author_marks`, one range per text node because highlight
+ranges compare node ids, washed with `DocStyle::author_mark`).
 
 ## HTML fragments (`html_min.hpp`)
 

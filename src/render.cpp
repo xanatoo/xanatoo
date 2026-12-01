@@ -110,7 +110,8 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
                     const std::vector<uint8_t>* visited,
                     const SelectionWash* find,
                     const SelectionWash* speech,
-                    const SelectionWash* speech_read) {
+                    const SelectionWash* speech_read,
+                    const SelectionWash* author) {
   const DocStyle& st = style_ ? *style_ : fallback_style();
   // Cull against the active SDL clip rect (pane / soft-window client area).
   SDL_Rect clip{};
@@ -384,7 +385,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
   }
 
   // Selection over every fill (opaque cards would hide it), under the text.
-  for (const auto* wash : {find, speech, speech_read, sel}) {
+  for (const auto* wash : {author, find, speech, speech_read, sel}) {
     if (!wash || wash->rects.empty()) continue;
     const Rgba& c = wash->color;
     draw_selection(wash->rects, origin_x, c.r, c.g, c.b, c.a);

@@ -36,7 +36,10 @@
   German voice for an English thread).
 - Context menu "Author · name" submenus: Open Profile, Copy Author Ref,
   Copy Name, Next / Previous by Author (`nodes_by_agent`); checked under
-  Xvfb. Highlighting all passages by an author is still open.
+  Xvfb. Highlight by Author washes every text node the agent wrote
+  (`text_nodes_by_agent`; nested replies and quotes stay plain) in the new
+  `author-mark` page colour, per view (`Pane::author_marks`); checked under
+  Xvfb (on, tick, off). Later: scrollbar ticks, a filter.
 - Quotes: `attribution_at` (quote links → the quoted author) for the
   Author menu and speech; unknown quotes read in the quoting author's
   voice (`speaker_attribution`); same-document includes resolve at their
@@ -56,7 +59,7 @@
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.
-- `xanatoo_tests`: 15634 passed.
+- `xanatoo_tests`: 15640 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

@@ -306,6 +306,34 @@ std::vector<NodeId> nodes_by_agent(const Document& doc, const std::string& key) 
   return out;
 }
 
+std::vector<NodeId> text_nodes_by_agent(const Document& doc, const std::string& key) {
+  std::vector<NodeId> out;
+  if (key.empty() || doc.root == INVALID_NODE) return out;
+  // Top down, the same rule as attribution_of bottom up: an own byline
+  // decides, a boundary without one is nobody's, else the parent's.
+  std::vector<std::pair<NodeId, bool>> stack{{doc.root, false}};
+  while (!stack.empty()) {
+    const auto [id, inherited] = stack.back();
+    stack.pop_back();
+    const Node& n = doc.get(id);
+    const Attribution own = own_attribution(doc, id);
+    bool by = false;
+    if (own.known()) {
+      for (const Agent& a : own.authors)
+        if (agent_key(a) == key) {
+          by = true;
+          break;
+        }
+    } else if (!is_boundary(n.kind)) {
+      by = inherited;
+    }
+    if (by && is_text_node_kind(n.kind)) out.push_back(id);
+    for (auto it = n.children.rbegin(); it != n.children.rend(); ++it)
+      stack.push_back({*it, by});
+  }
+  return out;
+}
+
 Agent agent_from_mail_name(std::string_view from) {
   std::string_view f = from;
   trim_ascii(f);
