@@ -167,6 +167,7 @@ struct DocStyle {
   Rgba mark{230, 160, 30, 70};  // passage named by the address (`#…`)
   Rgba bookmark{90, 180, 110, 60};  // bookmarks inside the page
   Rgba author_mark{150, 110, 220, 55};  // Highlight by Author passages
+  Rgba fresh_mark{60, 165, 120, 200};  // bar beside items new since last time
   FontFamilies fonts;
   float heading_scale = 0.f;  // heading px = body px × scale; 0 = app default
   float body_scale = 1.f;     // body px = zoom px × scale (small-print sites)

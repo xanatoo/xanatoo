@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — New since last time
+
+- A fetched page is compared with its previous snapshot: collection items
+  (HN, Lemmy, Reddit, feeds, forums, Nostr) it did not have get a thin
+  `fresh-mark` bar in the gutter and a scrollbar tick; the status line
+  says "3 new since 2 h ago" / "changed since …" / "unchanged since …".
+  `fresh_items` (subscriptions.hpp), `note_changes` (app_fetch.cpp),
+  `fresh_bars` (app_frame.cpp). docs/HISTORY.md "E".
+- Checked under Xvfb with a local RSS feed (two entries added between
+  loads → two marked, "2 new since just now").
+- Later: Next New Item, marks surviving a quick Reload, "since" by visit.
+
 ## Status (2026-12-01) — History panel walks add no visits
 
 - Opening a visit from the History panel that no view's trail holds (one

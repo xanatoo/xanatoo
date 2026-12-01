@@ -16,6 +16,8 @@
 #include <string_view>
 #include <vector>
 
+#include "xanatoo/types.hpp"
+
 namespace xanatoo {
 
 struct Document;
@@ -49,6 +51,13 @@ struct PageObservation {
   std::string text_hash;     // document_text_hash of the imported page
   int64_t size = -1;         // body bytes, -1 unknown
   std::string snapshot;      // the page as shown (snapshot.hpp id), '' none
+  // Change since the page's previous snapshot (finish_fetch; not stored
+  // with visits): the items it did not have (subscriptions.hpp
+  // fresh_items), when that copy was last seen and since when the page
+  // reads as now (its snapshot's first sighting); 0 = no earlier copy.
+  std::vector<NodeId> fresh_items;
+  int64_t prev_seen = 0;     // ms since the epoch, UTC
+  int64_t same_since = 0;    // ms since the epoch, UTC
   bool empty() const { return time == 0; }
 };
 

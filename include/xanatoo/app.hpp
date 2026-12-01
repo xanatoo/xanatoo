@@ -271,6 +271,15 @@ struct ScrollMarks {
   std::unordered_map<xanatoo::NodeId, float> block_y;
 };
 
+// Bars beside the items that are new since the page was last seen
+// (PageObservation::fresh_items), one per item, in content coordinates;
+// rebuilt for a new layout (fresh_bars).
+struct FreshMarks {
+  uint64_t layout_gen = 0;  // 0 = not built
+  BufferId buf = kNoBuffer;
+  std::vector<xanatoo::LayoutBox> bars;
+};
+
 // The hits of the find query, kept while the query and the document stay the
 // same (find_hits): document highlights, the bar count and scrollbar ticks.
 struct SearchTicks {
@@ -486,6 +495,7 @@ struct Pane {
   StatsCache stats;
   SearchTicks search_ticks;
   AuthorMarks author_marks;
+  FreshMarks fresh_marks;
 };
 
 // Placement of a floating window. Left / Right dock it into a side column
@@ -3111,6 +3121,9 @@ std::optional<xanatoo::UiCommand> keymap_lookup(SDL_Keycode sym, bool ctrl,
 
 // ---- chrome (theme-based canvas widgets) ----
 StatusLine compute_status(App& app);
+// "3 new since 2 h ago" / "changed since …" / "unchanged since …" for a
+// page observation; empty without an earlier copy (app_chrome.cpp).
+std::string freshness_label(const xanatoo::PageObservation& o);
 // Fill a document client area with the style sheet's paper colour.
 void fill_doc_paper(App& app, const SDL_Rect& rect);
 // `text` cut to `max_w` px in `font`, with a trailing "…" when shortened.

@@ -55,8 +55,16 @@ inline bool subscription_due(const Subscription& s, int64_t now) {
 // The keys represent *entries*, not their mutable scores, reaction counts, or
 // summaries. On ordinary feeds message IDs are ordinal, so prefer an item link
 // or a stable content fallback to avoid marking the whole feed new on reorder.
-inline std::vector<std::string> subscription_item_keys(const Document& doc) {
-  std::vector<std::string> result;
+struct ItemKey {
+  std::string key;
+  NodeId node = INVALID_NODE;  // the Message / Article it names
+};
+
+// Every item (Message / Article) of a collection page with its stable key,
+// in node order, each key once, at most `limit`.
+inline std::vector<ItemKey> collection_item_keys(const Document& doc,
+                                                 size_t limit) {
+  std::vector<ItemKey> result;
   std::unordered_set<std::string> unique;
   auto find_item_link = [&](const auto& self, NodeId id, int depth) -> std::string {
     if (!id || depth > 8 || id > doc.nodes.size()) return {};
@@ -97,11 +105,39 @@ inline std::vector<std::string> subscription_item_keys(const Document& doc) {
       }
     }
     if (!key.empty() && unique.insert(key).second) {
-      result.push_back(std::move(key));
-      if (result.size() >= kSubscriptionSnapshotLimit) break;
+      result.push_back({std::move(key), n.id});
+      if (result.size() >= limit) break;
     }
   }
   return result;
+}
+
+inline std::vector<std::string> subscription_item_keys(const Document& doc) {
+  std::vector<std::string> result;
+  for (auto& item : collection_item_keys(doc, kSubscriptionSnapshotLimit))
+    result.push_back(std::move(item.key));
+  return result;
+}
+
+// The items of `now` that `before` (an earlier copy of the same page) did
+// not have, in node order. Nothing when `before` has no items or none
+// of them is still there: no common ground, so no telling what is new
+// (another page under the same address, a changed key scheme).
+inline std::vector<NodeId> fresh_items(const Document& before,
+                                       const Document& now) {
+  constexpr size_t kAll = 100000;
+  std::unordered_set<std::string> old;
+  for (auto& item : collection_item_keys(before, kAll))
+    old.insert(std::move(item.key));
+  std::vector<NodeId> fresh;
+  if (old.empty()) return fresh;
+  bool common = false;
+  for (const ItemKey& item : collection_item_keys(now, kAll)) {
+    if (old.contains(item.key)) common = true;
+    else fresh.push_back(item.node);
+  }
+  if (!common) fresh.clear();
+  return fresh;
 }
 
 inline uint32_t subscription_update(Subscription& s,

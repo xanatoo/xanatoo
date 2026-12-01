@@ -75,6 +75,16 @@ bool local_time(std::time_t raw, std::tm& out) {
 
 }  // namespace
 
+std::string short_age(int64_t time, int64_t now) {
+  const int64_t s = now - time;
+  if (s < 60) return "just now";
+  if (s < 3600) return std::to_string(s / 60) + " min ago";
+  if (s < 86400) return std::to_string(s / 3600) + " h ago";
+  if (s < 60 * 86400) return std::to_string(s / 86400) + " d ago";
+  if (s < 730 * 86400) return std::to_string(s / (30 * 86400)) + " mo ago";
+  return std::to_string(s / (365 * 86400)) + " y ago";
+}
+
 std::optional<int64_t> parse_timestamp(std::string_view iso) {
   // YYYY-MM-DD[T ]HH:MM[:SS][.fraction](Z|+HH:MM|-HH:MM)
   if (iso.size() < 17 || iso[4] != '-' || iso[7] != '-' ||

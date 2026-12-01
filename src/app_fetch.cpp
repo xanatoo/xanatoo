@@ -18,6 +18,7 @@
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/snapshot.hpp"
+#include "xanatoo/subscriptions.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/ebooks.hpp"
 #include "xanatoo/feed.hpp"
@@ -456,6 +457,22 @@ void note_response(FetchShared& out, const xanatoo::HttpStreamHeaders& h) {
 }
 #endif
 
+// What changed since `before` (the page's newest snapshot ahead of this
+// fetch, if any): new collection items and the times for the status line.
+void note_changes(xanatoo::PageObservation& o, const xanatoo::Document& doc,
+                  const std::vector<xanatoo::SnapshotInfo>& before) {
+  if (before.empty() || o.snapshot.empty()) return;
+  const xanatoo::SnapshotInfo& prev = before.front();
+  o.prev_seen = prev.last_seen;
+  if (prev.id == o.snapshot) {
+    o.same_since = prev.first_seen;
+    return;
+  }
+  o.same_since = o.time;
+  if (auto old = xanatoo::snapshot_load(prev.id))
+    o.fresh_items = xanatoo::fresh_items(old->doc, doc);
+}
+
 // Worker side, once per fetch: what the page was (docs/HISTORY.md "D"),
 // hashed here rather than on the main thread, then hand over.
 void finish_fetch(FetchShared& out) {
@@ -476,11 +493,15 @@ void finish_fetch(FetchShared& out) {
     if (out.keep_snapshot && !out.sent_http_cookies && out.snapshot_time == 0 && http_ok &&
         out.error.empty() && out.content_path.empty() &&
         is_in_app_remote_url(out.final_url) &&
-        !xanatoo::is_snapshot_ref(out.final_url))
+        !xanatoo::is_snapshot_ref(out.final_url)) {
+      // The copy shown last time, before this one updates its sighting.
+      const auto before = xanatoo::snapshots_of(out.final_url, 1);
       o.snapshot = xanatoo::snapshot_store(
           out.final_url, *out.doc,
           out.raw_source ? &*out.raw_source : nullptr, o.content_type,
           out.service ? out.service : "");
+      note_changes(o, *out.doc, before);
+    }
   }
   out.done.store(true, std::memory_order_release);
 }
@@ -1181,9 +1202,13 @@ void finish_navigate(App& app, const FetchJob& job) {
   else if (r.snapshot_missing && !http_error)
     flash_status(app, "Snapshot no longer kept, loaded the page now: " +
                           r.final_url + secs);
+  else if (http_error)
+    flash_status(app, service + ": " + r.error);
+  else if (const size_t n = r.observed.fresh_items.size(); n > 0)
+    flash_status(app, "Opened " + r.final_url + secs + "  ·  " +
+                          freshness_label(r.observed));
   else
-    flash_status(app, http_error ? service + ": " + r.error
-                                 : "Opened " + r.final_url + secs);
+    flash_status(app, "Opened " + r.final_url + secs);
 }
 
 }  // namespace

@@ -17,6 +17,8 @@
 #include <optional>
 #include <span>
 #include <stdexcept>
+#include <unordered_map>
+#include <unordered_set>
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
@@ -3776,6 +3778,52 @@ static void for_each_link_run(App& app, const Pane& pane, Match match,
 
 // Hover affordances, caret, focus bar, diff marks, structure overlay, drop
 // indicators — everything drawn over the text inside the pane clip.
+// The page's items that are new since it was last seen, one bar each:
+// the extent of the item's own layout boxes (nested new replies get their
+// own). Only what the layout materialised; the scrollbar ticks cover the
+// rest (fresh_item_y).
+static const std::vector<xanatoo::LayoutBox>& fresh_bars(App& app,
+                                                         Pane& pane) {
+  FreshMarks& fm = pane.fresh_marks;
+  if (fm.layout_gen != 0 && fm.layout_gen == pane.layout.generation &&
+      fm.buf == pane.buf)
+    return fm.bars;
+  fm.layout_gen = pane.layout.generation;
+  fm.buf = pane.buf;
+  fm.bars.clear();
+  const DocBuffer* b = find_buf(app, pane.buf);
+  if (!b || b->observed.fresh_items.empty()) return fm.bars;
+  const xanatoo::Document& d = doc_of(app, pane);
+  const std::unordered_set<xanatoo::NodeId> fresh(
+      b->observed.fresh_items.begin(), b->observed.fresh_items.end());
+  std::unordered_map<xanatoo::NodeId, size_t> bar_of;
+  auto item_of = [&](xanatoo::NodeId n) {
+    for (int depth = 0; n != xanatoo::INVALID_NODE && n < d.next_id &&
+                        d.get(n).id == n && depth < 64;
+         n = d.get(n).parent, ++depth)
+      if (fresh.contains(n)) return n;
+    return xanatoo::INVALID_NODE;
+  };
+  auto add = [&](const xanatoo::LayoutBox& box) {
+    if (box.height <= 0.f) return;
+    const xanatoo::NodeId item = item_of(box.node);
+    if (item == xanatoo::INVALID_NODE) return;
+    auto [it, added] = bar_of.emplace(item, fm.bars.size());
+    if (added) {
+      fm.bars.push_back({item, box.x, box.y, 0.f, box.height});
+      return;
+    }
+    xanatoo::LayoutBox& bar = fm.bars[it->second];
+    const float bottom = std::max(bar.y + bar.height, box.y + box.height);
+    bar.x = std::min(bar.x, box.x);
+    bar.y = std::min(bar.y, box.y);
+    bar.height = bottom - bar.y;
+  };
+  for (const auto& card : pane.layout.message_cards) add(card.box);
+  for (const auto& box : pane.layout.boxes) add(box);
+  return fm.bars;
+}
+
 static void draw_pane_overlays(App& app, int i) {
   [[maybe_unused]] const float lh =
       static_cast<float>(app.fonts.regular.line_height());
@@ -3799,6 +3847,21 @@ static void draw_pane_overlays(App& app, int i) {
       SDL_SetRenderDrawColor(app.sdl, 200, 115, 22, 220);
       xanatoo::sdl::draw_rect(app.sdl, &r);
     }
+  }
+  // New since last time: a thin bar in the gutter left of each item.
+  if (const auto& bars = fresh_bars(app, pane); !bars.empty()) {
+    const xanatoo::Rgba& c = app.style.fresh_mark;
+    SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, c.a);
+    for (const auto& bar : bars) {
+      SDL_Rect r{static_cast<int>(bar.x + ox) - 7,
+                 static_cast<int>(bar.y - draw_scroll), 3,
+                 static_cast<int>(bar.height)};
+      r.x = std::max(r.x, pane.x + 1);
+      if (r.y + r.h < pane.y || r.y > pane.y + pane.h) continue;
+      xanatoo::sdl::fill_rect(app.sdl, &r);
+    }
+    SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_NONE);
   }
   // Hover affordances for interactive elements in this pane
   {
@@ -4913,6 +4976,26 @@ static void draw_pane_scrollbar(App& app, int i) {
              y < 0.f && n != xanatoo::INVALID_NODE; n = ad.get(n).parent)
           if (auto it = block_y.find(n); it != block_y.end()) y = it->second;
         if (y >= 0.f) mark_at(y, c.r, c.g, c.b);
+      }
+    }
+    // Items new since the page was last seen.
+    if (const DocBuffer* fb = find_buf(app, pane.buf);
+        fb && !fb->observed.fresh_items.empty()) {
+      const auto& block_y = section_marks(app, pane, true).block_y;
+      const xanatoo::Document& fd = doc_of(app, pane);
+      const xanatoo::Rgba& c = app.style.fresh_mark;
+      for (xanatoo::NodeId n : fb->observed.fresh_items) {
+        // A box-less item: its first block.
+        for (int depth = 0; depth < 4 && n != xanatoo::INVALID_NODE &&
+                            n < fd.next_id && fd.get(n).id == n;
+             ++depth) {
+          if (auto it = block_y.find(n); it != block_y.end()) {
+            mark_at(it->second, c.r, c.g, c.b);
+            break;
+          }
+          const auto& kids = fd.get(n).children;
+          n = kids.empty() ? xanatoo::INVALID_NODE : kids.front();
+        }
       }
     }
     // Search hits (while the find bar is open).

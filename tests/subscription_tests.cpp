@@ -72,6 +72,21 @@ int main() {
   posts.get(story).label = "hn-345";
   assert(subscription_item_keys(posts).size() == 3);
 
+  // New since an earlier copy of the page: by key, scores and order aside.
+  Document later = posts;
+  NodeId m3 = later.create(NodeKind::Message, thread);
+  later.get(m3).label = "9999";
+  NodeId reply = later.create(NodeKind::Message, m2);
+  later.get(reply).label = "6000";
+  later.get(m1).summary = "500 pts";
+  assert((fresh_items(posts, later) == std::vector<NodeId>{m3, reply}));
+  assert(fresh_items(posts, posts).empty());
+  Document unrelated;
+  NodeId ur = unrelated.create(NodeKind::Document);
+  unrelated.get(unrelated.create(NodeKind::Message, ur)).label = "1";
+  assert(fresh_items(posts, unrelated).empty());  // no common ground
+  assert(fresh_items(Document{}, later).empty());  // no earlier items
+
   Document rss;
   root = rss.create(NodeKind::Document);
   thread = rss.create(NodeKind::Thread, root);

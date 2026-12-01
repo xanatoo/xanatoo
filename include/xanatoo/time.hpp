@@ -18,4 +18,9 @@ std::optional<int64_t> parse_timestamp(std::string_view iso);
 // Three lines: UTC, local time (system timezone), relative age or future.
 std::string timestamp_hover_text(std::string_view iso, int64_t now);
 
+// Compact age of `time` at `now` (both Unix seconds) for chrome text:
+// "just now", "12 min ago", "3 h ago", "5 d ago", "4 mo ago", "2 y ago".
+// A future time (clock moved) reads "just now".
+std::string short_age(int64_t time, int64_t now);
+
 }  // namespace xanatoo

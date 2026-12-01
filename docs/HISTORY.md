@@ -456,6 +456,31 @@ It differs from the plan above where the plan was too narrow:
   scripts as resources (pages are imported documents, so only pictures
   matter today).
 
+### Done: new since last time (2026-12-02)
+
+A fetched page is compared with its previous snapshot, a quiet change
+note rather than the diff view:
+
+- `finish_fetch` takes the page's newest snapshot (`snapshots_of`, before
+  `snapshot_store` moves its `last_seen`) and fills the observation's
+  transient fields (`PageObservation::fresh_items` / `prev_seen` /
+  `same_since`, not stored with visits): a different snapshot is loaded
+  and its items compared by stable key (`fresh_items`, the keys the
+  Subscriptions panel uses: Message / Article label, item link or first
+  text), the same snapshot gives "unchanged since" its first sighting.
+  No common item (another page under the address, a new key scheme): no
+  marks.
+- New items get a thin bar in the gutter (`fresh_bars`, style colour
+  `fresh-mark`; nested new replies their own) and a scrollbar tick; the
+  status line's right panel says "3 new since 2 h ago", "changed since …"
+  or "unchanged since …" (`freshness_label`, `short_age`), the load notice
+  repeats the count.
+- The marks last while the document is shown: Reload compares with the
+  copy just shown, so what was new a minute ago is not new any more.
+- Later: keep marks across a quick Reload (union with the shown buffer's
+  marks), Go → Next New Item, "since" from the last *visit* rather than the
+  last fetch, marks on pages shown from the in-memory page cache.
+
 ### Later: full-text search over cache and history
 
 Planned, not built. A snapshot is the unit to index, since it is the text

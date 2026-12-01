@@ -11,6 +11,7 @@
 #include <string>
 
 #include <cstdio>
+#include <ctime>
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
@@ -33,6 +34,7 @@
 #include "xanatoo/reddit.hpp"
 #include "xanatoo/search_results.hpp"
 #include "xanatoo/theme.hpp"
+#include "xanatoo/time.hpp"
 #include "xanatoo/util.hpp"
 
 namespace xanatoo::app {
@@ -323,6 +325,21 @@ static const FetchJob* loading_job(const App& app) {
   for (const FetchJob& j : app.fetches)
     if (j.purpose == FetchPurpose::Navigate) return &j;
   return nullptr;
+}
+
+// What changed since the page was last seen (PageObservation, from its
+// snapshots): "3 new since 2 h ago", "changed since 5 d ago",
+// "unchanged since 4 d ago"; empty on a first visit or a local page.
+std::string freshness_label(const xanatoo::PageObservation& o) {
+  if (o.prev_seen <= 0) return {};
+  const int64_t now = static_cast<int64_t>(std::time(nullptr));
+  const size_t n = o.fresh_items.size();
+  if (n > 0)
+    return std::to_string(n) + " new since " +
+           xanatoo::short_age(o.prev_seen / 1000, now);
+  if (o.same_since > 0 && o.same_since < o.time)
+    return "unchanged since " + xanatoo::short_age(o.same_since / 1000, now);
+  return "changed since " + xanatoo::short_age(o.prev_seen / 1000, now);
 }
 
 StatusLine compute_status(App& app) {
@@ -643,6 +660,11 @@ StatusLine compute_status(App& app) {
     sc.buf = fp.buf;
     sc.sel = fp.sel;
     sc.text = st.stats;
+    // Ages move on with the clock: outside the cache.
+    if (fp.sel.empty()) {
+      const std::string fresh = freshness_label(buf(app, fp.buf).observed);
+      if (!fresh.empty()) st.stats = fresh + " · " + st.stats;
+    }
   }
   return st;
 }

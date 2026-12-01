@@ -2941,7 +2941,8 @@ void test_style_sheets_shipped() {
   const DocStyle builtin = builtin_style();
   EXPECT(def.paper == builtin.paper && def.ink == builtin.ink);
   EXPECT(def.selection == builtin.selection && def.mark == builtin.mark &&
-         def.bookmark == builtin.bookmark && def.author_mark == builtin.author_mark);
+         def.bookmark == builtin.bookmark && def.author_mark == builtin.author_mark &&
+         def.fresh_mark == builtin.fresh_mark);
   EXPECT(def.find_match == builtin.find_match &&
          def.find_current == builtin.find_current);
   for (size_t i = 0; i < kBlockRoleCount; ++i) {
@@ -5780,6 +5781,13 @@ void test_timestamps() {
   auto future = timestamp_hover_text("2026-11-04T15:02:00Z", now);
   EXPECT(future.find("in 3 hours, 2 minutes") != std::string::npos);
   EXPECT(timestamp_hover_text("not a date", now).empty());
+  EXPECT_EQ(short_age(now - 5, now), std::string("just now"));
+  EXPECT_EQ(short_age(now + 100, now), std::string("just now"));
+  EXPECT_EQ(short_age(now - 12 * 60, now), std::string("12 min ago"));
+  EXPECT_EQ(short_age(now - 3 * 3600 - 59, now), std::string("3 h ago"));
+  EXPECT_EQ(short_age(now - 5 * 86400, now), std::string("5 d ago"));
+  EXPECT_EQ(short_age(now - 120 * 86400, now), std::string("4 mo ago"));
+  EXPECT_EQ(short_age(now - 800 * 86400, now), std::string("2 y ago"));
 }
 
 void test_json_utf8_and_top_level() {
