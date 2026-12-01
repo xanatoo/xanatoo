@@ -111,18 +111,6 @@ constexpr const char* kLists[][3] = {{"top", "Top", "news"},
                                      {"ask", "Ask HN", "ask"},
                                      {"show", "Show HN", "show"}};
 
-const char* list_title(const std::string& list) {
-  for (const auto& l : kLists)
-    if (list == l[0]) return l[1];
-  return "Top";
-}
-
-const char* list_path(const std::string& list) {
-  for (const auto& l : kLists)
-    if (list == l[0]) return l[2];
-  return "news";
-}
-
 }  // namespace
 
 std::optional<ServiceBar> hn_service_bar(std::string_view url) {
@@ -150,6 +138,19 @@ void hn_append_html(Document& doc, NodeId parent, std::string_view html) {
 #if defined(XANATOO_HN) && XANATOO_HN
 
 namespace {
+
+const char* list_title(const std::string& list) {
+  for (const auto& l : kLists)
+    if (list == l[0]) return l[1];
+  return "Top";
+}
+
+const char* list_path(const std::string& list) {
+  for (const auto& l : kLists)
+    if (list == l[0]) return l[2];
+  return "news";
+}
+
 
 std::string format_time_iso(std::string_view iso) {
   // "2024-01-15T12:34:56.000Z" → "2024-01-15 12:34 UTC"

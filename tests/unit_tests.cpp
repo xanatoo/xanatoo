@@ -3726,11 +3726,9 @@ void test_layout_reader_mode() {
   Document d3;
   d3.root = d3.create(NodeKind::Document);
   const NodeId art = d3.create(NodeKind::Article, d3.root);
-  d3.get(d3.create(NodeKind::Header, art)).spans.push_back(
-      InlineSpan{.text = "A"});
+  d3.get(d3.create(NodeKind::Header, art)).spans.emplace_back().text = "A";
   const NodeId sec = d3.create(NodeKind::Section, art);
-  d3.get(d3.create(NodeKind::Header, sec)).spans.push_back(
-      InlineSpan{.text = "S"});
+  d3.get(d3.create(NodeKind::Header, sec)).spans.emplace_back().text = "S";
   std::vector<OutlineEntry> ar;
   collect_outline(d3, ar);
   bool saw_article = false, saw_section = false;
@@ -5489,7 +5487,7 @@ void test_bookmark_lines() {
   EXPECT(b && b->address == "https://example.org/" && b->quote.empty());
   EXPECT(!xanatoo::parse_bookmark_line("# comment"));
   EXPECT(!xanatoo::parse_bookmark_line("   "));
-  xanatoo::Bookmark in{"a.md#text:x", "Chapter\t1", "a\nquote", "2026-11-03"};
+  xanatoo::Bookmark in{"a.md#text:x", "Chapter\t1", "a\nquote", "2026-11-03", ""};
   const std::string line = xanatoo::format_bookmark_line(in);
   EXPECT(line.find('\n') == std::string::npos);
   b = xanatoo::parse_bookmark_line(line);
