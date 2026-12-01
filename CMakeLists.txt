@@ -313,6 +313,7 @@ add_executable(xanatoo
   src/speech_synthesis.cpp
   src/media.cpp
   src/audio_stream.cpp
+  src/time_stretch.cpp
   src/media_ffmpeg.cpp
   # Vendored Dear ImGui (MIT) — menu bar / toolbar shell
   external/imgui/imgui.cpp
@@ -797,6 +798,7 @@ add_executable(xanatoo_tests
   tests/snapshot_tests.cpp
   tests/audio_tests.cpp
   tests/media_tests.cpp
+  tests/time_stretch_tests.cpp
   src/ui_help.cpp
   src/fixed_layout.cpp
   src/paginate.cpp
@@ -900,6 +902,7 @@ add_executable(xanatoo_tests
   src/audio_codecs.cpp
   src/media.cpp
   src/audio_stream.cpp
+  src/time_stretch.cpp
   src/media_ffmpeg.cpp
 )
 if(XANATOO_FFMPEG)

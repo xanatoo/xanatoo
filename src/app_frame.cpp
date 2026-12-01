@@ -272,6 +272,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.audio_playing = ui_state.audio && app.audio.state == AudioState::Playing;
   ui_state.audio_ab = app.audio.ab;
   ui_state.audio_loop = app.audio.loop;
+  ui_state.audio_speed = app.audio.speed;
   ui_state.audio_video = app.audio.video_w > 0;
   ui_state.audio_fullscreen = media_fullscreen(app);
   ui_state.audio_controls_hidden = app.media_controls_hidden;
@@ -719,8 +720,12 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
         mm.speech_voices = load->voices;
       }
     }
+  } else if (app.media_menu.speed && (app.media_panel_open || app.media_full.on)) {
+    ui_state.media_menu.speed_menu = true;
+    ui_state.media_menu.speed = app.audio.speed;
   } else if (app.media_menu.open && app.audio.state != AudioState::Idle) {
     auto& mm = ui_state.media_menu;
+    mm.speed = app.audio.speed;
     mm.title = app.audio.title;
     mm.time = xanatoo::format_audio_time(app.media_menu.t);
     mm.time_bookmarked = !app.media_menu.mark.empty();
@@ -3068,6 +3073,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       break;
     case C::AudioControls:
       toggle_media_controls(app);
+      break;
+    case C::AudioSpeed:
+      app.media_menu.speed = false;
+      if (!app.speech.sentences.empty()) break;
+      audio_set_speed(app, arg == "faster"   ? xanatoo::media_speed_step(app.audio.speed, 1)
+                           : arg == "slower" ? xanatoo::media_speed_step(app.audio.speed, -1)
+                                             : std::atoi(arg.c_str()));
       break;
     case C::FocusSearchBar:
       show_search_bar(app);

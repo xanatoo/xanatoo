@@ -339,24 +339,30 @@ size_t media_pull_audio(MediaPlayback& pb, float* out, size_t frames) {
     }
   }
   pb.refilling_audio = false;
-  const size_t n = std::min(frames, available);
-  std::copy_n(pb.audio.begin(), n * ch, out);
-  pb.audio.erase(pb.audio.begin(), pb.audio.begin() + std::ptrdiff_t(n * ch));
-  pb.played += n;
+  if (pb.stretch.channels() != int(ch) || pb.stretch.rate() != pb.info.rate)
+    pb.stretch.setup(pb.info.rate, int(ch));
+  pb.stretch.set_tempo(pb.tempo);
+  const size_t n = pb.stretch.process(out, frames, [&](float* dst, size_t want) {
+    const size_t k = std::min(want, pb.audio.size() / ch);
+    std::copy_n(pb.audio.begin(), k * ch, dst);
+    pb.audio.erase(pb.audio.begin(), pb.audio.begin() + std::ptrdiff_t(k * ch));
+    return k;
+  });
+  pb.played += pb.stretch.take_advance();
   pb.cv.notify_one();
   return n;
 }
 
 namespace {
 double wall_clock(const MediaPlayback& pb, double now) {
-  return pb.wall_start < 0 ? pb.wall_base : pb.wall_base + (now - pb.wall_start);
+  return pb.wall_start < 0 ? pb.wall_base : pb.wall_base + (now - pb.wall_start) * pb.tempo;
 }
 }  // namespace
 
 double media_clock(MediaPlayback& pb, double now) {
   std::lock_guard lock(pb.m);
   if (pb.info.has_audio && !pb.sound_done) {
-    const double t = pb.seek_to + double(pb.played) / std::max(1, pb.info.rate);
+    const double t = pb.seek_to + pb.played / std::max(1, pb.info.rate);
     // The sound ran out before the pictures: go on by the wall clock.
     if (pb.source_end && pb.audio.empty() && !pb.frames.empty()) {
       pb.sound_done = true;
@@ -378,6 +384,38 @@ void media_set_paused(MediaPlayback& pb, bool paused, double now) {
   } else {
     pb.wall_start = now;
   }
+}
+
+std::string media_speed_label(int percent) {
+  percent = std::max(1, percent);
+  std::string s = std::to_string(percent / 100);
+  if (const int frac = percent % 100; frac != 0) {
+    s += '.';
+    s += char('0' + frac / 10);
+    if (frac % 10 != 0) s += char('0' + frac % 10);
+  }
+  return s + "\xC3\x97";
+}
+
+int media_speed_step(int percent, int dir) {
+  if (dir > 0) {
+    for (int s : kMediaSpeeds)
+      if (s > percent) return s;
+    return std::max(percent, kMediaSpeeds[std::size(kMediaSpeeds) - 1]);
+  }
+  int best = std::min(percent, kMediaSpeeds[0]);
+  for (int s : kMediaSpeeds)
+    if (s < percent) best = s;
+  return best;
+}
+
+void media_set_tempo(MediaPlayback& pb, double tempo, double now) {
+  std::lock_guard lock(pb.m);
+  if (pb.wall_start >= 0) {
+    pb.wall_base = wall_clock(pb, now);
+    pb.wall_start = now;
+  }
+  pb.tempo = std::clamp(tempo > 0 ? tempo : 1.0, 0.25, 4.0);
 }
 
 bool media_take_frame(MediaPlayback& pb, double clock, VideoFrame& out) {
@@ -407,6 +445,7 @@ void media_seek(MediaPlayback& pb, double seconds, double now) {
   pb.audio.clear();
   pb.frames.clear();
   pb.played = 0;
+  pb.stretch.reset();
   pb.source_end = false;
   pb.refilling_audio = pb.hls && pb.info.has_audio;
   pb.sound_done = false;

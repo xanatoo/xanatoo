@@ -25,6 +25,8 @@
 #include <string_view>
 #include <vector>
 
+#include "xanatoo/time_stretch.hpp"
+
 namespace xanatoo {
 
 struct ByteFeed;
@@ -80,6 +82,15 @@ MediaAddress split_media_address(std::string_view address);
 std::string media_time_address(std::string_view base, double seconds);
 // `base#t=12.5,20`: a section, the same rounding.
 std::string media_range_address(std::string_view base, double start, double end);
+
+// The player's playback speeds in percent (AudioPlayer::speed), slowest
+// first; the panel's Speed menu and Faster / Slower step through them.
+inline constexpr int kMediaSpeeds[] = {50, 75, 90, 100, 110, 125, 150, 175, 200, 250, 300};
+// "1×", "1.25×", "0.5×".
+std::string media_speed_label(int percent);
+// The next speed in kMediaSpeeds up (dir > 0) or down from `percent`
+// (itself at the end of the list).
+int media_speed_step(int percent, int dir);
 
 // "FFmpeg 7.1", "Android MediaCodec"; "" when this build has no backend.
 std::string media_backend_name();
@@ -206,7 +217,13 @@ struct MediaPlayback {
   bool seek_pending = false;
   double seek_to = 0;    // target of the pending / last seek
   double buffered = -1;  // MediaSource::buffered() after the last piece
-  uint64_t played = 0;   // frames handed to the device since the seek
+  // Source frames the sound handed to the device stands for since the seek
+  // (fractional while the speed is not 1).
+  double played = 0;
+  // Playback speed (source seconds per second; media_set_tempo): the sound
+  // goes through `stretch` (same pitch), the wall clock runs this fast.
+  double tempo = 1.0;
+  TimeStretch stretch;
   // Video without sound runs on the wall clock.
   // (and with sound once the sound has ended before the pictures).
   double wall_base = 0;    // seconds into the file at wall_start
@@ -243,6 +260,8 @@ size_t media_pull_audio(MediaPlayback& pb, float* out, size_t frames);
 double media_clock(MediaPlayback& pb, double now);
 // Video without sound: start or stop the wall clock.
 void media_set_paused(MediaPlayback& pb, bool paused, double now);
+// Playback speed, 1 = as recorded (0.25 .. 4); the pitch stays.
+void media_set_tempo(MediaPlayback& pb, double tempo, double now);
 // The latest picture due at `clock` into `out` (dropping older ones);
 // false when none is due yet.
 bool media_take_frame(MediaPlayback& pb, double clock, VideoFrame& out);

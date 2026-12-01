@@ -2,6 +2,17 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — Media playback speed
+
+- Media player speed 0.5×–3× without a pitch change: `TimeStretch`
+  (WSOLA, `time_stretch.hpp`) in both sound paths (built-in decoder and the
+  backend pipe); clocks count represented source frames, video without
+  sound runs its wall clock at the tempo. Speed button in the panel, Go →
+  Sound → Speed, right-click menu, `]` / `[` / Backspace. Tests:
+  `tests/time_stretch_tests.cpp`, speed clock cases in `media_tests.cpp`.
+- Later: remember speed per file / per site (podcasts), finer steps,
+  tempo for speech (engines' own rate is used now).
+
 ## Status (2026-12-01) — Link colours by rel
 
 - Style roles `author`, `mention`, `hashtag`, `date`, `score` colour spans

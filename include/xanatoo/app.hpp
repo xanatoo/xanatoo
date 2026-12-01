@@ -930,6 +930,8 @@ struct AudioPlayer {
   double duration = 0;  // seconds; 0 = unknown
   std::string format;   // "MP3 · 44100 Hz · stereo", once open
   float volume = 1.f;   // 0..1, applied in the callback
+  // Playback speed in percent (kMediaSpeeds; same pitch), kept across files.
+  int speed = 100;
   // Dragging in the panel: the seek bar, the volume slider or an A / B
   // marker, while the left button that pressed it is down (update_audio
   // follows the pointer).
@@ -998,6 +1000,7 @@ struct SpeechVoiceLoad {
 
 struct MediaMenu {
   enum class Speech { None, Rate, Voice } speech = Speech::None;
+  bool speed = false;  // the Media panel's Speed button menu
   std::shared_ptr<SpeechVoiceLoad> speech_voices;
   bool open = false;
   double t = 0;          // the position it is for (seconds)
@@ -2973,6 +2976,8 @@ void media_action(App& app, const std::string& action);
 // as canonical_address, a `#t=` start kept in Media Fragments form.
 std::string canonical_media_address(std::string_view address);
 void audio_set_volume(App& app, float volume);  // 0..1
+// Playback speed in percent (100 = as recorded; 25 .. 400).
+void audio_set_speed(App& app, int percent);
 
 // ---- search bar (app_search.cpp) ----
 void init_search(App& app);

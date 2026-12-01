@@ -36,6 +36,7 @@
 #include "xanatoo/audio.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/paths.hpp"
+#include "xanatoo/time_stretch.hpp"
 #include "xanatoo/platform.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/util.hpp"
@@ -54,9 +55,15 @@ struct AudioShared {
   int channels = 0;
   int rate = 0;
   uint64_t frames = 0;
-  std::atomic<uint64_t> pos{0};  // frames handed to the device
+  // Source frames the sound handed to the device stands for (fractional
+  // while the speed is not 1).
+  std::atomic<double> pos{0};
   std::atomic<bool> ended{false};
   std::atomic<float> gain{1.f};  // from the volume slider
+  // Playback speed (AudioPlayer::speed; 1 for speech, which has its own) and
+  // the built-in decoder's stretcher (under m; the pipe has its own).
+  std::atomic<double> tempo{1.0};
+  xanatoo::TimeStretch stretch;
   std::shared_ptr<xanatoo::MediaPlayback> media;  // set: sound from the pipe
   xanatoo::sdl::AudioOut out;
   ~AudioShared() { xanatoo::sdl::close_audio_out(out); }  // before `dec`
@@ -84,10 +91,13 @@ void fill(void* user, float* out, int frames) {
     std::lock_guard lock(s->m);
     if (s->media) {
       got = xanatoo::media_pull_audio(*s->media, out, want);
-      s->pos.fetch_add(got, std::memory_order_relaxed);
     } else if (s->dec && !s->ended.load(std::memory_order_relaxed)) {
-      got = xanatoo::audio_read(*s->dec, out, want);
-      s->pos.fetch_add(got, std::memory_order_relaxed);
+      s->stretch.set_tempo(s->tempo.load(std::memory_order_relaxed));
+      got = s->stretch.process(out, want, [&](float* dst, size_t n) {
+        return xanatoo::audio_read(*s->dec, dst, n);
+      });
+      s->pos.store(s->pos.load(std::memory_order_relaxed) + s->stretch.take_advance(),
+                   std::memory_order_relaxed);
       if (got < want) s->ended.store(true, std::memory_order_release);
     }
   }
@@ -312,6 +322,7 @@ void start_media(App& app) {
   if (!info.title.empty()) a.title = info.title;
   a.duration = info.duration;
   a.format = info.format;
+  xanatoo::media_set_tempo(m, a.speed / 100.0, now_s());
   if (info.has_audio) {
     auto s = std::make_shared<AudioShared>();
     s->media = a.media;
@@ -389,6 +400,8 @@ void start_playing(App& app) {
   a.format = xanatoo::audio_describe(*s->dec);
   const bool speech = !app.speech.sentences.empty();
   s->gain.store(gain_of(speech ? app.speech_volume : a.volume));
+  s->stretch.setup(s->rate, s->channels);
+  s->tempo.store(speech ? 1.0 : a.speed / 100.0);
   if (!xanatoo::sdl::open_audio_out(s->out, s->rate, s->channels, fill, s.get())) {
     a.state = AudioState::Failed;
     a.error = std::string("no sound device: ") + SDL_GetError();
@@ -411,7 +424,7 @@ void start_playing(App& app) {
 // hover: the same hit-test as the action).
 enum class MediaPart : uint8_t {
   None, Video, Back, Toggle, Forward, Stop, AB, Loop, Seek, Volume, FileMark, MarkA, MarkB,
-  Fullscreen, SpeechRate, SpeechVoice, SpeechFollow
+  Fullscreen, Speed, SpeechRate, SpeechVoice, SpeechFollow
 };
 
 // Fullscreen: the controls hide this long after the pointer last moved.
@@ -432,7 +445,7 @@ struct MediaLayout {
   // Fullscreen: the strip of controls over the picture's bottom (w = 0: the
   // panel, where they are under it).
   SDL_Rect controls{};
-  SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, volume{};
+  SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, speed{}, volume{};
   SDL_Rect speech_rate{}, speech_voice{}, speech_follow{};
   // Reading card for the current sentence (h = 0: the sentence is the title line).
   SDL_Rect speech_well{};
@@ -624,7 +637,10 @@ MediaLayout media_layout(const App& app, bool speech = false) {
   L.ab = {L.stop.x + L.stop.w + 12, y,
           std::max(b, const_cast<App&>(app).ui_font.measure("A-B") + 12), b};
   L.loop = {L.ab.x + L.ab.w + 6, y, b, b};
-  const int vx = L.loop.x + L.loop.w + 2 * L.pad;
+  // Speed: a menu button wide enough for "1.75×" and its mark.
+  L.speed = {L.loop.x + L.loop.w + 6, y,
+             const_cast<App&>(app).ui_font.measure(xanatoo::media_speed_label(175)) + 26, b};
+  const int vx = L.speed.x + L.speed.w + 2 * L.pad;
   L.volume_label_x = vx;
   const int label_w = lh * 2;
   int row_end = cx + cw - L.pad;
@@ -655,7 +671,7 @@ MediaLayout media_layout(const App& app, bool speech = false) {
     L.video = {cx, cy, cw, fs ? ch : vh};
     if (fs) L.controls = {cx, cy + vh, cw, ch - vh};
     for (SDL_Rect* r :
-         {&L.seek, &L.back, &L.toggle, &L.forward, &L.stop, &L.ab, &L.loop, &L.volume,
+         {&L.seek, &L.back, &L.toggle, &L.forward, &L.stop, &L.ab, &L.loop, &L.speed, &L.volume,
           &L.full, &L.file_mark, &L.mark_a, &L.mark_b})
       r->y += vh;
     L.title_y += vh;
@@ -708,6 +724,7 @@ MediaPart media_part_at(const App& app, const MediaLayout& L, int x, int y) {
   if (inside(L.stop, x, y)) return MediaPart::Stop;
   if (inside(L.ab, x, y)) return MediaPart::AB;
   if (inside(L.loop, x, y)) return MediaPart::Loop;
+  if (inside(L.speed, x, y)) return MediaPart::Speed;
   if (inside(L.file_mark, x, y)) return MediaPart::FileMark;
   // The marker tabs before the bar (its grown rect reaches them); when they
   // overlap, the one whose centre is nearer.
@@ -1340,9 +1357,11 @@ void clear_audio_clip(App& app) {
   close_player(app.audio);
   const float volume = app.audio.volume;
   const bool loop = app.audio.loop;
+  const int speed = app.audio.speed;
   app.audio = {};
   app.audio.volume = volume;
   app.audio.loop = loop;
+  app.audio.speed = speed;
 }
 
 void audio_stop(App& app) {
@@ -1519,6 +1538,16 @@ void audio_set_volume(App& app, float volume) {
     app.audio.play->gain.store(gain_of(app.audio.volume));
 }
 
+void audio_set_speed(App& app, int percent) {
+  AudioPlayer& a = app.audio;
+  a.speed = std::clamp(percent, 25, 400);
+  const double tempo = a.speed / 100.0;
+  if (a.media) xanatoo::media_set_tempo(*a.media, tempo, now_s());
+  if (a.play && app.speech.sentences.empty()) a.play->tempo.store(tempo);
+  flash_status(app, "Speed " + xanatoo::media_speed_label(a.speed) +
+                        (a.speed == 100 ? "" : " (same pitch)"));
+}
+
 void audio_seek(App& app, double seconds) {
   AudioPlayer& a = app.audio;
   a.at_b = false;
@@ -1537,7 +1566,8 @@ void audio_seek(App& app, double seconds) {
   {
     std::lock_guard lock(s.m);
     if (!xanatoo::audio_seek(*s.dec, frame)) return;
-    s.pos.store(frame);
+    s.stretch.reset();
+    s.pos.store(static_cast<double>(frame));
     s.ended.store(s.frames > 0 && frame >= s.frames);
   }
   xanatoo::sdl::flush_audio_out(s.out);
@@ -1571,7 +1601,7 @@ double audio_position(const App& app) {
   }
   const AudioShared* s = app.audio.play.get();
   if (!s || s->rate <= 0) return 0;
-  return static_cast<double>(s->pos.load(std::memory_order_relaxed)) / s->rate;
+  return s->pos.load(std::memory_order_relaxed) / s->rate;
 }
 
 namespace {
@@ -1834,6 +1864,12 @@ void click_media_panel(App& app, int mx, int my) {
     case MediaPart::Stop: audio_stop(app); break;
     case MediaPart::AB: audio_toggle_ab(app); break;
     case MediaPart::Loop: audio_toggle_loop(app); break;
+    case MediaPart::Speed:
+      app.media_menu = {};
+      app.media_menu.speed = true;
+      app.ui.open_media_menu(static_cast<float>(L.speed.x),
+                             static_cast<float>(L.speed.y + L.speed.h));
+      break;
     case MediaPart::MarkA:
     case MediaPart::MarkB:
       a.drag = media_part_at(app, L, mx, my) == MediaPart::MarkA ? AudioPlayer::Drag::MarkA
@@ -2074,6 +2110,9 @@ std::string media_panel_hover(App& app, int mx, int my) {
                " (right-click: bookmark menu)";
       return {};
     case MediaPart::FileMark: return "This file is bookmarked";
+    case MediaPart::Speed:
+      return "Playback speed " + xanatoo::media_speed_label(a.speed) +
+             ", same pitch (] faster, [ slower, Backspace normal)";
     case MediaPart::Volume:
       return "Volume " + std::to_string(static_cast<int>(
           std::lround((speech ? app.speech_volume : app.audio.volume) * 100))) + "%";
@@ -2307,6 +2346,8 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   } else {
     draw_button(app, L.ab, MediaPart::AB, hot == MediaPart::AB, seekable(a), a.ab);
     draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
+    draw_speech_button(app, L.speed, xanatoo::media_speed_label(a.speed),
+                       hot == MediaPart::Speed, a.speed != 100, true);
   }
   if (L.full.w > 0)
     draw_button(app, L.full, MediaPart::Fullscreen, hot == MediaPart::Fullscreen, true,
@@ -2421,8 +2462,9 @@ namespace {
 
 // The player's keys, fullscreen and in the focused panel: F (and fullscreen
 // Esc / F11) in / out of fullscreen, Space / K / P play-pause, Left / Right
-// (J / L) 10 s (Shift: 60 s), ',' / '.' a picture back / on, Home / End,
-// Up / Down and M the volume. False for any other key, or with Ctrl / Alt.
+// (J / L) 10 s (Shift: 60 s), ',' / '.' a picture back / on, '[' / ']'
+// (Shift+',' / '.', '<' / '>') slower / faster and Backspace the normal
+// speed, Home / End, Up / Down and M the volume. False for any other key, or with Ctrl / Alt.
 bool player_key(App& app, SDL_Keycode key, SDL_Keymod mod) {
   if (mod & (KMOD_CTRL | KMOD_ALT)) return false;
   const double step = (mod & KMOD_SHIFT) ? 60 : 10;
@@ -2453,11 +2495,26 @@ bool player_key(App& app, SDL_Keycode key, SDL_Keymod mod) {
     case SDLK_l:
       audio_skip(app, step);
       return true;
+    // Shift+',' / '.' ('<' / '>' on US keys) step the speed, as '[' / ']'.
     case SDLK_COMMA:
-      audio_step_frame(app, -1);
+      if (mod & KMOD_SHIFT) audio_set_speed(app, xanatoo::media_speed_step(a.speed, -1));
+      else audio_step_frame(app, -1);
       return true;
     case SDLK_PERIOD:
-      audio_step_frame(app, 1);
+      if (mod & KMOD_SHIFT) audio_set_speed(app, xanatoo::media_speed_step(a.speed, 1));
+      else audio_step_frame(app, 1);
+      return true;
+    case SDLK_LEFTBRACKET:
+      audio_set_speed(app, xanatoo::media_speed_step(a.speed, -1));
+      return true;
+    case SDLK_RIGHTBRACKET:
+      audio_set_speed(app, xanatoo::media_speed_step(a.speed, 1));
+      return true;
+    case SDLK_LESS:  // its own key on European layouts; with Shift '>'
+      audio_set_speed(app, xanatoo::media_speed_step(a.speed, (mod & KMOD_SHIFT) ? 1 : -1));
+      return true;
+    case SDLK_BACKSPACE:
+      audio_set_speed(app, 100);
       return true;
     case SDLK_HOME:
       if (have_media(a)) audio_seek(app, 0);

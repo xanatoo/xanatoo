@@ -104,6 +104,7 @@ void test_http_cookies(int& passed, int& failed);
 void test_history_trail(int& passed, int& failed);
 void test_snapshots(int& passed, int& failed);
 void test_audio(int& passed, int& failed);
+void test_time_stretch(int& passed, int& failed);
 void test_media(int& passed, int& failed);
 void test_attribution(int& passed, int& failed);
 void test_speech_cast(int& passed, int& failed);
@@ -11059,6 +11060,7 @@ int main() {
   test_snapshots(g_passed, g_failed);
   test_audio(g_passed, g_failed);
   test_media(g_passed, g_failed);
+  test_time_stretch(g_passed, g_failed);
   test_attribution(g_passed, g_failed);
   test_speech_cast(g_passed, g_failed);
 

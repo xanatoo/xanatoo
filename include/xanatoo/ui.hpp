@@ -289,6 +289,7 @@ enum class UiCommand {
   AudioLoop,          // sound player: loop on / off (the A–B section or the file)
   AudioFullscreen,    // sound player: the video fills the screen / back
   AudioControls,      // sound player: the panel's controls hidden / shown
+  AudioSpeed,         // sound player: arg = speed in percent, "faster" or "slower"
   ToggleSearchBar,    // show / hide the search bar (Ctrl+K focuses it)
   FocusSearchBar,     // show the search bar and focus its field
   Search,             // search bar committed (arg = what was typed)
@@ -616,6 +617,7 @@ struct UiState {
   bool audio_playing = false;  // … and playing (not paused / ended)
   bool audio_ab = false;       // … with its A–B markers on
   bool audio_loop = false;     // … looping
+  int audio_speed = 100;       // … its playback speed in percent
   bool audio_video = false;       // … showing pictures
   bool audio_fullscreen = false;  // … fullscreen
   bool audio_controls_hidden = false;  // … the panel shows the picture alone
@@ -789,6 +791,8 @@ struct UiState {
   // The Media panel's open right-click menu (empty title: none).
   struct MediaMenu {
     int speech_rate = 0;  // nonzero in the rate menu
+    int speed = 0;        // the player's speed in percent (right-click menu)
+    bool speed_menu = false;  // the panel's Speed button menu
     bool speech_voice_menu = false;
     bool speech_voices_loading = false;
     bool speech_author_voices = false;  // "Per-author voices" is checked

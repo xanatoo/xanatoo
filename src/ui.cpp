@@ -6,6 +6,7 @@
 #include "xanatoo/edit_bar.hpp"
 #include "xanatoo/snapshot.hpp"
 #include "xanatoo/locator.hpp"
+#include "xanatoo/media.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/view_settings.hpp"
 #include <cmath>
@@ -3807,6 +3808,32 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
 
   UiCommand cmd = UiCommand::None;
 
+  // The player's speeds (kMediaSpeeds), as a submenu or (the panel's Speed
+  // button) the popup itself.
+  auto speed_items = [&](int current) {
+    for (int speed : xanatoo::kMediaSpeeds) {
+      if (ImGui::MenuItem(xanatoo::media_speed_label(speed).c_str(), nullptr,
+                          speed == current)) {
+        cmd = UiCommand::AudioSpeed;
+        result.arg = std::to_string(speed);
+      }
+    }
+  };
+  auto speed_menu = [&](int current) {
+    if (!ImGui::BeginMenu(("Speed " + xanatoo::media_speed_label(current)).c_str())) return;
+    if (ImGui::MenuItem("Faster", "]", false, current < xanatoo::kMediaSpeeds[std::size(xanatoo::kMediaSpeeds) - 1])) {
+      cmd = UiCommand::AudioSpeed;
+      result.arg = "faster";
+    }
+    if (ImGui::MenuItem("Slower", "[", false, current > xanatoo::kMediaSpeeds[0])) {
+      cmd = UiCommand::AudioSpeed;
+      result.arg = "slower";
+    }
+    ImGui::Separator();
+    speed_items(current);
+    ImGui::EndMenu();
+  };
+
   // ---- Main menu bar ----
   if (!state.chrome_hidden && ImGui::BeginMainMenuBar()) {
     // Alt+letter: OpenPopup must run inside the menu-bar window so IDs match
@@ -4199,6 +4226,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         if (ImGui::MenuItem("A-B Markers", nullptr, state.audio_ab)) cmd = UiCommand::AudioAB;
         if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
           cmd = UiCommand::AudioLoop;
+        speed_menu(state.audio_speed);
         if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
                             state.audio_video))
           cmd = UiCommand::AudioFullscreen;
@@ -4566,6 +4594,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           result.arg = value;
         }
       }
+    } else if (mm.speed_menu) {
+      speed_items(mm.speed);
     } else if (mm.speech_voice_menu) {
       // Voice names never hold a newline: the toggle's action cannot clash.
       if (ImGui::MenuItem("Per-author voices", nullptr, mm.speech_author_voices)) {
@@ -4641,6 +4671,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("A-B Markers", nullptr, mm.ab, mm.seekable)) cmd = UiCommand::AudioAB;
       if (ImGui::MenuItem(mm.ab ? "Loop Section" : "Loop File", nullptr, mm.loop))
         cmd = UiCommand::AudioLoop;
+      speed_menu(mm.speed);
       if (mm.video &&
           ImGui::MenuItem(mm.fullscreen ? "Leave Fullscreen" : "Fullscreen", "F", mm.fullscreen))
         cmd = UiCommand::AudioFullscreen;

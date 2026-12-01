@@ -732,6 +732,25 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   removes it, copies its address or makes it the A–B section. Section
   bookmarks are a green strip along the bar; a press on its start line
   also selects the section.
+- Playback speed: the speed button after Loop (`MediaPart::Speed`, a
+  menu of `kMediaSpeeds`, 0.5× … 3×), Go → Sound → Speed, the right-click
+  menu, and keys `]` / `[` (also Shift+'.' / Shift+',' and '>' / '<')
+  faster / slower, Backspace normal (`UiCommand::AudioSpeed`, arg percent,
+  `faster` or `slower`; `audio_set_speed`). `AudioPlayer::speed` (percent)
+  is kept across files; speech keeps its own rate and ignores it.
+  The pitch stays: `TimeStretch` (`time_stretch.hpp`, pure, tested in
+  `tests/time_stretch_tests.cpp`) is WSOLA — Hann windows of 30 ms, 50 %
+  overlap-add, each next window shifted by up to ±10 ms to where it best
+  matches the previous one's natural continuation (normalised
+  cross-correlation over a mono mix, coarse then fine search). At 1× the
+  samples pass through untouched; switching to and from 1× is seamless.
+  Both sound paths run one in the callback: `fill()` for the built-in
+  decoder (`AudioShared::stretch` / `tempo`) and `media_pull_audio` for the
+  backend pipe (`MediaPlayback::stretch` / `tempo`, set by
+  `media_set_tempo`, which also rebases the wall clock that pictures
+  without sound run on). The clocks count the source frames the output
+  stands for (`take_advance`), not the frames pulled, so the stretcher's
+  buffering adds no drift; seeks `reset()` it. ~0.4 % of a core.
 - `#t=` start: `navigate_pane` / startup split the time off before the
   selector test; `play_audio` keeps it in `AudioPlayer::start_at` and seeks
   once open (`start_playing` / `start_media`). For the file already in the
@@ -963,7 +982,8 @@ Ogg Vorbis / WAV keep the built-in path above (also where a backend exists).
   pointer and wheel (volume) go to the controls, plain keys to
   `fullscreen_key` (all taken) and through it to `player_key` — Esc / F /
   F11 leave, Space / K play-pause, Left / Right 10 s (Shift 60 s), ',' /
-  '.' a picture back / on, Home / End, Up / Down / M volume; keys with Ctrl /
+  '.' a picture back / on, `]` / `[` speed (Backspace 1×), Home / End,
+  Up / Down / M volume; keys with Ctrl /
   Alt go on as usual.
 - Hidden controls (`toggle_media_controls`, `App::media_controls_hidden`,
   `UiCommand::AudioControls`): the right-click menu's Hide Controls, Go →

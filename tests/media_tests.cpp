@@ -457,6 +457,56 @@ void test_media(int& passed, int& failed) {
     worker.join();
   }
 
+  // Speed: the wall clock (pictures alone) runs that fast; a change keeps
+  // the position.
+  {
+    auto pb = std::make_shared<MediaPlayback>();
+    std::thread worker(media_worker, pb, std::string(), MediaOptions{},
+                       std::make_unique<FakeSource>(false, true));
+    EXPECT(wait_for([&] { return pb->opened.load(); }));
+    media_set_paused(*pb, false, 10.0);
+    media_set_tempo(*pb, 2.0, 10.1);
+    EXPECT_NEAR(media_clock(*pb, 10.1), 0.1, 1e-9);
+    EXPECT_NEAR(media_clock(*pb, 10.3), 0.5, 1e-9);
+    media_set_tempo(*pb, 0.5, 10.3);
+    EXPECT_NEAR(media_clock(*pb, 10.5), 0.6, 1e-9);
+    media_stop(*pb);
+    worker.join();
+  }
+
+  // Speed with sound: the clock follows the source frames the output stands
+  // for, and a seek drops what the stretcher held.
+  {
+    MediaPlayback pb;
+    pb.info.has_audio = true;
+    pb.info.channels = 1;
+    pb.info.rate = 8000;
+    media_seek(pb, 1, 0);
+    pb.seek_pending = false;
+    pb.tempo = 2.0;
+    for (int i = 0; i < 16000; ++i) pb.audio.push_back(std::sin(i * 0.3f));
+    std::vector<float> out(2000);
+    EXPECT_EQ(media_pull_audio(pb, out.data(), 2000), 2000u);
+    EXPECT_NEAR(media_clock(pb, 0), 1.5, 1e-6);  // 2000 frames at 2×: 0.5 s
+    EXPECT(pb.audio.size() < 12000);
+    media_seek(pb, 0, 0);
+    pb.seek_pending = false;
+    pb.tempo = 1.0;
+    pb.audio.assign({0.25f, 0.5f});
+    EXPECT_EQ(media_pull_audio(pb, out.data(), 10), 2u);
+    EXPECT_NEAR(out[0], 0.25f, 1e-6f);
+    EXPECT_NEAR(media_clock(pb, 0), 2.0 / 8000, 1e-9);
+  }
+
+  EXPECT_EQ(media_speed_label(100), "1\xC3\x97");
+  EXPECT_EQ(media_speed_label(125), "1.25\xC3\x97");
+  EXPECT_EQ(media_speed_label(50), "0.5\xC3\x97");
+  EXPECT_EQ(media_speed_step(100, 1), 110);
+  EXPECT_EQ(media_speed_step(100, -1), 90);
+  EXPECT_EQ(media_speed_step(130, -1), 125);
+  EXPECT_EQ(media_speed_step(300, 1), 300);
+  EXPECT_EQ(media_speed_step(50, -1), 50);
+
   // Open failures.
   {
     std::string err;
