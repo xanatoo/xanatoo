@@ -4,6 +4,7 @@
 #include "xanatoo/attribution.hpp"
 
 #include "xanatoo/editor.hpp"
+#include "xanatoo/matrix.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/util.hpp"
 
@@ -310,6 +311,14 @@ Agent agent_from_mail_name(std::string_view from) {
   }
   a.name = std::string(f);
   return a;
+}
+
+std::string agent_message_url(const Agent& a) {
+  if (starts_with_ci(a.ref, "mailto:"))
+    return a.ref.find('@') != std::string::npos ? a.ref : std::string();
+  if (auto ref = parse_matrix_ref(a.ref); ref && ref->kind == MatrixRefKind::User)
+    return matrix_to_url(a.ref);
+  return {};
 }
 
 }  // namespace xanatoo

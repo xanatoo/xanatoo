@@ -121,4 +121,10 @@ std::vector<NodeId> nodes_by_agent(const Document& doc, const std::string& key);
 // strings → the whole string as the name.
 Agent agent_from_mail_name(std::string_view from);
 
+// Where "Send Message…" hands the agent off: the ref itself for mailto:
+// (the system mail client), https://matrix.to/#/@user:server for a Matrix
+// user (opens a DM in the user's Matrix client); "" when the service has
+// no direct message xanatoo can start (Nostr NIP-17 is not done yet).
+std::string agent_message_url(const Agent& a);
+
 }  // namespace xanatoo

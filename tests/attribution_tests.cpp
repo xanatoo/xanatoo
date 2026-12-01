@@ -421,7 +421,17 @@ static void test_quotes_and_transclusion() {
   EXPECT_EQ(t.authors.at(0).name, "Cy");
 }
 
+static void test_agent_message_url() {
+  EXPECT_EQ(agent_message_url(Agent{"mailto:ann@example.org", "Ann"}), "mailto:ann@example.org");
+  EXPECT_EQ(agent_message_url(Agent{"mailto:", ""}), "");
+  EXPECT_EQ(agent_message_url(Agent{"matrix:u/alice:example.org", "Alice"}),
+            "https://matrix.to/#/@alice:example.org");
+  EXPECT_EQ(agent_message_url(Agent{"matrix:r/room:example.org", ""}), "");
+  EXPECT_EQ(agent_message_url(Agent{"https://news.ycombinator.com/user?id=pg", "pg"}), "");
+}
+
 void test_attribution(int& passed, int& failed) {
+  test_agent_message_url();
   test_nodes_by_agent();
   test_quotes_and_transclusion();
   test_scoping();

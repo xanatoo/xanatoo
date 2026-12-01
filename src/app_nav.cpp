@@ -1709,6 +1709,11 @@ void context_author_action(App& app, const std::string& arg) {
     if (!who.ref.empty()) open_address(app, who.ref);
     return;
   }
+  if (what == "message") {
+    const std::string url = xanatoo::agent_message_url(who);
+    if (!url.empty()) xanatoo::open_external_url(url);
+    return;
+  }
   Pane& p = focused_pane(app);
   if (p.buf != app.context_author_buf || !find_buf(app, p.buf)) return;
   const xanatoo::Document& doc = doc_of(app, p);

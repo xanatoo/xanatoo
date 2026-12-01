@@ -343,7 +343,8 @@ The context menu on any passage (not only on the name link) gets an
 - Next / Previous by Author: step through the page's passages whose own
   byline names the agent (`nodes_by_agent`, wrapping), with "N passages on
   this page". A highlight / filter of all of them like Find is later.
-- Send Message… when the service has one and an account is connected:
+- Send Message… when the service has one (`agent_message_url`; for now
+  `mailto:` and Matrix hand off to an external client):
   Nostr (NIP-17 DM, signing account from Identities), Matrix (DM room),
   `mailto:` (hand off to the system mail client); Reddit / Lemmy later
   with accounts. Read-only services simply omit the item.
@@ -381,7 +382,11 @@ Capability lookup is per service, by the ref's scheme
    author's voice; author menus and speech use both. A same-document
    `Transclude` node resolves at its target. Includes of other files
    still need the app to resolve them in the loaded source document.
-7. Send Message for Nostr, then Matrix and `mailto:`.
+7. *(done for `mailto:` and Matrix)* Send Message…: `agent_message_url`
+   hands `mailto:` refs to the system mail client and Matrix users to
+   `https://matrix.to/#/@user:server` (their Matrix client opens the DM);
+   the item is left out for other services. Nostr NIP-17 DMs still need
+   NIP-44 (secp256k1 ECDH, HKDF, ChaCha20) and kind 10050 relay lookup.
 8. HTML import: `rel="author"`, `<meta name="author">`, microformats,
    only where marked.
 

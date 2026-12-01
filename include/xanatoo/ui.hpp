@@ -155,7 +155,7 @@ enum class UiCommand {
   ConfirmDownload, // user accepted the download dialog (default folder)
   DownloadToFolder,// user chose "Download to…" (native folder picker)
   CancelDownload,  // user dismissed the download dialog
-  AuthorAction,    // arg = "<index into context_authors>:open|next|prev"
+  AuthorAction,    // arg = "<index into context_authors>:open|message|next|prev"
   DownloadAction,  // arg = action on App::download_menu (right-clicked
                    // Downloads row): open / open-tab / system / folder /
                    // copy-path / copy-url / cancel / forget
@@ -665,6 +665,7 @@ struct UiState {
   struct ContextAuthor {
     std::string name, ref;
     size_t count = 0;  // passages of the page by them
+    bool message = false;  // Send Message… has somewhere to go
   };
   std::vector<ContextAuthor> context_authors;
   // Blocks around the right-click, innermost first ("Article · Title"), and

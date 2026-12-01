@@ -4779,6 +4779,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         }
       };
       action("Open Profile", "open", !who.ref.empty());
+      if (who.message) action("Send Message\xE2\x80\xA6", "message", true);
       if (ImGui::MenuItem("Copy Author Ref", nullptr, false, !who.ref.empty())) {
         cmd = UiCommand::CopyText;
         result.arg = who.ref;

@@ -335,7 +335,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     for (size_t i = 0; i < app.context_authors.size(); ++i)
       ui_state.context_authors.push_back({app.context_authors[i].name,
                                           app.context_authors[i].ref,
-                                          app.context_author_counts[i]});
+                                          app.context_author_counts[i],
+                                          !xanatoo::agent_message_url(app.context_authors[i]).empty()});
   ui_state.context_blocks.clear();
   ui_state.context_article = ui_state.context_section = -1;
   if (find_buf(app, app.context_blocks_buf) && app.context_blocks_pane >= 0 &&
