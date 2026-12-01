@@ -45,8 +45,9 @@
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`; a short block of
   marked fields anywhere becomes a byline record (`map_marked_bylines`).
-- Next: includes of other files. Nostr DMs: publishing one's own
-  kind-10050 inbox list; a live check of AUTH on a recipient-only relay.
+- Next: includes of other files. Nostr DMs: a live check of AUTH on a
+  recipient-only relay and of Publish inbox (kind 10050, never replaces
+  an existing list; not pressed against public relays yet).
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.

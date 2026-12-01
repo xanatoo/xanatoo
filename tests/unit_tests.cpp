@@ -8599,11 +8599,12 @@ void test_html_page_publishing_patterns() {
             const std::string src = body.str();
             auto els = html_elements(src);
             std::fprintf(stderr, "  elements %zu\n", els.size());
-            for (const HtmlElem& el : els) {
-              if (el.lt >= 52000 && el.lt <= 58000)
-                std::fprintf(stderr, "  near %zu <%s> id=%s end=%zu\n", el.lt,
-                             el.tag.c_str(), html_attr(el.attrs, "id").c_str(),
-                             el.end);
+            const size_t n = els.size();
+            for (size_t i = n > 12 ? n - 12 : 0; i < n; ++i) {
+              const HtmlElem& el = els[i];
+              std::fprintf(stderr, "  last %zu <%s> id=%s %zu..%zu parent=%d\n", i,
+                           el.tag.c_str(), html_attr(el.attrs, "id").c_str(), el.lt,
+                           el.end, el.parent);
             }
           }
           for (const char* bit : {"No New Posts", "Recent Posts", "Simple Machines",

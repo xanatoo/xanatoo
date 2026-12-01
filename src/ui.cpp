@@ -7427,6 +7427,17 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
             if (ImGui::IsItemHovered())
               ImGui::SetTooltip("Direct messages to this account (NIP-17), "
                                 "decrypted with its key.");
+            same_line_if_fits("Publish inbox");
+            ImGui::BeginDisabled(state.nostr_inbox_pending);
+            if (classic_button("Publish inbox"))
+              pick(UiCommand::NostrPublishInbox, {});
+            ImGui::EndDisabled();
+            if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+              ImGui::SetTooltip("Tell other clients where to send you direct "
+                                "messages: a public kind-10050 list of your "
+                                "publish relays. An existing list is kept.");
+            if (!state.nostr_inbox_status.empty())
+              ImGui::TextWrapped("%s", state.nostr_inbox_status.c_str());
           }
           const bool keyed = has_key(nsel->pubkey);
           same_line_if_fits("Remove");

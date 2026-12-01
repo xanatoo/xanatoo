@@ -1279,6 +1279,7 @@ struct NostrPost {
   std::vector<xanatoo::NostrPublishResult> results;
   uint64_t sent = 0;  // bumped when a note went out (the UI clears its draft)
 };
+// App::nostr_inbox: the account's kind-10050 DM inbox list being published.
 
 struct RelatedLoad {
   std::atomic<bool> done{false};
@@ -1516,6 +1517,7 @@ struct App {
   std::vector<xanatoo::NostrKey> nostr_keys;
   std::unordered_map<std::string, std::string> nostr_unlocked;
   NostrPost nostr_post;
+  NostrPost nostr_inbox;  // Publish inbox (kind 10050)
   NostrPost nostr_reply;  // a Reply panel answer to a Nostr note
   std::string revision_document_key, revision_working;
   std::string revision_compare_base, revision_menu_target;

@@ -195,6 +195,34 @@ void nostr_post_note(App& app, const std::string& text) {
 #endif
 }
 
+void nostr_publish_inbox(App& app) {
+  NostrPost& post = app.nostr_inbox;
+  if (post.pending) return;
+  auto it = app.nostr_unlocked.find(app.nostr_active_identity);
+  if (it == app.nostr_unlocked.end()) {
+    app.identities.error = "Unlock the active account first";
+    return;
+  }
+#if defined(XANATOO_NOSTR) && XANATOO_NOSTR
+  post.results.clear();
+  post.event_id.clear();
+  post.status = "Looking for an existing inbox list…";
+  auto job = std::make_shared<NostrPostJob>();
+  post.pending = job;
+  std::thread([job, secret = it->second]() mutable {
+    try {
+      job->results = xanatoo::nostr_publish_dm_inbox(secret, &job->error);
+    } catch (...) {
+      job->error = "failed";
+    }
+    xanatoo::nostr_wipe(secret);
+    job->done.store(true, std::memory_order_release);
+  }).detach();
+#else
+  app.identities.error = "Nostr needs a build with -DXANATOO_NOSTR=ON";
+#endif
+}
+
 void nostr_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
   using C = xanatoo::UiCommand;
   app.identities.error.clear();
@@ -378,6 +406,9 @@ void nostr_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       flash_status(app, "Copied the secret key (nsec); anyone with it can post as you");
       break;
     }
+    case C::NostrPublishInbox:
+      nostr_publish_inbox(app);
+      break;
     case C::NostrPublishNote:
       nostr_post_note(app, arg);
       break;
@@ -504,6 +535,7 @@ bool collect_post(App& app, NostrPost& post, const char* what) {
 
 void update_nostr_post(App& app) {
   collect_post(app, app.nostr_post, "Note");
+  collect_post(app, app.nostr_inbox, "Inbox list");
   const bool dm = !app.reply.dm_to.empty();
   if (collect_post(app, app.nostr_reply, dm ? "Message" : "Reply")) {
     app.reply.text.clear();
@@ -716,6 +748,7 @@ void identity_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) 
     case C::NostrDeleteKey:
     case C::NostrCopyNsec:
     case C::NostrPublishNote:
+    case C::NostrPublishInbox:
       nostr_command(app, cmd, arg);
       break;
     case C::IdentitySelect:
@@ -816,6 +849,8 @@ void identity_ui_state(App& app, xanatoo::UiState& st) {
     st.nostr_unlocked_pubkeys.push_back(pk);
   st.nostr_posting = app.nostr_post.pending != nullptr;
   st.nostr_post_status = app.nostr_post.status;
+  st.nostr_inbox_status = app.nostr_inbox.status;
+  st.nostr_inbox_pending = app.nostr_inbox.pending != nullptr;
   st.nostr_post_note = app.nostr_post.event_id.empty() ? std::string{} :
       "nostr:" + xanatoo::nostr_bech32("note", app.nostr_post.event_id);
   st.nostr_post_results = app.nostr_post.results;

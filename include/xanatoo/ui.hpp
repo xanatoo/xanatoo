@@ -126,6 +126,7 @@ enum class UiCommand {
   NostrDeleteKey,      // arg = public key: delete the signing key for good
   NostrCopyNsec,       // arg = public key (unlocked): plain nsec to the clipboard
   NostrPublishNote,    // arg = note text, signed by the active account
+  NostrPublishInbox,   // the active account's kind-10050 DM inbox list
   NewAnnotationLayer,     // new local, independently versioned layer
   SelectAnnotationLayer,  // arg = layer id (local owner only)
   ToggleAnnotationLayer,  // arg = layer id; view-only visibility
@@ -562,6 +563,8 @@ struct UiState {
   std::string nostr_shown_ncryptsec;  // backup of the shown account's key
   bool nostr_posting = false;         // a note is on its way to relays
   std::string nostr_post_status;
+  std::string nostr_inbox_status;  // Publish inbox: what happened
+  bool nostr_inbox_pending = false;
   std::string nostr_post_note;        // nostr:note1… of the last note
   std::vector<NostrPublishResult> nostr_post_results;
   uint64_t nostr_post_sent = 0;       // bumped per posted note

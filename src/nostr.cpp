@@ -2078,6 +2078,30 @@ DmRelayRead read_dm_relay(const std::string& relay, const std::string& me,
 
 }  // namespace
 
+std::vector<NostrPublishResult> nostr_publish_dm_inbox(const std::string& secret_hex,
+                                                       std::string* err) {
+  const auto fail = [&](std::string msg) {
+    if (err) *err = std::move(msg);
+    return std::vector<NostrPublishResult>{};
+  };
+  const std::string me = nostr_pubkey_of(secret_hex);
+  if (me.empty()) return fail("invalid Nostr key");
+  const auto existing = dm_inbox_relays(me);
+  if (!existing.empty()) {
+    std::string list;
+    for (const auto& r : existing) list += (list.empty() ? "" : ", ") + r;
+    return fail("the account already has an inbox list (" + list + ")");
+  }
+  auto relays = nostr_publish_relays();
+  if (relays.empty()) return fail("no publish relays");
+  std::vector<std::vector<std::string>> tags;
+  for (size_t i = 0; i < relays.size() && i < 3; ++i) tags.push_back({"relay", relays[i]});
+  const std::string ev = nostr_sign_event(secret_hex, 10050, "", tags,
+                                          static_cast<int64_t>(std::time(nullptr)));
+  if (ev.empty()) return fail("the list could not be signed");
+  return nostr_publish(ev, relays);
+}
+
 std::optional<Document> nostr_fetch_messages(const std::string& secret_hex,
                                              std::string* err) {
   const std::string me = nostr_pubkey_of(secret_hex);
@@ -2146,7 +2170,8 @@ std::optional<Document> nostr_fetch_messages(const std::string& secret_hex,
     intro += ".";
     if (!has_inbox)
       intro += " You publish no DM inbox list (kind 10050), so other clients "
-               "do not know where to send you messages.";
+               "do not know where to send you messages (Identities → Nostr → "
+               "Publish inbox).";
     if (unreadable)
       intro += " " + std::to_string(unreadable) + " gift wraps could not be opened.";
     doc.append_text(p, intro);

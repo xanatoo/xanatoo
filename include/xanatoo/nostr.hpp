@@ -119,6 +119,12 @@ struct NostrPublishResult {
 std::optional<Document> nostr_fetch_thread(std::string_view ref,
                                            std::string* err = nullptr);
 
+// Publishes a kind-10050 DM inbox list for `secret_hex`'s account (the
+// first three publish relays) unless it already has one, which is never
+// replaced: then nothing is sent and *err names its relays.
+std::vector<NostrPublishResult> nostr_publish_dm_inbox(const std::string& secret_hex,
+                                                       std::string* err = nullptr);
+
 // The direct messages sent to `secret_hex`'s account (blocking): kind-1059
 // gift wraps for it from its kind-10050 inbox relays (else the publish
 // relays), opened with nostr_dm_unwrap and grouped into one Thread per

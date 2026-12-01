@@ -1925,6 +1925,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::NostrDeleteKey:
     case C::NostrCopyNsec:
     case C::NostrPublishNote:
+    case C::NostrPublishInbox:
     case C::IdentitySelect:
     case C::IdentityCreate:
     case C::IdentityCreateHere:

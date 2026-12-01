@@ -402,7 +402,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   (`is_nostr_messages_ref`): `start_fetch` copies the active account's
   unlocked key into `FetchShared::nostr_secret` (never a snapshot), and the
   worker runs `nostr_fetch_messages` (`read_dm_relay`: REQ kind 1059 `#p`,
-  NIP-42 AUTH and one retry) and wipes the key. Explorer also has a NIP-29
+  NIP-42 AUTH and one retry) and wipes the key. Publish inbox
+  (`NostrPublishInbox` → `App::nostr_inbox`, a `NostrPost`) runs
+  `nostr_publish_dm_inbox` on a thread with a copy of the key. Explorer also has a NIP-29
   Groups tab, with `(relay,group ID)` identity, `kind:39000` metadata and
   `h`-tagged event counts. `nostr:groups@wss://relay` discovers public group
   metadata; clicking a group opens its relay-specific timeline. NIP-11 relay

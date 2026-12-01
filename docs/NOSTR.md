@@ -184,6 +184,11 @@ each. The page names each relay's answer. Decrypted messages are never
 cached or kept as page snapshots; wraps for other kinds of query stay
 opaque in the event cache.
 
+**Inbox list:** Identities → Nostr → Publish inbox signs a kind-10050 list
+of the first three publish relays (`nostr_publish_dm_inbox`). It first
+looks the account's list up and never replaces an existing one (other
+clients may have chosen it); then it only names those relays.
+
 Not yet: NIP-46 remote signers,
 relay preferences (NIP-65), profile editing (kind 0), follow lists
 (kind 3), deletion requests (kind 5), NIP-42 AUTH outside the DM inbox.
