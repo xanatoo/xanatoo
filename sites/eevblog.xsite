@@ -1,0 +1,33 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+; Site hints for eevblog.com (docs/SITEHINTS.md).
+;
+; SMF 2.0. Every page's <h1> is the forum name. The menu is
+; #main_menu (class dropmenu, which is not "dropdown"), breadcrumbs are
+; .navigate_section, and a topic's posts sit inside <form id="quickModForm">,
+; so without hints the thread is one form and the menu is a bullet list.
+; Sponsor banners are <img> under /images/comm/; the file names rotate.
+
+(site "eevblog.com"
+  ;; Board index, topic list, posts, info center. Header and footer are chrome.
+  (main "#main_content_section")
+  (chrome banner "#header")
+  (chrome navigation "#main_menu" ".navigate_section" ".pagesection")
+  (chrome form "#upper_section")
+  (chrome footer "#footer_section")
+  (chrome sharing "div.content")
+  (chrome sidebar "#whoisviewing")
+  (chrome tools "#posting_icons" "#topic_icons")
+  ;; The forum name is already the page title. display_jump_to is an empty
+  ;; script placeholder; data-fuse and adsbygoogle are ad slots.
+  (drop "h1.forumtitle" "#display_jump_to" "[data-fuse]" "ins.adsbygoogle"
+        "img[src*=/images/comm/]")
+  ;; Poster card (stars, post count), the subject line (kept as the message
+  ;; title) and the "Logged" marker. Signature, last edit and attachments stay.
+  (drop ".poster" ".keyinfo" ".reportlinks")
+  (thread "#quickModForm"
+    (message ".post_wrapper")
+    (title "h5 a")
+    (author ".poster h4 a")
+    (date ".keyinfo .smalltext" "on:\\s*(.*[ap]m)")
+    (body ".post_wrapper")))

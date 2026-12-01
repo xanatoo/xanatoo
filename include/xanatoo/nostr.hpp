@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
+#include "xanatoo/nostr_sign.hpp"
 #include "xanatoo/types.hpp"
 
 #include <map>
@@ -86,6 +87,22 @@ NostrReplyPlan nostr_reply_plan(
 std::vector<std::string> nostr_dm_relay_tags(
     const std::vector<std::vector<std::string>>& tags);
 
+// `nostr:messages`: the active account's received direct messages
+// (NIP-17). Only the app can load it: it needs the unlocked key.
+bool is_nostr_messages_ref(std::string_view s);
+
+// Direct messages of one conversation: NIP-17 calls the set of everyone
+// in it (sender and "p" recipients) the room. `peers` is that set without
+// `me` (just `me` for notes to self), sorted; messages oldest first, one
+// per rumor id. Conversations come newest first.
+struct NostrDmConversation {
+  std::vector<std::string> peers;
+  std::vector<NostrDm> messages;
+  int64_t last = 0;  // created_at of the newest message
+};
+std::vector<NostrDmConversation> nostr_dm_conversations(std::string_view me_hex,
+                                                        std::vector<NostrDm> dms);
+
 // What one relay said to a published event (nostr_publish).
 struct NostrPublishResult {
   std::string relay;
@@ -101,6 +118,13 @@ struct NostrPublishResult {
 // On failure returns nullopt and sets *err.
 std::optional<Document> nostr_fetch_thread(std::string_view ref,
                                            std::string* err = nullptr);
+
+// The direct messages sent to `secret_hex`'s account (blocking): kind-1059
+// gift wraps for it from its kind-10050 inbox relays (else the publish
+// relays), opened with nostr_dm_unwrap and grouped into one Thread per
+// conversation. Nothing decrypted is cached.
+std::optional<Document> nostr_fetch_messages(const std::string& secret_hex,
+                                             std::string* err = nullptr);
 
 // Send a signed event to relays (default: nostr_publish_relays()) in
 // parallel and collect their NIP-01 OK answers (blocking, ~10 s at most).

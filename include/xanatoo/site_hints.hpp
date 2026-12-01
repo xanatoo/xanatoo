@@ -31,13 +31,19 @@
 
 namespace xanatoo {
 
-// One compound selector: tag, #id, .class…, [attr] / [attr=value]; empty
-// parts match anything ("*" is the empty tag).
+// [attr] (value empty), [attr=value], or [attr*=substring].
+struct HintAttr {
+  std::string name;
+  std::string value;
+  bool contains = false;
+};
+// One compound selector: tag, #id, .class…, [attr] / [attr=value] /
+// [attr*=substring]; empty parts match anything ("*" is the empty tag).
 struct HintCompound {
   std::string tag;
   std::string id;
   std::vector<std::string> classes;
-  std::vector<std::pair<std::string, std::string>> attrs;  // value "" = present
+  std::vector<HintAttr> attrs;
 };
 // "a b c": c inside b inside a (descendant combinator only).
 struct HintSelector {

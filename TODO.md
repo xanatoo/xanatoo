@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — EEVblog forum hints
+
+- `sites/eevblog.xsite`: SMF menu, breadcrumbs, pagination, login/search,
+  footer and share icons are chrome; `/images/comm/` banners are dropped.
+  A topic's `#quickModForm` becomes messages (author, date, post,
+  attachments, signature). Selectors gained `[attr*=substring]`, and a
+  thread body selector may name the message element itself.
+- Checked with the offline fixture in `test_site_hints` and against saved
+  copies of the index, a board and a topic.
+
 ## Status (2026-12-01) — Authors and bylines (steps 1–8)
 
 - `docs/AUTHORS.md` concept: authors are agents (canonical service ref +
@@ -30,17 +40,17 @@
   target. Cross-file includes: still open.
 - Send Message… in the Author menu: `mailto:` and Matrix (matrix.to)
   hand off externally. Nostr authors: NIP-17 DMs from the Reply panel
-  (NIP-44 v2 + NIP-59 gift wraps to kind-10050 inbox relays); reading
-  received DMs is still open.
+  (NIP-44 v2 + NIP-59 gift wraps to kind-10050 inbox relays); received
+  DMs on `nostr:messages` (Identities → Nostr → Messages, NIP-42 AUTH).
 - HTML import: rel=author / p-author links, dt-published / datePublished
   `<time>`s, `<meta name="author">` → `doc.meta.author`; a short block of
   marked fields anywhere becomes a byline record (`map_marked_bylines`).
-- Next: reading received Nostr DMs (kind 1059 → `nostr_dm_unwrap`);
-  includes of other files.
+- Next: includes of other files. Nostr DMs: publishing one's own
+  kind-10050 inbox list; a live check of AUTH on a recipient-only relay.
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.
-- `xanatoo_tests`: 15567 passed.
+- `xanatoo_tests`: 15611 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

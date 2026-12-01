@@ -56,6 +56,15 @@ image downloads and live interaction were outside the probe.
 | [Ghost Changelog](https://ghost.org/changelog/) | Ghost generator, `a.u-permalink` | Card headings, images, excerpts and dates survive. Headlines are plain text because each card's destination is on a separate empty anchor with an accessible name. A split month/day also appears beside the full date. |
 | [The Guardian Technology](https://www.theguardian.com/uk/technology) | Final redirected URL, source card markup with empty labeled anchors | Headline text, image references and descriptions survive. Lead card headline links are lost, while conventional links in Most viewed survive. Both Most viewed tab labels appear in the reading flow. |
 
+## EEVblog forum — 2026-12-01
+
+[EEVblog forum](https://www.eevblog.com/forum/) is SMF 2.0. The board
+tables were already readable. `sites/eevblog.xsite` marks `#main_menu`,
+breadcrumbs and pagination as navigation, the login and search block as a
+form, and the footer as a footer; sponsor `<img>` under `/images/comm/`
+are dropped. A topic's `#quickModForm` becomes a thread of messages
+(author, date, body, attachments, signature) instead of one form.
+
 ## Fixes and comparison pages — 2026-11-26
 
 - Ghost Changelog and Guardian Technology share headline-link recovery for

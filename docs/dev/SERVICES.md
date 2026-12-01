@@ -398,7 +398,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   from the Author menu) it runs `nostr_send_dm` instead: NIP-17 / NIP-59
   gift wraps (`nostr_dm_wrap`, NIP-44 v2 in `nostr_sign.cpp`: ECDH x via
   `secp256k1_ec_pubkey_tweak_mul` or OpenSSL `EC_POINT_mul`, portable
-  HKDF / HMAC / ChaCha20) to the kind-10050 inbox relays. Explorer also has a NIP-29
+  HKDF / HMAC / ChaCha20) to the kind-10050 inbox relays. `nostr:messages`
+  (`is_nostr_messages_ref`): `start_fetch` copies the active account's
+  unlocked key into `FetchShared::nostr_secret` (never a snapshot), and the
+  worker runs `nostr_fetch_messages` (`read_dm_relay`: REQ kind 1059 `#p`,
+  NIP-42 AUTH and one retry) and wipes the key. Explorer also has a NIP-29
   Groups tab, with `(relay,group ID)` identity, `kind:39000` metadata and
   `h`-tagged event counts. `nostr:groups@wss://relay` discovers public group
   metadata; clicking a group opens its relay-specific timeline. NIP-11 relay

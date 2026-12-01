@@ -607,7 +607,12 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
   } else if (xanatoo::is_nostr_ref(url)) {
 #if defined(XANATOO_NOSTR) && XANATOO_NOSTR
     out->service = "Nostr";
-    out->doc = xanatoo::nostr_fetch_thread(url, &out->error);
+    if (xanatoo::is_nostr_messages_ref(url) && !out->nostr_secret.empty()) {
+      out->doc = xanatoo::nostr_fetch_messages(out->nostr_secret, &out->error);
+      xanatoo::nostr_wipe(out->nostr_secret);
+    } else {
+      out->doc = xanatoo::nostr_fetch_thread(url, &out->error);
+    }
 #endif
   } else if (xanatoo::is_reddit_ref(url)) {
 #if defined(XANATOO_REDDIT) && XANATOO_REDDIT
@@ -1418,6 +1423,17 @@ uint64_t start_fetch(App& app, FetchPurpose purpose, int pane,
                               purpose != FetchPurpose::Download;
   if (purpose == FetchPurpose::Navigate || purpose == FetchPurpose::Tab)
     job.shared->open_snapshot = std::exchange(app.open_snapshot, {});
+#if defined(XANATOO_NOSTR) && XANATOO_NOSTR
+  // Decrypted direct messages are shown, never kept on disk.
+  if (xanatoo::is_nostr_messages_ref(url)) {
+    job.shared->keep_snapshot = false;
+    job.shared->open_snapshot.clear();
+    if (purpose != FetchPurpose::Preview && purpose != FetchPurpose::Subscription) {
+      const auto it = app.nostr_unlocked.find(app.nostr_active_identity);
+      if (it != app.nostr_unlocked.end()) job.shared->nostr_secret = it->second;
+    }
+  }
+#endif
   job.shared->meter.cancel = &job.shared->abandoned;
   job.shared->allow_pages =
       (purpose != FetchPurpose::Preview &&

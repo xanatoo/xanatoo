@@ -757,6 +757,9 @@ struct FetchShared {
   std::string open_snapshot;
   bool keep_snapshot = true;
   bool sent_http_cookies = false;
+  // `nostr:messages`: the active account's unlocked key (set before the
+  // worker starts, wiped by it once used).
+  std::string nostr_secret;
   // Set by the worker when `doc` is a snapshot (its time; 0: live).
   int64_t snapshot_time = 0;
   bool snapshot_missing = false;  // asked for one that was evicted: live

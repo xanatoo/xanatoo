@@ -65,10 +65,15 @@ bool compound_matches(const HintCompound& c, const HtmlElem& el) {
   if (!c.id.empty() && html_attr(el.attrs, "id") != c.id) return false;
   for (const std::string& cls : c.classes)
     if (!html_has_class(el.attrs, cls)) return false;
-  for (const auto& [name, value] : c.attrs) {
-    if (value.empty() ? !html_has_attr(el.attrs, name)
-                      : html_attr(el.attrs, name) != value)
+  for (const HintAttr& a : c.attrs) {
+    if (a.value.empty() && !a.contains) {
+      if (!html_has_attr(el.attrs, a.name)) return false;
+    } else if (a.contains) {
+      if (html_attr(el.attrs, a.name).find(a.value) == std::string::npos)
+        return false;
+    } else if (html_attr(el.attrs, a.name) != a.value) {
       return false;
+    }
   }
   return true;
 }
@@ -248,8 +253,11 @@ void build_thread(const PageHints& page, const HintRule& rule, int te,
       msgs.push_back(e);
     }
   }
+  // The message element itself counts, so a body selector can name the
+  // whole post when the text is several children of it.
   auto first_in = [&](int m, const HintSelector& sel) {
     if (sel.empty()) return -1;
+    if (hint_matches(sel, els, m)) return m;
     for (int e = m + 1; e <= last && els[e].lt < els[m].end; ++e)
       if (owner[e] == m && hint_matches(sel, els, e)) return e;
     return -1;
@@ -373,7 +381,12 @@ HintSelector parse_hint_selector(std::string_view s, std::string* err) {
         size_t eq = in.find('=');
         std::string name(in.substr(0, eq));
         std::string value;
+        bool contains = false;
         if (eq != std::string_view::npos) {
+          if (!name.empty() && name.back() == '*') {
+            contains = true;
+            name.pop_back();
+          }
           std::string_view v = in.substr(eq + 1);
           if (v.size() >= 2 && (v[0] == '"' || v[0] == '\'') &&
               v.back() == v[0])
@@ -382,7 +395,8 @@ HintSelector parse_hint_selector(std::string_view s, std::string* err) {
           if (value.empty()) return fail("empty [attr=]");
         }
         if (name.empty()) return fail("empty [attr]");
-        c.attrs.emplace_back(ascii_lower(name), std::move(value));
+        c.attrs.push_back(
+            HintAttr{ascii_lower(name), std::move(value), contains});
       } else {
         return fail("unexpected character (only tag#id.class[attr=v] and "
                     "spaces between them)");

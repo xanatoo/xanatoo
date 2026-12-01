@@ -172,12 +172,21 @@ timestamps moved back up to two days) — `nostr_dm_wrap` in
 inbox list (`nostr_dm_relay_tags`) and publishes there, and a second wrap
 to our own inbox (or publish relays) so our other clients see it. With
 no kind-10050 list nothing is sent: their client would not look anywhere
-else. `nostr_dm_unwrap` opens a wrap (tested both ways); showing received
-DMs is not wired up yet.
+else.
+
+**Reading them:** Identities → Nostr → Messages (on the active, unlocked
+account) opens `nostr:messages`. `nostr_fetch_messages` asks the account's
+inbox relays (else the publish relays) for kind 1059 wraps `#p` it,
+answering a NIP-42 AUTH challenge with a kind-22242 event so recipient-only
+inbox relays hand them out, opens them with `nostr_dm_unwrap`, and groups
+them by the people in them (`nostr_dm_conversations`) into one Thread
+each. The page names each relay's answer. Decrypted messages are never
+cached or kept as page snapshots; wraps for other kinds of query stay
+opaque in the event cache.
 
 Not yet: NIP-46 remote signers,
 relay preferences (NIP-65), profile editing (kind 0), follow lists
-(kind 3), deletion requests (kind 5), a DM inbox.
+(kind 3), deletion requests (kind 5), NIP-42 AUTH outside the DM inbox.
 
 ## Groups, channels, forums and categorization
 

@@ -304,7 +304,10 @@ the author source). HN lists and feed entries write records.
   Query Loop entries become Articles and the core date, terms and author-name
   blocks become Metadata. Decorative heading pilcrows and WordPress.org
   glossary hover cards are omitted. The Ghost and Guardian sheets remove
-  redundant changelog dates and scripted Most Viewed tab controls.
+  redundant changelog dates and scripted Most Viewed tab controls. The
+  EEVblog sheet marks the SMF menu, breadcrumbs, pagination and footer,
+  drops `/images/comm/` sponsor banners, and turns a topic's posts
+  (wrapped in `#quickModForm`) into messages.
   See [Web rendering test cases](../WEB-RENDERING-CASES.md) for live samples.
 - Related content: `is_related_block` (html_min.hpp) gives a div / section
   / aside / nav / list the chrome role "related" when its class / id

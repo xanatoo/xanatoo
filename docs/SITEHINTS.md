@@ -10,7 +10,7 @@ stays with the style sheets (`docs/STYLESHEETS.md`).
 Sheets are S-expression files ending in `.xsite`:
 
 - `sites/` in the installed data (`data_dir()/sites`) ships sheets for
-  known sites (`sites/slashdot.xsite`);
+  known sites (`sites/slashdot.xsite`, `sites/eevblog.xsite`);
 - `user_data_dir()/sites/` (e.g. `~/.local/share/xanatoo/sites/`) holds
   your own sheets. They are read after the installed ones, so a site
   named there replaces the shipped sheet for that host.
@@ -43,11 +43,12 @@ is ignored. Hints apply to remote pages only, not to local `.html` files.
 
 ## Selectors
 
-A small CSS subset: `tag`, `#id`, `.class`, `[attr]`, `[attr=value]`
-(quoted values allowed), combined into compounds (`li.comment.full`) and
-chained by spaces for "inside" (`#comments ul li`). There are no `>`,
-`+`, `~` or pseudo-classes. Matching runs on a tolerant parse of the page
-(implied `</li>`, `</p>`, `</td>`…; stray end tags are ignored).
+A small CSS subset: `tag`, `#id`, `.class`, `[attr]`, `[attr=value]`,
+`[attr*=substring]` (the attribute contains that text; quoted values
+allowed), combined into compounds (`li.comment.full`) and chained by
+spaces for "inside" (`#comments ul li`). There are no `>`, `+`, `~` or
+pseudo-classes. Matching runs on a tolerant parse of the page (implied
+`</li>`, `</p>`, `</td>`…; stray end tags are ignored).
 
 ## Rules
 
@@ -70,11 +71,14 @@ Inside `(thread …)`:
 - `(message SEL)`: one comment (required). A message inside another one
   is its reply; nesting gives the reply tree;
 - `(title SEL)`, `(author SEL)`, `(date SEL)`, `(score SEL)`: fields of a
-  message, from the first matching element inside it that is not inside
-  a reply. An optional second string is a regular expression (ECMAScript):
-  group 1, or the whole match, is the value. A link in the author, date
-  or title element is kept as the field's link;
-- `(body SEL)`: the comment text (rendered as ordinary blocks).
+  message, from the message element itself or the first matching element
+  inside it that is not inside a reply. An optional second string is a
+  regular expression (ECMAScript): group 1, or the whole match, is the
+  value. A link in the author, date or title element is kept as the
+  field's link;
+- `(body SEL)`: the comment text (rendered as ordinary blocks). The
+  selector may name the message element when the text is several of its
+  children.
 
 A message with no author, title or body (a collapsed placeholder that the
 site's script fills in) is skipped; its replies go to the message around

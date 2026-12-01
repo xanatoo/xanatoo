@@ -394,7 +394,8 @@ Capability lookup is per service, by the ref's scheme
    message (NIP-44 v2, NIP-59) as the unlocked active account and sends it
    to the recipient's kind-10050 inbox relays, plus a copy to the sender's
    own; with no inbox list it refuses instead of guessing. The item is
-   left out for other services. Reading received DMs is not done yet.
+   left out for other services. Received DMs: Identities → Nostr →
+   Messages opens `nostr:messages` (one thread per conversation).
 8. *(done)* HTML import, only where marked: `rel="author"` and
    `p-author` / `u-author` links, `<time>` with `dt-published` /
    `dt-updated`, `itemprop="datePublished"` / `dateModified` or `pubdate`;

@@ -7420,6 +7420,14 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           ImGui::EndDisabled();
           if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
             ImGui::SetTooltip("The account notes are posted as.");
+          if (active && unlocked(nsel->pubkey)) {
+            same_line_if_fits("Messages");
+            if (classic_button("Messages"))
+              pick(UiCommand::NavigateUrl, "nostr:messages");
+            if (ImGui::IsItemHovered())
+              ImGui::SetTooltip("Direct messages to this account (NIP-17), "
+                                "decrypted with its key.");
+          }
           const bool keyed = has_key(nsel->pubkey);
           same_line_if_fits("Remove");
           ImGui::BeginDisabled(state.identity_no_save || keyed);

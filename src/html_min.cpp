@@ -1945,9 +1945,10 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
     }
     std::string_view attrs = inside.substr(name.size());
     const bool self_close = ends_self_closed(attrs);
-    // Site hints (site_hints.hpp) come before every heuristic.
+    // Site hints (site_hints.hpp) come before every heuristic. A drop also
+    // covers void tags written <img …/>, which have no end tag to skip to.
     bool hinted_content = false;
-    if (opt.hint && !self_close) {
+    if (opt.hint) {
       HtmlHint h = opt.hint(html.data() + i);
       const auto past = [&](const char* p) {
         return static_cast<size_t>(p - html.data());

@@ -1582,6 +1582,36 @@ void test_nostr_dm_relay_tags() {
   EXPECT_EQ(r[4], "wss://c");
 }
 
+void test_nostr_dm_conversations() {
+  EXPECT(xanatoo::is_nostr_messages_ref("nostr:messages"));
+  EXPECT(xanatoo::is_nostr_ref("nostr:Messages"));
+  EXPECT(!xanatoo::is_nostr_messages_ref("nostr:recent"));
+  const std::string me(64, 'a'), bo(64, 'b'), cy(64, 'c');
+  const auto dm = [](std::string id, std::string from, std::vector<std::string> to,
+                     int64_t t) {
+    xanatoo::NostrDm d;
+    d.id = std::move(id);
+    d.sender = std::move(from);
+    d.recipients = std::move(to);
+    d.created_at = t;
+    return d;
+  };
+  // Rooms are the people in them, whoever wrote; our own copies count once.
+  const auto convs = xanatoo::nostr_dm_conversations(
+      me, {dm("1", bo, {me}, 10), dm("2", me, {bo}, 30), dm("2", me, {bo}, 30),
+           dm("3", bo, {me, cy}, 20), dm("4", me, {me}, 5), dm("5", bo, {me}, 15)});
+  EXPECT_EQ(convs.size(), size_t(3));
+  if (convs.size() == 3) {
+    EXPECT(convs[0].peers == std::vector<std::string>{bo});
+    EXPECT_EQ(convs[0].messages.size(), size_t(3));
+    EXPECT_EQ(convs[0].messages[0].id, "1");
+    EXPECT_EQ(convs[0].messages[1].id, "5");
+    EXPECT_EQ(convs[0].last, int64_t(30));
+    EXPECT((convs[1].peers == std::vector<std::string>{bo, cy}));
+    EXPECT(convs[2].peers == std::vector<std::string>{me});
+  }
+}
+
 void test_nostr_reply_plan() {
   using namespace xanatoo;
   using V = std::vector<std::string>;
@@ -8089,8 +8119,16 @@ void test_site_hints() {
     EXPECT_EQ(s.chain[0].tag, "ul");
     EXPECT_EQ(s.chain[0].id, "a");
     EXPECT_EQ(s.chain[0].classes.size(), 2u);
-    EXPECT_EQ(s.chain[1].attrs[0].second, "x");
-    EXPECT_EQ(s.chain[2].attrs[0].first, "href");
+    EXPECT_EQ(s.chain[1].attrs[0].value, "x");
+    EXPECT(!s.chain[1].attrs[0].contains);
+    EXPECT_EQ(s.chain[2].attrs[0].name, "href");
+    HintSelector sub = parse_hint_selector("img[src*=/images/comm/]", &err);
+    EXPECT(err.empty());
+    EXPECT(sub.chain.size() == 1u && sub.chain[0].attrs[0].contains);
+    EXPECT_EQ(sub.chain[0].attrs[0].value, "/images/comm/");
+    parse_hint_selector("img[src*=]", &err);
+    EXPECT(!err.empty());
+    err.clear();
     parse_hint_selector("div > p", &err);
     EXPECT(!err.empty());
     err.clear();
@@ -8391,6 +8429,208 @@ void test_html_page_publishing_patterns() {
     EXPECT(guardian.find("Switch") == std::string::npos);
     EXPECT(guardian.find("Popular story") != std::string::npos);
     EXPECT(guardian.find("Other tabs") != std::string::npos);
+  }
+  // sites/eevblog.xsite: SMF menu and banners on the index, posts in a
+  // quick-mod form on a topic. A self-closed sponsor image is dropped too.
+  {
+    std::ifstream in(XANATOO_SITES_DIR "/eevblog.xsite", std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    std::string err;
+    std::vector<SiteHints> sites =
+        parse_site_hints(ss.str(), "eevblog.xsite", &err);
+    EXPECT(err.empty());
+    EXPECT_EQ(sites.size(), 1u);
+    if (!sites.empty()) {
+      auto chrome_role = [](const Document& d, NodeId n) {
+        for (NodeId p = d.get(n).parent; p != INVALID_NODE; p = d.get(p).parent)
+          if (d.get(p).kind == NodeKind::Chrome) return d.get(p).summary;
+        return std::string();
+      };
+      auto node_with = [](const Document& d, std::string_view text) {
+        for (const Node& n : d.nodes)
+          for (const InlineSpan& s : n.spans)
+            if (s.text.find(text) != std::string::npos) return n.id;
+        return INVALID_NODE;
+      };
+      auto subtree_text = [](const Document& d, NodeId id) {
+        std::string out;
+        std::vector<NodeId> stack{id};
+        while (!stack.empty()) {
+          NodeId n = stack.back();
+          stack.pop_back();
+          if (n == INVALID_NODE) continue;
+          for (const InlineSpan& s : d.get(n).spans) out += s.text;
+          out.push_back('\n');
+          for (NodeId c : d.get(n).children) stack.push_back(c);
+        }
+        return out;
+      };
+      const char* index =
+          "<title>Beginners - Page 1</title><body><div id=wrapper>"
+          "<div id=header><h1 class=forumtitle><a href=/forum/>EEVblog Forum</a></h1>"
+          "<div id=upper_section><form id=guest_form><div class=info>"
+          "Welcome, Guest.</div></form></div>"
+          "<div id=main_menu><ul id=menu_nav class=dropmenu>"
+          "<li><a href=/forum/>Home</a></li>"
+          "<li><a href=/forum/search/>Search</a></li></ul></div></div>"
+          "<div id=content_section><div id=main_content_section>"
+          "<div class=navigate_section><ul><li><a href=/forum/beginners/>"
+          "Beginners</a></li></ul></div>"
+          "<a href=https://ad.example/><img src=https://www.eevblog.com/images/comm/banner.gif></a>"
+          "<img src=https://www.eevblog.com/images/comm/spot.gif />"
+          "<div id=boardindex_table><table><tr><td>"
+          "<a class=subject href=/forum/beginners/>Beginners</a>"
+          "<p>A place for electronics newbies</p></td></tr></table></div>"
+          "<div id=posting_icons><ul><li>No New Posts</li></ul></div>"
+          "</div></div>"
+          "<div id=footer_section><a href=https://www.simplemachines.org>"
+          "Simple Machines</a></div></div></body>";
+      Document idx = parse_html_page(index, "https://www.eevblog.com/forum/",
+                                     true, &sites[0]);
+      NodeId home = node_with(idx, "Home");
+      NodeId newbie = node_with(idx, "A place for electronics newbies");
+      NodeId guest = node_with(idx, "Welcome, Guest.");
+      NodeId legend = node_with(idx, "No New Posts");
+      NodeId smf = node_with(idx, "Simple Machines");
+      EXPECT(home != INVALID_NODE);
+      EXPECT_EQ(chrome_role(idx, home), "navigation");
+      EXPECT(newbie != INVALID_NODE);
+      EXPECT(chrome_role(idx, newbie).empty());
+      EXPECT_EQ(chrome_role(idx, guest), "form");
+      EXPECT_EQ(chrome_role(idx, legend), "tools");
+      EXPECT_EQ(chrome_role(idx, smf), "footer");
+      EXPECT_EQ(node_with(idx, "EEVblog Forum"), INVALID_NODE);
+      bool banner = false;
+      for (const Node& n : idx.nodes) {
+        if (n.src.find("/images/comm/") != std::string::npos) banner = true;
+        for (const InlineSpan& s : n.spans)
+          if (s.href.find("/images/comm/") != std::string::npos ||
+              s.text.find("/images/comm/") != std::string::npos)
+            banner = true;
+      }
+      EXPECT(!banner);
+      bool titled = false;
+      for (const Node& n : idx.nodes)
+        if (n.kind == NodeKind::Header && plain_text(idx, n.id) == "Beginners - Page 1")
+          titled = true;
+      EXPECT(titled);
+
+      const char* topic =
+          "<title>Li-Ion cell - Page 1</title><body>"
+          "<div id=header><h1 class=forumtitle>EEVblog Forum</h1>"
+          "<div id=main_menu><ul><li><a href=/forum/>Home</a></li></ul></div></div>"
+          "<div id=main_content_section>"
+          "<div id=forumposts><div class=cat_bar><h3 class=catbg>Topic: Li-Ion cell</h3></div>"
+          "<p id=whoisviewing>2 Guests are viewing this topic.</p>"
+          "<form id=quickModForm action=/mod>"
+          "<div class=post_wrapper>"
+          "<div class=poster><h4><img alt=Offline>"
+          "<a href=/forum/profile/?u=1>RoGeorge</a></h4>"
+          "<ul class=smalltext><li class=postgroup>Super Contributor</li></ul></div>"
+          "<div class=postarea><div class=keyinfo>"
+          "<h5><a href=/forum/beginners/t/msg1/#msg1>Li-Ion cell</a></h5>"
+          "<div class=smalltext>&#171; <strong> on:</strong> "
+          "December 17, 2022, 11:06:21 am &#187;</div></div>"
+          "<div class=post><div class=inner>My weight scale is discharging a CR2032.</div></div>"
+          "<div class=attachments><a href=/forum/dlattach>scale.png</a></div></div>"
+          "<div class=moderatorbar>"
+          "<div class=\"smalltext reportlinks\">Logged</div>"
+          "<div class=signature><a href=https://hackaday.io/RoGeorge>hackaday</a></div>"
+          "</div></div></form></div></div></body>";
+      Document th = parse_html_page(topic, "https://www.eevblog.com/forum/beginners/t/",
+                                    true, &sites[0]);
+      int messages = 0;
+      NodeId msg = INVALID_NODE;
+      for (const Node& n : th.nodes)
+        if (n.kind == NodeKind::Message) {
+          ++messages;
+          msg = n.id;
+        }
+      EXPECT_EQ(messages, 1);
+      EXPECT(msg != INVALID_NODE);
+      if (msg != INVALID_NODE) {
+        const Node& m = th.get(msg);
+        EXPECT_EQ(m.src, "RoGeorge");
+        EXPECT_EQ(m.summary, "December 17, 2022, 11:06:21 am");
+        EXPECT(th.get(m.parent).kind == NodeKind::Thread);
+        EXPECT(chrome_role(th, msg).empty());
+        EXPECT(m.spans.size() >= 2u && m.spans[0].href.find("/profile/") != std::string::npos);
+        const std::string body = subtree_text(th, msg);
+        EXPECT(body.find("discharging a CR2032") != std::string::npos);
+        EXPECT(body.find("scale.png") != std::string::npos);
+        EXPECT(body.find("hackaday") != std::string::npos);
+        EXPECT(body.find("Super Contributor") == std::string::npos);
+        EXPECT(body.find("Logged") == std::string::npos);
+        EXPECT(body.find("Offline") == std::string::npos);
+      }
+      NodeId watching = node_with(th, "viewing this topic");
+      EXPECT(watching != INVALID_NODE);
+      EXPECT_EQ(chrome_role(th, watching), "sidebar");
+      EXPECT(node_with(th, "Topic: Li-Ion cell") != INVALID_NODE);
+      if (const char* dir = std::getenv("XANATOO_EEV_DIR")) {
+        auto dump = [&](const char* file, const char* url) {
+          std::ifstream page(std::string(dir) + "/" + file);
+          std::stringstream body;
+          body << page.rdbuf();
+          Document doc = parse_html_page(body.str(), url, true, &sites[0]);
+          int messages = 0, comm = 0;
+          std::string roles;
+          for (const Node& n : doc.nodes) {
+            if (n.kind == NodeKind::Message) ++messages;
+            if (n.kind == NodeKind::Chrome) roles += n.summary + ";";
+            if (n.src.find("/images/comm/") != std::string::npos) ++comm;
+            for (const InlineSpan& s : n.spans) {
+              if (s.text.find("/images/comm/") != std::string::npos ||
+                  s.href.find("/images/comm/") != std::string::npos)
+                ++comm;
+              if (s.text.find("Super Contributor") != std::string::npos)
+                std::fprintf(stderr, "EEV %s still has poster group\n", file);
+              if (s.text == "Logged")
+                std::fprintf(stderr, "EEV %s still has Logged\n", file);
+            }
+          }
+          std::fprintf(stderr, "EEV %s messages=%d comm=%d title=%s roles=%s\n",
+                       file, messages, comm, doc.meta.title.c_str(), roles.c_str());
+          NodeId home = node_with(doc, "Home");
+          if (home != INVALID_NODE)
+            std::fprintf(stderr, "  Home chrome=%s\n", chrome_role(doc, home).c_str());
+          if (std::string(file) == "index.html") {
+            const std::string src = body.str();
+            auto els = html_elements(src);
+            std::fprintf(stderr, "  elements %zu\n", els.size());
+            for (const HtmlElem& el : els) {
+              if (el.lt >= 52000 && el.lt <= 58000)
+                std::fprintf(stderr, "  near %zu <%s> id=%s end=%zu\n", el.lt,
+                             el.tag.c_str(), html_attr(el.attrs, "id").c_str(),
+                             el.end);
+            }
+          }
+          for (const char* bit : {"No New Posts", "Recent Posts", "Simple Machines",
+                                  "A place for electronics newbies", "Info Center",
+                                  "EEVblog® Main Site", "Beginners"}) {
+            NodeId n = node_with(doc, bit);
+            std::fprintf(stderr, "  %s -> %s\n", bit,
+                         n == INVALID_NODE ? "MISSING" : chrome_role(doc, n).c_str());
+          }
+          if (messages > 0) {
+            for (const Node& n : doc.nodes)
+              if (n.kind == NodeKind::Message) {
+                std::fprintf(stderr, "  first msg author=%s date=%s\n",
+                             n.src.c_str(), n.summary.c_str());
+                std::fprintf(stderr, "  body has CR2032=%d hackaday=%d\n",
+                             subtree_text(doc, n.id).find("CR2032") != std::string::npos,
+                             subtree_text(doc, n.id).find("hackaday") != std::string::npos);
+                break;
+              }
+          }
+        };
+        dump("index.html", "https://www.eevblog.com/forum/");
+        dump("board.html", "https://www.eevblog.com/forum/beginners/");
+        dump("topic.html",
+             "https://www.eevblog.com/forum/beginners/li-ion-cell-instead-of-a-cr2032-for-a-domestic-wight-scale/");
+      }
+    }
   }
 }
 
@@ -10710,6 +10950,7 @@ int main() {
   test_nostr_reply_tags();
   test_nostr_reply_plan();
   test_nostr_dm_relay_tags();
+  test_nostr_dm_conversations();
   test_nostr_local_cache();
   test_parse_markup();
   test_parse_unclaimed_block_lines();

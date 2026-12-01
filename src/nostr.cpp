@@ -107,11 +107,16 @@ bool is_nostr_ref(std::string_view s) {
   if (is_hex64(t)) return true;
   std::string low = ascii_lower(t);
   if (low == "recent" || low == "firehose" || low == "latest") return true;
+  if (low == "messages") return true;
   if (low == "groups" || low.rfind("groups@", 0) == 0 ||
       low.rfind("group@", 0) == 0) return true;
   return low.rfind("note1", 0) == 0 || low.rfind("nevent1", 0) == 0 ||
          low.rfind("npub1", 0) == 0 || low.rfind("nprofile1", 0) == 0 ||
          low.rfind("naddr1", 0) == 0;
+}
+
+bool is_nostr_messages_ref(std::string_view s) {
+  return ascii_lower(strip_nostr_prefix(s)) == "messages";
 }
 
 std::string nostr_group_ref(std::string_view relay, std::string_view group_id) {
@@ -1513,6 +1518,10 @@ std::optional<Document> nostr_fetch_thread(std::string_view ref,
     if (err) *err = "Nostr addressable events (naddr) are unsupported";
     return std::nullopt;
   }
+  if (low == "messages") {
+    if (err) *err = "Unlock the active Nostr account (Identities → Nostr) to read its messages";
+    return std::nullopt;
+  }
   const bool groups_mode = low == "groups" || low.rfind("groups@", 0) == 0;
   const bool group_mode = low.rfind("group@", 0) == 0;
   if (groups_mode || group_mode) {
@@ -1971,6 +1980,217 @@ std::vector<NostrPublishResult> nostr_send_dm(std::string_view recipient_hex,
   return out;
 }
 
+namespace {
+
+// The strings at the start of a relay message (["AUTH","…"], ["EOSE","…"],
+// ["CLOSED","sub","reason"]), up to its first non-string element.
+std::vector<std::string> relay_message_strings(std::string_view msg) {
+  std::vector<std::string> out;
+  size_t i = msg.find('[');
+  if (i == std::string_view::npos) return out;
+  ++i;
+  while (out.size() < 4) {
+    while (i < msg.size() && (msg[i] == ' ' || msg[i] == ',' || msg[i] == '\n' ||
+                              msg[i] == '\t' || msg[i] == '\r'))
+      ++i;
+    if (i >= msg.size() || msg[i] != '"') break;
+    size_t e = i + 1;
+    while (e < msg.size() && msg[e] != '"') e += msg[e] == '\\' ? 2 : 1;
+    if (e >= msg.size()) break;
+    out.push_back(json_unescape(msg.substr(i + 1, e - i - 1)));
+    i = e + 1;
+  }
+  return out;
+}
+
+struct DmRelayRead {
+  std::vector<std::string> wraps;  // raw kind-1059 event JSON
+  std::string status;
+};
+
+// Reads the gift wraps for `me` from one relay. Inbox relays usually hand
+// them only to their recipient, so a NIP-42 AUTH challenge is answered
+// (kind 22242, signed by `secret_hex`) and the request sent again.
+DmRelayRead read_dm_relay(const std::string& relay, const std::string& me,
+                          const std::string& secret_hex) {
+  DmRelayRead out;
+  WsConn c;
+  std::string err;
+  if (!ws_connect(c, relay, &err)) {
+    std::string_view why = err;
+    trim_ascii(why);
+    out.status = "failed: " + (why.empty() ? std::string("no connection") : std::string(why));
+    return out;
+  }
+  const std::string req = "[\"REQ\",\"xanatoo-dm\",{\"kinds\":[1059],\"#p\":[\"" + me +
+                          "\"],\"limit\":500}]";
+  if (!ws_send_text(c, req)) {
+    out.status = "failed: send";
+    return out;
+  }
+  std::string carry = std::move(c.carry);
+  std::string challenge;
+  bool authed = false, retried = false, done = false;
+  std::string closed;
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(8);
+  while (!done && std::chrono::steady_clock::now() < deadline) {
+    std::string msg;
+    if (!ws_read_text(c, msg, carry)) break;
+    const auto head = relay_message_strings(msg);
+    if (head.empty()) continue;
+    if (head[0] == "EVENT") {
+      const size_t brace = msg.find('{'), endb = msg.rfind('}');
+      if (brace == std::string::npos || endb == std::string::npos || endb <= brace)
+        continue;
+      std::string raw = msg.substr(brace, endb - brace + 1);
+      if (nostr_verify_event(raw) == NostrVerification::Invalid) continue;
+      out.wraps.push_back(std::move(raw));
+    } else if (head[0] == "EOSE") {
+      done = true;
+    } else if (head[0] == "AUTH" && head.size() > 1 && !authed) {
+      challenge = head[1];
+      const std::string ev = nostr_sign_event(
+          secret_hex, 22242, "", {{"relay", relay}, {"challenge", challenge}},
+          static_cast<int64_t>(std::time(nullptr)));
+      if (ev.empty() || !ws_send_text(c, "[\"AUTH\"," + ev + "]")) break;
+      authed = true;
+    } else if (head[0] == "OK" && authed && !retried && !closed.empty()) {
+      // Authenticated after the relay refused the request: ask again.
+      retried = true;
+      closed.clear();
+      if (!ws_send_text(c, req)) break;
+    } else if (head[0] == "CLOSED") {
+      closed = head.size() > 2 ? head[2] : "closed";
+      if (!starts_with(closed, "auth-required") || retried) done = true;
+      else if (authed && !retried) {
+        retried = true;
+        closed.clear();
+        if (!ws_send_text(c, req)) break;
+      }
+    }
+  }
+  c.close();
+  out.status = !closed.empty() ? "refused: " + closed
+               : std::to_string(out.wraps.size()) + " gift wraps" +
+                     (authed ? " (authenticated)" : "");
+  return out;
+}
+
+}  // namespace
+
+std::optional<Document> nostr_fetch_messages(const std::string& secret_hex,
+                                             std::string* err) {
+  const std::string me = nostr_pubkey_of(secret_hex);
+  if (me.empty()) {
+    if (err) *err = "invalid Nostr key";
+    return std::nullopt;
+  }
+  auto relays = dm_inbox_relays(me);
+  const bool has_inbox = !relays.empty();
+  if (!has_inbox) relays = nostr_publish_relays();
+  if (relays.size() > 6) relays.resize(6);
+  std::vector<DmRelayRead> reads(relays.size());
+  {
+    std::vector<std::thread> workers;
+    for (size_t i = 0; i < relays.size(); ++i)
+      workers.emplace_back([&, i] {
+        try {
+          reads[i] = read_dm_relay(relays[i], me, secret_hex);
+        } catch (...) {
+          reads[i].status = "failed";
+        }
+      });
+    for (auto& w : workers) w.join();
+  }
+  std::set<std::string> seen;
+  std::vector<NostrDm> dms;
+  size_t unreadable = 0;
+  for (const auto& r : reads)
+    for (const auto& raw : r.wraps) {
+      if (!seen.insert(ascii_lower(json_str_field(raw, "id"))).second) continue;
+      if (auto dm = nostr_dm_unwrap(secret_hex, raw)) dms.push_back(std::move(*dm));
+      else ++unreadable;
+    }
+  const auto conversations = nostr_dm_conversations(me, std::move(dms));
+
+  std::vector<std::string> pubkeys;
+  for (const auto& conv : conversations)
+    for (const auto& pk : conv.peers)
+      if (std::find(pubkeys.begin(), pubkeys.end(), pk) == pubkeys.end())
+        pubkeys.push_back(pk);
+  std::map<std::string, std::string> profiles;
+  for (const auto& pk : pubkeys) {
+    const auto local = nostr_cached_people(pk, 1);
+    if (!local.empty() && local[0].pubkey == pk && !local[0].name.empty())
+      profiles[pk] = local[0].name;
+  }
+  if (profiles.size() < pubkeys.size()) {
+    std::string prof_err;  // names are a nicety: one relay, no error
+    query_profiles(default_relays().front(), pubkeys, profiles, &prof_err);
+  }
+  const auto name_of = [&](const std::string& pk) {
+    const auto it = profiles.find(pk);
+    return it != profiles.end() ? it->second : short_npub(pk);
+  };
+
+  Document doc;
+  doc.meta.title = "Nostr messages";
+  const NodeId root = doc.create(NodeKind::Document);
+  {
+    const NodeId h = doc.create(NodeKind::Header, root);
+    doc.append_text(h, "Messages");
+    const NodeId p = doc.create(NodeKind::Paragraph, root);
+    std::string intro = "Private messages (NIP-17) to " + name_of(me) + ", read from ";
+    for (size_t i = 0; i < relays.size(); ++i)
+      intro += (i ? ", " : "") + relays[i] + " (" + reads[i].status + ")";
+    intro += ".";
+    if (!has_inbox)
+      intro += " You publish no DM inbox list (kind 10050), so other clients "
+               "do not know where to send you messages.";
+    if (unreadable)
+      intro += " " + std::to_string(unreadable) + " gift wraps could not be opened.";
+    doc.append_text(p, intro);
+  }
+  for (const auto& conv : conversations) {
+    const NodeId thread = doc.create(NodeKind::Thread, root);
+    std::string title = "With ";
+    for (size_t i = 0; i < conv.peers.size(); ++i)
+      title += (i ? ", " : "") + (conv.peers[i] == me ? std::string("yourself")
+                                                       : name_of(conv.peers[i]));
+    for (auto it = conv.messages.rbegin(); it != conv.messages.rend(); ++it)
+      if (!it->subject.empty()) {
+        title += ": " + it->subject;
+        break;
+      }
+    set_thread_title(doc, thread, title);
+    doc.get(thread).label = conv.peers.empty() ? std::string() : conv.peers[0].substr(0, 12);
+    std::set<std::string> ids;
+    for (const auto& m : conv.messages) ids.insert(m.id);
+    for (const auto& m : conv.messages) {
+      NostrEvent e;
+      e.id = m.id;
+      e.pubkey = m.sender;
+      e.created_at = m.created_at;
+      e.kind = m.kind;
+      e.content = m.content;
+      if (ids.count(m.reply_to)) e.reply_to = m.reply_to;
+      for (const auto& r : m.recipients) e.tags.push_back({"p", r});
+      add_note_message(doc, thread, e, profiles, true);
+      // A rumor is never published: its date has nothing to link to.
+      Node& n = doc.get(doc.get(thread).children.back());
+      if (n.spans.size() > 1) {
+        n.spans[1].kind = InlineKind::Text;
+        n.spans[1].href.clear();
+      }
+    }
+  }
+  if (conversations.empty()) {
+    const NodeId p = doc.create(NodeKind::Paragraph, root);
+    doc.append_text(p, "No messages.");
+  }
+  return doc;
+}
+
 #endif  // XANATOO_NOSTR
 
 std::vector<std::string> nostr_dm_relay_tags(
@@ -1989,6 +2209,40 @@ std::vector<std::string> nostr_dm_relay_tags(
     if (std::find(out.begin(), out.end(), url) == out.end()) out.push_back(url);
     if (out.size() == 5) break;  // a list is meant to be short
   }
+  return out;
+}
+
+std::vector<NostrDmConversation> nostr_dm_conversations(std::string_view me_hex,
+                                                        std::vector<NostrDm> dms) {
+  const std::string me = ascii_lower(me_hex);
+  std::sort(dms.begin(), dms.end(), [](const NostrDm& a, const NostrDm& b) {
+    return a.created_at != b.created_at ? a.created_at < b.created_at : a.id < b.id;
+  });
+  std::vector<NostrDmConversation> out;
+  std::set<std::string> seen;
+  for (auto& dm : dms) {
+    if (dm.id.empty() || !seen.insert(dm.id).second) continue;
+    std::vector<std::string> peers;
+    const auto add = [&](const std::string& pk) {
+      const std::string low = ascii_lower(pk);
+      if (low != me && std::find(peers.begin(), peers.end(), low) == peers.end())
+        peers.push_back(low);
+    };
+    add(dm.sender);
+    for (const auto& r : dm.recipients) add(r);
+    if (peers.empty()) peers.push_back(me);
+    std::sort(peers.begin(), peers.end());
+    auto it = std::find_if(out.begin(), out.end(),
+                           [&](const auto& c) { return c.peers == peers; });
+    if (it == out.end()) {
+      out.push_back({std::move(peers), {}, 0});
+      it = out.end() - 1;
+    }
+    it->last = std::max(it->last, dm.created_at);
+    it->messages.push_back(std::move(dm));
+  }
+  std::stable_sort(out.begin(), out.end(),
+                   [](const auto& a, const auto& b) { return a.last > b.last; });
   return out;
 }
 
