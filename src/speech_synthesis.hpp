@@ -14,7 +14,10 @@ std::vector<uint8_t> synthesize_speech(const std::string& text,
                                        const std::atomic<bool>& cancel,
                                        std::string& error);
 
+// `default_voice`, when given, receives the engine's own voice (the one
+// an empty voice name speaks with; Piper's "voice"), "" if unknown.
 std::vector<std::string> list_speech_voices(const std::atomic<bool>& cancel,
-                                             std::string& error);
+                                             std::string& error,
+                                             std::string* default_voice = nullptr);
 
 }  // namespace xanatoo

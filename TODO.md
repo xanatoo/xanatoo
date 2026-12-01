@@ -17,7 +17,10 @@
   and feed entries write records.
 - Per-author speech voices: speaker per sentence from `attribution_of`,
   first-appearance cast (`speech_cast.hpp`), "Per-author voices" toggle
-  in the Voice menu. Not yet heard against a live Piper server.
+  in the Voice menu. Checked against a live Piper server (logged
+  set_voice requests on quotes-demo.xml): with no voice chosen the cast
+  now follows the engine's default voice's language (it had picked a
+  German voice for an English thread).
 - Context menu "Author · name" submenus: Open Profile, Copy Author Ref,
   Copy Name, Next / Previous by Author (`nodes_by_agent`); checked under
   Xvfb. Highlighting all passages by an author is still open.

@@ -322,8 +322,10 @@ added.
   Unknown author → the voice of the nearest ancestor that has one (the
   quoted-unknown case stays in the speaker's voice).
 - Option "Per-author voices" (on by default) at the top of the Voice
-  menu in the Text to Speech panel. Without a chosen voice the cast
-  uses the document's language (`DocumentMeta::lang`), else every voice.
+  menu in the Text to Speech panel. Without a chosen voice the engine's
+  default (Piper's `ready` "voice") stands in for it, unless the
+  document's language (`DocumentMeta::lang`) differs: then the cast is
+  that language's voices.
   Until the engine's voice list has loaded, every sentence reads with
   the chosen voice. Later: pin a voice to an agent
   (stored in `state_dir()` by ref), and an optional spoken "Alice:" on

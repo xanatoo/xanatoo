@@ -1362,7 +1362,8 @@ std::shared_ptr<SpeechVoiceLoad> start_voice_list() {
   load->done.store(true, std::memory_order_release);
 #else
   std::thread([load] {
-    auto voices = xanatoo::list_speech_voices(load->cancel, load->error);
+    auto voices = xanatoo::list_speech_voices(load->cancel, load->error,
+                                              &load->default_voice);
     std::erase_if(voices, [](const auto& voice) {
       return voice.empty() || voice.find_first_of("\r\n") != std::string::npos;
     });
@@ -1385,8 +1386,14 @@ std::string sentence_voice(const App& app, size_t index) {
   if (!settings.speech_author_voices || speaker <= 0 || !load ||
       !load->done.load(std::memory_order_acquire))
     return settings.speech_voice;
-  return xanatoo::cast_voice(speaker, settings.speech_voice,
-      xanatoo::speech_cast(load->voices, settings.speech_voice, s.lang));
+  // With no voice chosen the engine's default stands in for it (its
+  // language, never cast to another author), unless the page names a
+  // language that voice does not speak.
+  std::string chosen = settings.speech_voice;
+  if (chosen.empty() && (s.lang.empty() || xanatoo::voice_language(load->default_voice) ==
+                                               xanatoo::voice_language(s.lang)))
+    chosen = load->default_voice;
+  return xanatoo::cast_voice(speaker, chosen, xanatoo::speech_cast(load->voices, chosen, s.lang));
 }
 
 std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text,

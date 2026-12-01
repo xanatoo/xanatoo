@@ -972,6 +972,7 @@ struct SpeechVoiceLoad {
   std::atomic<bool> done{false};
   std::atomic<bool> cancel{false};
   std::vector<std::string> voices;
+  std::string default_voice;  // what an empty voice name speaks with, or ""
   std::string error;
 };
 

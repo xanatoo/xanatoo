@@ -239,7 +239,8 @@ std::vector<uint8_t> synthesize_speech(const std::string& text,
 #endif
 }
 std::vector<std::string> list_speech_voices(const std::atomic<bool>& cancel,
-                                             std::string& error) {
+                                             std::string& error,
+                                             std::string* default_voice) {
   std::vector<std::string> voices;
   if (cancel.load()) return voices;
 #if defined(__ANDROID__)
@@ -264,6 +265,7 @@ std::vector<std::string> list_speech_voices(const std::atomic<bool>& cancel,
   PiperConnection piper{.cancel = cancel};
   const auto ready = piper_ready(piper, error);
   if (!ready) return {};
+  if (default_voice) *default_voice = json_string(json_get(*ready, "voice"));
   const auto* list = json_get(*ready, "voices");
   if (!list || list->type != Json::Type::Array) return {};
   for (const auto& voice : list->items)
