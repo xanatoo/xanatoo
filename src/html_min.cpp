@@ -1165,18 +1165,25 @@ std::string tag_name(std::string_view s) {
   return ascii_lower(s.substr(0, e));
 }
 
-// End of the tag starting at `lt` (index of '>'), quote-aware.
+// End of the tag starting at `lt` (index of '>'). A quote opens an
+// attribute value only after '=', so a stray '"' (SMF writes
+// `<tr class="…" ">`) does not hide the tag's '>'. A quoted value may
+// still contain '>'.
 size_t tag_end(std::string_view html, size_t lt) {
   char quote = 0;
   for (size_t i = lt + 1; i < html.size(); ++i) {
     char c = html[i];
     if (quote) {
       if (c == quote) quote = 0;
-    } else if (c == '"' || c == '\'') {
-      quote = c;
-    } else if (c == '>') {
-      return i;
+      continue;
     }
+    if (c == '"' || c == '\'') {
+      size_t j = i;
+      while (j > lt + 1 && is_space(html[j - 1])) --j;
+      if (html[j - 1] == '=') quote = c;
+      continue;
+    }
+    if (c == '>') return i;
   }
   return std::string_view::npos;
 }

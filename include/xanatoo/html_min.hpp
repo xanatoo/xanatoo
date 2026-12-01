@@ -104,8 +104,9 @@ std::string html_img_src(std::string_view attrs);
 // empty when it has no usable (non-data:) entry.
 std::string html_srcset_pick(std::string_view srcset);
 
-// Index of the '>' closing the tag that starts at `lt` (quote-aware);
-// npos when unterminated.
+// Index of the '>' closing the tag that starts at `lt`. A quote opens an
+// attribute value only after '='; npos when that value (or the tag) is
+// unterminated.
 size_t html_tag_end(std::string_view html, size_t lt);
 
 // Index just past the element whose open tag ends at `after_open`

@@ -5943,6 +5943,48 @@ void test_html_min() {
   EXPECT_EQ(resolve_url("https://x.org", "a"), "https://x.org/a");
   EXPECT_EQ(html_attr(" href='a&amp;b' CLASS=x", "class"), "x");
   EXPECT_EQ(html_attr(" href='a&amp;b' CLASS=x", "href"), "a&b");
+  // A quote opens an attribute value only after '='. SMF writes
+  // `<tr class="…" ">`; treating that '"' as a value hid the rest of
+  // the EEVblog index. A real quoted '>' still stays inside the tag.
+  {
+    const std::string broken =
+        "<tr id=\"board_23\" class=\"windowbg2 vob_protected\" \">";
+    EXPECT_EQ(html_tag_end(broken, 0), broken.size() - 1);
+    const std::string quoted = "<a title=\"a > b\" href=\"/x\">";
+    EXPECT_EQ(html_tag_end(quoted, 0), quoted.size() - 1);
+    EXPECT_EQ(html_tag_end("<a href=\"noend", 0), std::string_view::npos);
+    EXPECT_EQ(html_attr(" title=\"a > b\" href=\"/x\"", "title"), "a > b");
+    EXPECT_EQ(html_attr(" title=\"a > b\" href=\"/x\"", "href"), "/x");
+    Document page = parse_html_page(
+        "<body><table>" + broken +
+            "<td>Supporters Lounge</td></tr></table>"
+            "<p>No New Posts</p><p>Info Center</p></body>",
+        "https://www.eevblog.com/forum/");
+    bool lounge = false, legend = false, info = false;
+    for (const Node& n : page.nodes) {
+      const std::string t = plain_text(page, n.id);
+      if (t.find("Supporters Lounge") != std::string::npos) lounge = true;
+      if (t.find("No New Posts") != std::string::npos) legend = true;
+      if (t.find("Info Center") != std::string::npos) info = true;
+    }
+    EXPECT(lounge);
+    EXPECT(legend);
+    EXPECT(info);
+    Document link = parse_html_page(
+        "<p><a title=\"a > b\" href=\"/x\">link</a> after</p>",
+        "https://ex.org/");
+    bool saw_link = false, saw_after = false;
+    for (const Node& n : link.nodes)
+      for (const InlineSpan& s : n.spans) {
+        if (s.text == "link") {
+          saw_link = true;
+          EXPECT_EQ(s.href, "https://ex.org/x");
+        }
+        if (s.text.find("after") != std::string::npos) saw_after = true;
+      }
+    EXPECT(saw_link);
+    EXPECT(saw_after);
+  }
   EXPECT_EQ(html_to_plain("  A <b>bold</b>&nbsp;move &rsquo;s x < y "),
             "A bold\xc2\xa0move \xe2\x80\x99s x < y");
 
@@ -8568,69 +8610,6 @@ void test_html_page_publishing_patterns() {
       EXPECT(watching != INVALID_NODE);
       EXPECT_EQ(chrome_role(th, watching), "sidebar");
       EXPECT(node_with(th, "Topic: Li-Ion cell") != INVALID_NODE);
-      if (const char* dir = std::getenv("XANATOO_EEV_DIR")) {
-        auto dump = [&](const char* file, const char* url) {
-          std::ifstream page(std::string(dir) + "/" + file);
-          std::stringstream body;
-          body << page.rdbuf();
-          Document doc = parse_html_page(body.str(), url, true, &sites[0]);
-          int messages = 0, comm = 0;
-          std::string roles;
-          for (const Node& n : doc.nodes) {
-            if (n.kind == NodeKind::Message) ++messages;
-            if (n.kind == NodeKind::Chrome) roles += n.summary + ";";
-            if (n.src.find("/images/comm/") != std::string::npos) ++comm;
-            for (const InlineSpan& s : n.spans) {
-              if (s.text.find("/images/comm/") != std::string::npos ||
-                  s.href.find("/images/comm/") != std::string::npos)
-                ++comm;
-              if (s.text.find("Super Contributor") != std::string::npos)
-                std::fprintf(stderr, "EEV %s still has poster group\n", file);
-              if (s.text == "Logged")
-                std::fprintf(stderr, "EEV %s still has Logged\n", file);
-            }
-          }
-          std::fprintf(stderr, "EEV %s messages=%d comm=%d title=%s roles=%s\n",
-                       file, messages, comm, doc.meta.title.c_str(), roles.c_str());
-          NodeId home = node_with(doc, "Home");
-          if (home != INVALID_NODE)
-            std::fprintf(stderr, "  Home chrome=%s\n", chrome_role(doc, home).c_str());
-          if (std::string(file) == "index.html") {
-            const std::string src = body.str();
-            auto els = html_elements(src);
-            std::fprintf(stderr, "  elements %zu\n", els.size());
-            const size_t n = els.size();
-            for (size_t i = n > 12 ? n - 12 : 0; i < n; ++i) {
-              const HtmlElem& el = els[i];
-              std::fprintf(stderr, "  last %zu <%s> id=%s %zu..%zu parent=%d\n", i,
-                           el.tag.c_str(), html_attr(el.attrs, "id").c_str(), el.lt,
-                           el.end, el.parent);
-            }
-          }
-          for (const char* bit : {"No New Posts", "Recent Posts", "Simple Machines",
-                                  "A place for electronics newbies", "Info Center",
-                                  "EEVblog® Main Site", "Beginners"}) {
-            NodeId n = node_with(doc, bit);
-            std::fprintf(stderr, "  %s -> %s\n", bit,
-                         n == INVALID_NODE ? "MISSING" : chrome_role(doc, n).c_str());
-          }
-          if (messages > 0) {
-            for (const Node& n : doc.nodes)
-              if (n.kind == NodeKind::Message) {
-                std::fprintf(stderr, "  first msg author=%s date=%s\n",
-                             n.src.c_str(), n.summary.c_str());
-                std::fprintf(stderr, "  body has CR2032=%d hackaday=%d\n",
-                             subtree_text(doc, n.id).find("CR2032") != std::string::npos,
-                             subtree_text(doc, n.id).find("hackaday") != std::string::npos);
-                break;
-              }
-          }
-        };
-        dump("index.html", "https://www.eevblog.com/forum/");
-        dump("board.html", "https://www.eevblog.com/forum/beginners/");
-        dump("topic.html",
-             "https://www.eevblog.com/forum/beginners/li-ion-cell-instead-of-a-cr2032-for-a-domestic-wight-scale/");
-      }
     }
   }
 }

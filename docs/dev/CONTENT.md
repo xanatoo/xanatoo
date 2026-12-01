@@ -249,7 +249,9 @@ the author source). HN lists and feed entries write records.
   dropped. EPUB chapters pass `keep_chrome = false` to `parse_html_page`.
 - Used by feeds and Hacker News (`gt_quotes` for HN's "> " convention)
   and web pages (page-mode options below); also `html_to_plain`,
-  `html_attr`, `resolve_url`, `html_element_end`.
+  `html_attr`, `resolve_url`, `html_element_end`. A quote in a start tag
+  opens an attribute value only after `=`, so a stray `"` (EEVblog's
+  `<tr class="…" ">`) does not hide the rest of the page.
 
 ## Web pages (`html_page.hpp`)
 

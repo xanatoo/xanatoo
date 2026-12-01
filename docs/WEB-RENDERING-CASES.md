@@ -63,7 +63,10 @@ tables were already readable. `sites/eevblog.xsite` marks `#main_menu`,
 breadcrumbs and pagination as navigation, the login and search block as a
 form, and the footer as a footer; sponsor `<img>` under `/images/comm/`
 are dropped. A topic's `#quickModForm` becomes a thread of messages
-(author, date, body, attachments, signature) instead of one form.
+(author, date, body, attachments, signature) instead of one form. One
+board row is written `<tr class="…" ">`. A quote in a start tag opens
+an attribute value only after `=`, so the legend, info center and footer
+stay in the page.
 
 ## Fixes and comparison pages — 2026-11-26
 

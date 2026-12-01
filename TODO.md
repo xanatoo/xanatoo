@@ -9,8 +9,11 @@
   A topic's `#quickModForm` becomes messages (author, date, post,
   attachments, signature). Selectors gained `[attr*=substring]`, and a
   thread body selector may name the message element itself.
-- Checked with the offline fixture in `test_site_hints` and against saved
-  copies of the index, a board and a topic.
+- The index has `<tr class="…" ">` on one board row. A quote in a start
+  tag opens an attribute value only after `=`, so that stray quote no
+  longer hides the legend, info center and footer.
+- Checked with the offline fixtures and against saved copies of the
+  index, a board and a topic.
 
 ## Status (2026-12-01) — Authors and bylines (steps 1–8)
 
