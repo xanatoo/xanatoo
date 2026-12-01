@@ -195,7 +195,8 @@ struct PaneRaster {
   uint64_t layout_gen = 0;
   float scroll = 0.f;  // integer-valued texture-space scroll
   xanatoo::Selection sel{};
-  xanatoo::Selection speech{};
+  xanatoo::Selection speech{};       // sentence still to be read
+  xanatoo::Selection speech_read{};  // already spoken prefix of that sentence
   bool search_tint = false;
   uint64_t search_version = 0;
   uint64_t visited_version = 0;  // Pane::visited_links.version
@@ -2081,6 +2082,9 @@ void keep_views(App& app);
 void force_full_pane_layout(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
+// Place `caret`'s line on the vertical middle of the pane. Speech Follow
+// uses this so the spoken line does not sit on the bottom edge.
+void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret);
 void scroll_caret_to_top(App& app, Pane& p);
 float pane_max_scroll(App& app, const Pane& p);
 // Body/heading font size ± `steps` points (View → Zoom, pinch).
@@ -2856,7 +2860,14 @@ void speech_seek(App& app, double seconds);
 void update_speech(App& app, bool visible);
 double speech_position(const App& app);
 double speech_duration(const App& app);
+// 0..1 through the current sentence, from the playing clip when it has a
+// duration and from the requested fraction while that clip is still loading.
+double speech_sentence_fraction(const App& app);
+// Deeper shade of the sentence highlight for the part already spoken.
+xanatoo::Rgba speech_read_color(xanatoo::Rgba base);
 xanatoo::Selection speech_highlight(App& app, int view);
+// Spoken prefix of the current sentence in `view` (empty at the start).
+xanatoo::Selection speech_spoken(App& app, int view);
 void load_speech_clip(App& app);
 void prefetch_speech_clip(App& app);
 void release_speech_seek(App& app, int x);

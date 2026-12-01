@@ -839,6 +839,35 @@ void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret) {
   ensure_virtual_layout(app, p);
 }
 
+void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret) {
+  auto yopt = caret_doc_y(app, p, caret);
+  if (!yopt) {
+    force_full_pane_layout(app, p);
+    yopt = caret_doc_y(app, p, caret);
+  }
+  if (!yopt) return;
+  if (p.pages.on) {
+    page_goto_spread(app, p, spread_at(p, *yopt));
+    return;
+  }
+  const float view_h = std::max(80.f, static_cast<float>(p.h));
+  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  // `y` is the baseline. Shift toward the visual middle of the line.
+  const float line_mid = *yopt - lh * 0.35f;
+  const float next = std::clamp(line_mid - view_h * 0.5f, 0.f, pane_max_scroll(app, p));
+  if (std::abs(next - p.scroll_y) < 1.f) return;
+  const float previous = p.scroll_y;
+  p.view_anchor.reset();
+  p.scroll_y = next;
+  // A jump re-virtualizes. A one-line follow step inside the band does not.
+  // Blank space past the last line (so the end can sit in the center) is
+  // not a reason to lay the document out again.
+  const bool padding = next + view_h > p.layout.content_height + 1.f &&
+                       p.materialised_bottom + 1.f >= p.layout.content_height;
+  if (std::abs(next - previous) > view_h * 0.5f) app.needs_layout = true;
+  if (!padding) ensure_virtual_layout(app, p);
+}
+
 void scroll_caret_to_top(App& app, Pane& p) {
   auto box_top_of = [&](xanatoo::NodeId id) -> std::optional<float> {
     if (id == xanatoo::INVALID_NODE) return std::nullopt;
@@ -891,7 +920,14 @@ float pane_max_scroll(App& app, const Pane& p) {
     return spread_scroll(p, n > 0 ? n - 1 : 0);
   }
   const float view_h = static_cast<float>(p.h);
-  return std::max(0.f, p.layout.content_height - view_h + 40.f);
+  // Follow needs room past the last line, or the end of a passage can only
+  // sit on the bottom edge. Other scrolling keeps the usual small pad.
+  float tail = 40.f;
+  const auto& speech = app.speech;
+  if (app.view_settings.speech_follow && !speech.sentences.empty() &&
+      speech.view >= 0 && speech.view < kMaxViews && &app.panes[speech.view] == &p)
+    tail = std::max(tail, view_h * 0.5f);
+  return std::max(0.f, p.layout.content_height - view_h + tail);
 }
 
 void zoom_by(App& app, int steps) {

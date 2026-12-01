@@ -1005,6 +1005,48 @@ size_t utf8_len(unsigned char c) {
   return 1;
 }
 
+size_t utf8_chars(std::string_view text) {
+  size_t n = 0;
+  for (size_t i = 0; i < text.size(); ++n) {
+    i += std::min(utf8_len(static_cast<unsigned char>(text[i])), text.size() - i);
+  }
+  return n;
+}
+
+size_t utf8_prefix_bytes(std::string_view text, size_t chars) {
+  size_t i = 0;
+  while (chars > 0 && i < text.size()) {
+    i += std::min(utf8_len(static_cast<unsigned char>(text[i])), text.size() - i);
+    --chars;
+  }
+  return i;
+}
+
+// Washes behind one row of the reading card: the still-to-be-read part in
+// the sentence colour, the spoken prefix in a deeper shade. `take` is how
+// many code points of `text` the clip has already passed.
+void draw_speech_mark(App& app, xanatoo::Font& font, int x, int baseline,
+                      std::string_view text, size_t take) {
+  namespace th = xanatoo::theme;
+  if (text.empty()) return;
+  const int top = baseline - font.ascender();
+  const int h = std::max(1, font.line_height());
+  const auto pending = app.style.find_current;
+  const auto read = speech_read_color(pending);
+  const size_t n = utf8_chars(text);
+  take = std::min(take, n);
+  const int prefix = take == 0 ? 0
+                               : font.measure(std::string(text.substr(0, utf8_prefix_bytes(text, take))));
+  const int full = font.measure(std::string(text));
+  if (take < n && full > prefix) {
+    th::fill(app.sdl, {x + prefix, top, full - prefix, h},
+             th::rgb(pending.r, pending.g, pending.b), pending.a);
+  }
+  if (prefix > 0) {
+    th::fill(app.sdl, {x, top, prefix, h}, th::rgb(read.r, read.g, read.b), read.a);
+  }
+}
+
 std::string collapse_ws(std::string_view in) {
   std::string out;
   bool space = false;
@@ -1066,7 +1108,7 @@ std::vector<std::string> wrap_lines(xanatoo::Font& font, const std::string& text
 // Sunken reading card. `marked` paints the speech-highlight stripe; an idle
 // card uses the dim ink so it does not look like a sentence is selected.
 void draw_speech_well(App& app, const SDL_Rect& r, int lines, const std::string& primary,
-                      const std::string& secondary, bool marked) {
+                      const std::string& secondary, bool marked, double spoken) {
   namespace th = xanatoo::theme;
   if (r.h <= 0 || r.w <= 0) return;
   const auto& p = th::palette();
@@ -1097,7 +1139,18 @@ void draw_speech_well(App& app, const SDL_Rect& r, int lines, const std::string&
   }
   const int block = static_cast<int>(rows.size()) * lh;
   int baseline = r.y + std::max(2, (r.h - block) / 2) + font.ascender();
+  size_t budget = 0;
+  if (marked && spoken > 0) {
+    size_t total = 0;
+    for (const Row& row : rows) total += utf8_chars(row.text);
+    budget = spoken >= 1 ? total : static_cast<size_t>(spoken * static_cast<double>(total));
+  }
   for (const Row& row : rows) {
+    const size_t n = utf8_chars(row.text);
+    const size_t take = std::min(budget, n);
+    budget -= take;
+    if (marked && spoken > 0)
+      draw_speech_mark(app, font, tx, baseline, row.text, take);
     app.renderer.draw_text(font, static_cast<float>(tx), static_cast<float>(baseline), row.text,
                            row.ink.r, row.ink.g, row.ink.b);
     baseline += lh;
@@ -1937,8 +1990,8 @@ std::string media_panel_hover(App& app, int mx, int my) {
   switch (media_part_at(app, L, mx, my)) {
     case MediaPart::None: return {};
     case MediaPart::SpeechFollow:
-      return app.view_settings.speech_follow ? "Turn off automatic speech scrolling"
-                                             : "Scroll to follow the spoken text";
+      return app.view_settings.speech_follow ? "Stop centering the spoken text"
+                                             : "Keep the spoken text in the center";
     case MediaPart::SpeechRate: return "Change speech speed";
     case MediaPart::SpeechVoice: return "Choose a speech voice";
     case MediaPart::Back: return "Back 10 seconds";
@@ -2070,18 +2123,25 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       info_ink = p.text_dim;
     }
   }
+  const double spoken = reading ? speech_sentence_fraction(app) : 0;
   if (L.speech_well.h > 0) {
     std::string secondary;
     if (!reading && a.state == AudioState::Idle && L.speech_well_lines > 1) {
       secondary = info;
       info.clear();
     }
-    draw_speech_well(app, L.speech_well, L.speech_well_lines, title, secondary, reading);
+    draw_speech_well(app, L.speech_well, L.speech_well_lines, title, secondary, reading, spoken);
   } else {
     const int title_w = L.file_mark.w > 0 ? std::max(0, L.file_mark.x - 6 - (c.x + L.pad)) : text_w;
-    app.renderer.draw_text(app.ui_font_bold, tx, static_cast<float>(L.title_y),
-                           fit_text(app.ui_font_bold, title, title_w), p.text.r, p.text.g,
-                           p.text.b);
+    const std::string shown = fit_text(app.ui_font_bold, title, title_w);
+    if (reading && spoken > 0) {
+      const size_t total = utf8_chars(shown);
+      const size_t take = spoken >= 1 ? total
+                                      : static_cast<size_t>(spoken * static_cast<double>(total));
+      draw_speech_mark(app, app.ui_font_bold, static_cast<int>(tx), L.title_y, shown, take);
+    }
+    app.renderer.draw_text(app.ui_font_bold, tx, static_cast<float>(L.title_y), shown, p.text.r,
+                           p.text.g, p.text.b);
     if (L.file_mark.w > 0) ribbon(app, L.file_mark, app.style.bookmark, 230);
   }
   const int info_w = L.speech && L.speech_follow.w > 0

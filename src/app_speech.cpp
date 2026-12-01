@@ -109,13 +109,53 @@ double clip_span(const SpeechReader& reader, size_t index) {
   return end - reader.sentences[index].start;
 }
 
+// Code points a span contributes to a sentence. Inline objects are one
+// caret position even when their text is the object-replacement character.
+size_t span_chars(const xanatoo::InlineSpan& span) {
+  if (is_inline_object(span.kind)) return 1;
+  size_t n = 0;
+  for (size_t i = 0; i < span.text.size(); ++n) {
+    ++i;
+    while (i < span.text.size() &&
+           (static_cast<unsigned char>(span.text[i]) & 0xc0) == 0x80)
+      ++i;
+  }
+  return n;
+}
+
+size_t chars_between(const xanatoo::Node& node, const Caret& from, const Caret& to) {
+  if (from.node != node.id || to.node != node.id || from.span_index > to.span_index)
+    return 0;
+  size_t n = 0;
+  for (size_t si = from.span_index; si <= to.span_index && si < node.spans.size(); ++si) {
+    const size_t start = si == from.span_index ? from.char_index : 0;
+    const size_t end = si == to.span_index ? to.char_index : span_chars(node.spans[si]);
+    if (end > start) n += end - start;
+  }
+  return n;
+}
+
+Caret caret_after(const xanatoo::Node& node, const Caret& from, const Caret& to,
+                  size_t count) {
+  for (size_t si = from.span_index; si <= to.span_index && si < node.spans.size(); ++si) {
+    const size_t start = si == from.span_index ? from.char_index : 0;
+    const size_t end = si == to.span_index ? to.char_index : span_chars(node.spans[si]);
+    const size_t n = end > start ? end - start : 0;
+    if (count <= n) return {node.id, si, start + count};
+    count -= n;
+  }
+  return to;
+}
+
 void show_cursor(App& app) {
   auto& speech = app.speech;
-  if (speech.view < 0 || speech.sentences.empty()) return;
+  if (speech.view < 0 || speech.view >= kMaxViews || speech.sentences.empty()) return;
   Pane& pane = app.panes[speech.view];
   if (pane.buf != speech.buffer) return;
-  const auto& caret = speech.sentences[speech.current].range.anchor;
-  scroll_caret_into_view(app, pane, caret);
+  const Selection read = speech_spoken(app, speech.view);
+  const Caret caret = read.empty() ? speech.sentences[speech.current].range.anchor
+                                   : read.focus;
+  scroll_caret_to_center(app, pane, caret);
 }
 
 }  // namespace
@@ -172,15 +212,36 @@ double speech_duration(const App& app) {
   return app.speech.duration * 100.0 / app.view_settings.speech_rate;
 }
 
+double speech_sentence_fraction(const App& app) {
+  const auto& s = app.speech;
+  if (s.sentences.empty()) return 0;
+  if (s.finished) return 1;
+  // A loaded clip's clock is the position inside this sentence. While the
+  // clip is still being synthesized, the seek fraction is the estimate.
+  if (app.audio.duration > 0 && app.audio.state != AudioState::Idle &&
+      app.audio.state != AudioState::Loading && app.audio.state != AudioState::Failed)
+    return std::clamp(audio_position(app) / app.audio.duration, 0.0, 1.0);
+  return std::clamp(s.fraction, 0.0, 1.0);
+}
+
 double speech_position(const App& app) {
   const auto& s = app.speech;
   if (s.sentences.empty()) return 0;
   if (s.finished) return speech_duration(app);
-  const double fraction = app.audio.duration > 0
-                              ? audio_position(app) / app.audio.duration : s.fraction;
   const double position = s.sentences[s.current].start +
-      clip_span(s, s.current) * std::clamp(fraction, 0.0, 1.0);
+      clip_span(s, s.current) * speech_sentence_fraction(app);
   return position * 100.0 / app.view_settings.speech_rate;
+}
+
+xanatoo::Rgba speech_read_color(xanatoo::Rgba base) {
+  // Same family as the sentence highlight, deeper so the spoken prefix
+  // reads as the filled part of a progress mark.
+  xanatoo::Rgba c;
+  c.r = static_cast<uint8_t>(std::min(255, static_cast<int>(base.r) * 72 / 100));
+  c.g = static_cast<uint8_t>(static_cast<int>(base.g) * 48 / 100);
+  c.b = static_cast<uint8_t>(static_cast<int>(base.b) * 32 / 100);
+  c.a = static_cast<uint8_t>(std::min(230, static_cast<int>(base.a) + 40));
+  return c;
 }
 
 void speech_seek(App& app, double seconds) {
@@ -245,16 +306,20 @@ void update_speech(App& app, bool visible) {
   }
   if (app.audio.state == AudioState::Failed) s.playing = false;
   if (app.audio.state == AudioState::Playing) prefetch_speech_clip(app);
-  if (app.audio.state != AudioState::Ended || !s.playing) return;
-  if (s.current + 1 == s.sentences.size()) {
-    s.finished = true;
-    s.playing = false;
-    return;
+  if (app.audio.state == AudioState::Ended && s.playing) {
+    if (s.current + 1 == s.sentences.size()) {
+      s.finished = true;
+      s.playing = false;
+    } else {
+      ++s.current;
+      s.fraction = 0;
+      load_speech_clip(app);
+    }
   }
-  ++s.current;
-  s.fraction = 0;
-  load_speech_clip(app);
-  if (visible && app.view_settings.speech_follow) show_cursor(app);
+  // Follow keeps the spoken line in the middle while playback runs, including
+  // within a sentence as the clip advances. Paused, the view stays where the
+  // user scrolls it; seeking and turning Follow on still centre once.
+  if (visible && s.playing && app.view_settings.speech_follow) show_cursor(app);
 }
 
 xanatoo::Selection speech_highlight(App& app, int view) {
@@ -264,6 +329,27 @@ xanatoo::Selection speech_highlight(App& app, int view) {
   const auto* buffer = find_buf(app, s.buffer);
   if (!buffer || buffer->doc_gen != s.doc_gen) return {};
   return s.sentences[s.current].range;
+}
+
+xanatoo::Selection speech_spoken(App& app, int view) {
+  const Selection sentence = speech_highlight(app, view);
+  if (sentence.empty() || sentence.anchor.node != sentence.focus.node) return {};
+  const double fraction = speech_sentence_fraction(app);
+  if (fraction <= 0) return {};
+  const auto& node = doc_of(app, app.panes[view]).get(sentence.anchor.node);
+  if (node.id != sentence.anchor.node) return {};
+  const size_t total = chars_between(node, sentence.anchor, sentence.focus);
+  if (total == 0) return {};
+  // Linear in characters: the engine has no character-to-audio map. Close
+  // enough for a progress mark, and it matches the estimated timeline.
+  size_t n = fraction >= 1 ? total
+                           : static_cast<size_t>(fraction * static_cast<double>(total));
+  if (n == 0) return {};
+  if (n > total) n = total;
+  Selection read;
+  read.anchor = sentence.anchor;
+  read.focus = caret_after(node, sentence.anchor, sentence.focus, n);
+  return read.empty() ? Selection{} : read;
 }
 
 }  // namespace xanatoo::app

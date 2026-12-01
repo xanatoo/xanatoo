@@ -795,10 +795,16 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   the feature and the current platform's setup.
 - `app_speech.cpp` maps sentence ranges to document carets, including
   sentences across inline styling. The highlight is independent of the
-  editing selection. **Follow** starts on and scrolls the source view to
-  the active sentence during playback. Turning it off keeps highlighting
-  active and leaves scrolling to the user. Setting the cursor or seeking
-  still reveals the destination. The preference is saved in `view.conf`.
+  editing selection. The part of the sentence still to be read keeps the
+  amber find-current wash. The prefix already spoken (a character fraction
+  of the clip, not a phoneme map) uses a deeper shade of that colour, so
+  the highlight fills with the audio. The reading card draws the same two
+  washes behind its text. **Follow** starts on and keeps the spoken line
+  in the vertical centre of the source view, including within a long
+  sentence, and allows half a view of space past the last line so the end
+  can sit there too. Turning it off keeps highlighting active and leaves
+  scrolling to the user. Setting the cursor or seeking still centres the
+  destination. The preference is saved in `view.conf`.
   Playback stops if the view closes, changes passage, or its document is
   edited or replaced.
 - Speech has its own panel, geometry, and volume. It shares the audio
@@ -810,6 +816,8 @@ link hit testing and editing. See [XML tags](../XML.md#semantic-tag-vocabulary).
   ordinary media or closing the speech panel clears the speech cursor.
 - The panel shows the current sentence in a sunken reading card, with the
   same amber mark as the document highlight, wrapping up to three lines.
+  Once playback has a position, the card washes the spoken prefix in the
+  deeper shade and the rest in amber.
   **Follow** sits on the status row beside the sentence count. **Speed** and
   **Voice** take a row under the transport when the panel is tall enough;
   a shorter panel keeps one line of the sentence and leaves those selectors

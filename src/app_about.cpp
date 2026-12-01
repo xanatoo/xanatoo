@@ -248,7 +248,8 @@ AboutSection sound() {
       "sentence and choose Set Speech Cursor. Press Play to read from the "
       "highlight. The panel shows the sentence being read. "
       "Drag the estimated timeline to jump through the passage. "
-      "Use Follow to turn automatic scrolling on or off. "
+      "The highlight fills as the sentence is spoken. "
+      "Use Follow to keep the spoken line in the center. "
       "Use Speed and Voice to change how the text is read. ";
 #if defined(__ANDROID__)
   speech += "No Xanatoo setting is required. Android 5.1 and later use "

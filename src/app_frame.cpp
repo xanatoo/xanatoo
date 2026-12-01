@@ -4937,6 +4937,22 @@ static void draw_pane_scrollbar(App& app, int i) {
 
 // Document layer of pane i — paper, selection, text — into the current render
 // target, clipped to `area`. Content y maps to target y - `scroll`.
+// Pending (still to be read) and spoken prefix. The prefix is a character
+// fraction of the sentence, so the highlight fills with the clip.
+struct SpeechPaint {
+  xanatoo::Selection pending;
+  xanatoo::Selection read;
+};
+
+static SpeechPaint speech_paint(App& app, int i) {
+  SpeechPaint out;
+  out.pending = speech_highlight(app, i);
+  if (out.pending.empty()) return out;
+  out.read = speech_spoken(app, i);
+  if (!out.read.empty()) out.pending.anchor = out.read.focus;
+  return out;
+}
+
 static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
                             float scroll) {
   Pane& pane = app.panes[i];
@@ -4961,17 +4977,23 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
                          : app.renderer.selection_color();
   }
   xanatoo::SelectionWash speech;
-  const auto sentence = speech_highlight(app, i);
-  if (!sentence.empty()) {
-    speech.rects = xanatoo::selection_rects(pane.layout, sentence, scroll,
+  xanatoo::SelectionWash speech_read;
+  const SpeechPaint spoken = speech_paint(app, i);
+  if (!spoken.pending.empty()) {
+    speech.rects = xanatoo::selection_rects(pane.layout, spoken.pending, scroll,
                                             app.renderer.glyph_extents());
     speech.color = app.style.find_current;
+  }
+  if (!spoken.read.empty()) {
+    speech_read.rects = xanatoo::selection_rects(pane.layout, spoken.read, scroll,
+                                                 app.renderer.glyph_extents());
+    speech_read.color = speech_read_color(app.style.find_current);
   }
   const auto& visited = pane.visited_links.glyphs;
   app.renderer.draw(pane.layout, scroll, ox, &wash,
                     visited.size() == pane.layout.glyphs.size() ? &visited
                                                                 : nullptr,
-                    &matches, &speech);
+                    &matches, &speech, &speech_read);
 }
 
 void release_raster(PaneRaster& r) {
@@ -5018,7 +5040,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
 
   const xanatoo::Selection sel = pane.sel.empty() ? xanatoo::Selection{}
                                                   : pane.sel;
-  const auto speech = speech_highlight(app, i);
+  const SpeechPaint speech = speech_paint(app, i);
   const bool tint = find_is_current(app, pane);
   uint64_t search_version = 0;
   if (find_bar_h(app, pane) > 0 && !app.prompt.text.empty()) {
@@ -5029,8 +5051,10 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   const uint64_t visited = pane.visited_links.version;
   const bool same_content = r.valid && r.visited_version == visited &&
                             r.layout_gen == pane.layout.generation &&
-                            r.speech.anchor == speech.anchor &&
-                            r.speech.focus == speech.focus &&
+                            r.speech.anchor == speech.pending.anchor &&
+                            r.speech.focus == speech.pending.focus &&
+                            r.speech_read.anchor == speech.read.anchor &&
+                            r.speech_read.focus == speech.read.focus &&
                             r.sel.anchor == sel.anchor &&
                             r.sel.focus == sel.focus && r.search_tint == tint &&
                             r.search_version == search_version;
@@ -5063,7 +5087,8 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
   r.layout_gen = pane.layout.generation;
   r.scroll = scroll;
   r.sel = sel;
-  r.speech = speech;
+  r.speech = speech.pending;
+  r.speech_read = speech.read;
   r.search_tint = tint;
   r.search_version = search_version;
   r.visited_version = visited;

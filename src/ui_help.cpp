@@ -600,7 +600,8 @@ const std::vector<UiHelpTopic> kTopics = {
     {"@panel:speech", "Text to Speech panel",
      "Shows the sentence being read. Read from the document caret or set a "
      "speech cursor on a sentence. Seek in the passage and adjust volume, "
-     "speed, and voice. Use Follow to turn automatic scrolling on or off."},
+     "speed, and voice. The highlight fills as the sentence is spoken. "
+     "Use Follow to keep the spoken line in the center."},
     {"@panel:media", "Media panel",
      "The player: a link to a sound or video file plays here, a video "
      "above the controls (click it to pause). Click or drag the bar to move "

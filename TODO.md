@@ -2,6 +2,15 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — Speech follow centering
+
+- Follow keeps the spoken line in the vertical centre of the source view
+  (half a view of space past the last line, so the end can sit there too).
+  The sentence highlight splits: amber for the part still to be read, a
+  deeper shade for the prefix the clip has already passed (character
+  fraction, not a phoneme map). The reading card uses the same two washes.
+- `xanatoo_tests`: 15351 passed. Not yet played against a live Piper server.
+
 ## Status (2026-12-01) — MEGA public links
 
 - New read-only `mega:` service: public file and folder links open as pages
