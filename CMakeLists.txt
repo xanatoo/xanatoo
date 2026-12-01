@@ -301,6 +301,7 @@ add_executable(xanatoo
   src/wikipedia.cpp
   src/locator.cpp
   src/quote_links.cpp
+  src/attribution.cpp
   src/markdown_body.cpp
   src/native.cpp
   src/audio.cpp
@@ -785,6 +786,7 @@ include(CTest)
 if(BUILD_TESTING AND NOT CMAKE_CROSSCOMPILING)
 add_executable(xanatoo_tests
   tests/unit_tests.cpp
+  tests/attribution_tests.cpp
   tests/forum_tests.cpp
   tests/nntp_tests.cpp
   tests/ui_help_tests.cpp
@@ -863,6 +865,7 @@ add_executable(xanatoo_tests
   src/locator.cpp
   src/markdown_body.cpp
   src/quote_links.cpp
+  src/attribution.cpp
   src/native.cpp
   src/nostr.cpp
   src/nostr_verify.cpp

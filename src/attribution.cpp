@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+
+#include "xanatoo/attribution.hpp"
+
+#include "xanatoo/nostr.hpp"
+#include "xanatoo/util.hpp"
+
+#include <cctype>
+
+namespace xanatoo {
+
+namespace {
+
+bool whitespace_only(std::string_view s) {
+  for (char c : s)
+    if (c != ' ' && c != '\t' && c != '\n' && c != '\r') return false;
+  return true;
+}
+
+// The Message header's fields: [0] author link, [1] date link; spans with
+// role=metadata and text are extra fields (layout.cpp, types.hpp).
+bool message_header_field(const InlineSpan& s) {
+  return s.role == InlineRole::Metadata && !s.text.empty();
+}
+
+void add_agent(Attribution& out, Agent a) {
+  a.ref = canonical_agent_ref(a.ref);
+  if (a.ref.empty() && is_placeholder_author(a.name)) return;
+  if (a.ref.empty() && a.name.empty()) return;
+  for (const Agent& b : out.authors)
+    if (agent_key(b) == agent_key(a)) return;
+  out.authors.push_back(std::move(a));
+}
+
+void read_byline(const Node& meta, Attribution& out) {
+  for (const InlineSpan& s : meta.spans) {
+    if (is_author_span(s)) {
+      std::string_view name = s.text;
+      trim_ascii(name);
+      add_agent(out, {s.kind == InlineKind::Link ? s.href : std::string(),
+                      std::string(name)});
+    } else if (rel_has(s.rel, kRelPublished) && out.published.empty()) {
+      out.published = s.datetime;
+    } else if (rel_has(s.rel, kRelUpdated) && out.updated.empty()) {
+      out.updated = s.datetime;
+    }
+  }
+}
+
+bool is_boundary(NodeKind k) {
+  return k == NodeKind::Article || k == NodeKind::Message ||
+         k == NodeKind::BlockQuote;
+}
+
+}  // namespace
+
+bool is_author_span(const InlineSpan& s) {
+  return (s.kind == InlineKind::Link || s.kind == InlineKind::Text) &&
+         rel_has(s.rel, kRelAuthor);
+}
+
+bool is_date_field_span(const InlineSpan& s) {
+  return (s.kind == InlineKind::Link || s.kind == InlineKind::Text) &&
+         (rel_has(s.rel, kRelPublished) || rel_has(s.rel, kRelUpdated));
+}
+
+bool is_metadata_field(const InlineSpan& s) {
+  if (is_author_span(s) || is_date_field_span(s)) return true;
+  if (s.kind == InlineKind::Link) return true;
+  return s.kind == InlineKind::Text && s.role == InlineRole::Metadata &&
+         !s.rel.empty();
+}
+
+bool metadata_is_record(const Node& metadata) {
+  if (metadata.kind != NodeKind::Metadata) return false;
+  bool any = false;
+  for (const InlineSpan& s : metadata.spans) {
+    if (is_metadata_field(s)) {
+      any = true;
+    } else if (s.kind != InlineKind::Text || s.marks != 0 ||
+               !whitespace_only(s.text)) {
+      return false;
+    }
+  }
+  return any;
+}
+
+bool is_placeholder_author(std::string_view name) {
+  trim_ascii(name);
+  return name.empty() || name == "[deleted]" || name == "[removed]" ||
+         name == "[dead]" || name == "(unknown)" || name == "Anonymous" ||
+         name == "anonymous";
+}
+
+Attribution own_attribution(const Document& doc, NodeId id) {
+  Attribution out;
+  const Node& node = doc.get(id);
+  if (node.kind == NodeKind::Message) {
+    const bool linked = !node.spans.empty() &&
+                        !message_header_field(node.spans[0]) &&
+                        node.spans[0].kind == InlineKind::Link;
+    Agent a = agent_from_mail_name(node.src);
+    if (linked) a.ref = node.spans[0].href;
+    add_agent(out, std::move(a));
+    if (node.spans.size() > 1 && !message_header_field(node.spans[1]))
+      out.published = node.spans[1].datetime;
+    // `summary` is the shown date: only an ISO one is a datetime.
+    if (out.published.empty() && node.summary.size() >= 4 &&
+        std::isdigit(static_cast<unsigned char>(node.summary[0])) &&
+        std::isdigit(static_cast<unsigned char>(node.summary[3])))
+      out.published = node.summary;
+  }
+  for (NodeId c : node.children) {
+    const Node& ch = doc.get(c);
+    if (ch.kind == NodeKind::Metadata) read_byline(ch, out);
+  }
+  if (node.kind == NodeKind::Document && out.authors.empty())
+    add_agent(out, {{}, doc.meta.author});
+  if (!out.authors.empty()) out.source = id;
+  if (!out.published.empty() || !out.updated.empty()) out.date_source = id;
+  return out;
+}
+
+Attribution attribution_of(const Document& doc, NodeId id) {
+  Attribution out;
+  bool dates = false;
+  for (NodeId cur = id; cur != INVALID_NODE;) {
+    const Node& n = doc.get(cur);
+    const Attribution own = own_attribution(doc, cur);
+    if (!dates && own.date_source != INVALID_NODE) {
+      out.published = own.published;
+      out.updated = own.updated;
+      out.date_source = cur;
+      dates = true;
+    }
+    if (own.known()) {
+      out.authors = own.authors;
+      out.source = cur;
+      return out;
+    }
+    if (n.kind == NodeKind::BlockQuote) out.quoted = true;
+    if (is_boundary(n.kind)) return out;
+    cur = n.parent;
+  }
+  return out;
+}
+
+std::string canonical_agent_ref(std::string_view ref) {
+  std::string_view r = ref;
+  trim_ascii(r);
+  // Hacker News: the web profile and the native ref are one account.
+  for (std::string_view p : {"https://news.ycombinator.com/user?id=",
+                             "http://news.ycombinator.com/user?id="}) {
+    if (starts_with(r, p)) return "hn:user?id=" + std::string(r.substr(p.size()));
+  }
+  // Nostr: one key, whatever encoding or relay hints.
+  if (starts_with_ci(r, "nostr:") || starts_with(r, "npub1") ||
+      starts_with(r, "nprofile1")) {
+    std::string body(starts_with_ci(r, "nostr:") ? r.substr(6) : r);
+    std::string hex;
+    if (body.size() == 64) {
+      hex = ascii_lower(body);
+    } else if (auto k = nostr_decode_pubkey(body)) {
+      hex = *k;
+    }
+    const std::string npub = hex.empty() ? std::string() : nostr_bech32("npub", hex);
+    if (!npub.empty()) return "nostr:" + npub;
+    return std::string(r);
+  }
+  // Reddit: user names are case-insensitive.
+  for (std::string_view p :
+       {"https://www.reddit.com/user/", "https://reddit.com/user/",
+        "https://old.reddit.com/user/", "https://www.reddit.com/u/",
+        "https://reddit.com/u/", "https://old.reddit.com/u/"}) {
+    if (!starts_with_ci(r, p)) continue;
+    std::string_view name = r.substr(p.size());
+    const size_t end = name.find_first_of("/?#");
+    if (end != std::string_view::npos) name = name.substr(0, end);
+    if (name.empty()) break;
+    return "https://www.reddit.com/user/" + ascii_lower(name);
+  }
+  // Mail: the domain is case-insensitive, the local part is not.
+  if (starts_with_ci(r, "mailto:")) {
+    std::string addr(r.substr(7));
+    const size_t at = addr.rfind('@');
+    if (at != std::string::npos)
+      addr = addr.substr(0, at + 1) + ascii_lower(std::string_view(addr).substr(at + 1));
+    return "mailto:" + addr;
+  }
+  return std::string(r);
+}
+
+std::string agent_key(const Agent& a) {
+  if (!a.ref.empty()) return canonical_agent_ref(a.ref);
+  std::string_view n = a.name;
+  trim_ascii(n);
+  return "name:" + std::string(n);
+}
+
+Agent agent_from_mail_name(std::string_view from) {
+  std::string_view f = from;
+  trim_ascii(f);
+  Agent a;
+  const size_t lt = f.rfind('<');
+  if (lt != std::string_view::npos && !f.empty() && f.back() == '>') {
+    std::string_view addr = f.substr(lt + 1, f.size() - lt - 2);
+    if (addr.find('@') != std::string_view::npos &&
+        addr.find(' ') == std::string_view::npos) {
+      std::string_view name = f.substr(0, lt);
+      trim_ascii(name);
+      if (name.size() >= 2 && name.front() == '"' && name.back() == '"')
+        name = name.substr(1, name.size() - 2);
+      a.name = std::string(name.empty() ? addr : name);
+      a.ref = "mailto:" + std::string(addr);
+      return a;
+    }
+  }
+  a.name = std::string(f);
+  return a;
+}
+
+}  // namespace xanatoo

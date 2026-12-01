@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+//
+// Offline tests for authors and dates (attribution.hpp, docs/AUTHORS.md).
+// Part of xanatoo_tests (test_attribution is called from unit_tests.cpp).
+
+#include "xanatoo/attribution.hpp"
+#include "xanatoo/nostr.hpp"
+#include "xanatoo/parse.hpp"
+
+#include <cstdio>
+#include <string>
+
+namespace {
+int g_passed = 0;
+int g_failed = 0;
+void expect(bool cond, const char* expr, const char* file, int line) {
+  if (cond) {
+    ++g_passed;
+    return;
+  }
+  ++g_failed;
+  std::fprintf(stderr, "FAIL %s:%d: %s\n", file, line, expr);
+}
+}  // namespace
+
+#define EXPECT(c) expect(!!(c), #c, __FILE__, __LINE__)
+#define EXPECT_EQ(a, b) expect((a) == (b), #a " == " #b, __FILE__, __LINE__)
+
+using namespace xanatoo;
+
+namespace {
+
+InlineSpan author(std::string name, std::string ref = {}) {
+  InlineSpan s;
+  s.kind = ref.empty() ? InlineKind::Text : InlineKind::Link;
+  s.text = std::move(name);
+  s.href = std::move(ref);
+  s.rel = std::string(kRelAuthor);
+  return s;
+}
+
+InlineSpan published(std::string dt) {
+  InlineSpan s;
+  s.text = dt;
+  s.datetime = std::move(dt);
+  s.rel = std::string(kRelPublished);
+  return s;
+}
+
+NodeId byline(Document& doc, NodeId parent, std::vector<InlineSpan> spans) {
+  NodeId m = doc.create(NodeKind::Metadata, parent);
+  doc.get(m).spans = std::move(spans);
+  return m;
+}
+
+NodeId para(Document& doc, NodeId parent, const std::string& text) {
+  NodeId p = doc.create(NodeKind::Paragraph, parent);
+  doc.append_text(p, text);
+  return p;
+}
+
+void test_scoping() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId art = doc.create(NodeKind::Article, doc.root);
+  byline(doc, art, {author("Alice", "hn:user?id=alice"), published("2026-12-01")});
+  NodeId intro = doc.create(NodeKind::Section, art);
+  NodeId p1 = para(doc, intro, "by Alice");
+  NodeId bob_sec = doc.create(NodeKind::Section, art);
+  byline(doc, bob_sec, {author("Bob")});
+  NodeId sub = doc.create(NodeKind::Section, bob_sec);
+  NodeId p2 = para(doc, sub, "by Bob");
+
+  Attribution a = attribution_of(doc, p1);
+  EXPECT_EQ(a.authors.size(), 1u);
+  EXPECT_EQ(a.authors[0].ref, "hn:user?id=alice");
+  EXPECT_EQ(a.authors[0].name, "Alice");
+  EXPECT_EQ(a.source, art);
+  EXPECT_EQ(a.published, "2026-12-01");
+  EXPECT_EQ(a.date_source, art);
+  EXPECT(!a.quoted);
+
+  Attribution b = attribution_of(doc, p2);
+  EXPECT_EQ(b.authors.size(), 1u);
+  EXPECT_EQ(b.authors[0].name, "Bob");
+  EXPECT(b.authors[0].ref.empty());
+  EXPECT_EQ(b.source, bob_sec);
+  // Dates are not inherited past the node that names the authors.
+  EXPECT(b.published.empty());
+
+  // own_attribution only reads the node itself.
+  EXPECT(!own_attribution(doc, intro).known());
+  EXPECT(own_attribution(doc, art).known());
+}
+
+void test_boundaries() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  doc.meta.author = "Feed Owner";
+  NodeId feed = doc.create(NodeKind::Section, doc.root);
+  NodeId entry = doc.create(NodeKind::Article, feed);
+  NodeId p = para(doc, entry, "entry without a byline");
+  // The Article is a boundary: the document's author does not pass it.
+  EXPECT(!attribution_of(doc, p).known());
+  // Outside articles the document author applies.
+  NodeId loose = para(doc, feed, "loose");
+  Attribution l = attribution_of(doc, loose);
+  EXPECT_EQ(l.authors.size(), 1u);
+  EXPECT_EQ(l.authors[0].name, "Feed Owner");
+  EXPECT_EQ(l.source, doc.root);
+
+  // A quote inside an attributed article is not by the article's author.
+  NodeId art = doc.create(NodeKind::Article, doc.root);
+  byline(doc, art, {author("Alice")});
+  NodeId q = doc.create(NodeKind::BlockQuote, art);
+  NodeId qp = para(doc, q, "quoted");
+  Attribution qa = attribution_of(doc, qp);
+  EXPECT(!qa.known());
+  EXPECT(qa.quoted);
+  // … unless the quote names its own.
+  byline(doc, q, {author("Bob", "hn:user?id=bob")});
+  qa = attribution_of(doc, qp);
+  EXPECT_EQ(qa.authors.size(), 1u);
+  EXPECT_EQ(qa.authors[0].name, "Bob");
+  EXPECT_EQ(qa.source, q);
+}
+
+void test_messages() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  NodeId m = doc.create(NodeKind::Message, thread);
+  doc.get(m).src = "mort96";
+  doc.get(m).spans.resize(2);
+  doc.get(m).spans[0].kind = InlineKind::Link;
+  doc.get(m).spans[0].href = "https://news.ycombinator.com/user?id=mort96";
+  doc.get(m).spans[1].kind = InlineKind::Link;
+  doc.get(m).spans[1].datetime = "2026-11-30T09:12:00Z";
+  NodeId p = para(doc, m, "body");
+  Attribution a = attribution_of(doc, p);
+  EXPECT_EQ(a.authors.size(), 1u);
+  EXPECT_EQ(a.authors[0].ref, "hn:user?id=mort96");
+  EXPECT_EQ(a.authors[0].name, "mort96");
+  EXPECT_EQ(a.published, "2026-11-30T09:12:00Z");
+  EXPECT_EQ(a.source, m);
+
+  // Deleted accounts are no agent, and the message stays a boundary.
+  NodeId gone = doc.create(NodeKind::Message, thread);
+  doc.get(gone).src = "[deleted]";
+  NodeId gp = para(doc, gone, "gone");
+  EXPECT(!attribution_of(doc, gp).known());
+
+  // Mail From: gives a mailto: ref; the shown date is not a datetime.
+  NodeId mail = doc.create(NodeKind::Message, thread);
+  doc.get(mail).src = "\"Ada Lovelace\" <ada@Example.ORG>";
+  doc.get(mail).summary = "Yesterday";
+  Attribution ma = own_attribution(doc, mail);
+  EXPECT_EQ(ma.authors.size(), 1u);
+  EXPECT_EQ(ma.authors[0].name, "Ada Lovelace");
+  EXPECT_EQ(ma.authors[0].ref, "mailto:ada@example.org");
+  EXPECT(ma.published.empty());
+}
+
+void test_multiple_and_dedup() {
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId art = doc.create(NodeKind::Article, doc.root);
+  byline(doc, art, {author("Alice", "hn:user?id=alice"),
+                    author("Alice again", "https://news.ycombinator.com/user?id=alice"),
+                    author("Bob")});
+  Attribution a = own_attribution(doc, art);
+  EXPECT_EQ(a.authors.size(), 2u);
+  EXPECT_EQ(a.authors[0].name, "Alice");
+  EXPECT_EQ(a.authors[1].name, "Bob");
+}
+
+void test_records() {
+  Node meta;
+  meta.kind = NodeKind::Metadata;
+  meta.spans = {author("mort96", "hn:user?id=mort96"), InlineSpan{}, published("2026")};
+  meta.spans[1].text = " ";
+  EXPECT(metadata_is_record(meta));
+  InlineSpan score;
+  score.role = InlineRole::Metadata;
+  score.rel = "score";
+  score.text = "312 points";
+  meta.spans.push_back(score);
+  InlineSpan link;
+  link.kind = InlineKind::Link;
+  link.href = "hn:item?id=42";
+  link.text = "87 comments";
+  meta.spans.push_back(link);
+  EXPECT(metadata_is_record(meta));
+  InlineSpan prose;
+  prose.text = "Notes by ";
+  meta.spans.insert(meta.spans.begin(), prose);
+  EXPECT(!metadata_is_record(meta));
+  Node empty;
+  empty.kind = NodeKind::Metadata;
+  EXPECT(!metadata_is_record(empty));
+}
+
+void test_canonical_refs() {
+  EXPECT_EQ(canonical_agent_ref("https://news.ycombinator.com/user?id=Mort96"),
+            "hn:user?id=Mort96");
+  EXPECT_EQ(canonical_agent_ref("hn:user?id=mort96"), "hn:user?id=mort96");
+  EXPECT_EQ(canonical_agent_ref("https://old.reddit.com/user/SomeOne/"),
+            "https://www.reddit.com/user/someone");
+  EXPECT_EQ(canonical_agent_ref("https://www.reddit.com/u/SomeOne"),
+            "https://www.reddit.com/user/someone");
+  EXPECT_EQ(canonical_agent_ref("mailto:Ada@Example.ORG"), "mailto:Ada@example.org");
+  const std::string hex(64, 'a');
+  const std::string npub = "nostr:" + nostr_bech32("npub", hex);
+  EXPECT(npub.size() > 10);
+  EXPECT_EQ(canonical_agent_ref("nostr:" + hex), npub);
+  EXPECT_EQ(canonical_agent_ref("nostr:" + std::string(64, 'A')), npub);
+  EXPECT_EQ(canonical_agent_ref(npub.substr(6)), npub);
+  EXPECT_EQ(canonical_agent_ref(npub), npub);
+  // No generic normalization.
+  EXPECT_EQ(canonical_agent_ref("https://Example.org/@Bob/"), "https://Example.org/@Bob/");
+  EXPECT_EQ(agent_key({"", " Ada "}), "name:Ada");
+  EXPECT_EQ(agent_key({"https://news.ycombinator.com/user?id=x", "x"}), "hn:user?id=x");
+}
+
+}  // namespace
+
+void test_attribution(int& passed, int& failed) {
+  test_scoping();
+  test_boundaries();
+  test_messages();
+  test_multiple_and_dedup();
+  test_records();
+  test_canonical_refs();
+  passed += g_passed;
+  failed += g_failed;
+}
