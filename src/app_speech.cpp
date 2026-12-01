@@ -3,6 +3,7 @@
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/fold.hpp"
+#include "xanatoo/speech_cast.hpp"
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
@@ -185,6 +186,7 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   next.doc_gen = buffer->doc_gen;
   next.cut = pane_cut(app, pane);
   next.reader = pane_reader(app, pane);
+  next.lang = doc.meta.lang;
   std::vector<NodeId> nodes;
   collect_text_nodes(doc, next.cut == INVALID_NODE ? doc.root : next.cut, nodes);
   const Caret origin = at.value_or(pane.sel.focus);
@@ -196,6 +198,12 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
     if (!speech_node_visible(app, doc, *buffer, next, id)) continue;
     const size_t first = next.sentences.size();
     append_sentences(next, doc.get(id));
+    if (next.sentences.size() > first) {
+      const auto by = xanatoo::attribution_of(doc, id);
+      const int speaker = by.known()
+          ? xanatoo::speaker_index(next.speakers, xanatoo::agent_key(by.authors[0])) : -1;
+      for (size_t i = first; i < next.sentences.size(); ++i) next.sentences[i].speaker = speaker;
+    }
     if (!at_origin || start) continue;
     for (size_t i = first; i < next.sentences.size(); ++i) {
       const auto& end = next.sentences[i].range.focus;
@@ -219,6 +227,7 @@ void place_speech_cursor(App& app, std::optional<Caret> at) {
   app.speech_panel_open = true;
   focus_panel(app, WindowRole::Speech);
   show_cursor(app);
+  preload_speech_cast(app);
   if (keep_playing) load_speech_clip(app);
 }
 

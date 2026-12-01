@@ -778,6 +778,7 @@ struct UiState {
     int speech_rate = 0;  // nonzero in the rate menu
     bool speech_voice_menu = false;
     bool speech_voices_loading = false;
+    bool speech_author_voices = false;  // "Per-author voices" is checked
     std::string speech_voice, speech_voice_error;
     std::vector<std::string> speech_voices;
     std::string title, time;     // the file, and the position as m:ss

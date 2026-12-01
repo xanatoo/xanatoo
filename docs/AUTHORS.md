@@ -321,8 +321,11 @@ added.
   chosen voice, chosen voice removed; a setting can edit it later.
   Unknown author → the voice of the nearest ancestor that has one (the
   quoted-unknown case stays in the speaker's voice).
-- Option "Per-author voices" (on by default once implemented) next to
-  Voice in the Text to Speech panel. Later: pin a voice to an agent
+- Option "Per-author voices" (on by default) at the top of the Voice
+  menu in the Text to Speech panel. Without a chosen voice the cast
+  uses the document's language (`DocumentMeta::lang`), else every voice.
+  Until the engine's voice list has loaded, every sentence reads with
+  the chosen voice. Later: pin a voice to an agent
   (stored in `state_dir()` by ref), and an optional spoken "Alice:" on
   speaker change.
 - Piper: switching voices loads a model; keep the per-sentence
@@ -363,8 +366,11 @@ Capability lookup is per service, by the ref's scheme
    authors keep slot 0. Per service `canonical_agent_ref` with tests
    (HN https → `hn:user`, npub normalization, Reddit case; the function
    and its tests landed with step 1).
-4. Text to speech: voice key per sentence, first-appearance cast, panel
-   option.
+4. *(done)* Text to speech: each sentence has a speaker (index into the
+   reader's first-appearance list of `agent_key`s); `speech_cast.hpp`
+   picks the voice (speaker 0 and unknown: chosen voice; others: the
+   same-language cast, wrapping). "Per-author voices" in the Voice menu
+   (`speech_author_voices` in view.conf, on by default).
 5. Author submenu: Open Profile, Copy, Show All by Author.
 6. Quotes (`quoted`, via quote links) and transclusion source lookup.
 7. Send Message for Nostr, then Matrix and `mailto:`.

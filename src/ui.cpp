@@ -4543,10 +4543,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     const auto& style = ImGui::GetStyle();
     const float margin = std::min({8.f, viewport->WorkSize.x / 4, viewport->WorkSize.y / 4});
     const float width = std::min(24 * ImGui::GetFontSize(), viewport->WorkSize.x - 2 * margin);
-    const size_t rows = mm.speech_voices.empty() ? 3 : mm.speech_voices.size() + 1;
+    const size_t rows = (mm.speech_voices.empty() ? 3 : mm.speech_voices.size() + 1) + 1;
     const float height = std::min(
         rows * ImGui::GetTextLineHeightWithSpacing() + 2 * style.WindowPadding.y +
-            2 * style.ItemSpacing.y + 2,
+            3 * style.ItemSpacing.y + 2,
         viewport->WorkSize.y - 2 * margin);
     const ImVec2 min(viewport->WorkPos.x + margin, viewport->WorkPos.y + margin);
     const ImVec2 max(viewport->WorkPos.x + viewport->WorkSize.x - margin,
@@ -4567,6 +4567,12 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         }
       }
     } else if (mm.speech_voice_menu) {
+      // Voice names never hold a newline: the toggle's action cannot clash.
+      if (ImGui::MenuItem("Per-author voices", nullptr, mm.speech_author_voices)) {
+        cmd = UiCommand::MediaAction;
+        result.arg = "\nauthor_voices";
+      }
+      ImGui::Separator();
       if (ImGui::MenuItem("Default voice", nullptr, mm.speech_voice.empty())) {
         cmd = UiCommand::MediaAction;
         result.arg.clear();

@@ -125,6 +125,8 @@ bool load_view_settings(ViewSettings& out) {
         out.speech_rate = std::stoi(val);
       else if (key == "speech_voice")
         out.speech_voice = val;
+      else if (key == "speech_author_voices")
+        out.speech_author_voices = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_updates")
         out.auto_updates = (val == "1" || val == "true" || val == "yes");
       else if (key == "reader_mode")
@@ -187,6 +189,7 @@ bool save_view_settings(const ViewSettings& in) {
   out << "speech_follow=" << (v.speech_follow ? "1" : "0") << "\n";
   out << "speech_rate=" << v.speech_rate << "\n";
   out << "speech_voice=" << v.speech_voice << "\n";
+  out << "speech_author_voices=" << (v.speech_author_voices ? "1" : "0") << "\n";
   out << "auto_list_columns=" << (v.auto_list_columns ? "1" : "0") << "\n";
   out << "auto_images=" << (v.auto_images ? "1" : "0") << "\n";
   out << "auto_updates=" << (v.auto_updates ? "1" : "0") << "\n";

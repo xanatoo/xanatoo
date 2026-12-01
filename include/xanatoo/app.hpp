@@ -874,6 +874,8 @@ struct SpeechSentence {
   xanatoo::Selection range;
   std::string text;
   double start = 0;  // estimated start on the document timeline
+  // Index into SpeechReader::speakers (its author), -1: no known author.
+  int speaker = -1;
 };
 
 struct SpeechReader {
@@ -883,6 +885,10 @@ struct SpeechReader {
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;
   bool reader = false;
   std::vector<SpeechSentence> sentences;
+  // Author keys (agent_key) in order of first appearance in the view:
+  // speaker 0 reads with the chosen voice, the others with the cast.
+  std::vector<std::string> speakers;
+  std::string lang;  // the document's language, picks the cast without a voice
   double duration = 0;
   size_t current = 0;
   double fraction = 0;  // requested fraction within a clip still loading
@@ -1691,6 +1697,8 @@ struct App {
   SearchBar search;
   AudioPlayer audio;
   SpeechReader speech;
+  // The engine's voices for per-author voices (loaded once when needed).
+  std::shared_ptr<SpeechVoiceLoad> speech_cast_voices;
   std::optional<xanatoo::Caret> context_speech_caret;
   bool media_panel_open = false;
   FloatWindow media_win = make_float_panel(WindowRole::Media, 140, 140, 440, 200);
@@ -2870,6 +2878,8 @@ xanatoo::Selection speech_highlight(App& app, int view);
 xanatoo::Selection speech_spoken(App& app, int view);
 void load_speech_clip(App& app);
 void prefetch_speech_clip(App& app);
+// Start listing the engine's voices when the reader has several authors.
+void preload_speech_cast(App& app);
 void release_speech_seek(App& app, int x);
 void clear_audio_clip(App& app);
 void audio_pause(App& app, bool paused);

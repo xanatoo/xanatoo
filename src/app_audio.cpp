@@ -31,6 +31,7 @@
 #include <vector>
 
 #include "speech_synthesis.hpp"
+#include "xanatoo/speech_cast.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/file_url.hpp"
@@ -1353,16 +1354,52 @@ void audio_stop(App& app) {
 }
 
 namespace {
-std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text,
-                                             const ViewSettings& settings) {
-  auto load = std::make_shared<AudioLoad>();
+// The engine's voices, sorted, without names a menu or setting cannot hold.
+std::shared_ptr<SpeechVoiceLoad> start_voice_list() {
+  auto load = std::make_shared<SpeechVoiceLoad>();
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-  (void)text;
-  (void)settings;
   load->error = "Text to speech is available on Linux and Android";
   load->done.store(true, std::memory_order_release);
 #else
-  std::thread([text, load, voice = settings.speech_voice, rate = settings.speech_rate] {
+  std::thread([load] {
+    auto voices = xanatoo::list_speech_voices(load->cancel, load->error);
+    std::erase_if(voices, [](const auto& voice) {
+      return voice.empty() || voice.find_first_of("\r\n") != std::string::npos;
+    });
+    std::sort(voices.begin(), voices.end());
+    voices.erase(std::unique(voices.begin(), voices.end()), voices.end());
+    load->voices = std::move(voices);
+    load->done.store(true, std::memory_order_release);
+  }).detach();
+#endif
+  return load;
+}
+
+// The voice for sentence `index`: per author from the cast, else (and while
+// the voice list is loading) the chosen voice.
+std::string sentence_voice(const App& app, size_t index) {
+  const auto& settings = app.view_settings;
+  const auto& s = app.speech;
+  const int speaker = s.sentences[index].speaker;
+  const auto& load = app.speech_cast_voices;
+  if (!settings.speech_author_voices || speaker <= 0 || !load ||
+      !load->done.load(std::memory_order_acquire))
+    return settings.speech_voice;
+  return xanatoo::cast_voice(speaker, settings.speech_voice,
+      xanatoo::speech_cast(load->voices, settings.speech_voice, s.lang));
+}
+
+std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text,
+                                             const std::string& voice, int rate) {
+  auto load = std::make_shared<AudioLoad>();
+#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
+  (void)text;
+  (void)voice;
+  (void)rate;
+  load->error = "Text to speech is available on Linux and Android";
+  load->done.store(true, std::memory_order_release);
+#else
+  std::thread([text, load, voice, rate] {
     auto wav = xanatoo::synthesize_speech(text, voice, rate, load->cancel, load->error);
     if (!wav.empty() && !load->cancel.load()) {
       load->dec = xanatoo::open_audio(std::move(wav), &load->error);
@@ -1393,7 +1430,8 @@ void load_speech_clip(App& app) {
   } else {
     if (s.prefetched) s.prefetched->cancel.store(true);
     s.prefetched.reset();
-    a.load = begin_speech_load(s.sentences[s.current].text, app.view_settings);
+    a.load = begin_speech_load(s.sentences[s.current].text, sentence_voice(app, s.current),
+                               app.view_settings.speech_rate);
   }
 }
 
@@ -1401,7 +1439,17 @@ void prefetch_speech_clip(App& app) {
   auto& s = app.speech;
   if (s.prefetched || s.current + 1 >= s.sentences.size()) return;
   s.prefetched_index = s.current + 1;
-  s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text, app.view_settings);
+  s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text,
+                                  sentence_voice(app, s.prefetched_index),
+                                  app.view_settings.speech_rate);
+}
+
+void preload_speech_cast(App& app) {
+  auto& load = app.speech_cast_voices;
+  if (!app.view_settings.speech_author_voices || app.speech.speakers.size() < 2) return;
+  // A failed listing (engine not running yet) is tried again.
+  if (load && (!load->done.load(std::memory_order_acquire) || load->error.empty())) return;
+  load = start_voice_list();
 }
 
 namespace {
@@ -1708,23 +1756,7 @@ void open_speech_settings(App& app, MediaMenu::Speech kind, const SDL_Rect& butt
   menu = {};
   menu.speech = kind;
   if (kind == MediaMenu::Speech::Voice) {
-    auto load = std::make_shared<SpeechVoiceLoad>();
-    menu.speech_voices = load;
-#if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
-    load->error = "Text to speech is available on Linux and Android";
-    load->done.store(true, std::memory_order_release);
-#else
-    std::thread([load] {
-      auto voices = xanatoo::list_speech_voices(load->cancel, load->error);
-      std::erase_if(voices, [](const auto& voice) {
-        return voice.empty() || voice.find_first_of("\r\n") != std::string::npos;
-      });
-      std::sort(voices.begin(), voices.end());
-      voices.erase(std::unique(voices.begin(), voices.end()), voices.end());
-      load->voices = std::move(voices);
-      load->done.store(true, std::memory_order_release);
-    }).detach();
-#endif
+    menu.speech_voices = start_voice_list();
   }
   app.ui.open_media_menu(static_cast<float>(button.x),
                          static_cast<float>(button.y + button.h));
@@ -1739,6 +1771,9 @@ void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& ac
         [&](int value) { return action == std::to_string(value); });
     if (rate == std::end(rates) || settings.speech_rate == *rate) return;
     settings.speech_rate = *rate;
+  } else if (action == "\nauthor_voices") {
+    settings.speech_author_voices = !settings.speech_author_voices;
+    preload_speech_cast(app);
   } else {
     if (settings.speech_voice == action) return;
     const auto& result = menu.speech_voices;

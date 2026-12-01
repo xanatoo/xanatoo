@@ -693,6 +693,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     } else {
       mm.speech_voice_menu = true;
       mm.speech_voice = app.view_settings.speech_voice;
+      mm.speech_author_voices = app.view_settings.speech_author_voices;
       const auto& load = app.media_menu.speech_voices;
       mm.speech_voices_loading = !load->done.load(std::memory_order_acquire);
       if (!mm.speech_voices_loading) {

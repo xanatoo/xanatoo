@@ -2,7 +2,7 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
-## Status (2026-12-01) — Authors and bylines (steps 1–3)
+## Status (2026-12-01) — Authors and bylines (steps 1–4)
 
 - `docs/AUTHORS.md` concept: authors are agents (canonical service ref +
   name) in `<metadata>` bylines as `<author>` / `<published>` /
@@ -15,11 +15,14 @@
   S-expression `(author …)` forms; record bylines with layout glue
   (`record_glue`, also used by speech and plain / gemtext export); HN lists
   and feed entries write records.
-- Next (plan steps 4–8): per-author speech voices, Author submenu, quotes
+- Per-author speech voices: speaker per sentence from `attribution_of`,
+  first-appearance cast (`speech_cast.hpp`), "Per-author voices" toggle
+  in the Voice menu. Not yet heard against a live Piper server.
+- Next (plan steps 5–8): Author submenu, quotes
   and transclusion lookup, Send Message, HTML import. Forum list producers
   (`forum_*.cpp`, Lemmy, Bluesky) still bake "by" / " · " prose into
   Caption nodes; convert them to Metadata records.
-- `xanatoo_tests`: 15487 passed.
+- `xanatoo_tests`: 15506 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

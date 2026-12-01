@@ -106,6 +106,7 @@ void test_snapshots(int& passed, int& failed);
 void test_audio(int& passed, int& failed);
 void test_media(int& passed, int& failed);
 void test_attribution(int& passed, int& failed);
+void test_speech_cast(int& passed, int& failed);
 
 namespace {
 
@@ -10697,6 +10698,7 @@ int main() {
   test_audio(g_passed, g_failed);
   test_media(g_passed, g_failed);
   test_attribution(g_passed, g_failed);
+  test_speech_cast(g_passed, g_failed);
 
   std::printf("%d passed, %d failed\n", g_passed, g_failed);
   return g_failed == 0 ? 0 : 1;

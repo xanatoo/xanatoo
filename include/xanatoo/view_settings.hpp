@@ -52,6 +52,8 @@ struct ViewSettings {
   bool speech_follow = true;
   int speech_rate = 100;
   std::string speech_voice;  // empty uses the engine default
+  // Each author of a thread reads with another voice (docs/AUTHORS.md).
+  bool speech_author_voices = true;
   // Android: check for new APKs on startup, only with the user’s consent.
   bool auto_updates = false;
   // Reader mode for views that were not switched themselves: web pages show
