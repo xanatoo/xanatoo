@@ -8,6 +8,8 @@
 // controls are the Media panel (WindowRole::Media): title and format, a
 // seek bar (click or drag), times, back / play-pause / forward / stop, A–B
 // markers and loop, and a volume slider. media_layout places them for drawing, clicks and hover.
+// The Text to Speech panel shares the transport and draws the current
+// sentence in a reading card (speech_layout).
 // Video and the formats only a backend decodes (media.hpp) go through a
 // MediaPlayback instead: its worker decodes ahead, the same callback pulls
 // the sound, and update_audio shows the picture due at the sound's clock
@@ -21,9 +23,12 @@
 #include <functional>
 #include <iostream>
 #include <mutex>
+#include <string>
+#include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "speech_synthesis.hpp"
 #include "xanatoo/app.hpp"
@@ -428,6 +433,9 @@ struct MediaLayout {
   SDL_Rect controls{};
   SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, volume{};
   SDL_Rect speech_rate{}, speech_voice{}, speech_follow{};
+  // Reading card for the current sentence (h = 0: the sentence is the title line).
+  SDL_Rect speech_well{};
+  int speech_well_lines = 0;
   SDL_Rect full{};  // the fullscreen button, right end of the row (w = 0: no video)
   SDL_Rect file_mark{};  // ribbon right of the title while bookmarked (w = 0: none)
   // Tabs under the seek bar to drag the A / B markers by (w = 0: none).
@@ -435,7 +443,145 @@ struct MediaLayout {
   int volume_label_x = 0, buttons_y = 0;
 };
 
+// Text to Speech. The sentence card grows to three lines, and Speed / Voice
+// move onto their own row, once that still fits in the client. A short panel
+// keeps one line and leaves the selectors beside volume.
+MediaLayout speech_layout(const App& app) {
+  int cx = 0, cy = 0, cw = 1, ch = 1;
+  std::tie(cx, cy, cw, ch) = float_client_rect(const_cast<App&>(app), app.speech_win);
+  cw = std::max(1, cw);
+  ch = std::max(1, ch);
+  xanatoo::Font& font = const_cast<App&>(app).ui_font;
+  const int lh = std::max(1, font.line_height());
+  const int pad = std::max(8, lh / 2);
+  const int bar_h = std::max(10, lh * 2 / 3);
+  const int b = lh + 14;
+  const int status_h = lh + 4;
+  const int speaker = std::max(12, lh);
+
+  // Tight vertical rhythm: a one-line card still fits the previous default
+  // height. Extra client height is spent on lines, then the settings row.
+  const int top = 6, bottom = 4, after_well = 4, after_status = 4;
+  const int after_seek = 2, after_times = 4, before_settings = 6;
+  const int well_extra = 8;
+  const std::string voice_name = app.view_settings.speech_voice.empty()
+                                     ? "Default"
+                                     : app.view_settings.speech_voice;
+  const int voice_pref = font.measure("Voice " + voice_name) + 28;
+
+  auto place = [&](int lines, bool settings) {
+    MediaLayout M;
+    M.speech = true;
+    M.client = {cx, cy, cw, ch};
+    M.pad = pad;
+    int y = cy + top;
+    if (lines > 0) {
+      M.speech_well_lines = lines;
+      M.speech_well = {cx + pad, y, std::max(10, cw - 2 * pad), lines * lh + well_extra};
+      y += M.speech_well.h + after_well;
+    } else {
+      M.title_y = y + font.ascender();
+      y += lh + 2;
+    }
+    const int follow_w =
+        std::min(std::max(0, cw - 2 * pad), font.measure("Follow") + 16);
+    M.speech_follow = {cx + cw - pad - follow_w, y, follow_w, status_h};
+    M.info_y = y + (status_h - lh) / 2 + font.ascender();
+    y += status_h + after_status;
+    M.seek = {cx + pad, y, std::max(10, cw - 2 * pad), bar_h};
+    y += bar_h + after_seek;
+    M.times_y = y + font.ascender();
+    y += lh + after_times;
+
+    M.buttons_y = y;
+    int x = cx + pad;
+    const int transport_w = settings ? b : std::min(b, std::max(20, cw / 15));
+    const int gap = !settings && transport_w < b ? 4 : 6;
+    for (SDL_Rect* r : {&M.back, &M.toggle, &M.forward, &M.stop}) {
+      *r = {x, y, r == &M.toggle ? transport_w + transport_w / 2 : transport_w, b};
+      x += r->w + gap;
+    }
+    M.stop.x += 6;
+    const int row_end = cx + cw - pad;
+    if (settings) {
+      const int vw =
+          std::clamp(row_end - (M.stop.x + M.stop.w + 2 * pad + speaker), 0, 180);
+      M.volume = {row_end - vw, y + (b - bar_h) / 2, vw, bar_h};
+      M.volume_label_x = M.volume.x - speaker;
+      y += b + before_settings;
+      const int inner = std::max(0, cw - 2 * pad);
+      const int rate_pref = font.measure("Speed 250%") + 22;
+      // Content width. A long voice name shares the row instead of stretching
+      // an empty button across it.
+      int rate_w = std::min(rate_pref, std::max(0, inner));
+      int voice_w = std::min(voice_pref, std::max(0, inner - rate_w - 6));
+      if (voice_pref > voice_w && inner > 6) {
+        const int budget = inner - 6;
+        const int denom = std::max(1, rate_pref + voice_pref);
+        rate_w = std::min(budget, std::max(speaker * 2, budget * rate_pref / denom));
+        voice_w = budget - rate_w;
+      }
+      M.speech_rate = {cx + pad, y, rate_w, b};
+      M.speech_voice = {cx + pad + rate_w + 6, y, voice_w, b};
+      y += b;
+    } else {
+      M.volume_label_x = M.stop.x + M.stop.w + 2 * pad;
+      const int space = std::max(0, row_end - M.volume_label_x - speaker - 12);
+      const int preferred_rate = font.measure("Speed 250%") + 22;
+      const int preferred_voice = voice_pref;
+      const int sum = std::max(1, preferred_rate + preferred_voice);
+      const int selectors = std::max(
+          0, std::min(preferred_rate + preferred_voice, space - std::min(48, space / 3)));
+      const int rate_w = selectors * preferred_rate / sum;
+      const int voice_w = selectors - rate_w;
+      const int vw = std::min(160, std::max(0, space - selectors));
+      M.volume = {M.volume_label_x + speaker, y + (b - bar_h) / 2, vw, bar_h};
+      const int rate_x = M.volume.x + vw + 6;
+      M.speech_rate = {rate_x, y, rate_w, b};
+      M.speech_voice = {rate_x + rate_w + 6, y, voice_w, b};
+      y += b;  // the transport row; settings mode already advanced past it
+    }
+    M.controls_h = y + bottom - cy;
+    return M;
+  };
+
+  MediaLayout best = place(0, false);
+  auto consider = [&](int lines, bool settings) {
+    MediaLayout next = place(lines, settings);
+    if (next.controls_h <= ch) best = std::move(next);
+  };
+  for (const int lines : {1, 2, 3}) consider(lines, false);
+  for (const int lines : {1, 2, 3}) consider(lines, true);
+  // Leftover height opens a little air under the card. The controls stay put
+  // relative to each other, so a drag does not restack them.
+  if (best.speech_well.h > 0) {
+    const int slack = ch - best.controls_h;
+    const int dy = std::min(std::max(0, slack), 14);
+    if (dy > 0) {
+      const int y0 = best.speech_well.y + best.speech_well.h;
+      auto shift = [&](SDL_Rect& r) {
+        if (r.h > 0 && r.y >= y0) r.y += dy;
+      };
+      shift(best.speech_follow);
+      shift(best.seek);
+      shift(best.back);
+      shift(best.toggle);
+      shift(best.forward);
+      shift(best.stop);
+      shift(best.volume);
+      shift(best.speech_rate);
+      shift(best.speech_voice);
+      if (best.info_y >= y0) best.info_y += dy;
+      if (best.times_y >= y0) best.times_y += dy;
+      if (best.buttons_y >= y0) best.buttons_y += dy;
+      best.controls_h += dy;
+    }
+  }
+  return best;
+}
+
 MediaLayout media_layout(const App& app, bool speech = false) {
+  if (speech) return speech_layout(app);
   MediaLayout L;
   L.speech = speech;
   const bool fs = !speech && app.media_full.on;
@@ -464,26 +610,20 @@ MediaLayout media_layout(const App& app, bool speech = false) {
   const int tab_w = std::max(12, lh), tab_h = std::max(12, lh);
   if (tabs) y += tab_h;
   L.times_y = y + f.ascender();
-  if (speech) {
-    const int follow_w = const_cast<App&>(app).ui_font.measure("Follow") + 12;
-    L.speech_follow = {cx + (cw - follow_w) / 2, y - 2, follow_w, lh + 4};
-  }
   y += lh + L.pad;
   const int b = lh + 14;
   L.buttons_y = y;
   int x = cx + L.pad;
-  const int transport_w = speech ? std::min(b, std::max(20, cw / 15)) : b;
-  const int gap = speech && transport_w < b ? 4 : 6;
+  const int gap = 6;
   for (SDL_Rect* r : {&L.back, &L.toggle, &L.forward, &L.stop}) {
-    *r = {x, y, r == &L.toggle ? transport_w + transport_w / 2 : transport_w, b};
+    *r = {x, y, r == &L.toggle ? b + b / 2 : b, b};
     x += r->w + gap;
   }
   L.stop.x += 6;  // a little apart from the transport buttons
   L.ab = {L.stop.x + L.stop.w + 12, y,
           std::max(b, const_cast<App&>(app).ui_font.measure("A-B") + 12), b};
   L.loop = {L.ab.x + L.ab.w + 6, y, b, b};
-  const int vx = (speech ? L.stop.x + L.stop.w : L.loop.x + L.loop.w) + 2 * L.pad;
-  if (speech) L.ab = L.loop = {};
+  const int vx = L.loop.x + L.loop.w + 2 * L.pad;
   L.volume_label_x = vx;
   const int label_w = lh * 2;
   int row_end = cx + cw - L.pad;
@@ -491,23 +631,7 @@ MediaLayout media_layout(const App& app, bool speech = false) {
     L.full = {row_end - b, y, b, b};
     row_end = L.full.x - L.pad;
   }
-  int vw = std::min(160, row_end - (vx + label_w));
-  if (speech) {
-    const int space = std::max(0, row_end - vx - label_w - 12);
-    auto& font = const_cast<App&>(app).ui_font;
-    const int preferred_rate = font.measure("Speed 250%") + 12;
-    const int preferred_voice = font.measure("Voice Default") + 24;
-    // Keep room for the slider in narrow panels. Once the selectors fit,
-    // extra width goes to volume until it reaches its normal maximum.
-    const int selectors = std::min(preferred_rate + preferred_voice,
-                                   space - std::min(48, space / 3));
-    const int rate_w = selectors * preferred_rate / (preferred_rate + preferred_voice);
-    const int voice_w = selectors - rate_w;
-    vw = std::min(160, space - selectors);
-    const int rate_x = vx + label_w + vw + 6;
-    L.speech_rate = {rate_x, y, rate_w, b};
-    L.speech_voice = {rate_x + rate_w + 6, y, voice_w, b};
-  }
+  const int vw = std::min(160, row_end - (vx + label_w));
   L.volume = {vx + label_w, y + (b - bar_h) / 2, std::max(0, vw), bar_h};
   L.controls_h = y + b + L.pad - cy;
   if (tabs) {
@@ -695,19 +819,33 @@ void update_media_marks(App& app) {
             [](const AudioPlayer::Mark& x, const AudioPlayer::Mark& y) { return x.t < y.t; });
 }
 
-void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text,
-                        bool hot, bool pressed = false) {
+void draw_speech_button(App& app, const SDL_Rect& r, std::string_view text, bool hot,
+                        bool pressed = false, bool menu = false) {
   namespace th = xanatoo::theme;
   if (r.w <= 0) return;
   const auto& p = th::palette();
   th::fill(app.sdl, r, pressed ? p.accent_soft : hot ? p.face_light : p.face);
   th::bevel(app.sdl, r, pressed ? th::Bevel::Sunken : th::Bevel::Raised);
   auto& font = app.ui_font;
-  const auto label = fit_text(font, std::string(text), std::max(0, r.w - 12));
-  app.renderer.draw_text(font, static_cast<float>(r.x + 6),
+  const int right = menu ? 16 : 6;
+  const auto label = fit_text(font, std::string(text), std::max(0, r.w - 6 - right));
+  const int lw = font.measure(label);
+  const int tx = menu ? r.x + 6 : r.x + std::max(6, (r.w - lw) / 2);
+  app.renderer.draw_text(font, static_cast<float>(tx),
                          static_cast<float>(r.y + (r.h - font.line_height()) / 2 +
                                             font.ascender()),
                          label, p.text.r, p.text.g, p.text.b);
+  // A downward mark so Speed and Voice read as menus.
+  if (menu && r.w >= 22) {
+    const int s = std::max(6, std::min(9, r.h / 3));
+    const int h = std::max(3, s / 2);
+    const int x0 = r.x + r.w - 6 - s;
+    const int y0 = r.y + (r.h - h) / 2;
+    for (int i = 0; i < h; ++i) {
+      const int inset = h > 1 ? i * (s / 2) / (h - 1) : 0;
+      th::hline(app.sdl, x0 + inset, x0 + s - inset, y0 + i, p.text);
+    }
+  }
 }
 
 // A triangle pointing right (dir = 1) or left (-1), `s` high, from x0.
@@ -858,6 +996,143 @@ void apply_drag(App& app, int x) {
     if (audio_position(app) > a.ab_b) a.last_pos = a.ab_b - 0.001;
   }
   a.drag_x = x;
+}
+
+size_t utf8_len(unsigned char c) {
+  if (c >= 0xf0) return 4;
+  if (c >= 0xe0) return 3;
+  if (c >= 0xc0) return 2;
+  return 1;
+}
+
+std::string collapse_ws(std::string_view in) {
+  std::string out;
+  bool space = false;
+  for (size_t i = 0; i < in.size();) {
+    size_t len = utf8_len(static_cast<unsigned char>(in[i]));
+    if (i + len > in.size()) len = 1;
+    const std::string_view cp = in.substr(i, len);
+    const bool ws = cp == " " || cp == "\t" || cp == "\n" || cp == "\r" || cp == "\u00a0";
+    if (ws) {
+      space = !out.empty();
+    } else {
+      if (space) out.push_back(' ');
+      out.append(cp);
+      space = false;
+    }
+    i += len;
+  }
+  return out;
+}
+
+// At most `lines` rows that fit `max_w`. The last row is ellipsized.
+std::vector<std::string> wrap_lines(xanatoo::Font& font, const std::string& text, int max_w,
+                                    int lines) {
+  std::vector<std::string> out;
+  if (lines < 1 || max_w <= 0) return out;
+  std::string rest = collapse_ws(text);
+  for (int n = 0; n < lines && !rest.empty(); ++n) {
+    if (n + 1 == lines || font.measure(rest) <= max_w) {
+      out.push_back(fit_text(font, rest, max_w));
+      break;
+    }
+    int used = 0;
+    int last_space = -1;
+    int width = 0;
+    for (size_t i = 0; i < rest.size();) {
+      const size_t len = std::min(utf8_len(static_cast<unsigned char>(rest[i])), rest.size() - i);
+      const int cw = font.measure(rest.substr(i, len));
+      if (width + cw > max_w) break;
+      if (rest[i] == ' ') last_space = static_cast<int>(i);
+      width += cw;
+      used = static_cast<int>(i + len);
+      i += len;
+    }
+    const int cut = last_space > 0 ? last_space : used;
+    if (cut <= 0) {
+      out.push_back(fit_text(font, rest, max_w));
+      break;
+    }
+    std::string line = rest.substr(0, static_cast<size_t>(cut));
+    while (!line.empty() && line.back() == ' ') line.pop_back();
+    out.push_back(std::move(line));
+    size_t next = static_cast<size_t>(cut);
+    while (next < rest.size() && rest[next] == ' ') ++next;
+    rest.erase(0, next);
+  }
+  return out;
+}
+
+// Sunken reading card. `marked` paints the speech-highlight stripe; an idle
+// card uses the dim ink so it does not look like a sentence is selected.
+void draw_speech_well(App& app, const SDL_Rect& r, int lines, const std::string& primary,
+                      const std::string& secondary, bool marked) {
+  namespace th = xanatoo::theme;
+  if (r.h <= 0 || r.w <= 0) return;
+  const auto& p = th::palette();
+  th::fill(app.sdl, r, p.field);
+  th::bevel(app.sdl, r, th::Bevel::Sunken);
+  const int inset = 3;
+  const auto& mark = app.style.find_current;
+  const th::Rgb stripe = marked ? th::rgb(mark.r, mark.g, mark.b) : p.text_dim;
+  th::fill(app.sdl, {r.x + inset, r.y + inset, 3, std::max(1, r.h - 2 * inset)}, stripe);
+  const int tx = r.x + inset + 9;
+  const int tw = std::max(0, r.x + r.w - inset - 4 - tx);
+  auto& font = app.ui_font;
+  const int lh = std::max(1, font.line_height());
+  const int n = std::max(1, lines);
+  struct Row {
+    std::string text;
+    th::Rgb ink;
+  };
+  std::vector<Row> rows;
+  if (secondary.empty()) {
+    for (auto& line : wrap_lines(font, primary, tw, n))
+      rows.push_back({std::move(line), p.text});
+  } else {
+    rows.push_back({fit_text(font, primary, tw), p.text});
+    for (auto& line : wrap_lines(font, secondary, tw, std::max(1, n - 1)))
+      rows.push_back({std::move(line), p.text_dim});
+    if (static_cast<int>(rows.size()) > n) rows.resize(static_cast<size_t>(n));
+  }
+  const int block = static_cast<int>(rows.size()) * lh;
+  int baseline = r.y + std::max(2, (r.h - block) / 2) + font.ascender();
+  for (const Row& row : rows) {
+    app.renderer.draw_text(font, static_cast<float>(tx), static_cast<float>(baseline), row.text,
+                           row.ink.r, row.ink.g, row.ink.b);
+    baseline += lh;
+  }
+}
+
+// Body, a cone opening to the right, and one sound arc. The transport
+// triangles point the other way, so this must not read as another Play.
+void draw_speaker(App& app, const SDL_Rect& slot, xanatoo::theme::Rgb ink) {
+  namespace th = xanatoo::theme;
+  if (slot.w < 8 || slot.h < 8) return;
+  const int s = std::min(slot.w, slot.h);
+  const int x = slot.x + (slot.w - s) / 2;
+  const int y = slot.y + (slot.h - s) / 2;
+  const int body_w = std::max(2, s / 5);
+  const int body_h = std::max(4, s * 2 / 5);
+  const int body_x = x + std::max(1, s / 8);
+  th::fill(app.sdl, {body_x, y + (s - body_h) / 2, body_w, body_h}, ink);
+  const int cone_w = std::max(3, s * 5 / 16);
+  const int mouth = std::min(s - 2, std::max(body_h + 2, s * 7 / 10));
+  const int cone_x = body_x + body_w;
+  for (int i = 0; i < cone_w; ++i) {
+    const int h = body_h + (mouth - body_h) * (i + 1) / cone_w;
+    th::fill(app.sdl, {cone_x + i, y + (s - h) / 2, 1, std::max(1, h)}, ink);
+  }
+  const int ax = cone_x + cone_w + std::max(1, s / 10);
+  const int arc_h = std::max(3, mouth * 2 / 3);
+  if (ax >= x + s) return;
+  const int top = y + (s - arc_h) / 2;
+  for (int i = 0; i < arc_h; ++i) {
+    const int dist = std::abs(i - arc_h / 2);
+    const int inset = arc_h > 1 ? dist * 2 / arc_h : 0;
+    const int px = ax + std::max(0, 1 - inset);
+    if (px < x + s) th::fill(app.sdl, {px, top + i, 1, 1}, ink);
+  }
 }
 
 }  // namespace
@@ -1795,13 +2070,25 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       info_ink = p.text_dim;
     }
   }
-  const int title_w = L.file_mark.w > 0 ? std::max(0, L.file_mark.x - 6 - (c.x + L.pad)) : text_w;
-  app.renderer.draw_text(app.ui_font_bold, tx, static_cast<float>(L.title_y),
-                         fit_text(app.ui_font_bold, title, title_w), p.text.r, p.text.g,
-                         p.text.b);
-  if (L.file_mark.w > 0) ribbon(app, L.file_mark, app.style.bookmark, 230);
+  if (L.speech_well.h > 0) {
+    std::string secondary;
+    if (!reading && a.state == AudioState::Idle && L.speech_well_lines > 1) {
+      secondary = info;
+      info.clear();
+    }
+    draw_speech_well(app, L.speech_well, L.speech_well_lines, title, secondary, reading);
+  } else {
+    const int title_w = L.file_mark.w > 0 ? std::max(0, L.file_mark.x - 6 - (c.x + L.pad)) : text_w;
+    app.renderer.draw_text(app.ui_font_bold, tx, static_cast<float>(L.title_y),
+                           fit_text(app.ui_font_bold, title, title_w), p.text.r, p.text.g,
+                           p.text.b);
+    if (L.file_mark.w > 0) ribbon(app, L.file_mark, app.style.bookmark, 230);
+  }
+  const int info_w = L.speech && L.speech_follow.w > 0
+                         ? std::max(0, L.speech_follow.x - 8 - (c.x + L.pad))
+                         : text_w;
   app.renderer.draw_text(app.ui_font, tx, static_cast<float>(L.info_y),
-                         fit_text(app.ui_font, info, text_w), info_ink.r, info_ink.g,
+                         fit_text(app.ui_font, info, info_w), info_ink.r, info_ink.g,
                          info_ink.b);
 
   // Seek bar: played part (downloaded part while loading) and times.
@@ -1821,7 +2108,24 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     std::lock_guard lock(a.media->m);
     loaded = a.media->buffered / a.duration;
   }
-  draw_bar(app, L.seek, frac, a.load ? p.face_dark : p.accent, false, loaded);
+  th::Rgb fillc = a.load && !reading ? p.face_dark : p.accent;
+  if (reading) {
+    const auto& mark = app.style.find_current;
+    fillc = th::rgb(mark.r, mark.g, mark.b);
+  }
+  draw_bar(app, L.seek, frac, fillc, false, loaded);
+  // Sentence boundaries on the estimated timeline. The current one sticks up.
+  if (reading && speech.sentences.size() > 1 && speech.sentences.size() <= 48 && duration > 0) {
+    SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
+    for (size_t i = 1; i < speech.sentences.size(); ++i) {
+      const int x = std::clamp(seek_x(L.seek, speech.sentences[i].start, duration),
+                               L.seek.x + 1, L.seek.x + L.seek.w - 2);
+      const bool here = i == speech.current;
+      SDL_SetRenderDrawColor(app.sdl, p.dark.r, p.dark.g, p.dark.b, here ? 210 : 80);
+      xanatoo::sdl::draw_line(app.sdl, x, here ? L.seek.y - 2 : L.seek.y + 1, x,
+                              L.seek.y + L.seek.h - 2);
+    }
+  }
   // Bookmarked positions: a short green line across the bar each.
   if (seekable(a)) {
     const xanatoo::Rgba& bc = app.style.bookmark;
@@ -1892,12 +2196,12 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     const std::string rate = std::to_string(settings.speech_rate) + "%";
     const std::string speed = "Speed " + rate;
     draw_speech_button(app, L.speech_rate,
-                       app.ui_font.measure(speed) + 12 <= L.speech_rate.w ? speed : rate,
-                       hot == MediaPart::SpeechRate);
+                       app.ui_font.measure(speed) + 22 <= L.speech_rate.w ? speed : rate,
+                       hot == MediaPart::SpeechRate, false, true);
     draw_speech_button(app, L.speech_voice,
                        "Voice " + (settings.speech_voice.empty() ? std::string("Default")
                                                                  : settings.speech_voice),
-                       hot == MediaPart::SpeechVoice);
+                       hot == MediaPart::SpeechVoice, false, true);
   } else {
     draw_button(app, L.ab, MediaPart::AB, hot == MediaPart::AB, seekable(a), a.ab);
     draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
@@ -1906,11 +2210,19 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     draw_button(app, L.full, MediaPart::Fullscreen, hot == MediaPart::Fullscreen, true,
                 app.media_full.on);
   if (L.volume.w > 0) {
-    const int ty = L.buttons_y + (L.back.h - app.ui_font.line_height()) / 2 +
-                   app.ui_font.ascender();
-    app.renderer.draw_text(app.ui_font, static_cast<float>(L.volume_label_x),
-                           static_cast<float>(ty), "Vol", p.text_dim.r, p.text_dim.g,
-                           p.text_dim.b);
+    if (L.speech) {
+      const int slot_w = std::max(0, L.volume.x - L.volume_label_x);
+      const int s = std::min(slot_w, std::max(8, L.back.h - 8));
+      const SDL_Rect slot{L.volume_label_x + std::max(0, (slot_w - s) / 2),
+                          L.buttons_y + (L.back.h - s) / 2, s, s};
+      draw_speaker(app, slot, p.text_dim);
+    } else {
+      const int ty = L.buttons_y + (L.back.h - app.ui_font.line_height()) / 2 +
+                     app.ui_font.ascender();
+      app.renderer.draw_text(app.ui_font, static_cast<float>(L.volume_label_x),
+                             static_cast<float>(ty), "Vol", p.text_dim.r, p.text_dim.g,
+                             p.text_dim.b);
+    }
     draw_bar(app, L.volume, L.speech ? app.speech_volume : app.audio.volume,
              p.accent_soft, true);
   }

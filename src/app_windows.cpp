@@ -37,7 +37,7 @@ std::pair<int, int> min_size(const FloatWindow& w) {
     case WindowRole::Media:
       return {260, 150};
     case WindowRole::Speech:
-      return {400, 170};
+      return {440, 180};
     case WindowRole::Styles:
       return {220, 240};
     case WindowRole::StyleManager:

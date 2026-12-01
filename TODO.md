@@ -13,6 +13,15 @@
   backends); not yet tried on a real public link.
 - Later: thumbnails (`fa`), Media panel streaming, WebCrypto for WASM.
 
+## Status (2026-12-01) — Speech panel look
+
+- Show the spoken sentence in a reading card, move Follow onto the status
+  row, and give Speed and Voice their own row when the panel is tall enough.
+  A short panel keeps one line and the selectors beside volume, and the
+  transport stays inside the window. Speed and Voice size to their labels.
+- `xanatoo_tests`: 15351 passed. Xvfb checked the idle card, a sentence
+  with the amber timeline, the minimum height, and the minimum width.
+
 ## Status (2026-11-30) — Speech follow toggle
 
 - Add a persistent Follow button that controls automatic scrolling while

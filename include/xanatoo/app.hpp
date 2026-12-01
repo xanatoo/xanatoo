@@ -1694,7 +1694,7 @@ struct App {
   bool media_panel_open = false;
   FloatWindow media_win = make_float_panel(WindowRole::Media, 140, 140, 440, 200);
   bool speech_panel_open = false;
-  FloatWindow speech_win = make_float_panel(WindowRole::Speech, 160, 300, 540, 180);
+  FloatWindow speech_win = make_float_panel(WindowRole::Speech, 80, 96, 600, 272);
   float speech_volume = 1.f;
   bool speech_volume_drag = false;
   FloatWindow pg = make_float_panel(WindowRole::Page, 60, 110, 260, 420);

@@ -246,7 +246,8 @@ AboutSection sound() {
   std::string speech =
       "Open Panels → Text to Speech, or right-click or long-press a "
       "sentence and choose Set Speech Cursor. Press Play to read from the "
-      "highlight. Drag the estimated timeline to jump through the passage. "
+      "highlight. The panel shows the sentence being read. "
+      "Drag the estimated timeline to jump through the passage. "
       "Use Follow to turn automatic scrolling on or off. "
       "Use Speed and Voice to change how the text is read. ";
 #if defined(__ANDROID__)
