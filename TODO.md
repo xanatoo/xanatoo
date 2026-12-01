@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — Authors concept (proposal)
+
+- `docs/AUTHORS.md`: authors are agents (canonical service ref + name),
+  written as `rel="author"` / `rel="published"` spans in the existing
+  `<metadata>` byline (no new attributes or elements), inherited down the
+  tree, Message header slot 0 as its byline, quotes via quote links,
+  transclusions from the source passage. Uses: per-author speech voices
+  (first-appearance cast), Author context submenu, Send Message later.
+- No code yet; next is step 1 of its migration plan (`attribution_of`).
+
 ## Status (2026-12-01) — Speech follow centering
 
 - Follow keeps the spoken line in the vertical centre of the source view
