@@ -538,6 +538,8 @@ StatusLine compute_status(App& app) {
       label = "YouTube: ";
     else if (xanatoo::is_ia_ref(app.hover.href))
       label = "Internet Archive: ";
+    else if (xanatoo::is_mega_ref(app.hover.href))
+      label = "MEGA: ";
     else if (xanatoo::is_wayback_ref(app.hover.href))
       label = "Wayback Machine: ";
     else if (auto vs = xanatoo::parse_video_site_ref(app.hover.href)) {

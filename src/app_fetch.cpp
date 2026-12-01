@@ -39,6 +39,7 @@
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/youtube.hpp"
 #include "xanatoo/mastodon.hpp"
@@ -265,6 +266,63 @@ void fetch_gopher(const std::string& url, FetchShared& out) {
   } else {
     out.doc = xanatoo::parse_document(resp->body, "remote.txt");
   }
+}
+#endif
+
+#if defined(XANATOO_MEGA) && XANATOO_MEGA
+// MEGA: folder and file pages, or (…?download) the decrypted file. Like a
+// git: file, a download is first offered and streams after confirmation.
+static void fetch_mega(const std::string& url, FetchShared& out,
+                       bool allow_download) {
+  out.service = "MEGA";
+  const auto ref = xanatoo::parse_mega_ref(url);
+  if (!ref || !ref->download) {
+    out.doc = xanatoo::mega_fetch(url, &out.error);
+    return;
+  }
+  auto& dl = out.download;
+  if (!allow_download || !dl) {
+    out.error = "Open the MEGA file as a download.";
+    return;
+  }
+  auto info = xanatoo::mega_file_info(*ref, &out.error);
+  if (!info) return;
+  dl->url = url;
+  dl->name = info->name.empty() ? ref->handle : info->name;
+  dl->total.store(info->size, std::memory_order_relaxed);
+  if (!out.force_download) {
+    dl->offered.store(true, std::memory_order_release);
+    return;
+  }
+  xanatoo::DownloadFile file;
+  std::string err;
+  bool ok = file.begin(dl->name, &err, dl->dest_dir);
+  if (ok) {
+    dl->phase.store(xanatoo::DownloadPhase::Active, std::memory_order_release);
+    ok = xanatoo::mega_download(*info, [&](std::string_view bytes) {
+      if (dl->cancel.load(std::memory_order_relaxed)) {
+        err = "download cancelled";
+        return false;
+      }
+      if (!file.append(bytes, &err)) return false;
+      dl->received.fetch_add(bytes.size(), std::memory_order_relaxed);
+      return true;
+    }, &err) && file.finish(&err);
+  }
+  if (!ok) {
+    file.abort();
+    dl->error = err.empty() ? "MEGA download failed" : err;
+    out.error = dl->error;
+    dl->phase.store(dl->cancel.load(std::memory_order_relaxed)
+                        ? xanatoo::DownloadPhase::Cancelled
+                        : xanatoo::DownloadPhase::Failed,
+                    std::memory_order_release);
+    return;
+  }
+  dl->path = file.path();
+  dl->final_name = file.filename();
+  dl->total.store(static_cast<int64_t>(dl->received.load()));
+  dl->phase.store(xanatoo::DownloadPhase::Complete, std::memory_order_release);
 }
 #endif
 
@@ -612,6 +670,10 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
         out->download->offered.store(true, std::memory_order_release);
       }
     }
+#endif
+  } else if (xanatoo::is_mega_ref(url)) {
+#if defined(XANATOO_MEGA) && XANATOO_MEGA
+    fetch_mega(url, *out, allow_download);
 #endif
   } else if (xanatoo::is_ia_ref(url)) {
 #if defined(XANATOO_HTTPS) && XANATOO_HTTPS
@@ -1257,6 +1319,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return no("Repository services require HTTPS support");
 #endif
   }
+  if (xanatoo::is_mega_ref(url)) {
+#if defined(XANATOO_MEGA) && XANATOO_MEGA
+    return true;
+#else
+    return no("MEGA needs a build with a native TLS backend (OpenSSL or Mbed TLS)");
+#endif
+  }
   if (xanatoo::is_ia_ref(url)) {
 #if defined(XANATOO_HTTPS) && XANATOO_HTTPS
     return true;
@@ -1395,6 +1464,9 @@ uint64_t start_fetch(App& app, FetchPurpose purpose, int pane,
 static bool downloadable_address(const std::string& url) {
 #if defined(XANATOO_HTTPS) && XANATOO_HTTPS
   if (xanatoo::is_git_ref(url)) return xanatoo::parse_git_ref(url).has_value();
+#endif
+#if defined(XANATOO_MEGA) && XANATOO_MEGA
+  if (const auto ref = xanatoo::parse_mega_ref(url)) return ref->download;
 #endif
   if (const auto ref = xanatoo::parse_forge_ref(url))
     return ref->view == xanatoo::ForgeView::Raw;

@@ -12,6 +12,7 @@
 #include "xanatoo/service_bar.hpp"
 
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/forums.hpp"
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/matrix.hpp"
@@ -288,6 +289,13 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     bar.id = "ia";
     bar.name = "Internet Archive";
     bar.color = 0x3b6ea5;
+    return bar;
+  }
+  if (auto r = parse_mega_ref(a)) {
+    ServiceBar bar;
+    bar.id = "mega";
+    bar.name = "MEGA";
+    bar.color = 0xd9272e;
     return bar;
   }
   if (auto r = parse_wayback_ref(a)) {

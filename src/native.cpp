@@ -19,6 +19,7 @@
 #include "xanatoo/util.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/wikipedia.hpp"
 #include "xanatoo/youtube.hpp"
@@ -122,6 +123,7 @@ std::string web_url_for(std::string_view ref) {
     return file->url;
   if (auto r = parse_forge_ref(ref)) return forge_web_url(*r);
   if (auto r = parse_ia_ref(ref)) return ia_web_url(*r);
+  if (auto r = parse_mega_ref(ref)) return mega_web_url(*r);
   if (auto r = parse_forum_ref(ref)) return forum_web_url(*r);
   if (std::string web = matrix_to_url(ref); !web.empty()) return web;
   if (auto r = parse_wikipedia_ref(ref)) {
@@ -155,6 +157,7 @@ std::string native_url_for(std::string_view url) {
   if (std::string r = video_site_ref_from_web_url(url); !r.empty()) return r;
   if (std::string r = forge_ref_from_web(url); !r.empty()) return r;
   if (std::string r = ia_ref_from_web_url(url); !r.empty()) return r;
+  if (std::string r = mega_ref_from_web_url(url); !r.empty()) return r;
   if (std::string r = matrix_ref_from_url(url); !r.empty()) return r;
   if (std::string r = forum_ref_from_web_url(url); !r.empty()) return r;
   std::string host, path;

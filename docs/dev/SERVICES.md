@@ -619,6 +619,30 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   (`ia_insert_description`). The `ia` search engine links to `ia:`. See
   `docs/ARCHIVE.md`.
 
+## MEGA (`mega.hpp`)
+
+- `src/mega.cpp` holds the pure parts: refs, the conversion from web
+  links, base64url, error texts, and the folder and file Markdown. Its
+  decryption code sits under `XANATOO_MEGA`. `src/mega_fetch.cpp` holds the
+  JSON command API (`POST g.api.mega.co.nz/cs`), the folder tree (`f`, with
+  `&n=` set to the folder handle) and the download address (`g`). MEGA is
+  read-only and anonymous.
+- `XANATOO_MEGA` is set by CMake in the native TLS branch. AES comes from
+  `aes.hpp` (`Aes128`, single blocks), with `aes_openssl.cpp` (EVP ECB, works
+  on OpenSSL 1.1 for the R36S and on 3.x) and `aes_mbedtls.cpp` (Android).
+  CTR, CBC and the chunk MAC are written on top of it in `mega.cpp`.
+- `mega:` refs use `!` for the key because the fragment of an address is a
+  passage selector. `navigate_pane` rewrites `mega.nz` links with
+  `mega_ref_from_web_url` before `parse_locator` cuts the fragment off.
+  `native.cpp` maps refs in both directions.
+- `…?download` takes the git: download path in `app_fetch.cpp`: offer
+  first, with name and size from `mega_file_info`, then stream into a
+  `DownloadFile`. `MegaDecryptor` decrypts the stream; a MAC mismatch fails
+  the download.
+- `xanatoo_mega_tests` (offline) has an independent encrypting side: the
+  FIPS-197 vector, an `f` reply with wrapped keys and attributes, and
+  CTR/MAC over chunk boundaries cut into odd pieces. See `docs/MEGA.md`.
+
 ## Wayback Machine
 
 - `wayback:[TS/]URL` (`wayback.hpp`, pure, `tests/wayback_tests.cpp`) fetches

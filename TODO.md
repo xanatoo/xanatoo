@@ -2,6 +2,17 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-01) — MEGA public links
+
+- New read-only `mega:` service: public file and folder links open as pages
+  (folder tree with sizes, file details) and download decrypted (AES-CTR,
+  chunk MAC checked), offered first like git: files. `mega.nz` links are
+  rewritten to `mega:` on navigation because the key is in the fragment.
+  AES comes from the TLS backend (`aes_openssl.cpp` / `aes_mbedtls.cpp`);
+  off in the browser build. Tested offline (`xanatoo_mega_tests`, both
+  backends); not yet tried on a real public link.
+- Later: thumbnails (`fa`), Media panel streaming, WebCrypto for WASM.
+
 ## Status (2026-11-30) — Speech follow toggle
 
 - Add a persistent Follow button that controls automatic scrolling while

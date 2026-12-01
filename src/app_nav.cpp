@@ -17,6 +17,7 @@
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/fixed_layout.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/epub_import.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/gallery.hpp"
@@ -1275,6 +1276,10 @@ bool navigate_pane(App& app, int pi, std::string target, bool record_history,
   while (!target.empty() && (target.back() == ' ' || target.back() == '\t'))
     target.pop_back();
   if (target.empty()) return false;
+  // MEGA web links carry their key in the fragment, which would be cut off
+  // as a passage selector, and mega.nz needs JavaScript: open them as mega:.
+  if (std::string mega = xanatoo::mega_ref_from_web_url(target); !mega.empty())
+    target = std::move(mega);
   // Sound files play in the Media panel; the page stays. A Media Fragments
   // time (`#t=30`) is where it starts.
   if (const xanatoo::MediaAddress media = xanatoo::split_media_address(target);

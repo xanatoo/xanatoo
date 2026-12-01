@@ -280,6 +280,7 @@ add_executable(xanatoo
   src/youtube.cpp
   src/video_sites.cpp
   src/archive.cpp
+  src/mega.cpp
   src/forge.cpp
   src/wayback.cpp
   src/time.cpp
@@ -476,15 +477,23 @@ elseif(XANATOO_NEED_OPENSSL)
     find_package(PkgConfig REQUIRED)
     pkg_check_modules(MBEDTLS REQUIRED IMPORTED_TARGET mbedtls mbedx509 mbedcrypto)
     target_link_libraries(xanatoo PRIVATE PkgConfig::MBEDTLS)
-    target_sources(xanatoo PRIVATE src/tls_mbedtls.cpp)
+    target_sources(xanatoo PRIVATE src/tls_mbedtls.cpp src/aes_mbedtls.cpp)
   elseif(XANATOO_TLS STREQUAL "openssl")
     find_package(OpenSSL REQUIRED)
     target_link_libraries(xanatoo PRIVATE OpenSSL::SSL OpenSSL::Crypto)
-    target_sources(xanatoo PRIVATE src/tls_openssl.cpp)
+    target_sources(xanatoo PRIVATE src/tls_openssl.cpp src/aes_openssl.cpp)
   else()
     message(FATAL_ERROR "XANATOO_TLS must be openssl or mbedtls")
   endif()
   message(STATUS "TLS backend: ${XANATOO_TLS}")
+  # MEGA public links: AES from the TLS backend's crypto library (mega.hpp).
+  target_sources(xanatoo PRIVATE src/mega_fetch.cpp)
+  target_compile_definitions(xanatoo PRIVATE XANATOO_MEGA=1)
+  message(STATUS "MEGA client: ON")
+endif()
+if(NOT XANATOO_NEED_OPENSSL OR XANATOO_WASM_FETCH)
+  target_compile_definitions(xanatoo PRIVATE XANATOO_MEGA=0)
+  message(STATUS "MEGA client: OFF (needs a native TLS backend)")
 endif()
 
 if(XANATOO_GEMINI)
@@ -831,6 +840,7 @@ add_executable(xanatoo_tests
   src/youtube.cpp
   src/video_sites.cpp
   src/archive.cpp
+  src/mega.cpp
   src/http_url.cpp
   src/forge.cpp
   src/wayback.cpp
@@ -1153,6 +1163,23 @@ target_compile_definitions(xanatoo_archive_tests PRIVATE XANATOO_HTTPS=0
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
   "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\"")
 add_test(NAME archive_tests COMMAND xanatoo_archive_tests)
+# MEGA refs, pages and decryption against the backend's AES.
+if(XANATOO_NEED_OPENSSL AND NOT XANATOO_WASM_FETCH)
+  add_executable(xanatoo_mega_tests
+    tests/mega_tests.cpp src/mega.cpp src/util.cpp src/paths.cpp src/document.cpp)
+  target_include_directories(xanatoo_mega_tests PRIVATE include ${SDL2_INCLUDE_DIRS})
+  target_link_libraries(xanatoo_mega_tests PRIVATE ${SDL2_LIBRARIES})
+  target_compile_definitions(xanatoo_mega_tests PRIVATE XANATOO_MEGA=1
+    XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  if(XANATOO_TLS STREQUAL "mbedtls")
+    target_sources(xanatoo_mega_tests PRIVATE src/aes_mbedtls.cpp)
+    target_link_libraries(xanatoo_mega_tests PRIVATE PkgConfig::MBEDTLS)
+  else()
+    target_sources(xanatoo_mega_tests PRIVATE src/aes_openssl.cpp)
+    target_link_libraries(xanatoo_mega_tests PRIVATE OpenSSL::Crypto)
+  endif()
+  add_test(NAME mega_tests COMMAND xanatoo_mega_tests)
+endif()
 add_executable(xanatoo_wayback_tests
   tests/wayback_tests.cpp src/wayback.cpp src/util.cpp src/paths.cpp
   src/version.cpp src/document.cpp)

@@ -13,6 +13,7 @@ directory page, but its links say what is missing.
 
 - [Wikipedia](wikipedia:Main_Page) — any article: `wikipedia:Title`; another language: `wikipedia:de:Title`, `wikipedia:fr:Title`, …
 - [Internet Archive](ia:prelinger) — items and collections as `ia:ID`: [Prelinger films](ia:prelinger) · [Computer Chronicles](ia:computerchronicles) · [NASA](ia:nasa) · [old-time radio](ia:oldtimeradio)
+- MEGA — public file and folder links (`https://mega.nz/file/…#…`, `…/folder/…#…`) open as `mega:` pages and download decrypted; no account
 - **Wayback Machine** — `wayback:URL` shows the newest archived copy, `wayback:YYYYMMDD/URL` the one nearest that date (View → *Old Version*). Example: [xanadu.com in 1999](wayback:19990101/http://www.xanadu.com/)
 - [Standard Ebooks](https://standardebooks.org/ebooks) and more in [Books and long reads](books.md) — EPUBs open as documents
 

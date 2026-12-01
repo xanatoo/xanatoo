@@ -44,6 +44,7 @@
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mega.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/paths.hpp"
@@ -244,6 +245,7 @@ bool is_in_app_remote_url(std::string_view s) {
          xanatoo::is_hn_ref(s) || xanatoo::is_forum_ref(s) ||
          xanatoo::is_youtube_ref(s) ||
          xanatoo::is_video_site_ref(s) || xanatoo::is_ia_ref(s) ||
+         xanatoo::is_mega_ref(s) ||
          xanatoo::is_forge_ref(s) || xanatoo::is_git_ref(s) ||
          xanatoo::is_ebook_url(s) || xanatoo::is_wayback_ref(s) ||
          xanatoo::is_feed_url(s) || xanatoo::is_wikipedia_ref(s) ||
