@@ -49,7 +49,7 @@ sync_inputs "$TOP_ANDROID_MK" src/jni/Android.mk
 sync_inputs "$APP_DIR/jni/Android.mk" src/jni/src/Android.mk
 
 # Stage the native sources and private headers together for quoted includes.
-sync_sources src/jni/src/Android.mk --delete-excluded --exclude=tls_openssl.cpp --exclude=https_wasm.cpp \
+sync_sources src/jni/src/Android.mk --delete-excluded --exclude=tls_openssl.cpp --exclude=aes_openssl.cpp --exclude=https_wasm.cpp \
   --include='/*.cpp' --include='/*.hpp' --exclude='*' \
   "$APP_SRC_DIR/src/" src/jni/src/src/
 sync_inputs --delete "$APP_SRC_DIR/include/" src/jni/src/include/
