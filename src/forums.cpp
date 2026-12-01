@@ -672,13 +672,15 @@ void map_links(Document& doc, const std::function<void(std::string&)>& fn) {
         fn(s.href);
 }
 
-NodeId start_document(Document& doc, const std::string& title,
-                      const std::string& thread_label) {
+NodeId start_listing(Document& doc, const std::string& title) {
   NodeId root = doc.create(NodeKind::Document);
   doc.meta.title = title;
-  NodeId thread = doc.create(NodeKind::Thread, root);
+  return doc.create(NodeKind::Thread, root);
+}
+
+NodeId start_document(Document& doc, const std::string& title) {
+  NodeId thread = start_listing(doc, title);
   set_thread_title(doc, thread, title);
-  doc.get(thread).label = thread_label;
   return thread;
 }
 

@@ -349,7 +349,7 @@ std::vector<ServiceRow> forum::bsky_service_rows(const ForumRef& ref) {
 Document bsky_feed_document(const Json& reply, const ForumRef& ref, const Json* head) {
   Document doc;
   const std::string title = feed_title(reply, ref, head);
-  NodeId thread = start_document(doc, "Bluesky — " + title, "bluesky");
+  NodeId thread = start_document(doc, "Bluesky — " + title);
   if (head) add_head(doc, thread, *head, ref);
   size_t posts = 0;
   // getActorFeeds: the custom feeds an account publishes.
@@ -406,7 +406,7 @@ Document bsky_thread_document(const Json& reply, const ForumRef& ref) {
   Document doc;
   const Json* root = json_get(reply, "thread");
   if (!root || !is_post_view(*root)) {
-    start_document(doc, "Bluesky", "bluesky");
+    start_document(doc, "Bluesky");
     add_note(doc, doc.root, "Post not found (deleted, or hidden from logged-out viewers).");
     add_web_link(doc, doc.root, ref);
     return doc;
@@ -414,8 +414,7 @@ Document bsky_thread_document(const Json& reply, const ForumRef& ref) {
   const Json* post = json_get(*root, "post");
   const Json* author = post ? json_get(*post, "author") : nullptr;
   NodeId thread = start_document(
-      doc, "Bluesky — " + (author ? display_of(*author) : std::string("post")),
-      "bluesky");
+      doc, "Bluesky — " + (author ? display_of(*author) : std::string("post")));
   // Parents, outermost first.
   std::vector<const Json*> parents;
   for (const Json* p = json_get(*root, "parent"); p && is_post_view(*p);

@@ -432,8 +432,8 @@ std::optional<Document> fetch_list(const HnUrl& u, std::string* err) {
   Document doc;
   NodeId root = doc.create(NodeKind::Document);
   NodeId thread = doc.create(NodeKind::Thread, root);
-  set_thread_title(doc, thread, std::string("Hacker News — ") + list_title(u.list));
-  doc.get(thread).label = "hn";
+  // The strip names the service and the list; no heading repeats it.
+  doc.meta.title = std::string("Hacker News — ") + list_title(u.list);
   for (size_t i = 0; i < ids.size(); ++i) {
     auto it = by_id.find(ids[i]);
     if (it == by_id.end()) continue;  // not indexed by Algolia yet
@@ -489,10 +489,9 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
   Document doc;
   NodeId root = doc.create(NodeKind::Document);
   NodeId thread = doc.create(NodeKind::Thread, root);
-  doc.get(thread).label = "hn";
   if (root_item.title.empty()) {
     // A comment permalink: show it as the head of its own subtree.
-    set_thread_title(doc, thread, "Hacker News comment");
+    doc.meta.title = "Hacker News comment";
     NodeId msg = doc.create(NodeKind::Message, thread);
     Node& n = doc.get(msg);
     n.label = std::to_string(root_item.id);
@@ -507,7 +506,6 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
     }
   } else {
     root_item.comments = count_comments(root_item);
-    set_thread_title(doc, thread, "Hacker News — discussion");
     doc.meta.title = root_item.title;
     append_story(doc, thread, root_item, {}, true);
   }

@@ -42,7 +42,7 @@ std::string topic_path(const Json& t) {
 
 Document categories_document(const Json& reply, const ForumRef& ref) {
   Document doc;
-  NodeId thread = start_document(doc, ref.host + " — Categories", "discourse");
+  NodeId thread = start_listing(doc, ref.host + " — Categories");
   const Json* list = json_path(reply, "category_list/categories");
   for (const Json& c : list ? list->items : std::vector<Json>{}) {
     NodeId art = doc.create(NodeKind::Article, thread);
@@ -74,7 +74,9 @@ Document discourse_list_document(const Json& reply, const ForumRef& ref) {
   if (ref.path == "top") what = "Top";
   else if (starts_with(ref.path, "c/")) what = "Category " + ref.path.substr(2);
   Document doc;
-  NodeId thread = start_document(doc, ref.host + " — " + what, "discourse");
+  NodeId thread = starts_with(ref.path, "c/")
+                      ? start_document(doc, ref.host + " — " + what)
+                      : start_listing(doc, ref.host + " — " + what);
   const Json* list = json_get(reply, "topic_list");
   const std::vector<Json>& topics = arr(list ? *list : reply, "topics");
   for (const Json& t : topics) {
@@ -136,7 +138,7 @@ Document discourse_topic_document(const Json& reply, const ForumRef& ref) {
   const Json* posts = json_path(reply, "post_stream/posts");
   if (posts && !posts->items.empty()) topic.page = page_of(posts->items[0]);
   Document doc;
-  NodeId thread = start_document(doc, title.empty() ? ref.host : title, "discourse");
+  NodeId thread = start_document(doc, title.empty() ? ref.host : title);
   for (const Json& p : posts ? posts->items : std::vector<Json>{}) {
     const std::string cooked = str(p, "cooked");
     const long long number = num(p, "post_number");

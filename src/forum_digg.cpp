@@ -781,7 +781,7 @@ Document digg_list_document(const Json& reply, const ForumRef& ref,
   if (p.range.size() && p.range != kRanges[0].slug)
     title += " · " + std::string(find_choice(kRanges, p.range)->name);
   Document doc;
-  const NodeId thread = start_document(doc, title, "digg");
+  const NodeId thread = start_document(doc, title);
   if (search && json_get(reply, "totalMatches"))
     add_meta(doc, doc.create(NodeKind::Caption, thread),
              count(num(reply, "totalMatches"), "story", "stories") + " found");
@@ -802,7 +802,7 @@ Document digg_post_document(const Json& reply, const ForumRef& ref,
   const Story s = record ? read_story(*record) : Story{};
   Document doc;
   const NodeId thread =
-      start_document(doc, s.title.empty() ? "Digg story" : s.title, "digg");
+      start_document(doc, s.title.empty() ? "Digg story" : s.title);
   const NodeId art = doc.create(NodeKind::Article, thread);
   doc.get(art).label = s.id;
   add_caption(doc, art, s, {}, true);
@@ -834,7 +834,7 @@ Document digg_comments_document(const Json& reply, const ForumRef& ref,
   CommentList list{std::string(p.id), {}};
   Document doc;
   const NodeId thread =
-      start_document(doc, one ? "Digg — Replies" : "Digg — Comments", "digg");
+      start_document(doc, one ? "Digg — Replies" : "Digg — Comments");
   add_link(doc, doc.create(NodeKind::Paragraph, thread), "← Story",
            digg_ref("post/" + list.post));
   if (one)

@@ -822,7 +822,7 @@ std::optional<Document> thread_page(const ForgeRef& ref, std::string* err) {
   }
   Document doc;
   const auto thread = forum::start_document(doc, "#" + ref.number + " " +
-      forum::str(*item, "title"), "discussion-" + ref.number);
+      forum::str(*item, "title"));
   const auto native = forge_ref_string(ref);
   const auto web = forge_web_url(ref);
   const auto top = add_post(doc, thread, ref, *item, "description", web);

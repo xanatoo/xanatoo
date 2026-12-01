@@ -75,7 +75,10 @@ Document lobsters_list_document(const Json& reply, const ForumRef& ref) {
   else if (starts_with(ref.path, "t/")) what = "Tag " + ref.path.substr(2);
   else if (starts_with(ref.path, "~")) what = ref.path.substr(1, ref.path.find('/') - 1);
   Document doc;
-  NodeId thread = start_document(doc, "Lobsters — " + what, "lobsters");
+  // Hottest / Newest / Active are on the strip; tag and domain pages not.
+  const bool section = !starts_with(ref.path, "t/") && !starts_with(ref.path, "~");
+  NodeId thread = section ? start_listing(doc, "Lobsters — " + what)
+                          : start_document(doc, "Lobsters — " + what);
   const std::vector<Json>& stories =
       reply.type == Json::Type::Array ? reply.items : arr(reply, "stories");
   for (const Json& s : stories) {
@@ -104,7 +107,7 @@ Document lobsters_story_document(const Json& s, const ForumRef& ref) {
   const std::string id = str(s, "short_id");
   const std::string title = str(s, "title");
   Document doc;
-  NodeId thread = start_document(doc, title.empty() ? "Lobsters" : title, "lobsters");
+  NodeId thread = start_document(doc, title.empty() ? "Lobsters" : title);
   MsgHead head;
   head.label = id;
   head.author = str(s, "submitter_user");

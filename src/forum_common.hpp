@@ -77,9 +77,12 @@ void map_links(Document& doc, const std::function<void(std::string&)>& fn);
 // New document: root and a Thread; returns the thread. The site's
 // sections ("Hottest · Newest · Active") are not part of the page: the
 // service strip shows them (<site>_service_rows, forum_service_bar).
+// `title` names the tab and heads the thread.
 using NavItem = ServiceLink;
-NodeId start_document(Document& doc, const std::string& title,
-                      const std::string& thread_label);
+NodeId start_document(Document& doc, const std::string& title);
+// The same for a section listing ("Lobsters — Hottest"): `title` only
+// names the tab, the thread gets no heading — the strip already says it.
+NodeId start_listing(Document& doc, const std::string& title);
 // Rows of each site's service strip, from the address alone.
 std::vector<ServiceRow> discourse_service_rows(const ForumRef& ref);
 std::vector<ServiceRow> lobsters_service_rows(const ForumRef& ref);

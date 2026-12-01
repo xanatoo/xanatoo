@@ -1067,7 +1067,7 @@ Document nntp_groups_document(std::vector<NntpGroupInfo> groups,
   const std::string title = ref.wildmat.empty()
                                 ? "Newsgroups on " + server_label(ref)
                                 : ref.wildmat + " on " + server_label(ref);
-  NodeId thread = start_document(doc, title, "groups");
+  NodeId thread = start_document(doc, title);
   groups.erase(std::remove_if(groups.begin(), groups.end(),
                               [&](const NntpGroupInfo& g) {
                                 return !nntp_wildmat_match(ref.wildmat, g.name);
@@ -1173,7 +1173,7 @@ Document nntp_group_document(const std::vector<NntpOverview>& over,
                              const NntpRef& ref, int64_t first, int64_t low,
                              int64_t total) {
   Document doc;
-  NodeId thread = start_document(doc, ref.group, ref.group);
+  NodeId thread = start_document(doc, ref.group);
   // Threads in this window: root id → member indices (window order).
   std::map<std::string, std::vector<size_t>> by_root;
   std::set<std::string> ids;
@@ -1275,7 +1275,7 @@ Document nntp_thread_document(const std::vector<NntpArticle>& articles,
     }
   }
   if (title.empty()) title = ref.group;
-  NodeId thread = start_document(doc, title, ref.group);
+  NodeId thread = start_document(doc, title);
   // Reply tree: parent = the nearest reference present in this thread.
   std::unordered_map<std::string, size_t> by_id;
   for (size_t i = 0; i < articles.size(); ++i) by_id[articles[i].message_id] = i;
@@ -1336,7 +1336,7 @@ Document nntp_article_document(const NntpArticle& a, const NntpRef& ref) {
   Document doc;
   const std::string group = article_group(a, ref);
   NodeId thread =
-      start_document(doc, a.subject.empty() ? "(no subject)" : a.subject, group);
+      start_document(doc, a.subject.empty() ? "(no subject)" : a.subject);
   MsgHead h;
   h.label = a.message_id;
   h.author = mail_display_name(a.from);

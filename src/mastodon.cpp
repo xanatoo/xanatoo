@@ -224,7 +224,7 @@ Document mastodon_document(const MastodonRef& ref, const Json& profile_or_status
   if (ref.explore) title = "Trending hashtags on " + ref.instance;
   else if (!ref.tag.empty()) title = "#" + ref.tag + " on " + ref.instance;
   else if (title.empty()) title = "@" + ref.account;
-  const NodeId thread = start_document(doc, title, "mastodon");
+  const NodeId thread = start_document(doc, title);
   std::set<std::string> seen;
   if (ref.explore) {
     bool any = false;

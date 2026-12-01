@@ -92,8 +92,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   `forum::<site>_service_rows` and a case in `forum_service_bar`
   (forums.cpp). Anything that needs the fetched data (a post's topic, a
   message's group) stays in the page as an ordinary link.
-- `start_document(doc, title, thread_label)` (forum_common.hpp) no longer
-  takes nav items.
+- `start_document(doc, title)` (forum_common.hpp) names the tab and heads
+  the thread; `start_listing(doc, title)` only names the tab, for section
+  listings ("Lobsters — Hottest", HN's lists) whose strip already says it.
+  Service threads carry no `#label` decoration (it repeated the service
+  name), and a thread with no title, summary or label has no subject line.
 
 ## Hacker News
 

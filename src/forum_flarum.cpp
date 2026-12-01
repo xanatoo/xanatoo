@@ -73,7 +73,7 @@ Document flarum_list_document(const Json& reply, const ForumRef& ref) {
   const auto users = users_of(reply);
   const auto tags = tags_of(reply);
   Document doc;
-  NodeId thread = start_document(doc, ref.host + " — Discussions", "flarum");
+  NodeId thread = start_listing(doc, ref.host + " — Discussions");
   const std::vector<Json>& items = arr(reply, "data");
   for (const Json& d : items) {
     const Json* a = json_get(d, "attributes");
@@ -113,7 +113,7 @@ Document flarum_discussion_document(const Json& discussion, const Json& posts,
   const std::string title = attrs ? str(*attrs, "title") : std::string();
   const auto users = users_of(posts);
   Document doc;
-  NodeId thread = start_document(doc, title.empty() ? ref.host : title, "flarum");
+  NodeId thread = start_document(doc, title.empty() ? ref.host : title);
   const std::string path = "d/" + id;
   for (const Json& p : arr(posts, "data")) {
     const Json* a = json_get(p, "attributes");

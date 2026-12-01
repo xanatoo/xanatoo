@@ -265,7 +265,7 @@ Document activitypub_document(const Json& object, const Json& page, const std::s
   std::string title = str(object, "name");
   if (title.empty()) title = str(object, "preferredUsername");
   if (title.empty()) title = "ActivityPub";
-  const auto thread = start_document(doc, title, "activitypub");
+  const auto thread = start_document(doc, title);
   const bool actor = is_actor(object);
   const Json empty;
   if (actor) append_html(doc, thread, str(object, "summary"), source);
@@ -291,7 +291,7 @@ Document activitypub_document(const Json& object, const Json& page, const std::s
 Document threads_document(const FederatedRef& ref, const Json& response) {
   Document doc;
   const auto thread = start_document(doc, ref.kind == Kind::ThreadsProfile
-      ? "@" + ref.target + " on Threads" : "Threads search for " + ref.target, "threads");
+      ? "@" + ref.target + " on Threads" : "Threads search for " + ref.target);
   const auto& posts = arr(response, "data");
   if (posts.empty()) {
     add_note(doc, thread, "No posts returned by the Threads API.");

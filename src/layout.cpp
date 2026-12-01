@@ -1848,10 +1848,13 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const size_t own_spans = header.spans.size();
       for (InlineSpan& sp : header.spans)
         if (sp.kind == InlineKind::Text) sp.kind = InlineKind::Strong;
-      std::string tail = header.spans.empty()
-                             ? (node.summary.empty() ? "Thread" : node.summary)
-                             : std::string();
+      // A thread with neither (a service listing, whose strip names it)
+      // has no subject line at all.
+      const bool bare = header.spans.empty() && node.summary.empty() &&
+                        node.label.empty();
+      std::string tail = header.spans.empty() ? node.summary : std::string();
       if (!node.label.empty()) {
+        if (tail.empty() && header.spans.empty()) tail = "Thread";
         tail += "  ·  #";
         tail += node.label;
       }
@@ -1861,19 +1864,21 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         hs.text = std::move(tail);
         header.spans.push_back(std::move(hs));
       }
-      y += before(BlockRole::Thread);
-      const float text_y = y;
-      const size_t glyph0 = out.glyphs.size();
-      layout_role_text(doc, header, BlockRole::Thread, x, y, max_width, out);
-      if (title != INVALID_NODE) {
-        for (size_t gi = glyph0; gi < out.glyphs.size(); ++gi) {
-          auto& g = out.glyphs[gi];
-          g.node = g.span_index < own_spans ? title : INVALID_NODE;
+      if (!bare) {
+        y += before(BlockRole::Thread);
+        const float text_y = y;
+        const size_t glyph0 = out.glyphs.size();
+        layout_role_text(doc, header, BlockRole::Thread, x, y, max_width, out);
+        if (title != INVALID_NODE) {
+          for (size_t gi = glyph0; gi < out.glyphs.size(); ++gi) {
+            auto& g = out.glyphs[gi];
+            g.node = g.span_index < own_spans ? title : INVALID_NODE;
+          }
+          out.boxes.push_back({title, x, text_y, max_width, y - text_y});
         }
-        out.boxes.push_back({title, x, text_y, max_width, y - text_y});
+        add_role_band(BlockRole::Thread, id, x, text_y, max_width, y, out);
+        y += 8.f;
       }
-      add_role_band(BlockRole::Thread, id, x, text_y, max_width, y, out);
-      y += 8.f;
       // Replies by the thread starter get the `message-op` author colour.
       const std::string outer_op = std::move(thread_op_);
       thread_op_.clear();

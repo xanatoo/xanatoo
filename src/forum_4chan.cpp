@@ -130,7 +130,7 @@ Document fourchan_boards_document(const Json& reply) {
   Document doc;
   ForumRef top;
   top.site = ForumSite::FourChan;
-  NodeId thread = start_document(doc, "4chan — Boards", "4chan");
+  NodeId thread = start_listing(doc, "4chan — Boards");
   // Work-safe boards first; the rest under their own heading.
   for (int ws = 1; ws >= 0; --ws) {
     NodeId sect = doc.create(NodeKind::Article, thread);
@@ -156,7 +156,7 @@ Document fourchan_boards_document(const Json& reply) {
 Document fourchan_catalog_document(const Json& reply, const ForumRef& ref) {
   const std::string board = board_of(ref);
   Document doc;
-  NodeId thread = start_document(doc, "/" + board + "/ — Catalog", "4chan");
+  NodeId thread = start_document(doc, "/" + board + "/ — Catalog");
   size_t n = 0;
   for (const Json& page : reply.type == Json::Type::Array ? reply.items : std::vector<Json>{}) {
     for (const Json& t : arr(page, "threads")) {
@@ -210,7 +210,7 @@ Document fourchan_thread_document(const Json& reply, const ForumRef& ref) {
   }
   if (title.empty()) title = "/" + board + "/ thread " + op;
   Document doc;
-  NodeId thread = start_document(doc, title, "4chan");
+  NodeId thread = start_document(doc, title);
   const std::string here = board + "/thread/" + op;
   // Threading: a post hangs under its first quotelink to an earlier post of
   // this thread (none, a later or a missing post → top level). Posts are
