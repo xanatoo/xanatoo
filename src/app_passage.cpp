@@ -274,7 +274,8 @@ std::string pane_browser_url(App& app, Pane& p) {
 
 void apply_locator(App& app, int pi, xanatoo::Locator loc) {
   Pane& p = app.panes[pi];
-  if (app.speech.view == pi && p.locator.pipes != loc.pipes)
+  if (app.speech.view == pi && p.buf == app.speech.buffer && !app.speech.away &&
+      p.locator.pipes != loc.pipes)
     audio_stop(app);
   // Source views replace the presentation, not the underlying document.
   if (const auto source = source_pipe(loc)) {

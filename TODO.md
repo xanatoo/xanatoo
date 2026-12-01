@@ -93,6 +93,15 @@
   every Metadata node is a record and the first entry's authors.
 - `xanatoo_tests`: 15640 passed.
 
+## Status (2026-12-01) — Speech across tabs
+
+- Text to Speech keeps reading when its view switches to another tab
+  (`SpeechReader::away`): no highlight or Follow while the text is hidden;
+  coming back adopts the tab's passage / reader mode. It still stops when
+  the buffer closes or changes, the view closes, or the passage or reader
+  mode changes while the text is shown.
+- `xanatoo_tests`: 15717 passed.
+
 ## Status (2026-12-01) — Speech follow centering
 
 - Follow keeps the spoken line in the vertical centre of the source view

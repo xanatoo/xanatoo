@@ -318,15 +318,27 @@ void update_speech(App& app, bool visible) {
   const auto* buffer = find_buf(app, s.buffer);
   const auto views = live_views(app);
   if (!buffer || buffer->doc_gen != s.doc_gen ||
-      std::find(views.begin(), views.end(), s.view) == views.end() ||
-      app.panes[s.view].buf != s.buffer ||
-      pane_cut(app, app.panes[s.view]) != s.cut ||
-      pane_reader(app, app.panes[s.view]) != s.reader) {
+      std::find(views.begin(), views.end(), s.view) == views.end()) {
     audio_stop(app);
     return;
   }
-  const auto& doc = doc_of(app, app.panes[s.view]);
-  if (!speech_node_visible(app, doc, *buffer, s, s.sentences[s.current].range.anchor.node)) {
+  // Another tab in the view: keep reading the text in the background, without
+  // highlight or Follow. Coming back takes the passage and reader mode the
+  // tab returns with; changing them while it shows ends the reading.
+  Pane& pane = app.panes[s.view];
+  const bool shown = pane.buf == s.buffer;
+  if (!shown) {
+    s.away = true;
+  } else if (s.away) {
+    s.away = false;
+    s.cut = pane_cut(app, pane);
+    s.reader = pane_reader(app, pane);
+  } else if (pane_cut(app, pane) != s.cut || pane_reader(app, pane) != s.reader) {
+    audio_stop(app);
+    return;
+  }
+  if (shown && !speech_node_visible(app, doc_of(app, pane), *buffer, s,
+                                    s.sentences[s.current].range.anchor.node)) {
     audio_stop(app);
     return;
   }
@@ -345,7 +357,7 @@ void update_speech(App& app, bool visible) {
   // Follow keeps the spoken line in the middle while playback runs, including
   // within a sentence as the clip advances. Paused, the view stays where the
   // user scrolls it; seeking and turning Follow on still centre once.
-  if (visible && s.playing && app.view_settings.speech_follow) show_cursor(app);
+  if (visible && shown && s.playing && app.view_settings.speech_follow) show_cursor(app);
 }
 
 xanatoo::Selection speech_highlight(App& app, int view) {

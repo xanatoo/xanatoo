@@ -905,6 +905,7 @@ struct SpeechReader {
   uint64_t doc_gen = 0;
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;
   bool reader = false;
+  bool away = false;  // the view shows another tab; reading goes on unseen
   std::vector<SpeechSentence> sentences;
   // Author keys (agent_key) in order of first appearance in the view:
   // speaker 0 reads with the chosen voice, the others with the cast.
