@@ -3,6 +3,7 @@
 
 #include "xanatoo/html_page.hpp"
 
+#include "xanatoo/attribution.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/html_footnotes.hpp"
@@ -290,6 +291,87 @@ void map_wordpress_blocks(PageTags& tags, std::string_view html,
   }
 }
 
+// A byline outside WordPress blocks: the short block around a marked
+// author link or publication date (`rel="author"`, `p-author`,
+// `dt-published`, …) becomes a <metadata> record, grown to the largest
+// enclosing wrapper that is still only fields (no paragraphs, headings,
+// lists, media), so "author" and "date" divs of one byline stay together.
+// Besides the fields a byline holds only glue ("By", "on", "·", "5 min
+// read"); an author box with a biography is mostly prose and stays so.
+void map_marked_bylines(PageTags& tags, std::string_view html,
+                        const std::vector<HtmlElem>& elements) {
+  constexpr size_t kMaxByline = 200;
+  constexpr size_t kMaxGlue = 60;  // text outside the marked fields
+  const int n = static_cast<int>(elements.size());
+  std::vector<bool> taken(elements.size(), false);  // inside a record
+  for (int i = 0; i < n; ++i) {
+    const auto& el = elements[i];
+    const auto it = tags.find(html.data() + el.lt);
+    taken[i] = el.tag == "metadata" ||
+               (it != tags.end() && it->second.name == "metadata") ||
+               (el.parent >= 0 && taken[el.parent]);
+  }
+  const auto subtree_end = [&](int i) {
+    int j = i + 1;
+    while (j < n && elements[j].lt < elements[i].end) ++j;
+    return j;
+  };
+  const auto marked = [&](const HtmlElem& el) {
+    return (el.tag == "a" && html_social_rel(el.attrs) == kRelAuthor) ||
+           (el.tag == "time" && !html_time_rel(el.attrs).empty());
+  };
+  const auto plain_size = [&](const HtmlElem& el) {
+    return html_to_plain(html.substr(el.open, el.close - el.open)).size();
+  };
+  const auto fields_only = [&](int b) {
+    const auto& el = elements[b];
+    if (el.close >= el.end || el.close <= el.open) return false;
+    static constexpr std::array<std::string_view, 19> kProse = {
+        "p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "dl", "li",
+        "blockquote", "pre", "table", "img", "picture", "video", "figure",
+        "article"};
+    size_t fields = 0;
+    for (int j = b + 1, e = subtree_end(b); j < e; ++j) {
+      if (std::find(kProse.begin(), kProse.end(), elements[j].tag) != kProse.end())
+        return false;
+      if (marked(elements[j]) && elements[j].close < elements[j].end) {
+        fields += plain_size(elements[j]);
+        j = subtree_end(j) - 1;
+      }
+    }
+    const size_t all = plain_size(el);
+    return all <= kMaxByline && all - std::min(all, fields) <= kMaxGlue;
+  };
+  const auto wrapper = [](std::string_view tag) {
+    return tag == "div" || tag == "p" || tag == "header" || tag == "footer" ||
+           tag == "address";
+  };
+  for (int i = 0; i < n; ++i) {
+    const auto& el = elements[i];
+    if (taken[i]) continue;
+    if (!marked(el)) continue;
+    int b = el.parent;
+    while (b >= 0 && !wrapper(elements[b].tag)) {
+      // Inline wrappers (span, em, …) on the way up are fine; anything
+      // else means the marker sits in prose or a heading.
+      const auto& t = elements[b].tag;
+      if (t != "span" && t != "small" && t != "em" && t != "strong" &&
+          t != "b" && t != "i" && t != "time")
+        b = -1;
+      else
+        b = elements[b].parent;
+    }
+    if (b < 0 || taken[b] || !fields_only(b)) continue;
+    while (elements[b].parent >= 0 && wrapper(elements[elements[b].parent].tag) &&
+           !taken[elements[b].parent] && elements[b].tag != "p" &&
+           fields_only(elements[b].parent))
+      b = elements[b].parent;
+    tags[html.data() + elements[b].lt].name = "metadata";
+    tags[html.data() + elements[b].close].name = "metadata";
+    for (int j = b, e = subtree_end(b); j < e; ++j) taken[j] = true;
+  }
+}
+
 }  // namespace
 
 bool path_uses_html(std::string_view path) {
@@ -397,11 +479,15 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
   PageTags tags;
   const bool named_links = html.find("aria-label") != std::string_view::npos;
   const bool wordpress_blocks = html.find("wp-block-post-") != std::string_view::npos;
-  if (named_links || wordpress_blocks) {
+  const bool marked_bylines = html.find("author") != std::string_view::npos ||
+                              html.find("published") != std::string_view::npos ||
+                              html.find("pubdate") != std::string_view::npos;
+  if (named_links || wordpress_blocks || marked_bylines) {
     const auto inferred = hints ? std::vector<HtmlElem>{} : html_elements(html);
     const auto& elements = hints ? page.els : inferred;
     if (named_links) recover_headline_links(tags, html, opt.base_url, elements);
     if (wordpress_blocks) map_wordpress_blocks(tags, html, elements);
+    if (marked_bylines) map_marked_bylines(tags, html, elements);
   }
   if (!tags.empty()) {
     opt.page_tag = [&tags](const char* lt) -> const HtmlPageTag* {

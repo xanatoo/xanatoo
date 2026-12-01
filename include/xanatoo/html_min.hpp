@@ -89,6 +89,11 @@ std::string html_to_plain(std::string_view html);
 std::string html_attr(std::string_view attrs, std::string_view name);
 bool html_has_attr(std::string_view attrs, std::string_view name);
 bool html_has_class(std::string_view attrs, std::string_view token);
+// What a start tag's attributes mark (attribution.hpp kRel*): an <a>'s social
+// relation (`rel="author"` / `p-author`, tags, mentions), and a <time>'s
+// date (`dt-published` / `itemprop="datePublished"` / `pubdate`, updated).
+std::string_view html_social_rel(std::string_view attrs);
+std::string_view html_time_rel(std::string_view attrs);
 
 // Image URL of an <img>'s attributes: the srcset (or data-srcset) pick,
 // else src, else the lazy-loading data-src / data-lazy-src / data-original

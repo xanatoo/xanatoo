@@ -229,8 +229,12 @@ the author source). HN lists and feed entries write records.
   links get `rel` `author`; `<time>` with `dt-published` /
   `itemprop="datePublished"` / `pubdate` (or `dt-updated` /
   `dateModified`) marks its text `published` (`updated`). Inside a
-  `<metadata>` (WordPress byline blocks map to one) they are the passage's
-  byline record. `<meta name="author">` → `doc.meta.author`
+  `<metadata>` they are the passage's byline record. `html_page.cpp` maps
+  WordPress byline blocks to one (`map_wordpress_blocks`), and any other
+  short block around a marked field (`map_marked_bylines`): the nearest
+  div / p / header / footer / address, grown to the largest wrapper that
+  holds no prose blocks, ≤ 200 characters, ≤ 60 of them outside the
+  marked fields (so an author bio stays prose). `<meta name="author">` → `doc.meta.author`
   (`html_page_author`), the page-wide fallback.
 - `HtmlOptions::images` (web pages, feeds): block-level `<img>` → Image
   node (remote ones load like any remote image; `html_img_src` prefers the

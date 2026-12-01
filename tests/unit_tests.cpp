@@ -8474,9 +8474,15 @@ void test_html_page() {
       EXPECT_EQ(rels[2].first, "published");
       EXPECT_EQ(rels[3].first, "updated");
     }
+    // A short paragraph of marked fields is the page's byline record; it
+    // wins over <meta name=author>.
     const Attribution by = attribution_of(byl, byl.root);
-    EXPECT_EQ(by.authors.size(), 1u);
-    if (!by.authors.empty()) EXPECT_EQ(by.authors[0].name, "Site");
+    EXPECT_EQ(by.authors.size(), 2u);
+    if (by.authors.size() == 2u) {
+      EXPECT_EQ(by.authors[0].name, "Ann");
+      EXPECT_EQ(by.authors[1].ref, "https://ex.org/bo");
+    }
+    EXPECT_EQ(by.published, "2026-01-02");
     // A WordPress byline block is a <metadata> record of its article.
     Document wp = parse_html_page(
         "<html><body><main><article><h1>Post</h1>"
@@ -8496,7 +8502,49 @@ void test_html_page() {
         EXPECT_EQ(post.authors[0].name, "Ann");
         EXPECT_EQ(post.authors[0].ref, "https://ex.org/ann");
       }
+    }    // Bylines marked outside WordPress blocks: the short block around a
+    // rel=author link or dt-published time becomes the article's record,
+    // including sibling field divs; a long author bio stays prose.
+    const auto body_of = [](const Document& d, std::string_view text) {
+      for (const auto& n : d.nodes)
+        if (!n.spans.empty() && n.spans[0].text == text) return n.id;
+      return INVALID_NODE;
+    };
+    const auto count_meta = [](const Document& d) {
+      int c = 0;
+      for (const auto& n : d.nodes) c += n.kind == NodeKind::Metadata;
+      return c;
+    };
+    Document marked = parse_html_page(
+        "<html><body><main><article><h1>Post</h1>"
+        "<div class=post-meta><div class=author>By <a rel=author href=/bo>Bo</a></div>"
+        "<div class=date><time class=dt-published datetime=2026-03-04>March 4</time>"
+        "</div></div><p>Body text</p></article></main></body></html>",
+        "https://ex.org/p");
+    EXPECT_EQ(count_meta(marked), 1);
+    const NodeId mb = body_of(marked, "Body text");
+    EXPECT(mb != INVALID_NODE);
+    if (mb != INVALID_NODE) {
+      const Attribution post = attribution_of(marked, mb);
+      EXPECT_EQ(post.authors.size(), 1u);
+      if (!post.authors.empty()) EXPECT_EQ(post.authors[0].ref, "https://ex.org/bo");
+      EXPECT_EQ(post.published, "2026-03-04");
     }
+    Document para = parse_html_page(
+        "<html><body><main><article><h1>Post</h1>"
+        "<p class=byline>by <span class=p-author><a class=p-author href=/cy>Cy</a></span>"
+        "</p><p>Body text</p></article></main></body></html>",
+        "https://ex.org/p");
+    EXPECT_EQ(count_meta(para), 1);
+    Document bio = parse_html_page(
+        "<html><body><main><article><h1>Post</h1><p>Body text</p>"
+        "<div class=author-box><a rel=author href=/dee>Dee</a> writes about "
+        "gardens, old machines, the history of typography, slow travel, and "
+        "the small museums of northern Europe after twenty "
+        "years as a bookbinder and restorer of damaged maps and atlases.</div>"
+        "</article></main></body></html>",
+        "https://ex.org/p");
+    EXPECT_EQ(count_meta(bio), 0);
   }
   Document doc = parse_html_page(page, "https://ex.org/p");
   auto top = kids_of(doc, doc.root);

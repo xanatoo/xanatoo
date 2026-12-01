@@ -31,6 +31,8 @@ bool is_space(char c) {
   return c == ' ' || c == '\t' || c == '\n' || c == '\r' || c == '\f';
 }
 
+}  // namespace
+
 // The social relation of an <a> (types.hpp kRel*): Mastodon and other
 // fediverse servers mark hashtags `rel="tag"` / `class="… hashtag"` and
 // accounts `class="… mention"` (microformats h-card). Bylines mark their
@@ -56,6 +58,8 @@ std::string_view html_time_rel(std::string_view attrs) {
   if (rel_has(cls, "dt-updated") || rel_has(prop, "datemodified")) return kRelUpdated;
   return {};
 }
+
+namespace {
 
 template <size_t N>
 bool one_of(std::string_view t, const std::array<std::string_view, N>& set) {

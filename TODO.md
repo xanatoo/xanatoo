@@ -33,14 +33,14 @@
   (NIP-44 v2 + NIP-59 gift wraps to kind-10050 inbox relays); reading
   received DMs is still open.
 - HTML import: rel=author / p-author links, dt-published / datePublished
-  `<time>`s, `<meta name="author">` → `doc.meta.author`.
+  `<time>`s, `<meta name="author">` → `doc.meta.author`; a short block of
+  marked fields anywhere becomes a byline record (`map_marked_bylines`).
 - Next: reading received Nostr DMs (kind 1059 → `nostr_dm_unwrap`);
-  generic byline detection on pages
-  that mark authors outside `<metadata>`; includes of other files.
+  includes of other files.
 - Forum listings (Discourse, Flarum, Lobsters, LessWrong, Stack Exchange,
   Digg) write byline records (`add_author` / `add_field`); tests check
   every Metadata node is a record and the first entry's authors.
-- `xanatoo_tests`: 15558 passed.
+- `xanatoo_tests`: 15567 passed.
 
 ## Status (2026-12-01) — Speech follow centering
 

@@ -398,7 +398,9 @@ Capability lookup is per service, by the ref's scheme
 8. *(done)* HTML import, only where marked: `rel="author"` and
    `p-author` / `u-author` links, `<time>` with `dt-published` /
    `dt-updated`, `itemprop="datePublished"` / `dateModified` or `pubdate`;
-   they form a byline record inside `<metadata>` (WordPress byline blocks).
+   they form a byline record inside `<metadata>`: WordPress byline blocks,
+   and any short block that holds marked fields and little else
+   (`map_marked_bylines`; an author bio with a `rel="author"` link stays prose).
    `<meta name="author">` (a name, not a URL) is `doc.meta.author`.
 
 ## Open questions
