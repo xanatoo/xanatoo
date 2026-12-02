@@ -2,7 +2,7 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
-## Status (2026-12-02) — Source code highlighting
+## Status (2026-12-02) — Source code highlighting and definitions
 
 - Source files (by extension, `CMakeLists.txt`, `Makefile`, `#!` line) open
   as code documents instead of Markdown and save back byte for byte
@@ -15,8 +15,12 @@
 - `line:N` / `line:N-M` selector for text and source files
   (`x.cpp#line:120`): scrolls to the line, even deep inside a long block,
   and marks the range; bookmarks there store lines. Checked under Xvfb.
+- Go to Definition from a ctags `tags` file: F12 / Go → Definition /
+  Ctrl+click on a name in a source file opens `file#line:N`
+  (`tags.hpp`, `app_tags.cpp`). Checked under Xvfb with a hand-written
+  tags file (ctags itself is not in the dev shell).
 - Later: one continuous frame for a source file (now one per block),
-  ctags definition links, then the optional LSP
+  then the optional LSP
   client (semantic tokens, definitions, references, hover).
   docs/SOURCE_CODE.md.
 

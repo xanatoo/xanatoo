@@ -640,6 +640,14 @@ struct ReplyDraft {
   uint64_t generation = 0;  // new target: reset ImGui's text/selection state
 };
 
+// The ctags file Go to Definition last read (tags.hpp), kept while its
+// modification time stays the same.
+struct TagsFile {
+  std::string path;
+  int64_t mtime = 0;
+  std::string text;
+};
+
 // What the pointer is currently over (rebuilt on every mouse move).
 struct Hover {
   std::string href;
@@ -1752,6 +1760,7 @@ struct App {
   FloatWindow pg = make_float_panel(WindowRole::Page, 60, 110, 260, 420);
   PagePanel page;
   Hover hover;
+  TagsFile tags;
   // Right-clicked HN Message, not necessarily the current text selection.
   std::string context_comment_native;
   std::string context_comment_web;
@@ -2430,6 +2439,11 @@ std::string home_page(App& app);
 // Parent of the focused page (directory, URL path level, subreddit, …) for
 // the Up button; "" at the top.
 std::string page_up_url(App& app);
+// Opens the definition of the identifier at `at` in view `pi` (a local
+// source file) through the project's ctags file, as `file#line:N`; on the
+// definition itself, the next one with that name. False, with a status
+// message, when there is none.
+bool go_to_definition(App& app, int pi, const xanatoo::Caret& at);
 // Fetch the remote page of view `pi` again; its passage stays.
 void refetch_page(App& app, int pi);
 

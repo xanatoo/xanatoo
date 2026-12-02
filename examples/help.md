@@ -229,6 +229,8 @@ default for views not switched themselves. See `docs/PAGED.md`.
   tab's trail along); the History panel lists every page of the session
 - **Alt+Up** (read-only pages) — Up one level: parent directory, URL path, subreddit
 - **Alt+Home** — Home page (`welcome.md`; toolbar house button)
+- **F12** / **Ctrl+click** a name (source files) — Go to its definition,
+  from the project's ctags `tags` file (run `ctags -R` in the project)
 - **Toolbar** — Back, Forward, Up, Home, Reload, Native view (web page ↔ `wikipedia:` / `hn:` / `reddit:` / `lemmy:` form; pressed while native), Reader mode (F9, pressed while on), location field, Bookmark, Find, Split pane, Trail, Heading outline, View tools (line spacing, text width, style sheet), History, Downloads; the same for every page
 - **Edit strip** (on the page of each editable document) — lock, save, undo, redo; clipboard; bold/italic/link; menus for more format, structure, lists, insert
 - **Services menu** — front pages of the built-in clients: Wikipedia, Hacker News, Reddit, Lemmy, Nostr, Gemini, Standard Ebooks, books and feeds

@@ -1485,6 +1485,11 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         navigate_to_url(app, home);
       break;
     }
+    case C::GoToDefinition: {
+      Pane& p = focused_pane(app);
+      go_to_definition(app, app.focus, p.sel.focus);
+      break;
+    }
     case C::GoUp: {
       const std::string up = page_up_url(app);
       if (up.empty())

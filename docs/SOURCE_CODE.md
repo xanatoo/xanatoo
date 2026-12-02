@@ -1,7 +1,7 @@
 # Source code
 
-Browsing and editing source files: syntax colours now; later, definitions
-as links through a language server.
+Browsing and editing source files: syntax colours and ctags definitions
+now; later, definitions and more through a language server.
 
 ## Layer 1 — source files are code documents (built)
 
@@ -120,7 +120,15 @@ the LSP layer can reuse: both produce `file#line:N` targets.
    file in any editor. `x.cpp#line:120-140` scrolls to line 120 (also deep
    inside a long block) and marks the range; a bookmark in a `.txt` or
    source file stores its line, not a text quote.
-2. ctags definitions.
+2. ctags definitions — built: **F12** (Go → Definition) or **Ctrl+click**
+   on a name in a local source file looks it up in the nearest `tags` /
+   `.tags` file (searched upward, stopping at the `.git` directory) and
+   opens `file#line:N`. ctags search patterns are re-found in the file
+   (so lines that moved since `ctags -R` still work; long lines that ctags
+   cut match as prefixes); numeric addresses and `line:` fields are used
+   as given. With several definitions, one in the same file wins; F12 on
+   a definition goes to the next. Nothing runs ctags: no tags file just
+   gives a status message.
 3. LSP process + sync + definitions.
 4. Semantic tokens.
 5. References / hover.

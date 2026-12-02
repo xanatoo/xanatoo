@@ -3,13 +3,18 @@
 //
 // Offline tests for code_highlight.hpp: language names, source files by
 // path and #! line, token runs per language, codepoint classes, and the
-// source document (blocks split outside comments, byte-exact write back).
+// source document (blocks split outside comments, byte-exact write back),
+// line selectors and ctags lookups (tags.hpp).
 // Part of xanatoo_tests.
 
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/html_page.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/parse.hpp"
+#include "xanatoo/tags.hpp"
+
+#include <filesystem>
+#include <fstream>
 
 #include <cstdio>
 #include <string>
@@ -309,6 +314,98 @@ void test_lines() {
   }
 }
 
+void test_tags() {
+  using xanatoo::find_tags;
+  using xanatoo::tag_line;
+  using xanatoo::identifier_at;
+  const std::string tags =
+      "!_TAG_FILE_FORMAT\t2\t/extended format/\n"
+      "!_TAG_FILE_SORTED\t1\t/0=unsorted/\n"
+      "main\tsrc/main.cpp\t/^int main(int argc, char** argv) {$/;\"\tf\tline:12\n"
+      "path\tsrc/a.cpp\t/^std::string path = \"a\\/b\\\\c\";$/;\"\tkind:variable\n"
+      "path\tsrc/b.cpp\t/^struct path {$/;\"\ts\n"
+      "price\tx.sh\t/^price=\\$/;\"\tv\n"
+      "long\tx.c\t/^static void long_function_with_a_cut(int a,/;\"\tf\n"
+      "num\tx.c\t42;\"\td\n"
+      "mainly\tx.c\t7\n"
+      "back\tx.c\t?^int back;$?\r\n";
+  auto m = find_tags(tags, "main");
+  EXPECT_EQ(m.size(), 1u);
+  if (!m.empty()) {
+    EXPECT_EQ(m[0].file, "src/main.cpp");
+    EXPECT_EQ(m[0].pattern, "int main(int argc, char** argv) {");
+    EXPECT(m[0].whole_line);
+    EXPECT_EQ(m[0].line, 12u);
+    EXPECT_EQ(m[0].kind, "f");
+  }
+  auto p = find_tags(tags, "path");
+  EXPECT_EQ(p.size(), 2u);
+  if (p.size() == 2) {
+    EXPECT_EQ(p[0].pattern, "std::string path = \"a/b\\c\";");
+    EXPECT_EQ(p[0].kind, "variable");
+    EXPECT_EQ(p[1].file, "src/b.cpp");
+  }
+  auto pr = find_tags(tags, "price");
+  EXPECT(pr.size() == 1 && pr[0].pattern == "price=$" && !pr[0].whole_line);
+  auto lg = find_tags(tags, "long");
+  EXPECT(lg.size() == 1 && !lg[0].whole_line);
+  auto num = find_tags(tags, "num");
+  EXPECT(num.size() == 1 && num[0].line == 42 && num[0].pattern.empty() &&
+         num[0].kind == "d");
+  EXPECT_EQ(find_tags(tags, "mainly").size(), 1u);
+  auto bk = find_tags(tags, "back");
+  EXPECT(bk.size() == 1 && bk[0].pattern == "int back;");
+  EXPECT(find_tags(tags, "ma").empty());
+  EXPECT(find_tags(tags, "!_TAG_FILE_FORMAT").empty());
+  EXPECT(find_tags(tags, "").empty());
+
+  const std::string file =
+      "// x\n"
+      "static void long_function_with_a_cut(int a,\n"
+      "                                     int b) {}\n"
+      "int main(int argc, char** argv) {\n"
+      "}\n"
+      "int main(int argc, char** argv) {\r\n";
+  if (!lg.empty()) EXPECT_EQ(tag_line(lg[0], file), 2u);
+  if (!m.empty()) {
+    EXPECT_EQ(tag_line(m[0], file), 4u);  // line 12 moved: first match
+    auto at6 = m[0];
+    at6.line = 6;
+    EXPECT_EQ(tag_line(at6, file), 6u);  // the recorded line, CRLF too
+    EXPECT_EQ(tag_line(m[0], "int main(int argc, char** argv) { }\n"), 0u);
+  }
+  if (!num.empty()) EXPECT_EQ(tag_line(num[0], file), 42u);
+
+  EXPECT_EQ(identifier_at("  foo_bar(x);", 4), "foo_bar");
+  EXPECT_EQ(identifier_at("  foo_bar(x);", 2), "foo_bar");
+  EXPECT_EQ(identifier_at("  foo_bar(x);", 9), "foo_bar");  // just after it
+  EXPECT_EQ(identifier_at("  foo_bar(x);", 10), "x");
+  EXPECT_EQ(identifier_at("a + b", 2), "");
+  EXPECT_EQ(identifier_at("x = 42;", 5), "");
+  EXPECT_EQ(identifier_at("größe = 1", 3), "größe");
+  EXPECT_EQ(identifier_at("(set-face! x)", 3, "scheme"), "set-face!");
+  EXPECT_EQ(identifier_at("a-b", 0, "cpp"), "a");
+  EXPECT_EQ(identifier_at("", 0), "");
+
+  // The nearest tags file, not past the project root.
+  namespace fs = std::filesystem;
+  const fs::path root =
+      fs::temp_directory_path() / "xanatoo-tags-test";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "proj" / "src" / "deep", ec);
+  fs::create_directories(root / "proj" / ".git", ec);
+  std::ofstream(root / "tags") << "outside\n";
+  const std::string src = (root / "proj" / "src" / "deep" / "a.cpp").string();
+  EXPECT_EQ(xanatoo::find_tags_file(src), "");
+  std::ofstream(root / "proj" / "tags") << "x\n";
+  EXPECT_EQ(xanatoo::find_tags_file(src), (root / "proj" / "tags").string());
+  std::ofstream(root / "proj" / "src" / ".tags") << "x\n";
+  EXPECT_EQ(xanatoo::find_tags_file("file://" + src + "#line:3"),
+            (root / "proj" / "src" / ".tags").string());
+  fs::remove_all(root, ec);
+}
+
 }  // namespace
 
 void test_code_highlight(int& passed, int& failed) {
@@ -318,6 +415,7 @@ void test_code_highlight(int& passed, int& failed) {
   test_document();
   test_html();
   test_lines();
+  test_tags();
   passed += g_passed;
   failed += g_failed;
 }

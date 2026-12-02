@@ -44,6 +44,7 @@ enum class UiCommand {
   NavJump,     // arg = signed number of history steps (Back/Forward context menus)
   GoHome,      // Alt+Home: home page (welcome.md for now)
   GoUp,        // one level up the page hierarchy (UiState::up_url)
+  GoToDefinition,  // F12: the identifier at the caret, by the ctags file
   StopLoading, // cancel running page fetches (toolbar Stop, Esc)
   ToggleTabBar,
   ToggleVerticalTabs,

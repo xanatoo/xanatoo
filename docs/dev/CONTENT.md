@@ -240,6 +240,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - Adding a language: one `Lang` entry in `code_highlight.cpp`, its aliases
   and extensions in the tables below it, a test in
   `tests/code_highlight_tests.cpp`. Design and LSP plan: `docs/SOURCE_CODE.md`.
+- Go to Definition (`UiCommand::GoToDefinition`, F12, Go menu, Ctrl+click
+  on a name in a CodeBlock with `src`): `app_tags.cpp`. Pure parts in
+  `tags.hpp` (`find_tags_file` up to the `.git` dir, `find_tags`,
+  `tag_line` re-finding a pattern in the file on disk, `identifier_at`);
+  the tags text is cached in `App::tags` by mtime. The target opens as
+  `file#line:N`; on a definition F12 cycles to the next one.
 
 ## HTML fragments (`html_min.hpp`)
 

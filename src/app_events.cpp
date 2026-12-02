@@ -601,6 +601,14 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
       app.quote_click = {};  // a link inside a quote follows the link
       if (follow_link_hit(app, *hit)) return;
     }
+    // Ctrl+click on a name in source code: its definition (ctags).
+    if ((SDL_GetModState() & KMOD_CTRL) != 0)
+      if (auto at = xanatoo::hit_test(p.layout, lx, my, p.scroll_y)) {
+        const xanatoo::Node& n = doc_of(app, p).get(at->node);
+        if (n.kind == xanatoo::NodeKind::CodeBlock && !n.src.empty() &&
+            go_to_definition(app, app.focus, *at))
+          return;
+      }
 
     // Click list-item marker column → toggle GFM task checkbox
     if (!browsing(app)) {
@@ -2479,6 +2487,10 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
 
     case SDLK_F8:
       execute_command(app, UiCommand::TogglePaged);
+      break;
+
+    case SDLK_F12:
+      execute_command(app, UiCommand::GoToDefinition);
       break;
 
     case SDLK_F9:  // as in Firefox

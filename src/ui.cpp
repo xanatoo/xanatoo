@@ -4173,6 +4173,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                     "Alt+Right");
       menu_item_cmd("Up", UiCommand::GoUp, cmd, !state.up_url.empty(), "Alt+Up");
       menu_item_cmd("Home", UiCommand::GoHome, cmd, true, "Alt+Home");
+      menu_item_cmd("Definition", UiCommand::GoToDefinition, cmd, true, "F12");
       ImGui::Separator();
       menu_item_cmd("Previous Page in Site", UiCommand::SitemapPrev, cmd, true,
                     "Alt+PgUp");
