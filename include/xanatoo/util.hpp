@@ -130,8 +130,8 @@ struct Bookmark {
   std::string address;
   std::string title;    // section or page it was made in
   std::string quote;    // the passage text then (display, re-anchoring)
-  std::string created;  // YYYY-MM-DD
-  std::string folder;   // "/"-separated folder path, "" = top level
+  std::string created;   // YYYY-MM-DD
+  std::string folder{};  // "/"-separated folder path, "" = top level
   // The page as it was when bookmarked (snapshot.hpp id, pinned against
   // cache pruning); '' = none (local file, not kept).
   std::string snapshot{};

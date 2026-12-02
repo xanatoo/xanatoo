@@ -26,7 +26,7 @@ namespace xanatoo {
 struct IaRef {
   std::string id;        // item identifier
   int page = 1;          // member page of a collection / the uploads
-  std::string uploader;  // the uploader's address (an e-mail address)
+  std::string uploader{};  // the uploader's address (an e-mail address)
 };
 
 std::optional<IaRef> parse_ia_ref(std::string_view ref);
