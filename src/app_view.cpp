@@ -31,7 +31,7 @@ namespace xanatoo::app {
 
 // Panels laid out with app.fonts / the layout engine outside the panes
 // (Help, hover help, Context) go stale when sizes or options change.
-static void invalidate_side_layouts(App& app) {
+void invalidate_side_layouts(App& app) {
   app.help_needs_layout = true;
   app.hover_help.needs_layout = true;
   app.context_needs_layout = true;
@@ -166,9 +166,6 @@ void reload_folds_for_focused(App& app) {
   if (app.outline_mode) refresh_outline(app);
 }
 
-namespace {
-void keep_view(App& app, Pane& p);
-}  // namespace
 
 static void keep_carets_visible(App& app, Pane& v) {
   const auto& d = doc_of(app, v);
@@ -610,10 +607,14 @@ namespace {
 
 constexpr int kAnchorPasses = 4;
 
+}  // namespace
+
 void keep_view(App& app, Pane& p) {
   if (p.view_anchor || p.scroll_y <= 0.f) return;  // the top stays the top
   p.view_anchor = view_anchor_at(app, p, 0.f, 0.f);
 }
+
+namespace {
 
 // Scroll so the held position is back on its spot. True when that needs a
 // new layout (the view left the materialised band).
@@ -710,6 +711,7 @@ void layout_panes(App& app) {
       const float layout_w = static_cast<float>(
           std::max(40, (pane.w - sb_gutter(pane)) / columns));
       const FoldScope folds(app, pane);
+      const FontScope zoom(app, view_fonts(app, pane));
       const bool web_flow = !paged && is_web_url(content_file(buf(app, pane.buf)));
       pane.layout = app.layout_engine.layout(
           doc_of(app, pane), layout_w, base_of(app, pane), vp, hints,
@@ -781,7 +783,8 @@ void ensure_virtual_layout(App& app, Pane& p) {
 }
 
 std::optional<float> caret_doc_y(App& app, Pane& p, const xanatoo::Caret& c) {
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(
+      (p.layout.fonts ? *p.layout.fonts : app.fonts).regular.line_height());
   auto cpos = xanatoo::caret_screen_pos(p.layout, c, 0.f, lh);
   if (cpos.valid) return cpos.y;
   const auto& d = doc_of(app, p);
@@ -801,6 +804,7 @@ void force_full_pane_layout(App& app, Pane& p) {
     xanatoo::ensure_valid_caret(doc_of(app, p), p.sel.anchor);
     const GalleryStyleScope gallery_look(app, p);
     const FoldScope folds(app, p);
+    const FontScope zoom(app, view_fonts(app, p));
     p.layout = app.layout_engine.layout(
         doc_of(app, p), static_cast<float>(std::max(40, p.w - sb_gutter(p))),
         base_of(app, p), {}, nullptr, &app.folded_sections,
@@ -858,7 +862,7 @@ void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret) {
     return;
   }
   const float view_h = std::max(80.f, static_cast<float>(p.h));
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
   // `y` is the baseline. Shift toward the visual middle of the line.
   const float line_mid = *yopt - lh * 0.35f;
   const float next = std::clamp(line_mid - view_h * 0.5f, 0.f, pane_max_scroll(app, p));
@@ -896,7 +900,7 @@ void scroll_caret_to_top(App& app, Pane& p) {
     }
     // Last resort: caret baseline minus roughly one line so glyphs fit.
     if (auto cy = caret_doc_y(app, p, p.sel.focus)) {
-      const float lh = static_cast<float>(app.fonts.regular.line_height());
+      const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
       return std::max(0.f, *cy - lh);
     }
     return std::nullopt;
@@ -911,7 +915,7 @@ void scroll_caret_to_top(App& app, Pane& p) {
   // Deep in a tall box (a source file's `#line:200`, a quote far down a
   // long block): the caret's own line, a line of context above it.
   if (auto cy = caret_doc_y(app, p, p.sel.focus)) {
-    const float lh = static_cast<float>(app.fonts.regular.line_height());
+    const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
     if (*cy - *yopt > std::max(80.f, static_cast<float>(p.h)) * 0.5f)
       yopt = *cy - 2.f * lh;
   }
@@ -973,6 +977,7 @@ void apply_font_sizes(App& app) {
           ? static_cast<int>(std::lround(body * app.style.heading_scale))
           : static_cast<int>(std::lround(app.heading_px * app.style.body_scale));
   app.fonts.set_sizes(body, heading);
+  refresh_zoom_fonts(app, false);
   invalidate_side_layouts(app);
 }
 
@@ -1007,6 +1012,7 @@ static void install_style(App& app, xanatoo::DocStyle next) {
     app.style.fonts = {};
     app.fonts.load(app.sdl, body_font_path(app), app.body_px, app.heading_px);
   }
+  if (fonts_changed) refresh_zoom_fonts(app, true);
   if (fonts_changed || sizes_changed) apply_font_sizes(app);
   apply_view_settings(app, false);
 }
@@ -1189,7 +1195,7 @@ bool toggle_stretch_at_caret(App& app) {
   // Also the innermost stretch (its box comes first) at the caret's height.
   auto cpos = xanatoo::caret_screen_pos(
       p.layout, p.sel.focus, p.scroll_y,
-      static_cast<float>(app.fonts.regular.line_height()));
+      static_cast<float>(layout_fonts(app, p.layout).regular.line_height()));
   if (cpos.valid) {
     for (const auto& box : p.layout.boxes) {
       if (box.node == xanatoo::INVALID_NODE || box.node >= d.next_id) continue;

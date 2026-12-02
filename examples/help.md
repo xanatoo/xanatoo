@@ -118,7 +118,7 @@ Export via *File → Export as XML…* or *Export as Markdown…*.
 - **Drag left margin** — Reorder or reparent a block
 - **Drag column gutter** — Resize column widths
 - **Drag image corner** — Resize image
-- **Ctrl++** / **Ctrl+-** — Zoom text (also Ctrl+wheel, keeping the text under the pointer in place)
+- **Ctrl++** / **Ctrl+-** — Zoom text (also Ctrl+wheel, keeping the text under the pointer in place). By default each site keeps its own size; **View → Zoom Applies To** switches to all pages together or each tab. The Context and Help panels zoom on their own (Ctrl+wheel over them, or right-click)
 - **Click ▸/▾** — Expand / collapse stretchtext
 - **Click ▸ Full Text / ▴ Summary** — Where a summary stands for a longer text
   (feed entries), show the one or the other; **Ctrl+Shift+F** does it at the

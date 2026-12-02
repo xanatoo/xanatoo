@@ -216,7 +216,7 @@ static void on_mousewheel(App& app, SDL_Event& ev, bool imgui_mouse,
     if (auto anchor =
             view_anchor_at(app, p, local_x(app, mx, pi), content_y(app, my, pi)))
       p.view_anchor = anchor;
-    zoom_by(app, ev.wheel.y > 0 ? 1 : -1);
+    zoom_in_target(app, ZoomTarget::View, pi, ev.wheel.y > 0 ? 1 : -1);
     return;
   }
   if (p.pages.on) {  // a notch turns the page (not faster than a flip a beat)
@@ -814,6 +814,17 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
       return;
     if (const FloatWindow* w = float_at(app, rx, ry); w && w->role == WindowRole::Speech)
       return;
+    // The document panels: their own text zoom.
+    if (const FloatWindow* w = float_at(app, rx, ry);
+        w && (w->role == WindowRole::Context || w->role == WindowRole::Help ||
+              w->role == WindowRole::HoverHelp)) {
+      const ZoomTarget t = w->role == WindowRole::Context ? ZoomTarget::Context
+                                                          : ZoomTarget::Help;
+      app.ui.open_zoom_menu(static_cast<float>(rx), static_cast<float>(ry),
+                            t == ZoomTarget::Context ? "context" : "help",
+                            zoom_percent_of(app, t, -1));
+      return;
+    }
     const bool over_soft = over_float_chrome(app, rx, ry);
     if (!over_soft && !imgui_mouse && app.split) {
       const auto within = [&](const SDL_Rect& rc, int pad = 0) {
@@ -956,7 +967,7 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
       bool keep_selection = false;
       if (!p.sel.empty()) {
         auto rects = xanatoo::selection_rects(p.layout, p.sel, p.scroll_y,
-                                              app.renderer.glyph_extents());
+                                              app.renderer.glyph_extents(p.layout));
         for (const auto& r : rects) {
           if (lx >= r.x && lx < r.x + r.w && my >= r.y && my < r.y + r.h) {
             keep_selection = true;
@@ -1939,7 +1950,7 @@ static bool browse_scrolls(App& app, const Pane& p, bool shift) {
 
 static void browse_scroll_line(App& app, Pane& p, int dir) {
   const float step =
-      static_cast<float>(app.fonts.regular.line_height()) * 2.f;
+      static_cast<float>(layout_fonts(app, p.layout).regular.line_height()) * 2.f;
   p.scroll_y = std::clamp(p.scroll_y + static_cast<float>(dir) * step, 0.f,
                           pane_max_scroll(app, p));
   ensure_virtual_layout(app, p);
@@ -2112,7 +2123,7 @@ static bool handle_nav_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
           // Line start via layout: find leftmost glyph on same baseline
           auto cpos = xanatoo::caret_screen_pos(
               p.layout, p.sel.focus, p.scroll_y,
-              static_cast<float>(app.fonts.regular.line_height()));
+              static_cast<float>(layout_fonts(app, p.layout).regular.line_height()));
           if (cpos.valid) {
             float best_x = 1e9f;
             xanatoo::Caret best = p.sel.focus;
@@ -2146,7 +2157,7 @@ static bool handle_nav_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
         } else {
           auto cpos = xanatoo::caret_screen_pos(
               p.layout, p.sel.focus, p.scroll_y,
-              static_cast<float>(app.fonts.regular.line_height()));
+              static_cast<float>(layout_fonts(app, p.layout).regular.line_height()));
           if (cpos.valid) {
             float best_x = -1e9f;
             xanatoo::Caret best = p.sel.focus;
@@ -2504,7 +2515,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     case SDLK_EQUALS:
     case SDLK_PLUS:
     case SDLK_KP_PLUS:
-      if (ctrl) zoom_by(app, 1);
+      if (ctrl) execute_command(app, UiCommand::ZoomIn);
       break;
 
     case SDLK_MINUS:
@@ -2520,7 +2531,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
         }
         break;
       }
-      if (ctrl) zoom_by(app, -1);
+      if (ctrl) execute_command(app, UiCommand::ZoomOut);
       break;
 
     case SDLK_q:

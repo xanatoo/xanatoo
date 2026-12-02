@@ -248,6 +248,7 @@ private:
 
   LayoutResult stack() {
     LayoutResult out;
+    out.fonts = in_.fonts;
     out.scoped_styles = in_.scoped_styles;
     out.node_style_index = in_.node_style_index;
     out.generation = in_.generation;

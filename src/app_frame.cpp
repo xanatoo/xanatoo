@@ -240,6 +240,10 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.section_focus = focused_pane(app).section_focus;
   ui_state.justify = app.view_settings.justify;
   ui_state.footnote_overlay = app.view_settings.footnote_overlay;
+  ui_state.zoom_percent = zoom_percent_of(app, ZoomTarget::View, app.focus);
+  ui_state.zoom_scope = app.view_settings.zoom_scope;
+  ui_state.zoom_site =
+      xanatoo::zoom_key_label(zoom_site_key(app, focused_pane(app)));
   ui_state.bookmark_marks = app.view_settings.bookmark_marks;
   ui_state.heading_ticks = app.view_settings.heading_ticks;
   ui_state.hover_preview = app.view_settings.hover_preview;
@@ -3308,10 +3312,20 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       break;
     }
     case C::ZoomIn:
-      zoom_by(app, 1);
-      break;
     case C::ZoomOut:
-      zoom_by(app, -1);
+    case C::ZoomReset: {
+      const ZoomTarget t = arg == "context" ? ZoomTarget::Context
+                           : arg == "help"  ? ZoomTarget::Help
+                           : arg == "view"  ? ZoomTarget::View
+                                            : zoom_key_target(app);
+      if (cmd == C::ZoomReset)
+        reset_zoom(app, t, -1);
+      else
+        zoom_in_target(app, t, -1, cmd == C::ZoomIn ? 1 : -1);
+      break;
+    }
+    case C::ZoomScope:
+      set_zoom_scope(app, xanatoo::zoom_scope_from(arg));
       break;
     case C::ViewLineSpacingTight:
       app.view_settings.line_spacing = xanatoo::ViewSettings::kLineTight;
@@ -3758,7 +3772,7 @@ static void for_each_link_run(App& app, const Pane& pane, Match match,
       flush();
       continue;
     }
-    xanatoo::Font& font = app.fonts.pick(pg.font);
+    xanatoo::Font& font = layout_fonts(app, pane.layout).pick(pg.font);
     const xanatoo::Glyph& g = font.glyph(pg.codepoint);
     float adv = g.advance > 0 ? g.advance_px()
                               : static_cast<float>(g.width + 1);
@@ -3830,9 +3844,9 @@ static const std::vector<xanatoo::LayoutBox>& fresh_bars(App& app,
 }
 
 static void draw_pane_overlays(App& app, int i) {
-  [[maybe_unused]] const float lh =
-      static_cast<float>(app.fonts.regular.line_height());
   [[maybe_unused]] Pane& pane = app.panes[i];
+  [[maybe_unused]] const float lh =
+      static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
   [[maybe_unused]] const int clip_y = pane.y;
   [[maybe_unused]] const float py = static_cast<float>(pane.y);
   [[maybe_unused]] const float ox = static_cast<float>(pane.x);
@@ -4053,7 +4067,7 @@ static void draw_pane_overlays(App& app, int i) {
         continue;
       const xanatoo::Rgba& c = app.style.bookmark;
       const auto rects = xanatoo::selection_rects(
-          pane.layout, m, draw_scroll, app.renderer.glyph_extents());
+          pane.layout, m, draw_scroll, app.renderer.glyph_extents(pane.layout));
       app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
     }
     if (annotation_marks_fresh(pane)) {
@@ -4064,7 +4078,7 @@ static void draw_pane_overlays(App& app, int i) {
         if (mark.range.empty()) continue;
         const auto rects = xanatoo::selection_rects(
             pane.layout, mark.range, draw_scroll,
-            app.renderer.glyph_extents());
+            app.renderer.glyph_extents(pane.layout));
         app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
         if (mark.annotation_id == app.selected_annotation_id)
           app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
@@ -4131,7 +4145,7 @@ static void draw_pane_overlays(App& app, int i) {
     for (const xanatoo::Selection& m : pane.marks) {
       const xanatoo::Rgba& c = app.style.mark;
       const auto rects = xanatoo::selection_rects(
-          pane.layout, m, draw_scroll, app.renderer.glyph_extents());
+          pane.layout, m, draw_scroll, app.renderer.glyph_extents(pane.layout));
       app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
     }
     // Quote links: underlined originals, margin arrows, the jumped link.
@@ -4793,7 +4807,7 @@ static std::vector<SectionMark> build_section_marks(
   box_of.reserve(pane.layout.boxes.size());
   for (const auto& b : pane.layout.boxes)
     if (b.node != xanatoo::INVALID_NODE) box_of.emplace(b.node, &b);
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
   auto heading_level = [&](const xanatoo::Node& sec, int depth) {
     for (xanatoo::NodeId c : sec.children) {
       const auto& h = d.get(c);
@@ -4898,9 +4912,9 @@ bool canvas_hover(App& app, const FloatWindow* owner) {
 }
 
 static void draw_pane_scrollbar(App& app, int i) {
-  [[maybe_unused]] const float lh =
-      static_cast<float>(app.fonts.regular.line_height());
   [[maybe_unused]] Pane& pane = app.panes[i];
+  [[maybe_unused]] const float lh =
+      static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
   const float max_scroll = pane_max_scroll(app, pane);
   // Clearlooks-style full-height track, chapter/search markers and thumb.
   {
@@ -4960,7 +4974,7 @@ static void draw_pane_scrollbar(App& app, int i) {
       for (const BookmarkMark& bm : pane.bookmark_marks.items) {
         const auto cpos = xanatoo::caret_screen_pos(
             pane.layout, bm.range.anchor, 0.f,
-            static_cast<float>(app.fonts.regular.line_height()));
+            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
         float y = cpos.valid ? cpos.y : -1.f;
         for (xanatoo::NodeId n = bm.range.anchor.node;
              y < 0.f && n != xanatoo::INVALID_NODE; n = bd.get(n).parent)
@@ -4975,7 +4989,7 @@ static void draw_pane_scrollbar(App& app, int i) {
       for (const AnnotationMark& mark : pane.annotation_marks.items) {
         auto cp = xanatoo::caret_screen_pos(
             pane.layout, mark.range.anchor, 0.f,
-            static_cast<float>(app.fonts.regular.line_height()));
+            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
         float y = cp.valid ? cp.y : -1.f;
         for (xanatoo::NodeId n = mark.range.anchor.node;
              y < 0.f && n != xanatoo::INVALID_NODE; n = ad.get(n).parent)
@@ -5011,7 +5025,7 @@ static void draw_pane_scrollbar(App& app, int i) {
       for (const auto& hit : std::span(hits).first(shown)) {
         auto cpos = xanatoo::caret_screen_pos(
             pane.layout, hit.anchor, 0.f,
-            static_cast<float>(app.fonts.regular.line_height()));
+            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
         if (cpos.valid) mark_at(cpos.y, 200, 120, 40);
       }
     }
@@ -5019,7 +5033,7 @@ static void draw_pane_scrollbar(App& app, int i) {
     if (&pane == &app.panes[app.focus]) {
       auto cpos = xanatoo::caret_screen_pos(
           pane.layout, pane.sel.focus, 0.f,
-          static_cast<float>(app.fonts.regular.line_height()));
+          static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
       if (cpos.valid) mark_at(cpos.y, 40, 140, 70);
     }
 
@@ -5090,19 +5104,19 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
     matches.rects = xanatoo::find_highlight_rects(
         pane.layout, find_hits(app, pane),
         current ? pane.sel : xanatoo::Selection{}, scroll,
-        app.renderer.glyph_extents());
+        app.renderer.glyph_extents(pane.layout));
     matches.color = app.style.find_match;
   }
   xanatoo::SelectionWash author;
   if (const auto& ranges = author_ranges(app, pane); !ranges.empty()) {
     author.rects = xanatoo::find_highlight_rects(pane.layout, ranges, {}, scroll,
-                                                 app.renderer.glyph_extents());
+                                                 app.renderer.glyph_extents(pane.layout));
     author.color = app.style.author_mark;
   }
   xanatoo::SelectionWash wash;
   if (!pane.sel.empty()) {
     wash.rects = xanatoo::selection_rects(pane.layout, pane.sel, scroll,
-                                          app.renderer.glyph_extents());
+                                          app.renderer.glyph_extents(pane.layout));
     wash.color = current ? app.style.find_current
                          : app.renderer.selection_color();
   }
@@ -5111,12 +5125,12 @@ static void draw_pane_layer(App& app, int i, const SDL_Rect& area, float ox,
   const SpeechPaint spoken = speech_paint(app, i);
   if (!spoken.pending.empty()) {
     speech.rects = xanatoo::selection_rects(pane.layout, spoken.pending, scroll,
-                                            app.renderer.glyph_extents());
+                                            app.renderer.glyph_extents(pane.layout));
     speech.color = app.style.find_current;
   }
   if (!spoken.read.empty()) {
     speech_read.rects = xanatoo::selection_rects(pane.layout, spoken.read, scroll,
-                                                 app.renderer.glyph_extents());
+                                                 app.renderer.glyph_extents(pane.layout));
     speech_read.color = speech_read_color(app.style.find_current);
   }
   const auto& visited = pane.visited_links.glyphs;
@@ -5394,7 +5408,8 @@ void draw_split_chrome(App& app) {
   if (app.split && app.tile_axis == TileAxis::Columns && shared_doc(app) &&
       app.panes[0].sel.focus.node != xanatoo::INVALID_NODE &&
       app.panes[0].sel.focus.node == app.panes[1].sel.focus.node) {
-    float lh = static_cast<float>(app.fonts.regular.line_height());
+    float lh = static_cast<float>(
+        layout_fonts(app, app.panes[0].layout).regular.line_height());
     // draw_scroll matches pane rendering (content → screen under the toolbar).
     const float ds0 = app.panes[0].scroll_y - static_cast<float>(app.panes[0].y);
     const float ds1 = app.panes[1].scroll_y - static_cast<float>(app.panes[1].y);
@@ -5740,7 +5755,7 @@ void draw_context_window(App& app) {
   if (!app.context_sel.empty()) {
     wash.rects = xanatoo::selection_rects(app.context_layout, app.context_sel,
                                           draw_scroll,
-                                          app.renderer.glyph_extents());
+                                          app.renderer.glyph_extents(app.context_layout));
     wash.color = app.renderer.selection_color();
   }
   app.renderer.draw(app.context_layout, draw_scroll, static_cast<float>(cx),
@@ -5794,7 +5809,7 @@ void draw_context_window(App& app) {
             links[static_cast<size_t>(app.context_jump_link)];
         source_rects = xanatoo::selection_rects(
             app.context_layout, l.source, draw_scroll,
-            app.renderer.glyph_extents());
+            app.renderer.glyph_extents(app.context_layout));
         app.renderer.draw_selection(source_rects, static_cast<float>(cx),
                                     220, 140, 40, 110);
       }
@@ -5830,11 +5845,12 @@ void draw_context_window(App& app) {
       msg_x1 = static_cast<float>(r.x + r.w);
       msg_y = static_cast<float>(r.y) +
               std::min(static_cast<float>(r.h),
-                       static_cast<float>(app.fonts.regular.line_height())) *
+                       static_cast<float>(layout_fonts(app, app.context_layout)
+                                              .regular.line_height())) *
                   0.5f;
       for (const auto& pg : app.context_layout.glyphs) {
         if (pg.node != app.context_message) continue;
-        xanatoo::Font& font = app.fonts.pick(pg.font);
+        xanatoo::Font& font = layout_fonts(app, app.context_layout).pick(pg.font);
         msg_y = pg.y - draw_scroll -
                 static_cast<float>(font.ascender()) +
                 static_cast<float>(font.line_height()) * 0.5f;
@@ -5867,7 +5883,7 @@ void draw_context_window(App& app) {
         const float ox = static_cast<float>(qp.x);
         const float q_draw_scroll = qp.scroll_y - py;
         const auto quote_rects = xanatoo::selection_rects(
-            qp.layout, l.quote, q_draw_scroll, app.renderer.glyph_extents());
+            qp.layout, l.quote, q_draw_scroll, app.renderer.glyph_extents(qp.layout));
         if (!quote_rects.empty()) {
           // Representative points: mid-right of the first quote rect,
           // mid-left of the first source rect (already in screen space for y;

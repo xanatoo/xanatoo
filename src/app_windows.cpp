@@ -327,7 +327,7 @@ void click_help(App& app, FloatWindow& w, int mx, int my) {
       if (auto dest = xanatoo::jump_to_href(app.help_doc, *href)) {
         auto cpos = xanatoo::caret_screen_pos(
             app.help_layout, *dest, 0.f,
-            static_cast<float>(app.fonts.regular.line_height()));
+            static_cast<float>(layout_fonts(app, app.help_layout).regular.line_height()));
         if (cpos.valid) w.scroll = std::max(0.f, cpos.y - 24.f);
       }
     }
@@ -1223,6 +1223,17 @@ bool float_wheel(App& app, int mx, int my, int wheel_y) {
   if (!w || w->role == WindowRole::Document) return false;  // pane scrolls
   if (imgui_scrolls(app, *w))
     return true;  // the embedded editor owns its own scroll position
+  // Ctrl+wheel over a document panel zooms its text.
+  if ((SDL_GetModState() & KMOD_CTRL) != 0 &&
+      (w->role == WindowRole::Context || w->role == WindowRole::Help ||
+       w->role == WindowRole::HoverHelp)) {
+    if (wheel_y != 0)
+      zoom_in_target(app,
+                     w->role == WindowRole::Context ? ZoomTarget::Context
+                                                    : ZoomTarget::Help,
+                     -1, wheel_y > 0 ? 1 : -1);
+    return true;
+  }
   w->scroll -= static_cast<float>(wheel_y) * scroll_wheel_step(*w);
   clamp_scroll_min(*w);
   return true;

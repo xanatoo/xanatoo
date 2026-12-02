@@ -82,6 +82,13 @@ struct ViewSettings {
   std::vector<std::string> languages;
   // Multiplier on the platform's normal chrome scale; 1 = platform default.
   float ui_scale = 1.f;
+  // What the zoom keys change for pages: "shared" (all pages together),
+  // "site" (per domain / service, zoom.conf) or "tab" (zoom.hpp).
+  std::string zoom_scope = "site";
+  // Own zoom steps of the Context panel and of the Help panels, over the
+  // base size (they follow the shared zoom).
+  int context_zoom = 0;
+  int help_zoom = 0;
 
   static constexpr float kLineTight = 1.10f;
   static constexpr float kLineNormal = 1.30f;

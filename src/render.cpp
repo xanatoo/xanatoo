@@ -27,7 +27,21 @@ static const DocStyle& fallback_style() {
 }
 
 Renderer::Renderer(SDL_Renderer* sdl, FontSet& fonts, ImageCache* images)
-    : sdl_(sdl), fonts_(fonts), images_(images) {}
+    : sdl_(sdl), fonts_(&fonts), images_(images) {}
+
+namespace {
+// Draws a layout with the faces it was made with (its zoom).
+struct UseLayoutFonts {
+  FontSet*& slot;
+  FontSet* saved;
+  UseLayoutFonts(FontSet*& s, const LayoutResult& layout) : slot(s), saved(s) {
+    if (layout.fonts) slot = layout.fonts;
+  }
+  ~UseLayoutFonts() { slot = saved; }
+  UseLayoutFonts(const UseLayoutFonts&) = delete;
+  UseLayoutFonts& operator=(const UseLayoutFonts&) = delete;
+};
+}  // namespace
 
 void Renderer::clear(uint8_t r, uint8_t g, uint8_t b) {
   SDL_SetRenderDrawColor(sdl_, r, g, b, 255);
@@ -62,6 +76,7 @@ static void tile_image(SDL_Renderer* sdl, const Image& img, SDL_Rect rect,
 
 void Renderer::draw_backdrop(const LayoutResult& layout, const SDL_Rect& area,
                              float scroll_y, float origin_x) {
+  const UseLayoutFonts use_fonts(fonts_, layout);
   const DocStyle& st = style_ ? *style_ : fallback_style();
   SDL_SetRenderDrawBlendMode(sdl_, SDL_BLENDMODE_NONE);
   const Image* margin_img = nullptr;
@@ -112,6 +127,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
                     const SelectionWash* speech,
                     const SelectionWash* speech_read,
                     const SelectionWash* author) {
+  const UseLayoutFonts use_fonts(fonts_, layout);
   const DocStyle& st = style_ ? *style_ : fallback_style();
   // Cull against the active SDL clip rect (pane / soft-window client area).
   SDL_Rect clip{};
@@ -129,7 +145,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
   std::vector<uint32_t> near;
   if (clipped) {
     const float margin = 4.f * static_cast<float>(
-                                   fonts_.pick(FontRole::Heading).line_height());
+                                   fonts_->pick(FontRole::Heading).line_height());
     glyphs_in_band(layout, scroll_y + static_cast<float>(clip.y) - margin,
                    scroll_y + static_cast<float>(clip.y + clip.h) + margin,
                    near);
@@ -340,7 +356,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
       int x = static_cast<int>(run_x0 + origin_x) - 2;
       int y = px(run_y - scroll_y) - 2;
       int w = static_cast<int>(run_x1 - run_x0) + 4;
-      int h = fonts_.pick(FontRole::Code).line_height() + 2;
+      int h = fonts_->pick(FontRole::Code).line_height() + 2;
       set_color(sdl_, run_color);
       SDL_Rect r{x, y, w, h};
       xanatoo::sdl::fill_rect(sdl_, &r);
@@ -357,7 +373,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
         flush_run();
         continue;
       }
-      Font& font = fonts_.pick(pg.font);
+      Font& font = fonts_->pick(pg.font);
       const Glyph& g = font.glyph(pg.codepoint);
       float adv = g.advance > 0 ? g.advance_px()
                                 : static_cast<float>(g.width + 1);
@@ -398,7 +414,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
     if (pg.kind == InlineKind::Image) continue;  // drawn with the images
     // The caret slot of a formula (its fallback text is drawn as code).
     if (pg.kind == InlineKind::Math && pg.codepoint == kInlineImageCp) continue;
-    Font& font = fonts_.pick(pg.font);
+    Font& font = fonts_->pick(pg.font);
     const Glyph& g = font.glyph(pg.codepoint);
     const bool was_visited = visited && pg.kind == InlineKind::Link &&
                              i < visited->size() && (*visited)[i];
@@ -461,7 +477,7 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
 
   // TeX formulas (InlineKind::Math), over the text.
   if (!layout.maths.empty()) {
-    if (MathFont* mf = fonts_.math_font()) {
+    if (MathFont* mf = fonts_->math_font()) {
       for (const PositionedMath& pm : layout.maths) {
         const MathBox& b = *pm.box;
         const int bx = static_cast<int>(pm.x + origin_x);
@@ -477,14 +493,20 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
   }
 }
 
-GlyphExtents Renderer::glyph_extents() const {
+GlyphExtents Renderer::glyph_extents(const LayoutResult& layout) const {
+  return glyph_extents(layout.fonts ? *layout.fonts : *fonts_);
+}
+
+GlyphExtents Renderer::glyph_extents() const { return glyph_extents(*fonts_); }
+
+GlyphExtents Renderer::glyph_extents(const FontSet& fonts) {
   GlyphExtents ext;
   for (FontRole role : {FontRole::Body, FontRole::BodyBold, FontRole::BodyItalic,
                         FontRole::BodyBoldItalic, FontRole::Heading,
                         FontRole::Code, FontRole::Small, FontRole::SmallBold,
                         FontRole::SmallItalic, FontRole::SmallBoldItalic,
                         FontRole::SmallCode}) {
-    const Font& f = fonts_.pick(role);
+    const Font& f = fonts.pick(role);
     ext.push_back({static_cast<float>(f.ascender()),
                    static_cast<float>(-f.descender())});
   }

@@ -224,6 +224,7 @@ void draw_hover_help_window(App& app) {
   if (!hh.has_doc) show_key(app, "@panel:hover-help");
   auto [cx, cy, cw, ch] = float_client_rect(app, w);
   if (hh.needs_layout || hh.layout_w != cw) {
+    const FontScope zoom(app, panel_fonts(app, ZoomTarget::Help));
     hh.layout = app.layout_engine.layout(
         hh.doc, static_cast<float>(std::max(120, cw)));
     hh.layout_w = cw;

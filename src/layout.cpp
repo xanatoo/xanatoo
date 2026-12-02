@@ -107,7 +107,7 @@ static const DocStyle& default_style() {
 }
 
 LayoutEngine::LayoutEngine(FontSet& fonts, ImageCache* images)
-    : fonts_(fonts), images_(images), style_(&default_style()) {}
+    : fonts_(&fonts), images_(images), style_(&default_style()) {}
 
 void LayoutEngine::set_style(const DocStyle* style) {
   style_ = style ? style : &default_style();
@@ -612,7 +612,7 @@ bool LayoutEngine::figure_in_row(const Document& doc, NodeId id) {
 
 std::vector<LayoutEngine::FigureSlot> LayoutEngine::figure_row(
     const Document& doc, NodeId id, float max_width) {
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float gap = 1.5f * em;
   // Keep captions readable within the configured width limit.
   const float limit = max_width * options_.image_width_fraction;
@@ -708,7 +708,7 @@ bool LayoutEngine::layout_figure_row(const Document& doc, NodeId id, float x,
   if (row.size() == 1 && doc.get(id).kind == NodeKind::Image) return false;
   // Laid out with the row's first member.
   if (row.empty() || row.front().node != id) return true;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   const BlockStyle& fs = (*style_)[BlockRole::Figure];
   const float gap = 1.5f * em;
@@ -748,7 +748,7 @@ void LayoutEngine::layout_collection(const Document& doc, NodeId id, float x,
                                      LayoutResult& out) {
   const Node& node = doc.get(id);
   const DocStyle& st = *style_;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   CollectionView view = default_collection_view(node);
   if (collection_views_) {
@@ -863,7 +863,7 @@ void LayoutEngine::layout_collection(const Document& doc, NodeId id, float x,
             const auto& g = out.glyphs[b];
             right = std::max(
                 right,
-                g.x + fonts_.pick(g.font).glyph(g.codepoint).advance_px());
+                g.x + fonts_->pick(g.font).glyph(g.codepoint).advance_px());
             ++b;
           }
           const float shift = std::max(0.f, (text_w - (right - text_x)) * 0.5f);
@@ -889,6 +889,7 @@ LayoutResult LayoutEngine::layout(
     NodeId focus_section, bool web_flow) {
   static uint64_t next_generation = 0;
   LayoutResult result;
+  result.fonts = fonts_;
   result.generation = ++next_generation;
   active_style_index_ = 0;
   image_base_ = image_base;
@@ -923,7 +924,7 @@ LayoutResult LayoutEngine::layout(
   float y = options_.margin_y;
   setup_margins(doc, mx, content_w, max_width);
   if (style_->has_margin()) {
-    const float pad = 0.75f * static_cast<float>(fonts_.regular.pixel_size());
+    const float pad = 0.75f * static_cast<float>(fonts_->regular.pixel_size());
     result.page_x = mx - pad;
     result.page_w = content_w + 2.f * pad;
   }
@@ -956,7 +957,7 @@ std::pair<float, float> LayoutEngine::text_column(float max_width) {
   if (options_.measure_chars > 0) {
     // Average lowercase advance of the body font: follows zoom and sheet.
     const float ch =
-        fonts_.pick(FontRole::Body).measure("abcdefghijklmnopqrstuvwxyz") /
+        fonts_->pick(FontRole::Body).measure("abcdefghijklmnopqrstuvwxyz") /
         26.f;
     const float cap = std::max(40.f, options_.measure_chars * ch);
     if (content_w > cap) {
@@ -1038,6 +1039,7 @@ void decimal_parts(const LayoutResult& r, float x0, float& a, float& b) {
 LayoutResult LayoutEngine::measure_cell(const Document& doc, NodeId cell,
                                         float w, float& height) {
   LayoutResult r;
+  r.fonts = fonts_;
   const auto saved_floats = floats_;
   const TextAlign saved_align = line_align_;
   const bool saved_cell = in_cell_;
@@ -1052,7 +1054,7 @@ LayoutResult LayoutEngine::measure_cell(const Document& doc, NodeId cell,
   if (!r.glyphs.empty() && r.images.empty() && r.maths.empty() && floats_.empty()) {
     float ink = 0.f;
     for (const PositionedGlyph& g : r.glyphs)
-      ink = std::max(ink, g.y - static_cast<float>(fonts_.pick(g.font).descender()));
+      ink = std::max(ink, g.y - static_cast<float>(fonts_->pick(g.font).descender()));
     for (const LayoutBox& b : r.table_lines) ink = std::max(ink, b.y + b.height);
     if (ink > 0.f) bottom = std::min(bottom, std::ceil(ink) + 1.f);
   }
@@ -1069,7 +1071,7 @@ void LayoutEngine::plan_table(const Document& doc, NodeId table, float avail,
   const TableGrid& grid = plan.grid;
   const size_t columns = grid.columns;
   plan.head = table_head_rows(doc, grid);
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   plan.pad_x = std::max(4.f, std::round(0.4f * em));
   plan.pad_y = std::max(4.f, std::round(0.3f * em));
   if (columns == 0) return;
@@ -1363,7 +1365,7 @@ bool LayoutEngine::layout_list_columns(const Document& doc, const Node& list,
   if (!auto_list_columns_ || list.level != 0 || count < 2 * min_rows)
     return false;
 
-  const float em = fonts_.regular.pixel_size();
+  const float em = fonts_->regular.pixel_size();
   const float gutter = 2.f * em;
   const float bullet_slot =
       (*style_)[BlockRole::ListItem].indent.px(em, options_.px_scale);
@@ -1394,7 +1396,7 @@ bool LayoutEngine::layout_list_columns(const Document& doc, const Node& list,
           span.kind == InlineKind::Code ||
           span.text.find_first_of("\n\r\t") != std::string::npos)
         return false;
-      text_width += fonts_.pick(span_font(*style_, base, span)).measure(span.text);
+      text_width += fonts_->pick(span_font(*style_, base, span)).measure(span.text);
     }
     if (text_width <= 0.f ||
         (options_.auto_images && !text_image_urls(item).empty()))
@@ -1460,7 +1462,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
 
   // Role spacing from the style sheet; em follows the body size (zoom).
   const DocStyle& st = *style_;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   auto before = [&](BlockRole r) { return st[r].space_before.px(em, dp); };
   auto after = [&](BlockRole r) { return st[r].space_after.px(em, dp); };
@@ -2128,7 +2130,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
     case NodeKind::Figure: {
       if (!in_figure_float_ && !in_margin_ &&
           (node.float_side == "left" || node.float_side == "right")) {
-        const float em = static_cast<float>(fonts_.regular.pixel_size());
+        const float em = static_cast<float>(fonts_->regular.pixel_size());
         const float gap = em;
         float fw = std::min(max_width * 0.45f, 20.f * em);
         // Size the figure to its image, so the caption and the exclusion
@@ -2280,7 +2282,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const float start_y = y;
       y += before(BlockRole::Footnote);
       const FontRole mrole = st[BlockRole::Footnote].font;
-      Font& mf = fonts_.pick(mrole);
+      Font& mf = fonts_->pick(mrole);
       // Hang past the widest key of the run ("100." etc.) so keys never run
       // into the body, but never more than a quarter of the column.
       float hang = indent(BlockRole::Footnote);
@@ -2370,7 +2372,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
     }
 
     case NodeKind::Table: {
-      const float em = static_cast<float>(fonts_.regular.pixel_size());
+      const float em = static_cast<float>(fonts_->regular.pixel_size());
       if (!in_table_float_ && !in_margin_ &&
           (node.float_side == "left" || node.float_side == "right")) {
         const float gap = em;
@@ -2580,7 +2582,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       // Fold triangles and cues look like Stretch markers: link colour.
       const Rgba fold_color =
           st.text_color(BlockRole::ListItem, InlineKind::Link);
-      Font& marker_font = fonts_.pick(FontRole::Body);
+      Font& marker_font = fonts_->pick(FontRole::Body);
       float baseline = y + static_cast<float>(marker_font.ascender());
       auto emit = [&](const std::string& text, float mx, NodeId owner,
                       const Rgba& color) {
@@ -2688,7 +2690,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
     }
 
     case NodeKind::Image: {
-      const float em = static_cast<float>(fonts_.regular.pixel_size());
+      const float em = static_cast<float>(fonts_->regular.pixel_size());
       const float gap = em;
       const float fw = std::min(max_width * 0.45f, 20.f * em);
       const bool side_float = node.float_side == "left" || node.float_side == "right";
@@ -2971,7 +2973,7 @@ void LayoutEngine::layout_aside(const Document& doc, const Node& node,
                                 LayoutResult& out) {
   const BlockRole role = node.kind == NodeKind::Infobox ? BlockRole::Infobox : BlockRole::Aside;
   const BlockStyle& bs = (*style_)[role];
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   const float pad = bs.indent.px(em, dp);
   const float gap = em;
@@ -3069,7 +3071,7 @@ void LayoutEngine::setup_margins(const Document& doc, float mx,
   small_ = false;
   ctx_role_ = BlockRole::Count;
   const DocStyle& st = *style_;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   float want[2] = {0.f, 0.f};
   auto need = [&](const BlockStyle& bs, FloatSide side) {
@@ -3123,7 +3125,7 @@ bool LayoutEngine::layout_margin_box(const Document& doc, const Node& node,
   MarginArea& m = margins_[side == FloatSide::Left ? 0 : 1];
   if (m.w <= 0.f) return false;
   const BlockStyle& bs = (*style_)[role];
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   const float pad = bs.indent.px(em, dp);
   // Beside its flow position, below the boxes already in this margin.
@@ -3185,7 +3187,7 @@ bool LayoutEngine::layout_margin_box(const Document& doc, const Node& node,
 void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
                                      float& w, float& h, bool& remote) {
   const float dp = options_.px_scale;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   remote = is_remote_image(sp.src);
   float nat_w = 0.f, nat_h = 0.f;  // natural size in CSS px
   if (images_ && !sp.src.empty()) {
@@ -3284,7 +3286,7 @@ void LayoutEngine::layout_chrome_notice(const Document& doc, float x,
   show.text = "Show all";
   notice.spans.push_back(std::move(show));
   const DocStyle& st = *style_;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   const float start_y = y;
   y += st[BlockRole::Paragraph].space_before.px(em, dp);
@@ -3297,7 +3299,7 @@ void LayoutEngine::layout_chrome_notice(const Document& doc, float x,
 }
 
 std::shared_ptr<const MathBox> LayoutEngine::math_box(const InlineSpan& sp) {
-  MathFont* face = fonts_.math_font();
+  MathFont* face = fonts_->math_font();
   if (!face) return nullptr;
   const std::string key = (sp.display ? "D" : "T") + sp.src;
   auto it = math_cache_.find(key);
@@ -3394,7 +3396,7 @@ void LayoutEngine::layout_cued_text(const Document& doc, const Node& node,
   vis.spans.push_back(std::move(sp));
   layout_role_text(doc, vis, role, x, y, max_width, out);
   const Rgba color = style_->text_color(role, InlineKind::Link);
-  Font& font = fonts_.pick((*style_)[role].font);
+  Font& font = fonts_->pick((*style_)[role].font);
   LayoutBox line;
   line.node = fold;
   auto flush = [&] {
@@ -3460,7 +3462,7 @@ void LayoutEngine::layout_stretch(const Document& doc, const Node& node,
                                   float x, float& y, float max_width,
                                   LayoutResult& out) {
   const DocStyle& st = *style_;
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float gap = st[BlockRole::Paragraph].space_after.px(
       em, options_.px_scale);
   const NodeId id = node.id;
@@ -3521,7 +3523,7 @@ void LayoutEngine::add_role_band(BlockRole role, NodeId id, float x,
                                  float top, float width, float bottom,
                                  LayoutResult& out) {
   const BlockStyle& bs = (*style_)[role];
-  const float em = static_cast<float>(fonts_.regular.pixel_size());
+  const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float dp = options_.px_scale;
   // The band reaches a little past the text so it does not touch the glyphs.
   const float pad_x = 0.35f * em;
@@ -3621,7 +3623,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     mix(static_cast<uint64_t>(block));
     for (const InlineSpan& sp : node.spans) {
       const FontRole r = span_font(*style_, base_role, sp);
-      const Font& f = fonts_.pick(r);
+      const Font& f = fonts_->pick(r);
       mix(static_cast<uint64_t>(sp.kind));
       mix(static_cast<uint64_t>(r));
       mix(static_cast<uint64_t>(f.pixel_size()));
@@ -3657,7 +3659,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     const auto& L = table->lines;
     const float band0 = viewport_.top - viewport_.overscan;
     const float band1 = viewport_.bottom + viewport_.overscan;
-    const Font& m = fonts_.pick(base_role == FontRole::Heading ? FontRole::Heading
+    const Font& m = fonts_->pick(base_role == FontRole::Heading ? FontRole::Heading
                                 : small_base                  ? FontRole::Small
                                                               : FontRole::Body);
     const float advance = m.line_height() * options_.line_spacing;
@@ -3702,7 +3704,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
       // One atom set from the font's math table; without a math font (or a
       // formula that does not parse) the TeX source is shown as code.
       const InlineSpan& sp = node.spans[si];
-      const float em = static_cast<float>(fonts_.pick(r).pixel_size());
+      const float em = static_cast<float>(fonts_->pick(r).pixel_size());
       if (auto box = math_box(sp)) {
         Atom a;
         a.w = std::max(1.f, box->width * em);
@@ -3730,7 +3732,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
         node.spans[si - 1].kind == InlineKind::FootnoteRef && ch0 == 0) {
       CharInfo c{',', si32, 0, kind, r};
       // Sits on the superscript digits' baseline, or on the raised digits'.
-      Font& f = fonts_.pick(r);
+      Font& f = fonts_->pick(r);
       const uint32_t sup = superscript_digit(cps[0]);
       c.rise = static_cast<float>(f.ascender()) *
                (sup && f.has_glyph(sup) ? 0.25f : 0.4f);
@@ -3741,7 +3743,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
       if (kind == InlineKind::FootnoteRef) {
         // Footnote mark: superscript digit when the face has one (same
         // char index, so caret / selection are unaffected), else raised.
-        Font& f = fonts_.pick(r);
+        Font& f = fonts_->pick(r);
         const uint32_t sup = superscript_digit(c.cp);
         if (sup && f.has_glyph(sup))
           c.cp = sup;
@@ -3806,7 +3808,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     }
   }
 
-  Font& metrics = fonts_.pick(base_role == FontRole::Heading ? FontRole::Heading
+  Font& metrics = fonts_->pick(base_role == FontRole::Heading ? FontRole::Heading
                               : small_base                  ? FontRole::Small
                                                             : FontRole::Body);
   if (chars.empty()) {
@@ -3846,7 +3848,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
 
   auto char_adv = [&](const CharInfo& c) -> float {
     if (const float w = atom_w(c); w > 0.f) return w;
-    return fonts_.pick(c.role).glyph(c.cp).advance_px();
+    return fonts_->pick(c.role).glyph(c.cp).advance_px();
   };
 
   // Line-level virtualization: a line wholly outside the materialised band
@@ -4029,7 +4031,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
         out.glyphs.push_back(pg);
         continue;
       }
-      Font& font = fonts_.pick(c.role);
+      Font& font = fonts_->pick(c.role);
       const Glyph& g = font.glyph(c.cp);
       const float adv = g.advance_px();
       pg.x = lx + static_cast<float>(g.bearing_x);
@@ -4072,7 +4074,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
   auto add_forced_break_mark = [&](FontRole role) {
     constexpr uint32_t kReturnMark = 0x21A9; // ↩
     constexpr uint32_t kFallbackMark = 0x21B5; // ↵
-    Font& font = fonts_.pick(role);
+    Font& font = fonts_->pick(role);
     const uint32_t cp = font.has_glyph(kReturnMark) ? kReturnMark : kFallbackMark;
     const Glyph& glyph = font.glyph(cp);
     PositionedGlyph mark;
@@ -4096,7 +4098,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
   auto forced_break_mark_width = [&](FontRole role) {
     constexpr uint32_t kReturnMark = 0x21A9;
     constexpr uint32_t kFallbackMark = 0x21B5;
-    Font& font = fonts_.pick(role);
+    Font& font = fonts_->pick(role);
     const uint32_t cp = font.has_glyph(kReturnMark) ? kReturnMark : kFallbackMark;
     return font.glyph(cp).advance_px();
   };

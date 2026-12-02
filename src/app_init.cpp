@@ -270,6 +270,8 @@ bool app_init(App& app) {
     app.body_px = compact_body_px;
     app.heading_px = static_cast<int>(std::lround(28.f * app.ui_scale));
   }
+  app.default_body_px = app.body_px;
+  load_site_zooms(app);
   apply_font_sizes(app);
   open_first_gamepad(app);
   if (app.gamepad) {

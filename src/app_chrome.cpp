@@ -70,6 +70,8 @@ void apply_ui_scale(App& app) {
   app.ui_scale = next;
   app.body_px = static_cast<int>(std::lround(app.body_px * ratio));
   app.heading_px = static_cast<int>(std::lround(app.heading_px * ratio));
+  app.default_body_px =
+      static_cast<int>(std::lround(app.default_body_px * ratio));
   for (FloatWindow* w : {&app.help, &app.bl, &app.ol, &app.sm, &app.pg,
                          &app.vertical_tabs_win, &app.history_win, &app.styles_win, &app.downloads_win, &app.media_win, &app.speech_win,
                          &app.annotation_win, &app.revision_win,

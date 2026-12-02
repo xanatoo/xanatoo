@@ -655,7 +655,7 @@ bool annotation_marks_fresh(const Pane& p) {
 std::vector<AnnotationIcon> annotation_icons(App& app, Pane& p) {
   std::vector<AnnotationIcon> out;
   if (!annotation_marks_fresh(p)) return out;
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
   for (size_t i = 0; i < p.annotation_marks.items.size(); ++i) {
     const AnnotationMark& mark = p.annotation_marks.items[i];
     if (mark.kind != "note" || mark.range.empty()) continue;
@@ -713,7 +713,7 @@ std::vector<BookmarkIcon> bookmark_icons(App& app, Pane& p) {
   std::vector<BookmarkIcon> out;
   if (!bookmark_marks_fresh(p)) return out;
   const xanatoo::Document& d = doc_of(app, p);
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
   const auto& items = p.bookmark_marks.items;
   for (size_t i = 0; i < items.size(); ++i) {
     const xanatoo::Caret& at = items[i].range.anchor;

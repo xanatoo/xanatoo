@@ -1625,7 +1625,7 @@ void activate_at_caret(App& app) {
   auto& d = doc_of(app, p);
   auto cpos = xanatoo::caret_screen_pos(
       p.layout, p.sel.focus, p.scroll_y,
-      static_cast<float>(app.fonts.regular.line_height()));
+      static_cast<float>(layout_fonts(app, p.layout).regular.line_height()));
   if (!cpos.valid) return;
   if (auto hit =
           xanatoo::hit_test_link_ex(d, p.layout, cpos.x, cpos.y, p.scroll_y)) {

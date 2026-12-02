@@ -331,8 +331,10 @@ enum class UiCommand {
   OpenSemanticDoc,
   OpenExample,       // arg = filename under examples/ (or repo root)
   LoadDiffDemo,      // dual-pane diff-v1 | diff-v2 + diff marks on
-  ZoomIn,
+  ZoomIn,     // arg: "" = what has the keys, "view", "context", "help"
   ZoomOut,
+  ZoomReset,
+  ZoomScope,  // arg = "shared" / "site" / "tab" (docs/ZOOM.md)
   // View display (rendering only — not document format)
   ViewLineSpacingTight,
   ViewLineSpacingNormal,
@@ -453,6 +455,11 @@ struct UiState {
   bool section_focus = false;
   bool justify = false;
   bool footnote_overlay = true;
+  // Text zoom of the focused view (percent of the default size), what the
+  // zoom keys change for pages, and the focused page's site label.
+  int zoom_percent = 100;
+  std::string zoom_scope = "site";
+  std::string zoom_site;
   bool bookmark_marks = true;
   bool heading_ticks = true;
   bool annotations_panel_open = false;
@@ -973,6 +980,9 @@ public:
   void open_context_menu(float x, float y);
   // Right-click on the chrome of a document FloatWindow (exact buffer id).
   void open_window_menu(float x, float y, uint32_t buffer_id);
+  // Right-click on a document panel (Context, Help): its zoom; `target` is
+  // the ZoomIn arg ("context", "help"), `percent` its zoom now.
+  void open_zoom_menu(float x, float y, const std::string& target, int percent);
   // Divider badge / right-click: relationship and orientation menu.
   void open_tile_menu(float x, float y);
   // The menu of a bookmark's margin icon (UiState::bookmark_menu).
@@ -1050,6 +1060,11 @@ private:
   uint32_t window_menu_buffer_id_ = 0;
   float window_menu_x_ = 0.f;
   float window_menu_y_ = 0.f;
+  bool zoom_menu_open_ = false;
+  std::string zoom_menu_target_;
+  int zoom_menu_percent_ = 100;
+  float zoom_menu_x_ = 0.f;
+  float zoom_menu_y_ = 0.f;
   bool tile_menu_open_ = false;
   bool bookmark_menu_open_ = false;
   bool download_menu_open_ = false;

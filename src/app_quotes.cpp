@@ -102,7 +102,7 @@ std::vector<QuoteIcon> quote_icons(App& app, Pane& p) {
   if (links.empty()) return out;
   const xanatoo::Document& d = b->doc;
   const auto boxes = box_map(p);
-  const float lh = static_cast<float>(app.fonts.regular.line_height());
+  const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
   const float right = static_cast<float>(p.w - kSbW) - 4.f;
   for (size_t i = 0; i < links.size(); ++i) {
     const xanatoo::Caret& at = links[i].quote.anchor;
@@ -264,7 +264,7 @@ void draw_quote_marks(App& app, int pi, float ox, float py,
     if (!box || box->y + box->height < view_top || box->y > view_bot)
       continue;
     const auto rects = xanatoo::selection_rects(
-        p.layout, l.source, draw_scroll, app.renderer.glyph_extents());
+        p.layout, l.source, draw_scroll, app.renderer.glyph_extents(p.layout));
     SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, 230);
     for (const auto& r : rects) {
       const int y = static_cast<int>(r.y + r.h) - 1;
@@ -282,7 +282,7 @@ void draw_quote_marks(App& app, int pi, float ox, float py,
     const xanatoo::QuoteLink& cl =
         links[static_cast<size_t>(app.context_jump_link)];
     const auto rects = xanatoo::selection_rects(
-        p.layout, cl.quote, draw_scroll, app.renderer.glyph_extents());
+        p.layout, cl.quote, draw_scroll, app.renderer.glyph_extents(p.layout));
     // Warm wash distinct from the ordinary mark colour.
     app.renderer.draw_selection(rects, ox, 220, 140, 40, 110);
   }
@@ -304,7 +304,7 @@ void draw_quote_marks(App& app, int pi, float ox, float py,
                         }))
           continue;
         const auto rects = xanatoo::selection_rects(
-            p.layout, *s, draw_scroll, app.renderer.glyph_extents());
+            p.layout, *s, draw_scroll, app.renderer.glyph_extents(p.layout));
         app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
       }
     } else {
@@ -390,7 +390,8 @@ void follow_context_link(App& app, const std::string& href) {
     if (auto dest = xanatoo::jump_to_href(app.context_doc, href)) {
       auto cpos = xanatoo::caret_screen_pos(
           app.context_layout, *dest, 0.f,
-          static_cast<float>(app.fonts.regular.line_height()));
+          static_cast<float>(
+              layout_fonts(app, app.context_layout).regular.line_height()));
       if (cpos.valid) app.context_win.scroll = std::max(0.f, cpos.y - 24.f);
     }
     return;

@@ -103,9 +103,9 @@ int page_bar_h(const App& app) {
   return std::max(18, static_cast<int>(std::lround(24.f * app.ui_scale)));
 }
 
-int pane_page_columns(const App& app, const Pane& p) {
+int pane_page_columns(App& app, Pane& p) {
   if (app.view_settings.page_columns > 0) return app.view_settings.page_columns;
-  const float em = static_cast<float>(app.fonts.regular.pixel_size());
+  const float em = static_cast<float>(view_fonts(app, p).regular.pixel_size());
   const int fit = static_cast<int>(static_cast<float>(p.w) / (kColumnEms * em));
   return std::clamp(fit, 1, 3);
 }
@@ -135,7 +135,7 @@ void paginate_pane(App& app, Pane& p, int columns, float column_w) {
   s.first_y = app.layout_engine.options().margin_y;
   s.last_y = p.layout.content_height - app.layout_engine.options().margin_y -
              24.f;
-  s.extents = app.renderer.glyph_extents();
+  s.extents = app.renderer.glyph_extents(p.layout);
   s.px_scale = app.layout_engine.options().px_scale;
   p.layout = xanatoo::paginate(p.layout, s, p.pages.map);
   p.pages.on = true;

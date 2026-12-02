@@ -989,6 +989,44 @@ void Ui::open_revision_menu(float x, float y) {
 static bool menu_item_cmd(const char* label, UiCommand c, UiCommand& out,
                           bool enabled = true, const char* shortcut = nullptr);
 
+// Zoom In / Out / Reset of `target` (the ZoomIn arg), showing `percent`.
+static void zoom_items(const char* target, int percent, UiCommand& cmd,
+                       std::string& arg) {
+  const auto item = [&](const char* label, UiCommand c, const char* keys) {
+    if (ImGui::MenuItem(label, keys)) {
+      cmd = c;
+      arg = target;
+    }
+  };
+  item("Zoom In", UiCommand::ZoomIn, "Ctrl++");
+  item("Zoom Out", UiCommand::ZoomOut, "Ctrl+-");
+  const std::string reset =
+      "Reset Zoom (" + std::to_string(percent) + " %)";
+  if (ImGui::MenuItem(reset.c_str(), nullptr, false, percent != 100)) {
+    cmd = UiCommand::ZoomReset;
+    arg = target;
+  }
+}
+
+// What the zoom keys change for pages: one choice of three (docs/ZOOM.md).
+static void zoom_scope_items(const UiState& state, UiCommand& cmd,
+                             std::string& arg) {
+  const auto item = [&](const std::string& label, const char* scope,
+                        const char* tip) {
+    if (ImGui::MenuItem(label.c_str(), nullptr, state.zoom_scope == scope)) {
+      cmd = UiCommand::ZoomScope;
+      arg = scope;
+    }
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", tip);
+  };
+  item("All Pages Together", "shared",
+       "One text size for every page and tab");
+  item(state.zoom_site.empty() ? std::string("Each Site")
+                               : "Each Site (" + state.zoom_site + ")",
+       "site", "Remembered per web site or service; local files share one");
+  item("Each Tab", "tab", "Every tab keeps its own size until it is closed");
+}
+
 // The edit strip of each editable view, on top of its text (docs/UI.md
 // "Editable documents"). The groups wrap as edit_bar_rows() predicts, so
 // the height the app reserved fits. A locked document keeps its strip (and
@@ -1950,6 +1988,7 @@ void Ui::close_popups() {
   close_popups_ = true;
   // A menu requested this frame is not open yet: drop the request too.
   context_open_ = window_menu_open_ = tile_menu_open_ = false;
+  zoom_menu_open_ = false;
   bookmark_menu_open_ = download_menu_open_ = false;
   media_menu_open_ = history_menu_open_ = revision_menu_open_ = false;
 }
@@ -1959,6 +1998,15 @@ void Ui::open_window_menu(float x, float y, uint32_t buffer_id) {
   window_menu_x_ = x;
   window_menu_y_ = y;
   window_menu_buffer_id_ = buffer_id;
+}
+
+void Ui::open_zoom_menu(float x, float y, const std::string& target,
+                        int percent) {
+  zoom_menu_open_ = true;
+  zoom_menu_x_ = x;
+  zoom_menu_y_ = y;
+  zoom_menu_target_ = target;
+  zoom_menu_percent_ = percent;
 }
 
 void Ui::open_tile_menu(float x, float y) {
@@ -4018,8 +4066,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         cmd = UiCommand::ToggleLock;
       menu_item_cmd("Fullscreen", UiCommand::ToggleChrome, cmd, true, "F11");
       ImGui::Separator();
-      menu_item_cmd("Zoom In", UiCommand::ZoomIn, cmd, true, "Ctrl++");
-      menu_item_cmd("Zoom Out", UiCommand::ZoomOut, cmd, true, "Ctrl+-");
+      zoom_items("", state.zoom_percent, cmd, result.arg);
+      if (ImGui::BeginMenu("Zoom Applies To")) {
+        zoom_scope_items(state, cmd, result.arg);
+        ImGui::EndMenu();
+      }
       if (ImGui::MenuItem("Footnote overlay", nullptr, state.footnote_overlay))
         cmd = UiCommand::ToggleFootnoteOverlay;
       if (ImGui::MenuItem("Bookmarks in the page", nullptr,
@@ -4939,6 +4990,25 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     menu_item_cmd("Find…", UiCommand::Find, cmd, true, "Ctrl+F");
     if (!state.browse)
       menu_item_cmd("Replace…", UiCommand::Replace, cmd, true, "Ctrl+H");
+    ImGui::Separator();
+    if (ImGui::BeginMenu("Zoom")) {
+      zoom_items("view", state.zoom_percent, cmd, result.arg);
+      ImGui::Separator();
+      ImGui::TextDisabled("Applies to");
+      zoom_scope_items(state, cmd, result.arg);
+      ImGui::EndMenu();
+    }
+    ImGui::EndPopup();
+  }
+
+  if (zoom_menu_open_) {
+    ImGui::SetNextWindowPos(ImVec2(zoom_menu_x_, zoom_menu_y_),
+                            ImGuiCond_Appearing);
+    ImGui::OpenPopup("##panel_zoom_menu");
+    zoom_menu_open_ = false;
+  }
+  if (ImGui::BeginPopup("##panel_zoom_menu")) {
+    zoom_items(zoom_menu_target_.c_str(), zoom_menu_percent_, cmd, result.arg);
     ImGui::EndPopup();
   }
 

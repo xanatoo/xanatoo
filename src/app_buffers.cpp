@@ -1045,6 +1045,7 @@ void ensure_help_doc(App& app) {
 void layout_help(App& app) {
   if (!app.help_loaded) return;
   float mw = static_cast<float>(std::max(120, std::get<2>(help_client_rect(app))));
+  const FontScope zoom(app, panel_fonts(app, ZoomTarget::Help));
   app.help_layout = app.layout_engine.layout(app.help_doc, mw);
   app.help_needs_layout = false;
 }
@@ -1054,14 +1055,18 @@ void layout_context(App& app) {
   auto [cx, cy, cw, ch] = float_client_rect(app, app.context_win);
   (void)cx; (void)cy; (void)ch;
   float mw = static_cast<float>(std::max(120, cw));
-  app.context_layout = app.layout_engine.layout(app.context_doc, mw);
+  {
+    const FontScope zoom(app, panel_fonts(app, ZoomTarget::Context));
+    app.context_layout = app.layout_engine.layout(app.context_doc, mw);
+  }
   app.context_needs_layout = false;
   // Scroll so the target node is in view once we have a layout.
   if (app.context_scroll_to != xanatoo::INVALID_NODE) {
     xanatoo::Caret caret{app.context_scroll_to, 0, 0};
     auto cpos = xanatoo::caret_screen_pos(
         app.context_layout, caret, 0.f,
-        static_cast<float>(app.fonts.regular.line_height()));
+        static_cast<float>(
+            panel_fonts(app, ZoomTarget::Context).regular.line_height()));
     if (cpos.valid) {
       auto [cx2, cy2, cw2, ch2] = float_client_rect(app, app.context_win);
       (void)cx2; (void)cw2;

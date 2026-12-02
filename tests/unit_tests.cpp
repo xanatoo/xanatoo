@@ -107,6 +107,7 @@ void test_bot_wall(int& passed, int& failed);
 void test_audio(int& passed, int& failed);
 void test_time_stretch(int& passed, int& failed);
 void test_code_highlight(int& passed, int& failed);
+void test_zoom(int& passed, int& failed);
 void test_media(int& passed, int& failed);
 void test_attribution(int& passed, int& failed);
 void test_speech_cast(int& passed, int& failed);
@@ -11114,6 +11115,7 @@ int main() {
   test_media(g_passed, g_failed);
   test_time_stretch(g_passed, g_failed);
   test_code_highlight(g_passed, g_failed);
+  test_zoom(g_passed, g_failed);
   test_attribution(g_passed, g_failed);
   test_speech_cast(g_passed, g_failed);
 

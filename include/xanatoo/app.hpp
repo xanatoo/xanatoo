@@ -8,6 +8,7 @@
 #include <atomic>
 #include <cstdint>
 #include <deque>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <optional>
@@ -59,6 +60,7 @@
 #include "xanatoo/visits.hpp"
 #include "xanatoo/subscriptions.hpp"
 #include "xanatoo/view_settings.hpp"
+#include "xanatoo/zoom.hpp"
 
 // Application world: plain data (App + the records below) and free-function
 // "systems" that read/transform it. No behaviour lives on the data types.
@@ -180,6 +182,8 @@ struct DocBuffer {
   bool lock_set = false;
   std::string lock_path;
   bool lock_choice = false;
+  // Text zoom of this tab in steps over the base size (ZoomScope::Tab).
+  int zoom = 0;
 };
 
 struct ClosedTab {
@@ -1433,9 +1437,17 @@ struct App {
   CliOptions opt;
   SDL_Window* window = nullptr;
   SDL_Renderer* sdl = nullptr;
+  // Base text size (zoom step 0; the shared zoom moves it) and the size
+  // the zoom percentage is measured against.
   int body_px = 17;
   int heading_px = 26;
-  xanatoo::FontSet fonts;
+  int default_body_px = 17;
+  xanatoo::FontSet fonts;  // faces at the base size
+  // Faces of the other zoom levels in use (app_zoom.cpp), keyed by their
+  // body / heading px; kept for the session so layouts may point at them.
+  std::map<xanatoo::ZoomSizes, std::unique_ptr<xanatoo::FontSet>> zoom_font_pool;
+  // Per-site zoom steps (zoom.conf), for ZoomScope::Site.
+  xanatoo::SiteZooms site_zooms;
   float ui_scale = 1.f;        // chrome / default zoom factor (set_chrome_scale)
   float ui_scale_base = 1.f;   // display density or --ui-scale, before preference
   bool ui_scale_pending = false;  // applied after the current ImGui frame renders
@@ -2169,7 +2181,7 @@ bool scroll_diff_overview(App& app, int x, int y);
 bool pane_paged(const App& app, const Pane& p);
 void set_paged(App& app, Pane& p, bool on);
 // Text columns per spread of the view (the setting, or what fits).
-int pane_page_columns(const App& app, const Pane& p);
+int pane_page_columns(App& app, Pane& p);
 // Height of the page bar below a paged view (0 for a scrolling one).
 int page_bar_h(const App& app);
 inline int pane_bar_h(const App& app, const Pane& p) {
@@ -2215,6 +2227,8 @@ std::optional<ViewAnchor> view_anchor_at(App& app, Pane& p, float x,
 // every view (or the anchor one already holds) stays on its spot through the
 // next layout_panes. To hold another spot set Pane::view_anchor first.
 void keep_views(App& app);
+// Hold view `p`'s reading position over the next layout.
+void keep_view(App& app, Pane& p);
 void force_full_pane_layout(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
@@ -2233,11 +2247,58 @@ void context_author_action(App& app, const std::string& arg);
 const std::vector<xanatoo::Selection>& author_ranges(App& app, Pane& p);
 void scroll_caret_to_top(App& app, Pane& p);
 float pane_max_scroll(App& app, const Pane& p);
-// Body/heading font size ± `steps` points (View → Zoom, pinch).
+// Base body/heading font size ± `steps` points: the shared zoom, which
+// every view and panel follows (their own zoom is relative to it).
 void zoom_by(App& app, int steps);
+
+// ---- text zoom (app_zoom.cpp, docs/ZOOM.md) ----
+// Pages zoom by ViewSettings::zoom_scope (together, per site or per tab);
+// the document panels (Context, Help) always keep their own steps.
+enum class ZoomTarget : uint8_t { View, Context, Help };
+// Site key of the page in `p` for per-site zoom: "domain:…", "service:…",
+// or "local" for files and built-in pages.
+std::string zoom_site_key(App& app, Pane& p);
+// Steps over the base size of view `p` / of a panel.
+int view_zoom(App& app, Pane& p);
+int panel_zoom(const App& app, ZoomTarget t);
+int target_zoom(App& app, ZoomTarget t, int pi);
+// Faces for `steps` over the base size (app.fonts at 0, else pooled).
+xanatoo::FontSet& zoom_fonts(App& app, int steps);
+// Faces view `p` is laid out and drawn with.
+xanatoo::FontSet& view_fonts(App& app, Pane& p);
+xanatoo::FontSet& panel_fonts(App& app, ZoomTarget t);
+// The faces `l` was laid out with (draw, measure and hit-test with them).
+inline xanatoo::FontSet& layout_fonts(App& app, const xanatoo::LayoutResult& l) {
+  return l.fonts ? *l.fonts : app.fonts;
+}
+// What the zoom keys / Ctrl+wheel change now: the focused document panel,
+// else view `pi` (the focused one when -1).
+ZoomTarget zoom_key_target(const App& app);
+// Zoom `t` (view `pi` for View) by `steps`, or back to the base size.
+void zoom_in_target(App& app, ZoomTarget t, int pi, int steps);
+void reset_zoom(App& app, ZoomTarget t, int pi);
+void set_zoom_scope(App& app, xanatoo::ZoomScope scope);
+// Percent shown for a zoom target, and what its steps belong to
+// ("all pages", "example.org", "this tab", "Context panel").
+int zoom_percent_of(App& app, ZoomTarget t, int pi);
+std::string zoom_owner_label(App& app, ZoomTarget t, int pi);
+// After the base faces were reloaded (style fonts) or resized (style
+// scale, chrome scale): bring the pooled faces along.
+void refresh_zoom_fonts(App& app, bool reload);
+void load_site_zooms(App& app);
+// Lay out with the faces of a zoom; the base set again afterwards.
+struct FontScope {
+  App& app;
+  FontScope(App& app, xanatoo::FontSet& fonts);
+  ~FontScope();
+  FontScope(const FontScope&) = delete;
+  FontScope& operator=(const FontScope&) = delete;
+};
 // New window size (resize event / per-frame sync): relayout, re-dock floats,
 // and reveal the caret when the window got shorter (on-screen keyboard).
 void apply_window_size(App& app, int nw, int nh);
+// Lay the Help, hover help and Context panels out again (sizes changed).
+void invalidate_side_layouts(App& app);
 // Push body_px / heading_px (scaled by the style sheet) into the fonts.
 void apply_font_sizes(App& app);
 // Body font file for FontSet::load (see App::font_path), "" = families.

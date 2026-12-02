@@ -322,8 +322,18 @@ const std::vector<UiHelpTopic> kTopics = {
      "Hides menus, toolbars and the status line for reading. Press **F11** "
      "or choose **Exit Fullscreen** from the document context menu to return. "
      "On touchscreens, touch and hold to open the menu."},
-    {"zoom in", "Zoom in", "Larger text. **Ctrl++**, or Ctrl+wheel."},
+    {"zoom in", "Zoom in",
+     "Larger text. **Ctrl++**, or Ctrl+wheel. Over the Context or Help "
+     "panel it zooms only that panel."},
     {"zoom out", "Zoom out", "Smaller text. **Ctrl+-**, or Ctrl+wheel."},
+    {"zoom applies to", "Zoom applies to",
+     "What zooming a page changes: every page together, the page's site "
+     "(remembered), or only this tab. The Context and Help panels always "
+     "keep their own zoom."},
+    {"all pages together", "All pages together",
+     "Zoom changes the text size of every page and tab at once."},
+    {"each tab", "Each tab",
+     "Every tab keeps its own text size until it is closed."},
     {"footnote overlay", "Footnote overlay",
      "Shows the notes of the visible footnote marks in a strip at the "
      "bottom of the view."},

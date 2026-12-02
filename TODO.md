@@ -2,6 +2,24 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Independent text zoom
+
+- One setting, **View → Zoom Applies To**: all pages together, each site
+  (default; `zoom.conf`, keys as style pins, local files share `local`)
+  or each tab (session). Ctrl+± / Ctrl+wheel / pinch change that.
+- The Context panel and Help (and hover Help) always keep their own zoom
+  (`view.conf` `context_zoom` / `help_zoom`): Ctrl+wheel over them, Ctrl+±
+  while they have the keys, or their right-click menu.
+- Document context menu → Zoom: In / Out / Reset (N %) + the scope; the
+  status line flashes `Zoom 120 % · example.org`.
+- Inside: a pool of `FontSet`s per size; every `LayoutResult` carries the
+  fonts it was laid out with and is drawn / measured with them
+  (`layout_fonts`, `glyph_extents(layout)`). Design: `docs/ZOOM.md`.
+- Checked under Xvfb: site zoom written to zoom.conf, scope switch to tab,
+  Help zoomed alone. Not yet: the Context panel by hand, touch pinch.
+- Ideas: a zoom badge in the status line that opens the Zoom menu; an
+  overview of stored site zooms (edit / forget) in a settings page.
+
 ## Status (2026-12-02) — Source code highlighting and definitions
 
 - Source files (by extension, `CMakeLists.txt`, `Makefile`, `#!` line) open

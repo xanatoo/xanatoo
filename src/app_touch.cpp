@@ -322,7 +322,9 @@ void begin_pinch(App& app) {
   Touch& t = app.touch;
   t.flinging = false;
   t.pinch_dist = finger_distance(t);
-  t.pinch_body_px = app.body_px;
+  t.pinch_body_px = xanatoo::zoom_sizes({app.body_px, app.heading_px},
+                                         view_zoom(app, app.panes[t.pane]))
+                        .body;
   t.pinch_anchor.reset();
   if (t.on_image) {
     t.mode = TouchMode::ImagePinch;
@@ -466,9 +468,12 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
         const float scale = finger_distance(t) / t.pinch_dist;
         const int target = static_cast<int>(
             std::lround(static_cast<float>(t.pinch_body_px) * scale));
-        if (target != app.body_px && t.pinch_anchor)
+        const int now = xanatoo::zoom_sizes({app.body_px, app.heading_px},
+                                            view_zoom(app, app.panes[t.pane]))
+                            .body;
+        if (target != now && t.pinch_anchor)
           app.panes[t.pane].view_anchor = t.pinch_anchor;
-        zoom_by(app, target - app.body_px);
+        zoom_in_target(app, ZoomTarget::View, t.pane, target - now);
       }
       break;
     case TouchMode::ImagePinch:

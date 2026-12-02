@@ -27,6 +27,9 @@ void ViewSettings::clamp() {
   ui_scale = std::isfinite(ui_scale)
                  ? std::clamp(ui_scale, 0.65f, 2.0f)
                  : 1.f;
+  if (zoom_scope != "shared" && zoom_scope != "tab") zoom_scope = "site";
+  context_zoom = std::clamp(context_zoom, -40, 40);
+  help_zoom = std::clamp(help_zoom, -40, 40);
   if (measure_chars < 0) measure_chars = 0;
   if (measure_chars > 0 && measure_chars < 20) measure_chars = 20;
   if (measure_chars > 400) measure_chars = 400;
@@ -103,6 +106,12 @@ bool load_view_settings(ViewSettings& out) {
         out.image_width_pct = std::stoi(val);
       else if (key == "justify")
         out.justify = (val == "1" || val == "true" || val == "yes");
+      else if (key == "zoom_scope")
+        out.zoom_scope = val;
+      else if (key == "context_zoom")
+        out.context_zoom = std::stoi(val);
+      else if (key == "help_zoom")
+        out.help_zoom = std::stoi(val);
       else if (key == "footnotes")
         out.footnote_overlay = (val == "1" || val == "true" || val == "yes");
       else if (key == "bookmark_marks")
@@ -181,6 +190,9 @@ bool save_view_settings(const ViewSettings& in) {
   out << "image_width_pct=" << v.image_width_pct << "\n";
   out << "justify=" << (v.justify ? "1" : "0") << "\n";
   out << "footnotes=" << (v.footnote_overlay ? "1" : "0") << "\n";
+  out << "zoom_scope=" << v.zoom_scope << "\n";
+  out << "context_zoom=" << v.context_zoom << "\n";
+  out << "help_zoom=" << v.help_zoom << "\n";
   out << "bookmark_marks=" << (v.bookmark_marks ? "1" : "0") << "\n";
   out << "heading_ticks=" << (v.heading_ticks ? "1" : "0") << "\n";
   out << "hover_preview=" << (v.hover_preview ? "1" : "0") << "\n";

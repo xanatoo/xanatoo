@@ -70,6 +70,7 @@ void arrange_columns(FootnoteOverlay& fo, size_t count) {
 void build_overlay(App& app, Pane& pane, std::vector<std::string> keys,
                    int width) {
   FootnoteOverlay& fo = pane.footnotes;
+  const FontScope zoom(app, layout_fonts(app, pane.layout));
   fo.notes.clear();
   fo.note_y.clear();
   fo.note_bottom.clear();
@@ -81,7 +82,7 @@ void build_overlay(App& app, Pane& pane, std::vector<std::string> keys,
   // As many columns as fit the text column the pane's own layout uses.
   const auto [left, text_w] =
       app.layout_engine.text_column(static_cast<float>(width));
-  const float em = static_cast<float>(app.fonts.regular.pixel_size());
+  const float em = static_cast<float>(app.layout_engine.fonts().regular.pixel_size());
   const float gap = kGapEm * em;
   size_t n = static_cast<size_t>((text_w + gap) / (kMinColumnEm * em + gap));
   n = std::clamp<size_t>(n, 1, std::max<size_t>(1, tops.size()));
@@ -108,7 +109,7 @@ void build_overlay(App& app, Pane& pane, std::vector<std::string> keys,
     if (it != tops.end()) fo.note_y[it - tops.begin()] = b.y;
   }
   std::vector<float> bottom = fo.note_y;
-  const float descent = static_cast<float>(-app.fonts.regular.descender());
+  const float descent = static_cast<float>(-layout_fonts(app, fo.layout).regular.descender());
   for (const auto& g : fo.layout.glyphs) {
     auto it = std::upper_bound(fo.note_y.begin(), fo.note_y.end(), g.y);
     if (it == fo.note_y.begin()) continue;
@@ -191,7 +192,7 @@ void draw_footnote_overlay(App& app, int pi, const SDL_Rect& clip) {
     if (xanatoo::find_footnote(doc_of(app, pane), m.key) ==
         xanatoo::INVALID_NODE)
       continue;  // no note to show
-    const xanatoo::Font& f = app.fonts.pick(pane.layout.glyphs[m.glyph].font);
+    const xanatoo::Font& f = layout_fonts(app, pane.layout).pick(pane.layout.glyphs[m.glyph].font);
     keys.push_back(m.key);
     mark_top.push_back(m.y - static_cast<float>(f.ascender()));
     mark_bottom.push_back(m.y - static_cast<float>(f.descender()));
@@ -220,7 +221,7 @@ void draw_footnote_overlay(App& app, int pi, const SDL_Rect& clip) {
   if (!browsing(app) && pi == app.focus) {
     const auto cp = xanatoo::caret_screen_pos(
         pane.layout, pane.sel.focus, pane.scroll_y - static_cast<float>(pane.y),
-        static_cast<float>(app.fonts.regular.line_height()));
+        static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
     if (cp.valid && cp.y + 4.f > static_cast<float>(strip.y)) return;
   }
 
@@ -286,7 +287,7 @@ void draw_footnote_overlay(App& app, int pi, const SDL_Rect& clip) {
             pg.span_index != app.hover.link_span ||
             pg.auto_link != app.hover.link_auto)
           continue;
-        xanatoo::Font& font = app.fonts.pick(pg.font);
+        xanatoo::Font& font = layout_fonts(app, fo.layout).pick(pg.font);
         const xanatoo::Glyph& g = font.glyph(pg.codepoint);
         const int adv = g.advance > 0 ? static_cast<int>(std::lround(g.advance_px()))
                                       : g.width + 1;

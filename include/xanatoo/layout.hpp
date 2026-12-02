@@ -121,6 +121,9 @@ struct RoleBox {
 };
 
 struct LayoutResult {
+  // Faces (and so the zoom) the layout was made with; the renderer and the
+  // hit tests measure with them. Null = the renderer's default set.
+  FontSet* fonts = nullptr;
   // Resolved lexical style scopes, indexed by node rather than inherited
   // through renderer state. Index 0 means use the renderer's base sheet.
   std::vector<DocStyle> scoped_styles;
@@ -312,6 +315,9 @@ public:
 
   void set_options(const LayoutOptions& o) { options_ = o; }
   const LayoutOptions& options() const { return options_; }
+  // Faces of the next layout() calls (a view's zoom); must outlive them.
+  void set_fonts(FontSet& fonts) { fonts_ = &fonts; }
+  FontSet& fonts() { return *fonts_; }
   // Style sheet for spacing / fonts / glyph colours; must outlive the
   // engine. nullptr = built-in default.
   void set_style(const DocStyle* style);
@@ -359,7 +365,7 @@ public:
                       bool web_flow = false);
 
 private:
-  FontSet& fonts_;
+  FontSet* fonts_;
   ImageCache* images_;
   LayoutOptions options_{};
   const DocStyle* style_;
