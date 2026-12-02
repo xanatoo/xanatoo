@@ -2,6 +2,17 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Web PDF / comic downloads cached
+
+- A PDF / DjVu / comic at a web URL is downloaded once: the copy in
+  `cache_dir()/documents/` (with its `<fnv>.name`) opens without a
+  request, also after a restart (`cached_pages`). A second fetch while
+  the first is still writing (Context panel beside the view) waits for
+  it (`PagesInFlight`); each writer has its own `.part` file. Checked
+  under Xvfb with an archive.org .cbr (second run: no request).
+- Open: no revalidation (ETag / Last-Modified) and no way to force a
+  fresh copy; reload shows the cached one.
+
 ## Status (2026-12-02) — Context panel: Open in Current / New Tab
 
 - The Context panel's right-click menu has "Open in Current Tab"

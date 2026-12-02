@@ -93,6 +93,15 @@ Sizing per format:
   does not prevent it. Right-click → **Download Link** (`FetchPurpose::
   Download`, `start_download`) saves to Downloads instead. A cancelled view
   stops the transfer (`FetchShared::abandoned`); the size limit is 2 GiB.
+- The copy is reused: `<fnv>.name` (written last) records the title, and
+  a later fetch of the URL, also after a restart, opens the cached file
+  without a request (`cached_pages`, which also refreshes its mtime for
+  the 1 GiB pruning). A second fetch of a URL whose copy is still being
+  written in this process (the Context panel's preview beside the view)
+  aborts its own transfer and waits for that copy (`PagesInFlight`); it
+  fetches after all if the first one was cancelled. There is no
+  revalidation: a changed file at the same URL shows the old copy until
+  the cache is pruned.
 - Right-click a displayed web PDF and choose **Save PDF…** to copy the
   cached original to a path of your choice without fetching it again.
   The file dialog suggests the server's filename in Downloads. The save

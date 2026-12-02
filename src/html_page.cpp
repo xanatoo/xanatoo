@@ -33,13 +33,16 @@
 #include <cctype>
 #include <charconv>
 #include <chrono>
+#include <condition_variable>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <mutex>
 #include <random>
 #include <unordered_map>
+#include <unordered_set>
 #include <thread>
 
 namespace xanatoo {
@@ -677,37 +680,103 @@ std::string refusal_hint(const HttpStreamHeaders& h, std::string_view body) {
   return out;
 }
 
+// cache_dir()/documents/<FNV-1a of url> (no extension); empty without a
+// cache directory.
+std::string pages_cache_stem(std::string_view url) {
+  const std::string cache = cache_dir();
+  if (cache.empty()) return {};
+  uint64_t h = 1469598103934665603ull;
+  for (unsigned char c : url) {
+    h ^= c;
+    h *= 1099511628211ull;
+  }
+  char hex[32];
+  std::snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(h));
+  return (std::filesystem::path(cache) / "documents" / hex).string();
+}
+
+// The finished copy of `url` from an earlier fetch (this run or a past
+// one): its "<stem>.name" names the document, "<stem><ext>" holds it.
+bool cached_pages(std::string_view url, WebPagesFile& pages) {
+  const std::string stem = pages_cache_stem(url);
+  if (stem.empty()) return false;
+  std::ifstream in(stem + ".name", std::ios::binary);
+  std::string name((std::istreambuf_iterator<char>(in)),
+                   std::istreambuf_iterator<char>());
+  const size_t dot = name.rfind('.');
+  if (name.empty() || dot == std::string::npos || !fixed_layout_supported(name))
+    return false;
+  const std::string path = stem + name.substr(dot);
+  std::error_code ec;
+  if (std::filesystem::file_size(path, ec) == 0 || ec) return false;
+  // Recently used: prune_cache_dir drops the oldest files first.
+  std::filesystem::last_write_time(
+      path, std::filesystem::file_time_type::clock::now(), ec);
+  pages.path = path;
+  pages.name = std::move(name);
+  return true;
+}
+
+// URLs whose pages copy is being written in this process: a second fetch
+// of one (the Context panel's preview next to the view) waits for it
+// instead of downloading the same file again.
+struct PagesInFlight {
+  std::mutex mutex;
+  std::condition_variable done;
+  std::unordered_set<std::string> urls;
+};
+PagesInFlight& pages_in_flight() {
+  static PagesInFlight state;
+  return state;
+}
+
+// Wait until no fetch of `url` writes its pages copy; false when `stop`
+// or the transfer was cancelled first.
+bool wait_pages_in_flight(const std::string& url,
+                          const std::atomic<bool>* stop) {
+  PagesInFlight& f = pages_in_flight();
+  std::unique_lock lock(f.mutex);
+  while (f.urls.count(url)) {
+    if ((stop && stop->load(std::memory_order_relaxed)) || transfer_cancelled())
+      return false;
+    f.done.wait_for(lock, std::chrono::milliseconds(100));
+  }
+  return true;
+}
+
 // A PDF / DjVu / comic answer streamed into cache_dir()/documents/, one
-// file per URL (FNV-1a, like remote images), so a page opened again keeps
-// its file name and thumtoo finds its sizes and tiles already cached.
+// file per URL (FNV-1a, like remote images), so a page opened again (also
+// after a restart: cached_pages) reuses it, and thumtoo finds its sizes and
+// tiles already cached.
 struct PagesCopy {
   static constexpr uint64_t kMaxBytes = 2ull * 1024 * 1024 * 1024;
   bool active = false;
   bool failed = false;
+  bool busy = false;  // another fetch is writing this URL's copy
   uint64_t size = 0;
-  std::string name, path, part;
+  std::string url, name, path, part;
   std::ofstream out;
 
-  bool begin(std::string_view url, std::string_view type,
+  bool begin(std::string_view url_in, std::string_view type,
              std::string_view disposition, std::string* err) {
-    name = fixed_layout_response_name(url, type, disposition);
+    name = fixed_layout_response_name(url_in, type, disposition);
     if (name.empty() || !fixed_layout_supported(name)) return false;
-    const std::string cache = cache_dir();
-    if (cache.empty()) return false;  // no cache: plain download instead
-    uint64_t h = 1469598103934665603ull;
-    for (unsigned char c : url) {
-      h ^= c;
-      h *= 1099511628211ull;
+    const std::string stem = pages_cache_stem(url_in);
+    if (stem.empty()) return false;  // no cache: plain download instead
+    {
+      PagesInFlight& f = pages_in_flight();
+      std::lock_guard lock(f.mutex);
+      if (!f.urls.insert(std::string(url_in)).second) {
+        busy = true;
+        return false;
+      }
     }
-    char hex[32];
-    std::snprintf(hex, sizeof(hex), "%016llx", static_cast<unsigned long long>(h));
-    const std::string dir = (std::filesystem::path(cache) / "documents").string();
-    ensure_dir(dir);
-    path = (std::filesystem::path(dir) /
-            (hex + name.substr(name.rfind('.')))).string();
-    // A partial file per process and download: the same URL fetched twice
-    // at once (two views, a reload, another xanatoo) shared one ".part",
-    // and the second rename failed with "No such file or directory".
+    url = url_in;
+    ensure_dir(std::filesystem::path(stem).parent_path().string());
+    path = stem + name.substr(name.rfind('.'));
+    // A partial file per process and download: another xanatoo may fetch
+    // the same URL at once, and a shared ".part" made the second rename
+    // fail with "No such file or directory".
     static const uint64_t salt = std::random_device{}();
     static std::atomic<uint64_t> serial{0};
     part = path + ".part" + std::to_string(salt) + "-" +
@@ -740,12 +809,22 @@ struct PagesCopy {
     }
     std::filesystem::rename(part, path, ec);
     if (ec && err) *err = "cannot write " + path + ": " + ec.message();
+    // The name last: it marks the copy complete for cached_pages.
+    if (!ec) write_file_atomic(path.substr(0, path.rfind('.')) + ".name", name);
     return !ec;
   }
   ~PagesCopy() {
     if (out.is_open()) out.close();
     std::error_code ec;
     if (!part.empty()) std::filesystem::remove(part, ec);
+    if (!url.empty()) {
+      PagesInFlight& f = pages_in_flight();
+      {
+        std::lock_guard lock(f.mutex);
+        f.urls.erase(url);
+      }
+      f.done.notify_all();
+    }
   }
 };
 
@@ -812,6 +891,11 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
       std::string("Mozilla/5.0 (compatible; xanatoo/") + version_string() + ")";
   std::string url(url_in.substr(0, url_in.find('#')));
   const bool marginalia = url.starts_with("https://marginalia-search.com/search?");
+  // A PDF / DjVu / comic fetched before: its copy, no transfer.
+  if (pages && !force_download && cached_pages(url, *pages)) {
+    std::cerr << "Web: " << url << ": cached copy " << pages->path << "\n";
+    return std::nullopt;
+  }
   // The search continuation may carry an upstream token in its query.
   std::cerr << "Web: GET " << (marginalia ? url.substr(0, url.find('?')) : url)
             << "\n";
@@ -835,7 +919,7 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
         if (h.status == 200 && pages && !force_download &&
             copy.begin(url, h.content_type, h.content_disposition, err))
           return true;
-        if (copy.failed) return false;
+        if (copy.failed || copy.busy) return false;
         // Sound / video: the player streams it from the address itself.
         if (h.status == 200 && download && !force_download &&
             !ascii_lower(h.content_disposition).starts_with("attachment") &&
@@ -898,6 +982,19 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
         }
         return true;
       }, err, &fin, request_headers, /*accept_gzip=*/!force_download);
+  if (copy.busy) {
+    // Another fetch is writing this document: take its copy when done,
+    // or fetch it after all when that one gave up.
+    if (err) err->clear();
+    if (!wait_pages_in_flight(url, pages->stop)) {
+      if (err) *err = "cancelled";
+      return std::nullopt;
+    }
+    if (cached_pages(url, *pages)) return std::nullopt;
+    return web_fetch(url, err, final_url, http_status, raw_source, download,
+                     pages, force_download, response, download_name,
+                     request_headers, html_change_key, follow_marginalia_wait);
+  }
   if (!ok) {
     if (download && downloading) {
       download->error = err ? *err : "download failed";

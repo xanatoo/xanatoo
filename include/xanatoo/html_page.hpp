@@ -66,7 +66,8 @@ Document plain_text_document(std::string_view text);
 // `pages` (may be null): an answer that can be shown as pages (PDF, DjVu,
 // comic archive; `fixed_layout_response_name`) streams into
 // cache_dir()/documents/ instead of Downloads; web_fetch then returns
-// nullopt with `pages->path` set and the caller opens that file.
+// nullopt with `pages->path` set and the caller opens that file. A copy
+// fetched before (this run or an earlier one) is reused without a request.
 // `force_download`: every 200 answer goes to Downloads ("Download Link").
 struct HttpStreamHeaders;  // https.hpp
 struct WebPagesFile {
