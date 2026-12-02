@@ -454,6 +454,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `href` = optional link. Layout places them as atoms on the baseline
   (`PositionedImage::in_text`; never resizable, a click follows the link or
   opens the viewer). Markdown `![a](s){width=… height=…}` inside text.
+- Their size is `inline_image_box` (layout.hpp): declared width / height,
+  but a declared box of another shape than the loaded picture, or larger
+  than it (pictures ≥ 64 px), is taken as the size of another rendition —
+  the picture keeps its shape, fitted inside, never enlarged (CNN declares
+  3000×2143 originals and serves 480×270 crops in its `<li>` cards).
 - Image addresses in text (`ViewSettings::auto_images`, View → "Show
   images of image addresses", on by default): `text_image_urls` finds bare
   http(s) URLs of image files in plain text and links whose text is a web

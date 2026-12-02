@@ -3215,6 +3215,42 @@ bool LayoutEngine::layout_margin_box(const Document& doc, const Node& node,
   return true;
 }
 
+InlineImageBox inline_image_box(int decl_w, int decl_h, float nat_w,
+                                float nat_h, float dp, float em, float max_w) {
+  float w = 0.f, h = 0.f;
+  // A declared box of another shape, or larger than a loaded picture that
+  // is not tiny (icons, pixel art may be scaled up), describes another
+  // rendition: news sites declare the original photo and serve a small,
+  // often cropped thumbnail. Keep the picture's shape, fitted into the
+  // declared box, never enlarged.
+  const bool other_rendition =
+      decl_w > 0 && decl_h > 0 && nat_w > 0.f && nat_h > 0.f &&
+      (std::abs(decl_w * nat_h / (decl_h * nat_w) - 1.f) > 0.05f ||
+       (std::min(nat_w, nat_h) >= 64.f && decl_w > nat_w * 1.05f));
+  if (other_rendition) {
+    const float sc = std::min({1.f, decl_w / nat_w, decl_h / nat_h});
+    w = nat_w * sc * dp;
+    h = nat_h * sc * dp;
+  } else if (decl_w > 0 && decl_h > 0) {
+    w = decl_w * dp;
+    h = decl_h * dp;
+  } else if (decl_w > 0 || decl_h > 0) {
+    const float aspect = nat_w > 0.f ? nat_h / nat_w : 1.f;
+    w = decl_w > 0 ? decl_w * dp : decl_h * dp / aspect;
+    h = decl_h > 0 ? decl_h * dp : decl_w * dp * aspect;
+  } else if (nat_w > 0.f) {
+    w = nat_w * dp;
+    h = nat_h * dp;
+  } else {
+    w = h = em;  // pending / missing: a box the size of a letter
+  }
+  if (w > max_w && w > 0.f) {
+    h *= max_w / w;
+    w = max_w;
+  }
+  return {std::max(1.f, w), std::max(1.f, h)};
+}
+
 void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
                                      float& w, float& h, bool& remote) {
   const float dp = options_.px_scale;
@@ -3230,25 +3266,10 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
       nat_h = static_cast<float>(img.height);
     }
   }
-  if (sp.width > 0 && sp.height > 0) {
-    w = sp.width * dp;
-    h = sp.height * dp;
-  } else if (sp.width > 0 || sp.height > 0) {
-    const float aspect = nat_w > 0.f ? nat_h / nat_w : 1.f;
-    w = sp.width > 0 ? sp.width * dp : sp.height * dp / aspect;
-    h = sp.height > 0 ? sp.height * dp : sp.width * dp * aspect;
-  } else if (nat_w > 0.f) {
-    w = nat_w * dp;
-    h = nat_h * dp;
-  } else {
-    w = h = em;  // pending / missing: a box the size of a letter
-  }
-  if (w > max_w && w > 0.f) {
-    h *= max_w / w;
-    w = max_w;
-  }
-  w = std::max(1.f, w);
-  h = std::max(1.f, h);
+  const InlineImageBox box =
+      inline_image_box(sp.width, sp.height, nat_w, nat_h, dp, em, max_w);
+  w = box.w;
+  h = box.h;
 }
 
 // Pictures for text_image_urls under their paragraph: remote thumbnails

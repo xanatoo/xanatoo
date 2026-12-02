@@ -5152,6 +5152,42 @@ void test_gallery() {
 // A linked inline thumbnail (gallery pages: <li><a href=big.jpg><img
 // src=small.jpg>) is found by its link target, so clicking it opens the
 // in-app gallery instead of falling through to the system browser.
+// Inline image sizes. CNN lists declare the original photo
+// (width=3000 height=2143) but serve a 480×270 crop: the picture keeps
+// its 16:9 shape and its own size instead of being stretched to the column.
+void test_inline_image_box() {
+  using xanatoo::inline_image_box;
+  auto near = [](float a, float b) { return std::abs(a - b) < 0.01f; };
+  // Mismatched declared box: natural size, not enlarged.
+  auto b = inline_image_box(3000, 2143, 480.f, 270.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 480.f) && near(b.h, 270.f));
+  // … fitted into a smaller declared box of another shape.
+  b = inline_image_box(200, 200, 480.f, 270.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 200.f) && near(b.h, 112.5f));
+  // … and to the column.
+  b = inline_image_box(3000, 2143, 480.f, 270.f, 2.f, 16.f, 600.f);
+  EXPECT(near(b.w, 600.f) && near(b.h, 337.5f));
+  // Same shape: the declared size wins (retina sources shown smaller).
+  b = inline_image_box(240, 135, 480.f, 270.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 240.f) && near(b.h, 135.f));
+  // Same shape but larger than the served picture (1028×571 declared for
+  // a 480×270 crop): not enlarged.
+  b = inline_image_box(1028, 571, 480.f, 270.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 480.f) && near(b.h, 270.f));
+  // Tiny pictures may still be scaled up (icons, pixel art).
+  b = inline_image_box(32, 32, 16.f, 16.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 32.f) && near(b.h, 32.f));
+  // One edge declared: the other from the picture's shape.
+  b = inline_image_box(240, 0, 480.f, 270.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 240.f) && near(b.h, 135.f));
+  // Not loaded yet: the declared box, fitted to the column.
+  b = inline_image_box(3000, 2000, 0.f, 0.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 900.f) && near(b.h, 600.f));
+  // Nothing known: one em.
+  b = inline_image_box(0, 0, 0.f, 0.f, 1.f, 16.f, 900.f);
+  EXPECT(near(b.w, 16.f) && near(b.h, 16.f));
+}
+
 void test_gallery_linked_inline_thumb() {
   using xanatoo::Document;
   using xanatoo::NodeKind;
@@ -11128,6 +11164,7 @@ int main() {
   test_locator();
   test_gallery();
   test_gallery_linked_inline_thumb();
+  test_inline_image_box();
   test_url_cache();
   test_image_address();
   test_text_selectors();

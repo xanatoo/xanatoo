@@ -274,6 +274,18 @@ struct TextImageUrl {
 std::vector<TextImageUrl> text_image_urls(const Node& node);
 
 // Per-layout rendering options (from ViewSettings). Geometry only.
+// Display size of an inline image: declared width / height attributes
+// (0 = absent) and the loaded picture's natural size (0 = not loaded), in
+// CSS px; the result is × dp and fitted to max_w. A declared box whose
+// shape differs from the picture's, or that is larger than a picture of
+// at least 64 px, describes another rendition: the picture keeps its
+// shape and is fitted inside, never enlarged.
+struct InlineImageBox {
+  float w = 0.f, h = 0.f;
+};
+InlineImageBox inline_image_box(int decl_w, int decl_h, float nat_w,
+                                float nat_h, float dp, float em, float max_w);
+
 struct LayoutOptions {
   float margin_x = 32.f;     // minimum left/right inset in px
   float margin_pct = 0.f;    // inset as a fraction of the width (each side)
