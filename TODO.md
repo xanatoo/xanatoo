@@ -19,9 +19,13 @@
   Ctrl+click on a name in a source file opens `file#line:N`
   (`tags.hpp`, `app_tags.cpp`). Checked under Xvfb with a hand-written
   tags file (ctags itself is not in the dev shell).
-- Later: one continuous frame for a source file (now one per block),
-  then the optional LSP
-  client (semantic tokens, definitions, references, hover).
+- Language server client, definitions first: F12 / Ctrl+click asks the
+  server (started lazily per project; clangd, rust-analyzer, … or
+  `lsp.conf`), and falls back to ctags (`lsp.hpp`, `lsp_client.hpp`,
+  `app_lsp.cpp`). Checked under Xvfb with clangd.
+- Next (docs/SOURCE_CODE.md order): semantic tokens, references / hover,
+  diagnostics; one continuous frame for a source file (now one per
+  block).
   docs/SOURCE_CODE.md.
 
 ## Status (2026-12-02) — Let Android sleep after playback

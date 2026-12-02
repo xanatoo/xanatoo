@@ -4,12 +4,13 @@
 // Offline tests for code_highlight.hpp: language names, source files by
 // path and #! line, token runs per language, codepoint classes, and the
 // source document (blocks split outside comments, byte-exact write back),
-// line selectors and ctags lookups (tags.hpp).
+// line selectors, ctags lookups (tags.hpp) and the pure LSP layer (lsp.hpp).
 // Part of xanatoo_tests.
 
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/html_page.hpp"
 #include "xanatoo/locator.hpp"
+#include "xanatoo/lsp.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/tags.hpp"
 
@@ -406,6 +407,117 @@ void test_tags() {
   fs::remove_all(root, ec);
 }
 
+void test_lsp() {
+  namespace lsp = xanatoo::lsp;
+  EXPECT_EQ(lsp::json_quote("a\"b\\c\n\x01"), "\"a\\\"b\\\\c\\n\\u0001\"");
+  EXPECT_EQ(lsp::frame("{}"), "Content-Length: 2\r\n\r\n{}");
+
+  // Framing: split, joined and partial messages.
+  lsp::Reader r;
+  const std::string a = lsp::frame("{\"id\":1}"), b = lsp::frame("{\"x\":\"ü\"}");
+  r.feed(a.substr(0, 5));
+  EXPECT(!r.next());
+  r.feed(a.substr(5) + b.substr(0, b.size() - 1));
+  auto m1 = r.next();
+  EXPECT(m1 && *m1 == "{\"id\":1}");
+  EXPECT(!r.next());
+  r.feed(b.substr(b.size() - 1));
+  auto m2 = r.next();
+  EXPECT(m2 && *m2 == "{\"x\":\"ü\"}");
+  r.feed("Content-Type: application/vscode-jsonrpc; charset=utf-8\r\n"
+         "content-length: 2\r\n\r\n[]");
+  auto m3 = r.next();
+  EXPECT(m3 && *m3 == "[]");
+  r.feed("Bogus: 1\r\n\r\n{}");
+  EXPECT(!r.next());
+  EXPECT(r.broken);
+
+  // Messages.
+  auto resp = lsp::parse_message(
+      "{\"jsonrpc\":\"2.0\",\"id\":7,\"result\":[{\"uri\":\"file:///a/b%20c.cpp\","
+      "\"range\":{\"start\":{\"line\":3,\"character\":5},\"end\":{\"line\":3,"
+      "\"character\":9}}}]}");
+  EXPECT(resp.kind == lsp::Message::Kind::Response);
+  EXPECT_EQ(resp.id, 7);
+  EXPECT(resp.error().empty());
+  auto locs = lsp::parse_locations(resp.result());
+  EXPECT(locs.size() == 1 && locs[0].uri == "file:///a/b%20c.cpp" &&
+         locs[0].line == 3 && locs[0].character == 5);
+  auto link = lsp::parse_message(
+      "{\"id\":8,\"result\":[{\"targetUri\":\"file:///x.rs\",\"targetRange\":"
+      "{\"start\":{\"line\":1,\"character\":0}},\"targetSelectionRange\":"
+      "{\"start\":{\"line\":2,\"character\":4}}}]}");
+  locs = lsp::parse_locations(link.result());
+  EXPECT(locs.size() == 1 && locs[0].uri == "file:///x.rs" && locs[0].line == 2);
+  auto single = lsp::parse_message(
+      "{\"id\":9,\"result\":{\"uri\":\"file:///y\",\"range\":{\"start\":"
+      "{\"line\":0,\"character\":0}}}}");
+  EXPECT_EQ(lsp::parse_locations(single.result()).size(), 1u);
+  EXPECT(lsp::parse_locations(lsp::parse_message("{\"id\":1,\"result\":null}").result()).empty());
+  auto err = lsp::parse_message(
+      "{\"id\":2,\"error\":{\"code\":-32601,\"message\":\"nope\"}}");
+  EXPECT_EQ(err.error(), "nope");
+  auto req = lsp::parse_message(
+      "{\"id\":\"abc\",\"method\":\"workspace/configuration\",\"params\":{}}");
+  EXPECT(req.kind == lsp::Message::Kind::Request && req.id_json == "\"abc\"" &&
+         req.method == "workspace/configuration");
+  EXPECT_EQ(lsp::response(req.id_json, "null"),
+            "{\"jsonrpc\":\"2.0\",\"id\":\"abc\",\"result\":null}");
+  auto note = lsp::parse_message("{\"method\":\"window/logMessage\",\"params\":{}}");
+  EXPECT(note.kind == lsp::Message::Kind::Notification);
+  EXPECT(lsp::parse_message("not json").kind == lsp::Message::Kind::Invalid);
+
+  // Outgoing JSON parses back.
+  auto init = xanatoo::json_parse(lsp::initialize_params(42, "file:///p/proj", "1.0"));
+  EXPECT(init && xanatoo::json_number(xanatoo::json_get(*init, "processId")) == 42);
+  EXPECT(init && xanatoo::json_string(xanatoo::json_path(*init, "rootUri")) == "file:///p/proj");
+  auto open = xanatoo::json_parse(
+      lsp::did_open_params("file:///a.cpp", "cpp", 1, "int main() {\n\t\"x\";\n}\n"));
+  EXPECT(open && xanatoo::json_string(xanatoo::json_path(*open, "textDocument/text")) ==
+                     "int main() {\n\t\"x\";\n}\n");
+  auto pos = xanatoo::json_parse(lsp::position_params("file:///a.cpp", 4, 7));
+  EXPECT(pos && xanatoo::json_number(xanatoo::json_path(*pos, "position/character")) == 7);
+
+  // UTF-16 columns: ü is one unit, 😀 two.
+  EXPECT_EQ(lsp::utf16_column("aüb", 2), 2u);
+  EXPECT_EQ(lsp::utf16_column("😀x", 1), 2u);
+  EXPECT_EQ(lsp::utf16_column("😀x", 2), 3u);
+  EXPECT_EQ(lsp::codepoint_column("😀x", 2), 1u);
+  EXPECT_EQ(lsp::codepoint_column("aüb", 3), 3u);
+  EXPECT_EQ(lsp::utf16_column("ab", 4), 4u);
+
+  EXPECT_EQ(lsp::language_id("c++"), "cpp");
+  EXPECT_EQ(lsp::language_id("sh"), "shellscript");
+  EXPECT_EQ(lsp::language_id("nonsense"), "");
+
+  auto conf = lsp::parse_conf(
+      "# servers\n"
+      "cpp  clangd --background-index\n"
+      "\n"
+      "py -\n"
+      "rust\n");
+  EXPECT_EQ(conf.size(), 2u);
+  EXPECT(lsp::server_command("c++", conf) ==
+         std::vector<std::string>({"clangd", "--background-index"}));
+  EXPECT(lsp::server_command("python", conf).empty());
+  EXPECT(lsp::server_command("rust", conf) == std::vector<std::string>({"rust-analyzer"}));
+  EXPECT(lsp::server_command("c", {}) == std::vector<std::string>({"clangd"}));
+  EXPECT(lsp::server_command("yaml", {}).empty());
+
+  namespace fs = std::filesystem;
+  const fs::path root = fs::temp_directory_path() / "xanatoo-lsp-root-test";
+  std::error_code ec;
+  fs::remove_all(root, ec);
+  fs::create_directories(root / "proj" / "src" / "sub", ec);
+  std::ofstream(root / "proj" / "Cargo.toml") << "[package]\n";
+  EXPECT_EQ(lsp::project_root((root / "proj" / "src" / "sub" / "a.rs").string()),
+            (root / "proj").string());
+  fs::remove(root / "proj" / "Cargo.toml", ec);
+  EXPECT_EQ(lsp::project_root((root / "proj" / "src" / "sub" / "a.rs").string()),
+            (root / "proj" / "src" / "sub").string());
+  fs::remove_all(root, ec);
+}
+
 }  // namespace
 
 void test_code_highlight(int& passed, int& failed) {
@@ -416,6 +528,7 @@ void test_code_highlight(int& passed, int& failed) {
   test_html();
   test_lines();
   test_tags();
+  test_lsp();
   passed += g_passed;
   failed += g_failed;
 }

@@ -6285,6 +6285,7 @@ void run_frame(App& app) {
   update_touch(app);
   sync_nav_history(app);  // capture scroll before a completed fetch swaps pages
   poll_fetches(app);
+  poll_lsp(app);
   poll_download_folder_picks(app);
   poll_file_dialog(app);
   poll_subscriptions(app);

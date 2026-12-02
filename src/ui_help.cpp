@@ -446,7 +446,9 @@ const std::vector<UiHelpTopic> kTopics = {
     {"home|tb_home", "Home", "The start page. **Alt+Home**."},
     {"definition", "Definition",
      "In a source file, opens the definition of the name at the caret, "
-     "found in the project's ctags `tags` file (`ctags -R`). **F12**, or "
+     "found by the language's server (clangd, rust-analyzer, … when "
+     "installed; `lsp.conf` in the config directory picks others) or else "
+     "in the project's ctags `tags` file (`ctags -R`). **F12**, or "
      "**Ctrl+click** the name; on a definition, the next one."},
     {"previous page in site|next page in site", "Previous / next page in site",
      "Steps through the site's pages in site-map order. **Alt+PgUp** / "

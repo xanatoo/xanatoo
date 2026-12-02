@@ -55,7 +55,8 @@ struct Target {
 
 }  // namespace
 
-bool go_to_definition(App& app, int pi, const xanatoo::Caret& at) {
+bool ctags_definition(App& app, int pi, const xanatoo::Caret& at,
+                      const std::string& hint) {
   Pane& p = app.panes[pi];
   const DocBuffer* b = find_buf(app, p.buf);
   xanatoo::Document& d = doc_of(app, p);
@@ -77,7 +78,8 @@ bool go_to_definition(App& app, int pi, const xanatoo::Caret& at) {
   const std::string tags_path = xanatoo::find_tags_file(file);
   if (tags_path.empty()) {
     flash_status(app, "No tags file for " + fs::path(file).parent_path().string() +
-                          " (run `ctags -R` in the project)");
+                          " (run `ctags -R` in the project" +
+                          (hint.empty() ? std::string() : "; " + hint) + ")");
     return false;
   }
   const std::string* tags = tags_text(app, tags_path);

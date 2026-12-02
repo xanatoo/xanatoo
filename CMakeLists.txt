@@ -194,6 +194,8 @@ add_executable(xanatoo
   src/app_about.cpp
   src/app_passage.cpp
   src/app_tags.cpp
+  src/app_lsp.cpp
+  src/lsp_client.cpp
   src/app_quotes.cpp
   src/app_report.cpp
   src/about.cpp
@@ -212,6 +214,7 @@ add_executable(xanatoo
   src/source_view.cpp
   src/code_highlight.cpp
   src/tags.cpp
+  src/lsp.cpp
   src/gallery.cpp
   src/org.cpp
   src/editor.cpp
@@ -828,6 +831,7 @@ add_executable(xanatoo_tests
   src/source_view.cpp
   src/code_highlight.cpp
   src/tags.cpp
+  src/lsp.cpp
   src/gallery.cpp
   src/org.cpp
   src/editor.cpp

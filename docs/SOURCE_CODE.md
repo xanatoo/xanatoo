@@ -1,7 +1,8 @@
 # Source code
 
-Browsing and editing source files: syntax colours and ctags definitions
-now; later, definitions and more through a language server.
+Browsing and editing source files: syntax colours, and definitions
+through a language server or a ctags file; later semantic tokens,
+references, hover and diagnostics from the server.
 
 ## Layer 1 — source files are code documents (built)
 
@@ -61,7 +62,7 @@ Every place that knows a language feeds `src`:
 - forge file previews,
 - remote `text/*` responses, by the URL's file name.
 
-## Layer 3 — language server (design, not built)
+## Layer 3 — language server (definitions built)
 
 Optional. Without a server installed, layers 1 and 2 behave exactly as
 they do now.
@@ -129,7 +130,33 @@ the LSP layer can reuse: both produce `file#line:N` targets.
    as given. With several definitions, one in the same file wins; F12 on
    a definition goes to the next. Nothing runs ctags: no tags file just
    gives a status message.
-3. LSP process + sync + definitions.
+3. LSP process + sync + definitions — built. Pure protocol in `lsp.hpp`
+   (framing `Reader`, the JSON sent, `parse_message`, `parse_locations`
+   for Location / Location[] / LocationLink[], UTF-16 ↔ codepoint columns,
+   `lsp.conf` parsing, `project_root`); the child process with a writer
+   and a reader thread in `lsp_client.hpp` (Linux / macOS only); the app
+   side in `app_lsp.cpp`. A server starts lazily, on the first F12 /
+   Ctrl+click in a project, never on mere opening; its stderr goes to
+   `cache_dir()/lsp/<server>.log`. Messages wait until `initialize` is
+   answered. Then the buffer is opened (`didOpen`), edits follow as
+   full-text `didChange` (300 ms debounce), and closing the buffer sends
+   `didClose`. An answer arriving after the view moved on is dropped; no
+   answer within 30 s, an empty answer, a missing or a crashed server all
+   fall back to the ctags lookup, with the reason in the status line. A
+   server that stopped is not restarted until xanatoo restarts. At exit
+   each server gets `shutdown` / `exit`, then SIGTERM, then SIGKILL.
+   `config_dir()/lsp.conf`, one line per language:
+
+   ```
+   # language command [args…]; "-" = no server
+   cpp clangd --background-index
+   python -
+   ```
+
+   Built-in commands: clangd (c, cpp), rust-analyzer, pylsp, gopls, nil,
+   typescript-language-server (js, ts), lua-language-server,
+   bash-language-server, haskell-language-server-wrapper. Checked under
+   Xvfb with clangd, including a column after `ö` / `ß`.
 4. Semantic tokens.
 5. References / hover.
 6. Diagnostics.

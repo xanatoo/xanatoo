@@ -34,6 +34,8 @@
 #include "xanatoo/layout.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/locator.hpp"
+#include "xanatoo/lsp.hpp"
+#include "xanatoo/lsp_client.hpp"
 #include "xanatoo/minibuffer.hpp"
 #include "xanatoo/nav_history.hpp"
 #include "xanatoo/nostr.hpp"
@@ -646,6 +648,51 @@ struct TagsFile {
   std::string path;
   int64_t mtime = 0;
   std::string text;
+};
+
+// A request to a language server whose answer is still out.
+struct LspPending {
+  int64_t id = 0;
+  int pane = -1;           // the view that asked
+  BufferId buf = kNoBuffer;
+  uint64_t doc_gen = 0;    // the buffer as it was; a later edit drops it
+  xanatoo::Caret at;       // for the ctags fallback
+  std::string file;        // where it was asked (absolute) …
+  size_t line = 0;         // … and the 1-based line
+  uint64_t sent_ms = 0;
+};
+
+// A buffer a language server has open (didOpen sent).
+struct LspDoc {
+  BufferId buf = kNoBuffer;
+  std::string content;  // content_file() it was opened as
+  std::string uri;
+  int64_t version = 1;
+  uint64_t sent_gen = 0;    // DocBuffer::doc_gen the server has
+  uint64_t changed_ms = 0;  // first unsent edit (debounce), 0 = none
+};
+
+// One running language server (docs/SOURCE_CODE.md "Layer 3"), per
+// (command, project root); started by the first Go to Definition there.
+struct LspServer {
+  std::string key;  // command + "\n" + root
+  std::string name;  // argv[0]'s file name, for messages
+  std::string root;
+  std::shared_ptr<xanatoo::lsp::Process> proc;
+  bool ready = false;  // initialize answered
+  bool dead = false;   // exited or failed; not restarted this session
+  std::string error;
+  int64_t next_id = 1;
+  int64_t init_id = 0;
+  std::vector<std::string> waiting;  // bodies held until ready
+  std::vector<LspDoc> docs;
+  std::vector<LspPending> pending;
+};
+
+struct LspState {
+  bool conf_loaded = false;
+  std::vector<xanatoo::lsp::ServerConf> conf;  // config_dir()/lsp.conf
+  std::vector<LspServer> servers;
 };
 
 // What the pointer is currently over (rebuilt on every mouse move).
@@ -1761,6 +1808,7 @@ struct App {
   PagePanel page;
   Hover hover;
   TagsFile tags;
+  LspState lsp;
   // Right-clicked HN Message, not necessarily the current text selection.
   std::string context_comment_native;
   std::string context_comment_web;
@@ -2440,10 +2488,24 @@ std::string home_page(App& app);
 // the Up button; "" at the top.
 std::string page_up_url(App& app);
 // Opens the definition of the identifier at `at` in view `pi` (a local
-// source file) through the project's ctags file, as `file#line:N`; on the
-// definition itself, the next one with that name. False, with a status
-// message, when there is none.
+// source file) as `file#line:N`: asks the project's language server when
+// one is installed (the answer comes later, through poll_lsp), else looks
+// it up in the ctags file, where on a definition it goes to the next one
+// with that name. False, with a status message, when there is none.
 bool go_to_definition(App& app, int pi, const xanatoo::Caret& at);
+// The ctags half of go_to_definition; `hint` ends its "no tags file" text.
+bool ctags_definition(App& app, int pi, const xanatoo::Caret& at,
+                      const std::string& hint = {});
+// Sends a definition request for `at` to the language server of view
+// `pi`'s file, starting the server if needed. False when there is no
+// server for it (not configured, not installed, or it failed).
+bool lsp_definition(App& app, int pi, const xanatoo::Caret& at);
+// The language server command for view `pi`'s file ("" when none), for
+// messages.
+std::string lsp_server_name(App& app, int pi);
+// Per frame: answers and requests from language servers, debounced
+// document sync, servers that stopped.
+void poll_lsp(App& app);
 // Fetch the remote page of view `pi` again; its passage stays.
 void refetch_page(App& app, int pi);
 

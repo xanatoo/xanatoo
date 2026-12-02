@@ -132,13 +132,20 @@ Preferences.
 Optional Reddit OAuth client ID and secret, saved by Edit > Preferences >
 Reddit API.
 Owner-only permissions on Unix; keep this file private.
+.It Pa $XDG_CONFIG_HOME/xanatoo/lsp.conf
+Optional language servers for Go to Definition, one
+.Dq Ar language command Op Ar args
+line each, or
+.Dq Ar language Li -
+for none.
 .It Pa $XDG_STATE_HOME/xanatoo/
 Revision store with drafts of unsaved edits, folds, bookmarks and
 history.
 .It Pa $XDG_DATA_HOME/xanatoo/styles/
 User style sheets.
 .It Pa $XDG_CACHE_HOME/xanatoo/
-Thumbnails, downloads and imports.
+Thumbnails, downloads, imports and language server logs
+.Pq Pa lsp/ .
 .It Pa <prefix>/share/xanatoo/
 Installed data.
 .El

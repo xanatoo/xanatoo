@@ -246,6 +246,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `tag_line` re-finding a pattern in the file on disk, `identifier_at`);
   the tags text is cached in `App::tags` by mtime. The target opens as
   `file#line:N`; on a definition F12 cycles to the next one.
+  `go_to_definition` (`app_lsp.cpp`) asks the language server first
+  (`lsp_definition`) and falls back to `ctags_definition`. LSP state is
+  `App::lsp` (`LspServer` per command + project root, its open `LspDoc`s
+  and `LspPending` requests); `poll_lsp` runs each frame (messages, dead
+  servers, timeouts, `didClose`, debounced `didChange`). Pure protocol:
+  `lsp.hpp`; processes and threads: `lsp_client.hpp`.
 
 ## HTML fragments (`html_min.hpp`)
 
