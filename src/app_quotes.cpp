@@ -605,7 +605,7 @@ void refresh_context_panel(App& app) {
       set_doc(d, key, view_page(pi), dest_node);
       app.context_body = xanatoo::plain_text(d, dest_node);
       app.context_footnote = hovered_footnote(app, pi);
-      // A link to a thread message ("reply to …"): mark which card it is.
+      // A link to a thread message ("parent"): mark which card it is.
       xanatoo::NodeId id = dest_node;
       for (int guard = 0; id != xanatoo::INVALID_NODE && guard < 256;
            ++guard) {

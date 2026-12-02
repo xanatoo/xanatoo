@@ -5899,7 +5899,7 @@ void draw_context_window(App& app) {
     }
   }
 
-  // The message a hovered in-page link points at ("reply to …"): its card,
+  // The message a hovered in-page link points at ("parent"): its card,
   // up to the first reply nested in it, washed and outlined in the
   // connector's colour; the curve ends at its header line, on the card's
   // left (`msg_x`) or right (`msg_x1`) edge, whichever faces the link.

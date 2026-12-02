@@ -1917,7 +1917,6 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       float start_y = y;
       // Indent by reply depth (follow in-reply-to chain via labels).
       int depth = 0;
-      NodeId reply_to = INVALID_NODE;
       if (!node.alt.empty() && node.alt.rfind("about:", 0) != 0) {
         std::string cur = node.alt;
         for (int guard = 0; guard < 24; ++guard) {
@@ -1927,7 +1926,6 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
           auto it = g_msg_label_map.find(key);
           if (it != g_msg_label_map.end()) parent_msg = it->second;
           if (parent_msg == INVALID_NODE) break;
-          if (depth == 0) reply_to = parent_msg;
           ++depth;
           cur = doc.get(parent_msg).alt;
           if (cur.rfind("about:", 0) == 0) break;
@@ -2016,19 +2014,10 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         if (node.alt.rfind("about:", 0) == 0) {
           r.text = "re ";
           r.text += node.alt.substr(6);
-        } else if (reply_to != INVALID_NODE &&
-                   !doc.get(reply_to).src.empty()) {
-          // Name only: "Alice Example <alice@…>" → "Alice Example".
-          std::string who = doc.get(reply_to).src;
-          const size_t lt = who.find(" <");
-          if (lt != std::string::npos && lt > 0) who.resize(lt);
-          r.text = "reply to ";
-          r.text += who;
         } else {
-          // Parent not on the page: a long id (Nostr: 64 hex) is cut short.
-          r.text = "reply to #";
-          r.text += node.alt.size() > 16 ? node.alt.substr(0, 12) + "…"
-                                         : node.alt;
+          // A link to the parent message; not "reply to <name>", which
+          // reads like a reply button.
+          r.text = "parent";
         }
         if (const InlineSpan* l = header_link(2)) {
           r.kind = InlineKind::Link;

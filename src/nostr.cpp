@@ -964,7 +964,7 @@ void add_note_message(Document& doc, NodeId thread, const NostrEvent& e,
         d.text = n.summary;
         d.href = "nostr:" + note;
         n.spans.push_back(std::move(d));
-        // "reply to …" (header field 2): the parent's card when it is on
+        // "parent" (header field 2): the parent's card when it is on
         // the page, else its thread (link_reply_targets decides).
         if (!n.alt.empty()) {
           InlineSpan r;
@@ -981,7 +981,7 @@ void add_note_message(Document& doc, NodeId thread, const NostrEvent& e,
                        e.tags, profiles);
 }
 
-// Points "reply to" links whose parent is not on the page at the parent's
+// Points "parent" links whose parent is not on the page at the parent's
 // own thread instead of a dead in-page anchor.
 void link_reply_targets(Document& doc, NodeId thread) {
   std::set<std::string> on_page;

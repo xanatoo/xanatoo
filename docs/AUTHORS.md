@@ -98,7 +98,7 @@ linked resource either, so `rel="published"` on a date would misuse
 
 The Message header already works like an NNTP newsreader: the service
 stores author, date and reply as fields, and the layout writes
-"author · date · reply to …". Most other bylines are baked prose today
+"author · date · parent". Most other bylines are baked prose today
 (`hackernews.cpp` writes `"312 points by "`, `" · "` and a formatted
 date), so a saved page keeps the fetch-time wording and ignores the
 reader's date preference. The document itself is the intermediate layer
