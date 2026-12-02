@@ -438,6 +438,92 @@ void sheet_zoom(App& app, Pane& p, int steps, float x, float y) {
   relayout(app);
 }
 
+bool sheet_touch_pan(App& app, int pi, float dx, float dy) {
+  if (pi < 0 || !view_live(app, pi)) return false;
+  Pane& p = app.panes[pi];
+  SheetView& sv = p.sheets;
+  if (!sv.on) return false;
+  const float x0 = sv.scroll_x;
+  sv.scroll_x -= dx;
+  clamp_scroll(app, p);
+  sv.over_x += dx + (sv.scroll_x - x0);  // what the pages did not follow
+  const bool reader = sv.settings.mode == SheetMode::Single ||
+                      sv.settings.mode == SheetMode::Spread;
+  if (!reader) return false;
+  // Inside the slot the view stands on; past its edge only counts.
+  const int s = xanatoo::sheet_slot_at(sv.geom, p.scroll_y + 0.5f);
+  const float y0 = p.scroll_y;
+  if (s >= 0) {
+    const xanatoo::SheetSlot& slot = sv.geom.slots[static_cast<size_t>(s)];
+    const float bottom = std::max(slot.y, slot.y + slot.h - view_h(p));
+    p.scroll_y = std::clamp(p.scroll_y - dy, slot.y, bottom);
+  }
+  sv.over_y += dy + (p.scroll_y - y0);
+  return true;
+}
+
+void sheet_touch_end(App& app, int pi) {
+  if (pi < 0 || !view_live(app, pi)) return;
+  Pane& p = app.panes[pi];
+  SheetView& sv = p.sheets;
+  const float ox = sv.over_x, oy = sv.over_y;
+  sv.over_x = sv.over_y = 0.f;
+  if (!sv.on || (sv.settings.mode != SheetMode::Single &&
+                 sv.settings.mode != SheetMode::Spread))
+    return;
+  const float need = 48.f * app.ui_scale;
+  if (std::abs(ox) >= std::abs(oy) && std::abs(ox) >= need) {
+    const int dir = ox < 0.f ? 1 : -1;  // pulled left: the next page
+    turn(app, p, sv.settings.rtl ? -dir : dir);
+  } else if (std::abs(oy) > std::abs(ox) && std::abs(oy) >= need) {
+    // Pulled up past the bottom: the next page, from its top; down past
+    // the top: the previous one, from its bottom.
+    scroll_or_turn(app, p, oy < 0.f ? 1.f : -1.f, false);
+  }
+}
+
+bool sheet_pinch_begin(App& app, int pi, float x, float y) {
+  if (pi < 0 || !view_live(app, pi)) return false;
+  Pane& p = app.panes[pi];
+  SheetView& sv = p.sheets;
+  if (!sv.on) return false;
+  sv.over_x = sv.over_y = 0.f;
+  hold_point(p, x - static_cast<float>(p.x), y - static_cast<float>(p.y));
+  sv.pinch_page = sv.anchor;
+  sv.pinch_u = sv.u;
+  sv.pinch_v = sv.v;
+  sv.anchor = -1;
+  if (sv.settings.mode == SheetMode::Grid) {
+    sv.pinch_base = sv.settings.thumb;
+  } else {
+    const xanatoo::PositionedImage* im = page_image(p, sv.pinch_page);
+    sv.pinch_base = im && im->page_w > 0
+                        ? im->width / static_cast<float>(im->page_w)
+                        : sv.settings.zoom;
+  }
+  return true;
+}
+
+void sheet_pinch(App& app, int pi, float factor, float x, float y) {
+  if (pi < 0 || !view_live(app, pi)) return;
+  Pane& p = app.panes[pi];
+  SheetView& sv = p.sheets;
+  if (!sv.on || sv.pinch_page < 0 || !(factor > 0.f)) return;
+  if (sv.settings.mode == SheetMode::Grid) {
+    sv.settings.thumb = std::clamp(sv.pinch_base * factor, kMinThumb, kMaxThumb);
+  } else {
+    sv.settings.zoom = std::clamp(sv.pinch_base * factor, kMinZoom, kMaxZoom);
+    sv.settings.fit = SheetFit::Zoom;
+  }
+  // The held point goes under the midpoint on the next layout.
+  sv.anchor = sv.pinch_page;
+  sv.u = sv.pinch_u;
+  sv.v = sv.pinch_v;
+  sv.ax = x - static_cast<float>(p.x);
+  sv.ay = y - static_cast<float>(p.y);
+  relayout(app);
+}
+
 void sheet_command(App& app, Pane& p, std::string_view arg) {
   SheetView& sv = p.sheets;
   if (!sv.doc) return;

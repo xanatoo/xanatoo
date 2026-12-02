@@ -17,7 +17,11 @@
   (`state_dir()/pages.conf`, merged two seconds after a change and at
   shutdown); checked under Xvfb across a restart. A hand cursor marks
   the turn zones and overview pages, the move cursor a pan.
-- Open: pinch zoom, PDF text / links on the sheets.
+- Touch: pinch zooms about the fingers' midpoint (thumbnail size in the
+  overview), one finger pans a wide canvas, and in Single / Spread a
+  swipe past the slot's edge turns the page. Checked under Xvfb with
+  synthetic finger events (no touchscreen yet).
+- Open: PDF text / links on the sheets.
 
 ## Status (2026-12-02) — Web PDF / comic downloads cached
 

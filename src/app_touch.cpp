@@ -330,6 +330,12 @@ void begin_pinch(App& app) {
     t.mode = TouchMode::ImagePinch;
     return;
   }
+  if (!t.on_float &&
+      sheet_pinch_begin(app, t.pane, (t.fingers[0].x + t.fingers[1].x) * 0.5f,
+                        (t.fingers[0].y + t.fingers[1].y) * 0.5f)) {
+    t.mode = TouchMode::SheetPinch;  // a page view: zoom the pages
+    return;
+  }
   if (!t.on_float) {
     const float mx = (t.fingers[0].x + t.fingers[1].x) * 0.5f;
     const float my = (t.fingers[0].y + t.fingers[1].y) * 0.5f;
@@ -435,12 +441,17 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
     case TouchMode::Pending:
       if (std::hypot(x - t.start_x, y - t.start_y) < kSlopPx) break;
       t.mode = TouchMode::Pan;
-      // Start from the origin so the content stays under the finger.
-      scroll_target(app, t.start_y - y);
       t.last_move_ticks = xanatoo::sdl::ticks();
+      // Start from the origin so the content stays under the finger.
+      if (!t.on_float &&
+          sheet_touch_pan(app, t.pane, x - t.start_x, y - t.start_y))
+        break;
+      scroll_target(app, t.start_y - y);
       break;
     case TouchMode::Pan: {
       if (!primary) break;
+      // A page view moves across too; in its reader modes also down.
+      if (!t.on_float && sheet_touch_pan(app, t.pane, dx, dy)) break;
       scroll_target(app, -dy);
       const Uint32 now = xanatoo::sdl::ticks();
       const float dt =
@@ -475,6 +486,12 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
           app.panes[t.pane].view_anchor = t.pinch_anchor;
         zoom_in_target(app, ZoomTarget::View, t.pane, target - now);
       }
+      break;
+    case TouchMode::SheetPinch:
+      if (t.pinch_dist > 0.f)
+        sheet_pinch(app, t.pane, finger_distance(t) / t.pinch_dist,
+                    (t.fingers[0].x + t.fingers[1].x) * 0.5f,
+                    (t.fingers[0].y + t.fingers[1].y) * 0.5f);
       break;
     case TouchMode::ImagePinch:
       if (t.pinch_dist > 0.f) {
@@ -540,7 +557,14 @@ void touch_finger_up(App& app, const SDL_TouchFingerEvent& tf) {
         const bool horizontal = std::abs(dx) >= std::abs(dy);
         const float d = horizontal ? dx : dy;
         if (std::abs(d) >= need) page_turn(app, app.panes[t.pane], d < 0 ? 1 : -1);
+      } else if (primary && !t.on_float && app.panes[t.pane].sheets.on &&
+                 (app.panes[t.pane].sheets.settings.mode ==
+                      xanatoo::SheetMode::Single ||
+                  app.panes[t.pane].sheets.settings.mode ==
+                      xanatoo::SheetMode::Spread)) {
+        sheet_touch_end(app, t.pane);  // past an edge: the page turns
       } else if (primary) {
+        if (!t.on_float) app.panes[t.pane].sheets.over_x = 0.f;
         const Uint32 now = xanatoo::sdl::ticks();
         t.flinging = now - t.last_move_ticks <= kFlingMaxIdleMs &&
                      std::abs(t.velocity) >= kFlingMinSpeed;
@@ -583,6 +607,10 @@ void touch_finger_up(App& app, const SDL_TouchFingerEvent& tf) {
         float_span_end(app, true);
         t.mode = TouchMode::Direct;
       }
+      break;
+    case TouchMode::SheetPinch:
+      if (view_live(app, t.pane)) app.panes[t.pane].sheets.pinch_page = -1;
+      t.mode = TouchMode::Ignored;
       break;
     case TouchMode::Pinch:  // the remaining finger does nothing
     case TouchMode::ImagePinch:

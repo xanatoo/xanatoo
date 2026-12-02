@@ -134,6 +134,15 @@ one page or a spread per screen, or an overview of every page.
 - **Pointer**: a hand over a turn zone / overview page and the move
   cursor while panning, from the same hit-test as the click
   (`sheet_click_at`, `sheet_cursor_at`).
+- **Touch** (`app_touch.cpp`, `TouchMode::SheetPinch`): two fingers zoom
+  (the overview: thumbnail size) about the page point between them, which
+  follows the midpoint (`sheet_pinch_begin` / `sheet_pinch`). One finger
+  pans across a wide canvas; in Scroll / Overview it scrolls with fling
+  as anywhere. In Single / Spread it pans within the slot instead, and a
+  swipe that goes on 48 px past the edge turns the page on the lift
+  (sideways: left = next, mirrored with Right to Left; up / down: next /
+  previous, entering at the near end; `sheet_touch_pan` / `_end`). Taps
+  go through the pointer path (turn zones, opening an overview page).
 - **Page strip**: a bar under the edit / service strip
   (`Pane::head_sheet`, part of `head_h`; `docs/UI.md` "Page strip").
 
@@ -175,7 +184,6 @@ one page or a spread per screen, or an overview of every page.
 
 - CBZ double-page spreads split into two pages (a thumtoo matter).
 - `#page:N` selector, and `//page:N` cutting the view to a single page.
-- Page viewer: pinch zoom on touch.
 - Progressive loading: show the sized prefix while the rest is probed.
 - The synchronous `load_doc` path (tabs, session restore) blocks the UI
   while a large file is sized for the first time.

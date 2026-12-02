@@ -473,6 +473,12 @@ struct SheetView {
   // it in App::sheet_memories (restored on its first layout).
   std::string address;
   xanatoo::SheetMemory remembered;
+  // Touch: the page point a pinch holds under the fingers (page < 0: no
+  // pinch) and the scale it started from; the part of a swipe the pages
+  // could not follow (past an edge: a page turn on the lift).
+  int pinch_page = -1;
+  float pinch_u = 0.f, pinch_v = 0.f, pinch_base = 1.f;
+  float over_x = 0.f, over_y = 0.f;
   // Left-button pan / click.
   bool drag = false, dragged = false;
   int drag_x = 0, drag_y = 0, press_x = 0, press_y = 0;
@@ -831,6 +837,7 @@ enum class TouchMode : uint8_t {
   Pinch,    // two fingers: zoom
   Image,    // one finger on a single-image gallery view: pan / swipe / tap
   ImagePinch,  // two fingers there: zoom the image
+  SheetPinch,  // two fingers on a page view: zoom and drag the pages
   DockSwipe,  // a horizontal swipe across a side dock or window edge
   GutterDrag,  // two fingers either side of a gutter: they drag it along
   FloatSpan,   // a finger on a window title + a second one: each window
@@ -3007,6 +3014,17 @@ bool sheet_pointer_up(App& app, int x, int y);
 // opens / turns a page (same hit-test), the move cursor while panning;
 // nullptr elsewhere.
 SDL_Cursor* sheet_cursor_at(App& app, int x, int y);
+// Touch on a page view (app_touch.cpp). sheet_touch_pan moves the pages
+// with a finger: across always, and down too in the reader modes, where it
+// returns true (no free scroll, no fling there). sheet_touch_end after the
+// lift turns the page when the swipe went on past an edge.
+bool sheet_touch_pan(App& app, int pi, float dx, float dy);
+void sheet_touch_end(App& app, int pi);
+// A pinch at window point (x, y): begin holds the page point there (false:
+// not a page view); then `factor` (finger distance / at the start) zooms,
+// keeping that point under the moving midpoint.
+bool sheet_pinch_begin(App& app, int pi, float x, float y);
+void sheet_pinch(App& app, int pi, float factor, float x, float y);
 // Writes the page viewer's changed per-document settings to pages.conf,
 // once they have rested a moment (or at once with `now`: shutdown).
 void flush_sheet_memories(App& app, bool now = false);
