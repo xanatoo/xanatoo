@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Inline image sizes (CNN)
+
+- Inline images (in list items, quotes, cells) whose declared width /
+  height belong to another rendition (CNN: 3000×2143 declared, 480×270
+  served) keep the picture's shape and are no longer enlarged
+  (`inline_image_box`). Checked on edition.cnn.com under Xvfb.
+
 ## Status (2026-12-02) — Independent text zoom
 
 - One setting, **View → Zoom Applies To**: all pages together, each site
