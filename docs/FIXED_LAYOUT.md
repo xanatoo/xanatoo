@@ -76,7 +76,55 @@ Sizing per format:
 - **Paged mode** (`paginate.cpp`): a `page` atom that has content above
   it on the current page starts a new page, so every sheet begins its own
   screen page. Sheets taller than the screen page are already scaled down
-  to fit by the existing image handling.
+  to fit by the existing image handling. A document the page viewer takes
+  (below) never paginates: there, View → Paged switches Scroll ↔ Single.
+
+## Page viewer
+
+A document made only of pages (plus their outline sections and the
+notices of unreadable pages; an empty caret paragraph is fine) is shown by
+the page viewer instead of the text layout: sheets on a desk, zoomable,
+one page or a spread per screen, or an overview of every page.
+
+- **Pure layout** (`sheets.hpp` / `sheets.cpp`): `sheet_pages(doc)` finds
+  the pages (empty = not a page document); `layout_sheets` turns pages,
+  `SheetSettings` and the view size into a plain `LayoutResult` (page
+  images with `page_w`, Section / Header boxes at their first page's slot,
+  so the outline and links to sections keep working) plus `slots`, the
+  stretches a page turn moves to. Tested in `tests/sheets_tests.cpp`.
+- **Modes** (`SheetMode`):
+  - *Scroll*: pages below each other, scrolled freely. Default for PDF /
+    DjVu, at *Fit Width*.
+  - *Single*: one page per screen-high slot, centred. Default for comics
+    (archive members), at *Fit Page*.
+  - *Spread*: two pages side by side, scaled to the same height and
+    touching. The first page stands alone (*First Page Alone*, on by
+    default), and so does a wide page (a double-page scan); pairing goes
+    on after it. *Right to Left* swaps the pair and the turn direction.
+  - *Overview* (`Grid`): every page as a thumbnail with its label, one
+    slot per row. A click (or Enter on the framed page) opens that page in
+    the mode the overview came from, at that mode's zoom; Esc goes back.
+- **Fit** (`SheetFit`): Width, Page (the whole page or spread in the
+  view), or a zoom (screen px per page px, 5 %–1600 %). Ctrl+wheel and the
+  View zoom commands zoom about the pointer / the view centre; in the
+  overview they change the thumbnail size. Zooming past the view widens
+  the canvas: `SheetView::scroll_x` pans it (drag, Shift+wheel, a thin
+  thumb along the bottom). An anchor (page + relative point) keeps the
+  spot under the pointer across a relayout.
+- **Turning**: PgUp / PgDn / Space, ← / →, a click in the outer quarter
+  of the view, or the wheel. In a slot taller than the view the wheel
+  scrolls first and turns at the edge (throttled, so a fling does not
+  skip pages). Home / End, `g` toggles the overview.
+- **State** (`app.hpp` `SheetView`, per pane; `app_sheets.cpp`): the
+  page list is cached per buffer (`doc_gen` and the node count; a loaded
+  buffer replaces its document without a new `doc_gen`); settings reset to
+  the defaults when another document comes in. `layout_sheet_pane` is
+  called first by `layout_one`; `draw_sheet_view` paints the desk (style
+  role `gallery` background), the sheets (role `page`) and then the tiles
+  with `draw_page_tiles(…, scroll_x)`. Pipes (`source_doc`), the gallery
+  and the image view never use it.
+- **Page strip**: a bar under the edit / service strip
+  (`Pane::head_sheet`, part of `head_h`; `docs/UI.md` "Page strip").
 
 ## Opening
 
@@ -116,13 +164,13 @@ Sizing per format:
 
 - CBZ double-page spreads split into two pages (a thumtoo matter).
 - `#page:N` selector, and `//page:N` cutting the view to a single page.
-- In paged mode an outline Section header takes a screen page of its own.
-- Fit width / fit page / zoom. Today the measure setting narrows pages.
+- Page viewer: pinch zoom on touch, remembering the mode / zoom per
+  document (today: defaults on every open), a cursor that shows a click
+  turns the page.
 - Progressive loading: show the sized prefix while the rest is probed.
 - The synchronous `load_doc` path (tabs, session restore) blocks the UI
   while a large file is sized for the first time.
 - PDF links, text selection and search from thumtoo's text / OCR layers.
-- A page sorter (grid of pages through Collection).
 - PDF zoom floor from the page profile (`decide_zoom_floor`) instead of
   the fixed `-2`.
 - Coarser-tile `src_uv` is truncated to whole pixels.

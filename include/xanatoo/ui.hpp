@@ -318,6 +318,7 @@ enum class UiCommand {
   ToggleReader,  // focused view: hide / show the page chrome (nav, aside, …)
   TogglePaged,        // focused view: scrolling ↔ ebook style pages (F8)
   TogglePagedDefault, // Preferences: paged reading for new views
+  SheetSet,           // page viewer setting / page turn (arg, sheet_command)
   PageColumns,        // arg: "0" (fit the width) … "3" columns per spread
   CollectionView,  // arg: layout / size / sort / "view" for the collection
   ListFold,  // arg: "toggle" / "fold-all" / "expand-all" (fold_target)
@@ -434,6 +435,25 @@ struct UiServiceBar {
   std::vector<ServiceRow> rows;
   std::string search_engine;  // engine id; "" = no search field
   std::string search_name;
+};
+
+// The page strip of a view showing a page document (docs/FIXED_LAYOUT.md
+// "Page viewer"): page turns, layout mode, zoom. Its buttons answer with
+// UiCommand::SheetSet and an argument for sheet_command.
+struct UiSheetBar {
+  int view = 0;
+  int x = 0, y = 0, w = 0, h = 0;
+  bool floating = false;
+  bool focus_bar = false;
+  int page = 0;   // 1-based
+  int pages = 0;
+  std::string label;  // page label when it is not the number
+  int mode = 0;       // SheetMode
+  int fit = 0;        // SheetFit
+  int zoom_pct = 100;  // current scale of the first visible page
+  bool cover = true;
+  bool rtl = false;
+  bool comic = false;
 };
 
 struct UiState {
@@ -694,6 +714,7 @@ struct UiState {
   std::vector<UiEditBar> edit_bars;
   // Service strips of the service pages shown.
   std::vector<UiServiceBar> service_bars;
+  std::vector<UiSheetBar> sheet_bars;
   // Find bar of the focused view (App::prompt).
   bool find_open = false, find_replace = false;
   int find_x = 0, find_y = 0, find_w = 0, find_h = 0;
@@ -1042,6 +1063,7 @@ private:
   void edit_bars(const UiState& state, UiFrameResult& result, UiCommand& cmd);
   void service_bars(const UiState& state, UiFrameResult& result,
                     UiCommand& cmd);
+  void sheet_bars(const UiState& state, UiFrameResult& result, UiCommand& cmd);
   bool tool_menu_begin(const char* id, const char* icon_name, const char* tip);
   void toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd);
   void draw_url_suggestions(const UiState& state, UiFrameResult& result,

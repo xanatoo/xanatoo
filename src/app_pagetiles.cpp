@@ -193,7 +193,7 @@ void pump_page_tiles(App& app) {
 }
 
 void draw_page_tiles(App& app, int pi, const SDL_Rect& clip,
-                     float draw_scroll) {
+                     float draw_scroll, float scroll_x) {
   Pane& pane = app.panes[pi];
   bool any = false;
   for (const PositionedImage& im : pane.layout.images) any |= im.page_w > 0;
@@ -203,7 +203,7 @@ void draw_page_tiles(App& app, int pi, const SDL_Rect& clip,
   PageTiles& pt = *ptp;
   for (const PositionedImage& im : pane.layout.images) {
     if (im.page_w <= 0 || im.page_h <= 0 || im.width <= 0.f) continue;
-    const float sx = static_cast<float>(pane.x) + im.x;
+    const float sx = static_cast<float>(pane.x) - scroll_x + im.x;
     const float sy = im.y - draw_scroll;
     const float k = im.width / static_cast<float>(im.page_w);  // screen / content
     const float vx0 = std::max(sx, static_cast<float>(clip.x));
@@ -272,7 +272,7 @@ void release_page_tiles(App& app) {
 
 namespace xanatoo::app {
 void pump_page_tiles(App&) {}
-void draw_page_tiles(App&, int, const SDL_Rect&, float) {}
+void draw_page_tiles(App&, int, const SDL_Rect&, float, float) {}
 void release_page_tiles(App&) {}
 }  // namespace xanatoo::app
 

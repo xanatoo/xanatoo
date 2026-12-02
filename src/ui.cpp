@@ -1421,6 +1421,205 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
   }
 }
 
+// The page strip of a page document (docs/FIXED_LAYOUT.md "Page viewer"):
+// page turns and number, layout mode, zoom, options. Every control answers
+// with UiCommand::SheetSet and an argument for sheet_command.
+void Ui::sheet_bars(const UiState& state, UiFrameResult& result,
+                    UiCommand& cmd) {
+  constexpr ImGuiWindowFlags flags =
+      ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+      ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+      ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse |
+      ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoFocusOnAppearing;
+  const theme::Palette& pal = theme::palette();
+  constexpr uint32_t kTint = 0x707070;
+  const float row_h = service_bar_row_h(scale_);
+  const float control_h = row_h - 4.f * scale_;
+  for (const UiSheetBar& bar : state.sheet_bars) {
+    if (bar.w <= 0 || bar.h <= 0) continue;
+    ImGui::SetNextWindowPos(ImVec2(static_cast<float>(bar.x),
+                                   static_cast<float>(bar.y)));
+    ImGui::SetNextWindowSize(ImVec2(static_cast<float>(bar.w),
+                                    static_cast<float>(bar.h)));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.f, 1.f));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                        ImVec2(kServiceBarPadX, kServiceBarPadY));
+    const float pad_y = std::max(0.f, (control_h - ImGui::GetFontSize()) * 0.5f);
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(6.f * scale_, pad_y));
+    const float field_border = ImGui::GetStyle().FrameBorderSize;
+    ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 0.f);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, tint_rgb(pal.face, kTint, 0.10f));
+    ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.f, 0.f, 0.f, 0.f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonHovered, tint_rgb(pal.face, kTint, 0.30f));
+    ImGui::PushStyleColor(ImGuiCol_ButtonActive, tint_rgb(pal.face, kTint, 0.45f));
+    char name[40];
+    if (bar.floating)
+      std::snprintf(name, sizeof name, "##find_bar/sheet_strip");
+    else
+      std::snprintf(name, sizeof name, "##edit_bar/sheet%d", bar.view);
+    const UiCommand before = cmd;
+    if (ImGui::Begin(name, nullptr, flags)) {
+      const ImVec2 at = ImGui::GetWindowPos();
+      const float width = ImGui::GetWindowWidth();
+      const float line = std::max(1.f, std::round(scale_));
+      ImGui::GetWindowDrawList()->AddRectFilled(
+          ImVec2(at.x, at.y + static_cast<float>(bar.h) - line),
+          ImVec2(at.x + width, at.y + static_cast<float>(bar.h)),
+          ImGui::GetColorU32(ImGuiCol_Separator));
+      if (bar.focus_bar) draw_focus_bar(at.x, at.y, at.x + width);
+      const ImGuiStyle& style = ImGui::GetStyle();
+      auto send = [&](std::string arg) {
+        cmd = UiCommand::SheetSet;
+        result.arg = std::move(arg);
+      };
+      auto button = [&](const char* text, const char* arg, const char* tip,
+                        bool hot = false, bool enabled = true) {
+        if (hot)
+          ImGui::PushStyleColor(ImGuiCol_Button, tint_rgb(pal.face, kTint, 0.40f));
+        ImGui::BeginDisabled(!enabled);
+        if (ImGui::Button(text, ImVec2(0.f, control_h))) send(arg);
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled) && tip)
+          ImGui::SetTooltip("%s", tip);
+        ImGui::EndDisabled();
+        if (hot) ImGui::PopStyleColor();
+        ImGui::SameLine();
+      };
+      auto separator = [&] {
+        const ImVec2 p = ImGui::GetCursorScreenPos();
+        ImGui::GetWindowDrawList()->AddLine(
+            ImVec2(p.x + 3.f, p.y + 4.f), ImVec2(p.x + 3.f, p.y + control_h - 4.f),
+            ImGui::GetColorU32(ImGuiCol_Separator));
+        ImGui::Dummy(ImVec2(7.f, control_h));
+        ImGui::SameLine();
+      };
+      const float control_y =
+          std::round(kServiceBarPadY + (row_h - control_h - line) * 0.5f);
+      ImGui::SetCursorPos(ImVec2(kServiceBarPadX, control_y));
+      const bool narrow = width < 560.f * scale_;
+      // Page turns: the arrows point where the page goes (right to left
+      // swaps them).
+      const bool first = bar.page <= 1, last = bar.page >= bar.pages;
+      const char* left = bar.rtl ? "next" : "prev";
+      const char* right = bar.rtl ? "prev" : "next";
+      const bool left_ok = bar.rtl ? !last : !first;
+      const bool right_ok = bar.rtl ? !first : !last;
+      if (!narrow)
+        button("\xC2\xAB##edge_l", bar.rtl ? "last" : "first",
+               bar.rtl ? "Last page (End)" : "First page (Home)", false, left_ok);
+      button("\xE2\x80\xB9##turn_l", left,
+             bar.rtl ? "Next page" : "Previous page (Page Up)", false, left_ok);
+      {
+        char buf[16];
+        std::snprintf(buf, sizeof buf, "%d", bar.page);
+        ImGui::SetNextItemWidth(ImGui::CalcTextSize("00000").x +
+                                2.f * style.FramePadding.x);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+        if (ImGui::InputText("##page", buf, sizeof buf,
+                             ImGuiInputTextFlags_CharsDecimal |
+                                 ImGuiInputTextFlags_EnterReturnsTrue |
+                                 ImGuiInputTextFlags_AutoSelectAll))
+          send(std::string("page:") + buf);
+        ImGui::PopStyleVar();
+        if (ImGui::IsItemHovered()) ImGui::SetTooltip("Go to page");
+        ImGui::SameLine(0.f, 4.f * scale_);
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextDisabled("/ %d", bar.pages);
+        ImGui::SameLine();
+      }
+      button("\xE2\x80\xBA##turn_r", right,
+             bar.rtl ? "Previous page" : "Next page (Page Down)", false, right_ok);
+      if (!narrow)
+        button("\xC2\xBB##edge_r", bar.rtl ? "first" : "last",
+               bar.rtl ? "First page (Home)" : "Last page (End)", false, right_ok);
+      separator();
+      static constexpr const char* kModes[] = {"Scroll", "Single", "Spread",
+                                               "Overview"};
+      static constexpr const char* kModeArgs[] = {"mode:scroll", "mode:single",
+                                                  "mode:spread", "mode:grid"};
+      static constexpr const char* kModeTips[] = {
+          "Pages below each other, scrolled (F8)",
+          "One page at a time (F8)",
+          "Two pages side by side",
+          "All pages as thumbnails (G)"};
+      if (narrow) {
+        ImGui::SetNextItemWidth(ImGui::CalcTextSize("Overview").x +
+                                ImGui::GetFrameHeight() + 2.f * style.FramePadding.x);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+        if (ImGui::BeginCombo("##mode", kModes[std::clamp(bar.mode, 0, 3)])) {
+          for (int m = 0; m < 4; ++m)
+            if (ImGui::Selectable(kModes[m], m == bar.mode)) send(kModeArgs[m]);
+          ImGui::EndCombo();
+        }
+        ImGui::PopStyleVar();
+        ImGui::SameLine();
+      } else {
+        for (int m = 0; m < 4; ++m)
+          button(kModes[m], kModeArgs[m], kModeTips[m], m == bar.mode);
+      }
+      separator();
+      button("-##zoom_out", "zoom:out", "Zoom out (Ctrl+-)");
+      {
+        char preview[24];
+        if (bar.fit == 0)
+          std::snprintf(preview, sizeof preview, "Fit Width");
+        else if (bar.fit == 1)
+          std::snprintf(preview, sizeof preview, "Fit Page");
+        else
+          std::snprintf(preview, sizeof preview, "%d%%", bar.zoom_pct);
+        ImGui::SetNextItemWidth(ImGui::CalcTextSize("Fit Width").x +
+                                ImGui::GetFrameHeight() + 2.f * style.FramePadding.x);
+        ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+        if (ImGui::BeginCombo("##zoom", preview)) {
+          if (ImGui::Selectable("Fit Width", bar.fit == 0)) send("fit:width");
+          if (ImGui::Selectable("Fit Page", bar.fit == 1)) send("fit:page");
+          ImGui::Separator();
+          for (int pct : {25, 50, 75, 100, 125, 150, 200, 300, 400}) {
+            char item[16];
+            std::snprintf(item, sizeof item, "%d%%", pct);
+            if (ImGui::Selectable(item, bar.fit == 2 && bar.zoom_pct == pct))
+              send("zoom:" + std::to_string(pct));
+          }
+          ImGui::EndCombo();
+        }
+        ImGui::PopStyleVar();
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("Zoom (Ctrl+wheel, Ctrl+0 fits again)");
+        ImGui::SameLine();
+      }
+      button("+##zoom_in", "zoom:in", "Zoom in (Ctrl++)");
+      separator();
+      if (ImGui::Button("Options", ImVec2(0.f, control_h)))
+        ImGui::OpenPopup("##sheet_options");
+      if (ImGui::BeginPopup("##sheet_options")) {
+        if (ImGui::MenuItem("First Page Alone", nullptr, bar.cover))
+          send("cover");
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("Two-page spreads start after the cover");
+        if (ImGui::MenuItem("Right to Left", nullptr, bar.rtl)) send("rtl");
+        if (ImGui::IsItemHovered())
+          ImGui::SetTooltip("Spreads and page turns read right to left (manga)");
+        ImGui::EndPopup();
+      }
+      ImGui::SameLine();
+      if (!bar.label.empty()) {
+        const float lw = ImGui::CalcTextSize(bar.label.c_str()).x;
+        const float x = width - kServiceBarPadX - lw;
+        if (x > ImGui::GetCursorPosX() + style.ItemSpacing.x) {
+          ImGui::SetCursorPosX(x);
+          ImGui::AlignTextToFramePadding();
+          ImGui::TextDisabled("%s", bar.label.c_str());
+        }
+      }
+    }
+    ImGui::End();
+    ImGui::PopStyleColor(4);
+    ImGui::PopStyleVar(6);
+    if (cmd != before) result.edit_bar_view = bar.view;
+  }
+}
+
 // A copied-in field of the find bar: `buf` follows `text` whenever the app
 // changed it, and is left alone while it holds typing the app has not seen.
 static void sync_find_field(char* buf, size_t size, const std::string& text,
@@ -5094,6 +5293,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   find_bar(state, cmd, result.arg);
   edit_bars(state, result, cmd);
   service_bars(state, result, cmd);
+  sheet_bars(state, result, cmd);
 
   // ---- Reply composer: custom floating/dockable frame underneath, ImGui
   // text widget and Markdown tools above it. Only Nostr targets post (as the

@@ -96,7 +96,8 @@ void arrow_glyph(SDL_Renderer* r, const SDL_Rect& rc, bool right,
 }  // namespace
 
 bool pane_paged(const App& app, const Pane& p) {
-  return p.paged.value_or(app.view_settings.paged);
+  // A page document turns pages in its own viewer (app_sheets.cpp).
+  return !p.sheets.doc && p.paged.value_or(app.view_settings.paged);
 }
 
 int page_bar_h(const App& app) {

@@ -396,7 +396,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.edit_bars.clear();
   for (const int vi : live_views(app)) {
     const Pane& ep = app.panes[vi];
-    if (ep.head_h <= 0 || ep.head_service) continue;
+    if (ep.head_h - ep.head_sheet <= 0 || ep.head_service) continue;
     if (vi >= kCentreViews && vi != app.focus) continue;
     const DocBuffer* eb = find_buf(app, ep.buf);
     if (!eb) continue;
@@ -405,7 +405,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.x = ep.x - (ep.sb_left ? kSbW : 0);
     bar.y = ep.y - ep.head_h;
     bar.w = ep.w + (ep.sb_left ? kSbW : 0);
-    bar.h = ep.head_h;
+    bar.h = ep.head_h - ep.head_sheet;
     bar.focused = vi == app.focus;
     bar.focus_bar = shows_focus_bar(app, vi);
     bar.floating = vi >= kCentreViews;
@@ -427,7 +427,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.x = sp.x - (sp.sb_left ? kSbW : 0);
     bar.y = sp.y - sp.head_h;
     bar.w = sp.w + (sp.sb_left ? kSbW : 0);
-    bar.h = sp.head_h;
+    bar.h = sp.head_h - sp.head_sheet;
     bar.floating = vi >= kCentreViews;
     bar.focus_bar = shows_focus_bar(app, vi);
     bar.id = s.id;
@@ -442,6 +442,46 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     for (const auto& e : app.search.active)
       if (e.id == bar.search_engine) bar.search_name = e.name;
     ui_state.service_bars.push_back(std::move(bar));
+  }
+  // Page strips: under the others, for page documents.
+  ui_state.sheet_bars.clear();
+  for (const int vi : live_views(app)) {
+    const Pane& pp = app.panes[vi];
+    if (pp.head_sheet <= 0 || !pp.sheets.doc) continue;
+    if (vi >= kCentreViews && vi != app.focus) continue;
+    const SheetView& sv = pp.sheets;
+    xanatoo::UiSheetBar bar;
+    bar.view = vi;
+    bar.x = pp.x - (pp.sb_left ? kSbW : 0);
+    bar.y = pp.y - pp.head_sheet;
+    bar.w = pp.w + (pp.sb_left ? kSbW : 0);
+    bar.h = pp.head_sheet;
+    bar.floating = vi >= kCentreViews;
+    bar.focus_bar = pp.head_h == pp.head_sheet && shows_focus_bar(app, vi);
+    const int cur = sheet_current(app, pp);
+    bar.pages = static_cast<int>(sv.pages.size());
+    bar.page = cur + 1;
+    if (cur >= 0) {
+      const std::string& label = sv.pages[static_cast<size_t>(cur)].label;
+      if (label != std::to_string(cur + 1)) bar.label = label;
+      const int k = cur < static_cast<int>(sv.geom.image_of.size())
+                        ? sv.geom.image_of[static_cast<size_t>(cur)]
+                        : -1;
+      if (k >= 0 && k < static_cast<int>(pp.layout.images.size())) {
+        const auto& im = pp.layout.images[static_cast<size_t>(k)];
+        if (im.page_w > 0)
+          bar.zoom_pct = static_cast<int>(
+              std::lround(100.f * im.width / static_cast<float>(im.page_w)));
+      }
+    }
+    bar.mode = static_cast<int>(sv.settings.mode);
+    bar.fit = static_cast<int>(sv.settings.fit);
+    if (sv.settings.fit == xanatoo::SheetFit::Zoom)
+      bar.zoom_pct = static_cast<int>(std::lround(sv.settings.zoom * 100.f));
+    bar.cover = sv.settings.cover_alone;
+    bar.rtl = sv.settings.rtl;
+    bar.comic = xanatoo::sheet_pages_comic(sv.pages);
+    ui_state.sheet_bars.push_back(std::move(bar));
   }
   ui_state.find_open = find_bar_shown(app) && !media_fullscreen(app);
   if (ui_state.find_open) {
@@ -1435,7 +1475,16 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         set_reader(app, p, !pane_reader(app, p));
       break;
     case C::TogglePaged:
-      set_paged(app, p, !pane_paged(app, p));
+      if (p.sheets.doc)  // a page document: scrolled ↔ one page at a time
+        sheet_command(app, p,
+                      p.sheets.settings.mode == xanatoo::SheetMode::Scroll
+                          ? "mode:single"
+                          : "mode:scroll");
+      else
+        set_paged(app, p, !pane_paged(app, p));
+      break;
+    case C::SheetSet:
+      if (p.sheets.doc) sheet_command(app, p, arg);
       break;
     case C::TogglePagedDefault: {
       keep_views(app);
@@ -3333,6 +3382,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
                            : arg == "help"  ? ZoomTarget::Help
                            : arg == "view"  ? ZoomTarget::View
                                             : zoom_key_target(app);
+      if (Pane& zp = app.panes[app.focus];
+          t == ZoomTarget::View && zp.sheets.on) {  // the pages, not the text
+        sheet_zoom(app, zp, cmd == C::ZoomReset ? 0 : cmd == C::ZoomIn ? 1 : -1,
+                   static_cast<float>(zp.x + zp.w / 2),
+                   static_cast<float>(zp.y + zp.h / 2));
+        break;
+      }
       if (cmd == C::ZoomReset)
         reset_zoom(app, t, -1);
       else
@@ -5266,6 +5322,15 @@ static void draw_pane_content(App& app, int i) {
   Pane& pane = app.panes[i];
   if (pane_image_view(pane)) {  // `//gallery//item:N`: the picture alone
     draw_gallery_image(app, i);
+    draw_preview_badge(app, i);
+    draw_load_indicator(app, i);
+    return;
+  }
+  if (pane.sheets.on) {  // a page document: sheets on a desk
+    pane.scroll_y = std::clamp(pane.scroll_y, 0.f, pane_max_scroll(app, pane));
+    draw_sheet_view(app, i);
+    xanatoo::sdl::set_clip_rect(app.sdl, nullptr);
+    draw_pane_scrollbar(app, i);
     draw_preview_badge(app, i);
     draw_load_indicator(app, i);
     return;

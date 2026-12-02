@@ -481,6 +481,7 @@ void place_centre_rows(App& app) {
     p.w = 0;
     p.head_h = 0;
     p.head_service = false;
+    p.head_sheet = 0;
     p.h = std::max(1, view_h - pane_foot_h(app, p));
   }
 }
@@ -527,8 +528,9 @@ const xanatoo::ServiceBar* pane_service_bar(App& app, Pane& p) {
   return p.service ? &*p.service : nullptr;
 }
 
-int pane_head_h(App& app, Pane& p) {
-  p.head_service = false;
+namespace {
+
+int pane_top_strip_h(App& app, Pane& p) {
   if (const int h = edit_bar_h(app, p); h > 0) return h;
   const int width = p.w + (p.sb_left ? kSbW : 0);
   if (width <= 0 || app.chrome_hidden || media_fullscreen(app)) return 0;
@@ -536,6 +538,16 @@ int pane_head_h(App& app, Pane& p) {
   if (!bar) return 0;
   p.head_service = true;
   return xanatoo::service_bar_height(*bar, app.ui_scale);
+}
+
+}  // namespace
+
+int pane_head_h(App& app, Pane& p) {
+  p.head_service = false;
+  // A page document's page strip goes under the edit / service strip.
+  pane_sheet_doc(app, p);
+  p.head_sheet = sheet_bar_h(app, p);
+  return pane_top_strip_h(app, p) + p.head_sheet;
 }
 
 int tile_gutter_size(const App& app) {
@@ -692,6 +704,7 @@ void layout_panes(App& app) {
     try {
       xanatoo::ensure_valid_caret(doc_of(app, pane), pane.sel.focus);
       xanatoo::ensure_valid_caret(doc_of(app, pane), pane.sel.anchor);
+      if (layout_sheet_pane(app, pane)) return;  // the page viewer
       const float view_h = std::max(80.f, static_cast<float>(pane.h));
       // Paged reading lays the whole page out one column wide, then cuts it
       // into pages (no virtualization: the page count needs it all).
@@ -937,6 +950,8 @@ float pane_max_scroll(App& app, const Pane& p) {
     const size_t n = p.pages.map.spread_count();
     return spread_scroll(p, n > 0 ? n - 1 : 0);
   }
+  if (p.sheets.on)  // the canvas ends with its margin
+    return std::max(0.f, p.layout.content_height - static_cast<float>(p.h));
   const float view_h = static_cast<float>(p.h);
   // Follow needs room past the last line, or the end of a passage can only
   // sit on the bottom edge. Other scrolling keeps the usual small pad.

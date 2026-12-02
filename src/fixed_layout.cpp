@@ -116,6 +116,10 @@ void add_page(Document& doc, NodeId parent, const FixedPage& page, int number) {
                   "Page " + std::to_string(number) + " (" + page.label +
                       ") could not be read" +
                       (page.error.empty() ? std::string(".") : ": " + page.error));
+    // The notice keeps the page's anchor (and so the page viewer can tell
+    // it from text, sheet_pages).
+    doc.get(doc.get(parent).children.back()).label =
+        "page-" + std::to_string(number);
     return;
   }
   NodeId n = doc.create(NodeKind::Page, parent);

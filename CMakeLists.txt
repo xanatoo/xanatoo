@@ -185,6 +185,8 @@ add_executable(xanatoo
   src/app_page.cpp
   src/app_pages.cpp
   src/paginate.cpp
+  src/sheets.cpp
+  src/app_sheets.cpp
   src/app_collection.cpp
   src/app_gallery.cpp
   src/app_hoverhelp.cpp
@@ -812,9 +814,11 @@ add_executable(xanatoo_tests
   tests/time_stretch_tests.cpp
   tests/code_highlight_tests.cpp
   tests/zoom_tests.cpp
+  tests/sheets_tests.cpp
   src/ui_help.cpp
   src/fixed_layout.cpp
   src/paginate.cpp
+  src/sheets.cpp
   src/about.cpp
   src/util.cpp
   src/paths.cpp

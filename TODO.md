@@ -2,6 +2,20 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Page viewer for PDF / DjVu / comics
+
+- Page documents get their own viewer (`sheets.hpp`, `app_sheets.cpp`,
+  `docs/FIXED_LAYOUT.md` "Page viewer") and a page strip under the
+  edit / service strip (`docs/UI.md` "Page strip"): Scroll / Single /
+  Spread (cover alone, wide pages alone, right to left) / Overview grid,
+  Fit Width / Fit Page / zoom 5–1600 % with horizontal pan, page field
+  and turn buttons. Ctrl+wheel zooms about the pointer, drag pans, a
+  click on the outer quarter or PgUp / PgDn / Space / arrows turn,
+  `g` toggles the overview. Comics open in Single at Fit Page, PDF /
+  DjVu in Scroll at Fit Width. Checked under Xvfb with a CBZ and a PDF.
+- Open: pinch zoom, remembering mode / zoom per document, pointer
+  cursor for the turn zones, PDF text / links on the sheets.
+
 ## Status (2026-12-02) — Web PDF / comic downloads cached
 
 - A PDF / DjVu / comic at a web URL is downloaded once: the copy in

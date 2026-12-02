@@ -44,6 +44,7 @@
 #include "xanatoo/nostr_store.hpp"
 #include "xanatoo/paginate.hpp"
 #include "xanatoo/quote_links.hpp"
+#include "xanatoo/sheets.hpp"
 #include "xanatoo/render.hpp"
 #include "xanatoo/revstore.hpp"
 #include "xanatoo/sidestore.hpp"
@@ -438,6 +439,41 @@ struct GalleryView {
   int drag_x = 0, drag_y = 0;  // last pointer position of a pan drag
 };
 
+// The page viewer of a view (app_sheets.cpp, docs/FIXED_LAYOUT.md "Page
+// viewer"): a document of fixed-layout pages only (PDF, DjVu, comic) is laid
+// out by layout_sheets instead of the text layout, with a page strip on top.
+// View state, reset when the view shows another buffer.
+struct SheetView {
+  // Cache of sheet_pages for (buf, doc_gen); pages empty = not a page
+  // document. Refreshed by pane_head_h (before the view is placed).
+  BufferId buf = kNoBuffer;
+  uint64_t doc_gen = ~uint64_t{0};
+  xanatoo::NodeId doc_nodes = 0;  // Document::next_id of that document
+  std::vector<xanatoo::SheetPage> pages;
+  bool doc = false;     // the view shows pages through the page viewer
+  bool on = false;      // Pane::layout is the sheet layout (last layout)
+  xanatoo::SheetSettings settings;
+  // The overview: the mode (and its zoom) it returns to, the page marked.
+  xanatoo::SheetMode back = xanatoo::SheetMode::Single;
+  xanatoo::SheetFit back_fit = xanatoo::SheetFit::Page;
+  float back_zoom = 1.f;
+  int mark = -1;
+  xanatoo::SheetLayout geom;  // last layout (geom.layout = Pane::layout)
+  // What the last layout was made for: a change lays out again, keeping
+  // the anchor below in place.
+  xanatoo::SheetSettings laid;
+  int laid_w = -1, laid_h = -1;
+  float scroll_x = 0.f;  // horizontal pan (canvas wider than the view)
+  int pending_page = -1;  // scroll there after the next layout
+  // Kept across a relayout: point (u, v) of page `anchor` (0..1) stays at
+  // view point (ax, ay). anchor < 0: the current page's top.
+  int anchor = -1;
+  float u = 0.f, v = 0.f, ax = 0.f, ay = 0.f;
+  // Left-button pan / click.
+  bool drag = false, dragged = false;
+  int drag_x = 0, drag_y = 0, press_x = 0, press_y = 0;
+};
+
 struct Pane {
   BufferId buf = kNoBuffer;
   NavHistory nav;  // floating window trail (centre panes use the tab)
@@ -489,6 +525,8 @@ struct Pane {
   // service strip of a native service's page (head_service).
   int head_h = 0;
   bool head_service = false;
+  int head_sheet = 0;  // of head_h: the page strip, below the others
+  SheetView sheets;
   // pane_service_bar's last result, for the address service_addr.
   std::string service_addr;
   std::optional<xanatoo::ServiceBar> service;
@@ -2934,9 +2972,39 @@ struct GalleryStyleScope {
 void pump_page_tiles(App& app);
 // Paint the visible Page images of view `pi` from tiles (screen y =
 // content y - draw_scroll), inside `clip`; after the pane raster.
-void draw_page_tiles(App& app, int pi, const SDL_Rect& clip, float draw_scroll);
+void draw_page_tiles(App& app, int pi, const SDL_Rect& clip, float draw_scroll,
+                     float scroll_x = 0.f);
 // Shutdown: textures and outstanding requests.
 void release_page_tiles(App& app);
+
+// ---- page viewer (app_sheets.cpp, docs/FIXED_LAYOUT.md "Page viewer") ----
+// Refresh p.sheets' page cache; true when the view shows its document as
+// pages (sets p.sheets.doc). Cheap while buffer and document stay.
+bool pane_sheet_doc(App& app, Pane& p);
+// Height of the page strip of a page view (0 otherwise).
+int sheet_bar_h(const App& app, const Pane& p);
+// layout_panes: lay a page view out with layout_sheets; false = not one
+// (the text layout goes on).
+bool layout_sheet_pane(App& app, Pane& p);
+// Desk, sheets, tiles, labels and the horizontal thumb of view `pi`.
+void draw_sheet_view(App& app, int pi);
+// Input over a page view; true = taken.
+bool sheet_pointer_down(App& app, int pi, int x, int y);
+bool sheet_pointer_motion(App& app, int x, int y);
+bool sheet_pointer_up(App& app, int x, int y);
+bool sheet_wheel(App& app, int pi, float dx, float dy, bool ctrl, bool shift,
+                 int mx, int my);
+bool sheet_key(App& app, SDL_Keycode key, bool ctrl, bool alt, bool shift);
+// Page strip / menu command (UiCommand::SheetSet): "mode:scroll|single|
+// spread|grid", "fit:width|page", "zoom:in|out|reset|<percent>",
+// "page:N" (1-based), "prev", "next", "first", "last", "cover", "rtl",
+// "grid" (toggle the overview).
+void sheet_command(App& app, Pane& p, std::string_view arg);
+// The page (0-based) a page view stands on, -1 = none.
+int sheet_current(const App& app, const Pane& p);
+// Zoom of a page view by `steps` (Ctrl+wheel, Ctrl +/-) about the view
+// point (x, y); steps 0 = back to the mode's fit.
+void sheet_zoom(App& app, Pane& p, int steps, float x, float y);
 
 // ---- remote images (app_images.cpp) ----
 // Start downloads ImageCache asked for and apply finished ones (relayout,

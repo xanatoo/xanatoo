@@ -208,6 +208,12 @@ static void on_mousewheel(App& app, SDL_Event& ev, bool imgui_mouse,
   if (myw >= app.win_h - status_bar_h) return;
   int pi = pane_at(app, static_cast<float>(mxw), static_cast<float>(myw));
   if (gallery_wheel(app, pi, mxw, myw, ev.wheel.y)) return;
+  // A page document: zoom, pan, page turns (app_sheets.cpp).
+  if (const SDL_Keymod mod = SDL_GetModState();
+      sheet_wheel(app, pi, static_cast<float>(ev.wheel.x),
+                  static_cast<float>(ev.wheel.y), (mod & KMOD_CTRL) != 0,
+                  (mod & KMOD_SHIFT) != 0, mxw, myw))
+    return;
   Pane& p = app.panes[pi];
   // Ctrl+wheel zooms the text like a pinch: the spot under the pointer stays.
   if ((SDL_GetModState() & KMOD_CTRL) != 0) {
@@ -415,6 +421,8 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
     float my = content_y(app, static_cast<float>(y), at);
     // A single gallery image: edge zones and panning, nothing of the page.
     if (gallery_pointer_down(app, at, x, y, SDL_BUTTON_LEFT)) return;
+    // A page document: drag pans, a click turns / opens a page.
+    if (sheet_pointer_down(app, at, x, y)) return;
 
     // Note tabs open their independent layer editor without touching text.
     if (at >= 0)
@@ -1056,6 +1064,7 @@ void pointer_left_up(App& app, int x, int y) {
       app.panes[qc.pane].sel.anchor == app.panes[qc.pane].sel.focus)
     show_quote_in_context(app, qc.pane, static_cast<size_t>(qc.link));
   gallery_pointer_up(app);
+  sheet_pointer_up(app, x, y);
   dock_split_release(app);
   float_release(app, x, y);
   if (app.dragging_block && app.drag_block_id != xanatoo::INVALID_NODE &&
@@ -1117,7 +1126,8 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
     // Soft-window interactions handled; rest of motion is for panes.
     if (imgui_mouse && !app.dragging_diff_overview) return;
     if (!app.dragging_sel && !app.dragging_scroll && !app.dragging_split &&
-        gallery_pointer_motion(app, mx_i, my_i))
+        (gallery_pointer_motion(app, mx_i, my_i) ||
+         sheet_pointer_motion(app, mx_i, my_i)))
       return;
 
     // Status bar is not part of the document surface.
@@ -2331,6 +2341,9 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // Gallery views: a single image steps / zooms, Esc goes up a level.
   if (!status_prompt && app.key_focus == KeyFocus::Document &&
       gallery_key(app, xanatoo::sdl::keycode(ev), ctrl, alt, shift))
+    return;
+  if (!status_prompt && app.key_focus == KeyFocus::Document &&
+      sheet_key(app, xanatoo::sdl::keycode(ev), ctrl, alt, shift))
     return;
   if (!status_prompt && ctrl && alt && !shift &&
       xanatoo::sdl::keycode(ev) == SDLK_i) {

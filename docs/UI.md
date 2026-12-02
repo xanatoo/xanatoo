@@ -134,6 +134,26 @@ navigation rows any more.
   strip focuses that view first (`UiFrameResult::edit_bar_view`).
 - Old snapshots taken before the strip still show their in-page rows.
 
+## Page strip
+
+A page document (PDF, DjVu, comic; `docs/FIXED_LAYOUT.md` "Page viewer")
+gets a strip of its own under the edit / service strip
+(`Pane::head_sheet`, one service row high, part of `head_h`):
+
+- « ‹ [page] / N › » (arrows swapped for Right to Left), the page field
+  jumps on Enter;
+- Scroll · Single · Spread · Overview (a combo when narrow);
+- − [Fit Width / Fit Page / 25 % … 400 %] +;
+- Options: First Page Alone, Right to Left;
+- the current page's label on the right.
+
+`Ui::sheet_bars` draws it from `UiState::sheet_bars` (`UiSheetBar`, filled
+in `app_frame.cpp`) as `##edit_bar/sheet<view>`, in a floating window as
+`##find_bar/sheet_strip`. Every control sends `UiCommand::SheetSet` with a
+small argument (`mode:spread`, `fit:page`, `zoom:in`, `page:12`, `next`,
+`rtl`, …) that `sheet_command` (`app_sheets.cpp`) applies to the focused
+view.
+
 ## Toolbar states
 
 - Ordinary toolbar actions have no button frame until hover; they rise on
