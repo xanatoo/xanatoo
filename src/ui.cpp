@@ -3414,12 +3414,15 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       ImGui::BeginChild("##tab-scroll-area", ImVec2(0.f, tab_button_h), false,
                         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
       const float tab_offset = std::max(1.f, std::round(scale_));
+      // The active tab rises two offsets above the bar, the inactive ones
+      // start two below it; all of them end on the strip's bottom edge.
+      const float tab_lift = 2.f * tab_offset;
       ImDrawList* strip_draw = ImGui::GetWindowDrawList();
       ImVec2 clip_top = strip_draw->GetClipRectMin();
       ImVec2 clip_bottom = strip_draw->GetClipRectMax();
       // Let the raised accent use the strip padding above the child, and
       // the tabs reach the strip's bottom edge (the parent clips its padding).
-      clip_top.y = std::max(strip_top, clip_top.y - tab_offset - 1.f);
+      clip_top.y = std::max(strip_top, clip_top.y - tab_lift - 1.f);
       clip_bottom.y = strip_bottom;
       ImGui::PushClipRect(clip_top, clip_bottom, false);
       // Put the tab bottoms (incl. the inactive tabs' bottom offset) on the
@@ -3528,7 +3531,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             tab_colors += 7;
           }
           ImGui::TabItemEx(bar, id.c_str(), &open, flags, nullptr,
-                           active ? -tab_offset : tab_offset, tab_offset);
+                           active ? -tab_lift : tab_lift, tab_offset);
           // TabItemEx reports its label before ItemAdd: the hook misses it.
           note_hover_help("tab", nullptr);
           ImGui::PopStyleColor(tab_colors);
@@ -3568,8 +3571,9 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
               const float side = 16.f * scale_;
               const ImVec2 size = icon_size(icon, side);
               const float x = min.x + 8.f * scale_ + (side - size.x) * 0.5f;
-              const float y = min.y + (max.y - min.y - size.y) * 0.5f -
-                              (active ? tab_offset : 0.f);
+              // Centred on the label, which follows the tab's top edge.
+              const float y =
+                  min.y + (ImGui::GetFrameHeight() - size.y) * 0.5f;
               draw->AddImage(reinterpret_cast<ImTextureID>(icon), ImVec2(x, y),
                              ImVec2(x + size.x, y + size.y));
             }
@@ -3695,6 +3699,8 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         }
       }
       ImGui::PopClipRect();
+      result.active_tab_x0 = active_x0;
+      result.active_tab_x1 = active_x1;
       {
         // Baseline across the strip; the active tab has none, so it reads
         // as one piece with the page beneath it.

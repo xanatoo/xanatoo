@@ -907,6 +907,11 @@ struct UiFrameResult {
   // Pixels reserved at the top of the window for menu + toolbar.
   float top_reserved = 0.f;
   float bottom_reserved = 0.f;  // virtual keyboard, etc.
+  // Screen x span of the active tab's open bottom edge on the tab strip
+  // (empty when the strip is hidden or the tab scrolled away): the page
+  // beneath leaves it uncovered so tab and page read as one piece.
+  float active_tab_x0 = 0.f;
+  float active_tab_x1 = 0.f;
   // Optional payload (e.g. example filename for OpenExample).
   std::string arg;
   // A tab is being dragged away from the strip (the app shows where a drop

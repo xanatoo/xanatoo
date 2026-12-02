@@ -1484,6 +1484,9 @@ struct App {
   Renderer renderer;
   xanatoo::Ui ui;
   float ui_top = 0.f;
+  // UiFrameResult::active_tab_x0 / x1 of this frame.
+  float active_tab_x0 = 0.f;
+  float active_tab_x1 = 0.f;
   float ui_bottom = 0.f;
   // Document views: [0] / [1] centre slots, then document windows.
   Pane panes[kMaxViews];

@@ -137,7 +137,10 @@ IDs. Older sessions restore their saved tabs as roots.
 **View → Tab Bar** toggles the horizontal strip. Its tabs stand on the strip's
 bottom edge (no bottom padding, window border or ImGui separator); a hand-drawn
 baseline in `ImGuiCol_Border` runs across the strip and leaves a gap under
-the active tab so it joins the page below. **Panels → Vertical Tabs**
+the active tab so it joins the page below. The active tab rises two
+pixels above the bar and the inactive tabs start two below it. The blue focus
+bar of the focused tile skips the active tab's span when it sits right under
+the strip (`UiFrameResult::active_tab_x0` / `x1`). **Panels → Vertical Tabs**
 opens a native tool window that can dock using the usual title drag.
 It groups the same tabs by opener, indents children beneath their parent,
 and keeps siblings in tab order. An opener in a floating document is skipped

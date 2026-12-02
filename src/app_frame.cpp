@@ -3632,6 +3632,8 @@ void run_chrome(App& app) {
   }
   auto ui_frame = app.ui.begin_frame(ui_state);
   app.ui_top = ui_frame.top_reserved;
+  app.active_tab_x0 = ui_frame.active_tab_x0;
+  app.active_tab_x1 = ui_frame.active_tab_x1;
   app.ui_bottom = ui_frame.bottom_reserved;
   place_centre_rows(app);  // the toolbar may have changed height
   if (!ui_state.find_open || app.ui.find_field_active())
@@ -4629,10 +4631,21 @@ static void draw_pane_overlays(App& app, int i) {
   }
 
   // Focus indicator: thin bar at top of focused pane content
+  // Right under the tab strip it skips the active tab's open bottom edge,
+  // which would otherwise be cut off from the page.
   if (i == app.focus) {
     SDL_SetRenderDrawColor(app.sdl, 25, 90, 170, 255);
-    SDL_Rect bar{pane.x, clip_y, pane.w, 3};
-    xanatoo::sdl::fill_rect(app.sdl, &bar);
+    const int x0 = pane.x, x1 = pane.x + pane.w;
+    int gap0 = x1, gap1 = x1;
+    if (clip_y <= static_cast<int>(std::ceil(app.ui_top)) &&
+        app.active_tab_x1 > app.active_tab_x0) {
+      gap0 = std::clamp(static_cast<int>(std::floor(app.active_tab_x0)), x0, x1);
+      gap1 = std::clamp(static_cast<int>(std::ceil(app.active_tab_x1)), x0, x1);
+    }
+    SDL_Rect left{x0, clip_y, gap0 - x0, 3};
+    SDL_Rect right{gap1, clip_y, x1 - gap1, 3};
+    if (left.w > 0) xanatoo::sdl::fill_rect(app.sdl, &left);
+    if (right.w > 0) xanatoo::sdl::fill_rect(app.sdl, &right);
   }
 
   // Version-diff marks (orange bars on changed text blocks); the diff is
