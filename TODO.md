@@ -2,6 +2,12 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Tabs seated on the strip edge
+
+- The tab strip lost its bottom padding, window border and ImGui separator
+  (about five pixel rows); the tabs stand on a hand-drawn baseline that
+  is open under the active tab. Checked under Xvfb.
+
 ## Status (2026-12-02) — Inline image sizes (CNN)
 
 - Inline images (in list items, quotes, cells) whose declared width /
