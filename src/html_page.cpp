@@ -407,6 +407,51 @@ std::string html_page_title(std::string_view html) {
   return title;
 }
 
+namespace {
+
+// Text of the first <h1>…<h6> in `html`; empty when there is none.
+std::string first_heading_text(std::string_view html) {
+  auto h = scan_tags(html, [](const TagRef& t) {
+    return t.name.size() == 2 && t.name[0] == 'h' && t.name[1] >= '1' &&
+           t.name[1] <= '6';
+  });
+  if (!h) return {};
+  const size_t e = html.find("</" + h->name, h->gt + 1);
+  if (e == std::string_view::npos) return {};
+  return html_to_plain(html.substr(h->gt + 1, e - h->gt - 1));
+}
+
+// Letters and digits, lower-cased, every other run one space.
+std::string title_key(std::string_view s) {
+  std::string k;
+  bool gap = false;
+  for (unsigned char c : s) {
+    if (std::isalnum(c) || c >= 0x80) {
+      if (gap && !k.empty()) k.push_back(' ');
+      gap = false;
+      k.push_back(static_cast<char>(c < 0x80 ? std::tolower(c) : c));
+    } else {
+      gap = true;
+    }
+  }
+  return k;
+}
+
+}  // namespace
+
+bool html_heading_repeats_title(std::string_view heading,
+                                std::string_view title) {
+  const std::string h = title_key(heading);
+  const std::string t = title_key(title);
+  if (h.empty()) return false;
+  if (h == t) return true;
+  // "Article – Site" / "Site | Article": the heading is the title without
+  // the site's name. Short headings ("News", "About") must match whole.
+  if (h.size() < 12 || h.size() >= t.size()) return false;
+  return (starts_with(t, h) && t[h.size()] == ' ') ||
+         (ends_with(t, h) && t[t.size() - h.size() - 1] == ' ');
+}
+
 std::string html_page_author(std::string_view html) {
   std::string author;
   scan_tags(html, [&](const TagRef& t) {
@@ -528,7 +573,9 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
   NodeId parent = root;
   doc.meta.title = html_page_title(html);
   doc.meta.author = html_page_author(html);
-  if (std::string title = doc.meta.title; !title.empty() && !has_h1) {
+  if (std::string title = doc.meta.title;
+      !title.empty() && !has_h1 &&
+      !html_heading_repeats_title(first_heading_text(parts[0]), title)) {
     parent = doc.create(NodeKind::Section, root);
     doc.get(parent).level = 1;
     NodeId h = doc.create(NodeKind::Header, parent);

@@ -8704,6 +8704,42 @@ void test_html_page() {
       "<h3>Sub</h3><p id=\"more\">Deep</p><h2>Two</h2><p>Last</main>"
       "<footer>foot</footer></body></html>";
   EXPECT_EQ(html_page_title(page), "OG title");
+  {
+    // The page's own first heading (an <h2> under a logo-only <h1> outside
+    // <main>, wolfram-media.com) already says the title: no second one.
+    EXPECT(html_heading_repeats_title("Exploring PDEs: A Computational Approach",
+                                      "Exploring PDEs:  a computational approach"));
+    EXPECT(html_heading_repeats_title("How the River Bends", "How the River Bends – Blog"));
+    EXPECT(html_heading_repeats_title("How the River Bends", "Blog | How the River Bends"));
+    EXPECT(!html_heading_repeats_title("Intro", "Intro to Everything"));
+    EXPECT(!html_heading_repeats_title("How the River", "How the Riverbends"));
+    EXPECT(!html_heading_repeats_title("", "T"));
+    auto headers = [](const Document& d) {
+      std::vector<std::string> out;
+      for (const Node& n : d.nodes)
+        if (n.kind == NodeKind::Header && !n.spans.empty())
+          out.push_back(n.spans[0].text);
+      return out;
+    };
+    const Document wm = parse_html_page(
+        "<html><head><title>Exploring PDEs: A Computational Approach</title>"
+        "</head><body><header><h1><a href=/><img src=l.png alt=Logo></a></h1>"
+        "</header><main><h2>Exploring PDEs: <em>A Computational Approach</em>"
+        "</h2><p>Text</p></main></body></html>",
+        "https://example.org/b");
+    const auto wh = headers(wm);  // the logo <h1> stays in the page header
+    EXPECT_EQ(std::count_if(wh.begin(), wh.end(),
+                            [](const std::string& s) {
+                              return starts_with(s, "Exploring");
+                            }),
+              1);
+    // A different first heading still gets the page title above it.
+    const Document other = parse_html_page(
+        "<html><head><title>Book</title></head><body><main><h2>Intro</h2>"
+        "<p>Text</p></main></body></html>",
+        "https://example.org/b");
+    EXPECT(!headers(other).empty() && headers(other)[0] == "Book");
+  }
   EXPECT_EQ(html_page_author(page), "");
   EXPECT_EQ(html_page_author("<head><meta name=\"Author\" content=\" Ann B \"></head>"), "Ann B");
   EXPECT_EQ(html_page_author("<meta name=author content=\"https://ex.org/ann\">"), "");

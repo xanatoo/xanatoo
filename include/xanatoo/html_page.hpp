@@ -31,6 +31,11 @@ inline constexpr std::string_view kExternalPrefix = "external:";
 
 // og:title, else <title>; plain text, empty when absent.
 std::string html_page_title(std::string_view html);
+// True when a page's first heading already says its title (equal after
+// folding case, spacing and punctuation, or the title is the heading plus
+// a site name), so parse_html_page adds no heading of its own.
+bool html_heading_repeats_title(std::string_view heading,
+                                std::string_view title);
 // <meta name="author" content="…"> in <head> (a name, never a URL), or "".
 std::string html_page_author(std::string_view html);
 
