@@ -13,8 +13,11 @@
   click on the outer quarter or PgUp / PgDn / Space / arrows turn,
   `g` toggles the overview. Comics open in Single at Fit Page, PDF /
   DjVu in Scroll at Fit Width. Checked under Xvfb with a CBZ and a PDF.
-- Open: pinch zoom, remembering mode / zoom per document, pointer
-  cursor for the turn zones, PDF text / links on the sheets.
+- Mode, zoom, options and the last page are remembered per document
+  (`state_dir()/pages.conf`, merged two seconds after a change and at
+  shutdown); checked under Xvfb across a restart. A hand cursor marks
+  the turn zones and overview pages, the move cursor a pan.
+- Open: pinch zoom, PDF text / links on the sheets.
 
 ## Status (2026-12-02) — Web PDF / comic downloads cached
 

@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace xanatoo {
@@ -47,6 +48,26 @@ struct SheetSettings {
 SheetSettings default_sheet_settings(bool comic);
 std::string_view sheet_mode_name(SheetMode m);  // "scroll", "single", …
 bool parse_sheet_mode(std::string_view s, SheetMode& out);
+
+// What a page document is opened with again (state_dir()/pages.conf):
+// its settings and the page it was left on (0-based).
+struct SheetMemory {
+  SheetSettings settings;
+  int page = 0;
+  bool operator==(const SheetMemory&) const = default;
+};
+// By document address (the base, no selector), least recently used first.
+using SheetMemories = std::vector<std::pair<std::string, SheetMemory>>;
+// One line per document: "mode fit zoom cover rtl thumb page<TAB>address";
+// '#' lines and malformed lines are skipped, values clamped.
+SheetMemories parse_sheet_memories(std::string_view text);
+std::string format_sheet_memories(const SheetMemories& m);
+const SheetMemory* find_sheet_memory(const SheetMemories& m,
+                                     std::string_view address);
+// Stores `mem` for `address` as the most recent entry, dropping the least
+// recently used beyond `max_entries`.
+void remember_sheet(SheetMemories& m, std::string_view address,
+                    const SheetMemory& mem, size_t max_entries = 500);
 
 struct SheetPage {
   NodeId node = INVALID_NODE;

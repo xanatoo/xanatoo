@@ -8,7 +8,10 @@
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 namespace xanatoo {
 
@@ -39,6 +42,122 @@ bool parse_sheet_mode(std::string_view s, SheetMode& out) {
       return true;
     }
   return false;
+}
+
+namespace {
+
+std::string_view fit_name(SheetFit f) {
+  switch (f) {
+    case SheetFit::Width: return "width";
+    case SheetFit::Page: return "page";
+    case SheetFit::Zoom: return "zoom";
+  }
+  return "width";
+}
+
+// Splits off the next space-separated word of `s`.
+std::string_view next_word(std::string_view& s) {
+  const size_t b = s.find_first_not_of(' ');
+  if (b == std::string_view::npos) {
+    s = {};
+    return {};
+  }
+  s.remove_prefix(b);
+  const size_t e = std::min(s.find(' '), s.size());
+  const std::string_view w = s.substr(0, e);
+  s.remove_prefix(e);
+  return w;
+}
+
+bool parse_float(std::string_view w, float& out) {
+  // std::from_chars for float is missing from some standard libraries.
+  const std::string tmp(w);
+  char* end = nullptr;
+  const float v = std::strtof(tmp.c_str(), &end);
+  if (tmp.empty() || end != tmp.c_str() + tmp.size() || !std::isfinite(v))
+    return false;
+  out = v;
+  return true;
+}
+
+bool parse_int(std::string_view w, int& out) {
+  const auto r = std::from_chars(w.data(), w.data() + w.size(), out);
+  return r.ec == std::errc{} && r.ptr == w.data() + w.size();
+}
+
+}  // namespace
+
+SheetMemories parse_sheet_memories(std::string_view text) {
+  SheetMemories out;
+  while (!text.empty()) {
+    const size_t nl = std::min(text.find('\n'), text.size());
+    std::string_view line = text.substr(0, nl);
+    text.remove_prefix(std::min(nl + 1, text.size()));
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    if (line.empty() || line.front() == '#') continue;
+    const size_t tab = line.find('\t');
+    if (tab == std::string_view::npos || tab + 1 >= line.size()) continue;
+    const std::string_view address = line.substr(tab + 1);
+    std::string_view f = line.substr(0, tab);
+    SheetMemory m;
+    const std::string_view mode = next_word(f), fit = next_word(f),
+                           zoom = next_word(f), cover = next_word(f),
+                           rtl = next_word(f), thumb = next_word(f),
+                           page = next_word(f);
+    if (!parse_sheet_mode(mode, m.settings.mode)) continue;
+    if (fit == "width") m.settings.fit = SheetFit::Width;
+    else if (fit == "page") m.settings.fit = SheetFit::Page;
+    else if (fit == "zoom") m.settings.fit = SheetFit::Zoom;
+    else continue;
+    if (!parse_float(zoom, m.settings.zoom) ||
+        !parse_float(thumb, m.settings.thumb) || !parse_int(page, m.page) ||
+        (cover != "0" && cover != "1") || (rtl != "0" && rtl != "1"))
+      continue;
+    m.settings.zoom = std::clamp(m.settings.zoom, 0.05f, 16.f);
+    m.settings.thumb = std::clamp(m.settings.thumb, 60.f, 800.f);
+    m.settings.cover_alone = cover == "1";
+    m.settings.rtl = rtl == "1";
+    m.page = std::max(0, m.page);
+    remember_sheet(out, address, m, ~size_t{0});
+  }
+  return out;
+}
+
+std::string format_sheet_memories(const SheetMemories& m) {
+  std::string out =
+      "# xanatoo page viewer: mode fit zoom cover rtl thumb page<TAB>address\n";
+  char buf[96];
+  for (const auto& [address, mem] : m) {
+    const SheetSettings& s = mem.settings;
+    std::snprintf(buf, sizeof buf, " %.4g %d %d %.4g %d\t",
+                  static_cast<double>(s.zoom), s.cover_alone ? 1 : 0,
+                  s.rtl ? 1 : 0, static_cast<double>(s.thumb), mem.page);
+    out += sheet_mode_name(s.mode);
+    out += ' ';
+    out += fit_name(s.fit);
+    out += buf;
+    out += address;
+    out += '\n';
+  }
+  return out;
+}
+
+const SheetMemory* find_sheet_memory(const SheetMemories& m,
+                                     std::string_view address) {
+  for (auto it = m.rbegin(); it != m.rend(); ++it)
+    if (it->first == address) return &it->second;
+  return nullptr;
+}
+
+void remember_sheet(SheetMemories& m, std::string_view address,
+                    const SheetMemory& mem, size_t max_entries) {
+  if (address.empty() || address.find('\n') != std::string_view::npos ||
+      address.find('\t') != std::string_view::npos)
+    return;
+  std::erase_if(m, [&](const auto& e) { return e.first == address; });
+  m.emplace_back(std::string(address), mem);
+  if (m.size() > max_entries)
+    m.erase(m.begin(), m.begin() + static_cast<std::ptrdiff_t>(m.size() - max_entries));
 }
 
 std::vector<SheetPage> sheet_pages(const Document& doc) {

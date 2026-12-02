@@ -10,6 +10,8 @@
 
 #include "xanatoo/app.hpp"
 
+#include "xanatoo/locator.hpp"
+#include "xanatoo/paths.hpp"
 #include "xanatoo/sdl.hpp"
 #include "xanatoo/service_bar.hpp"
 #include "xanatoo/theme.hpp"
@@ -18,6 +20,10 @@
 #include <algorithm>
 #include <charconv>
 #include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
 
 namespace xanatoo::app {
 
@@ -225,6 +231,102 @@ void fill_rgba(App& app, const SDL_Rect& r, xanatoo::Rgba c) {
 
 }  // namespace
 
+namespace {
+
+std::string pages_conf_path() {
+  const std::string dir = xanatoo::state_dir();
+  if (dir.empty()) return {};
+  return (std::filesystem::path(dir) / "pages.conf").string();
+}
+
+xanatoo::SheetMemories read_pages_conf() {
+  const std::string path = pages_conf_path();
+  if (path.empty()) return {};
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return {};
+  const std::string text((std::istreambuf_iterator<char>(in)),
+                         std::istreambuf_iterator<char>());
+  return xanatoo::parse_sheet_memories(text);
+}
+
+xanatoo::SheetMemories& sheet_memories(App& app) {
+  if (!app.sheet_memories_loaded) {
+    app.sheet_memories = read_pages_conf();
+    app.sheet_memories_loaded = true;
+  }
+  return app.sheet_memories;
+}
+
+// What the view would be opened with again: its settings (the overview
+// saves the mode it returns to) and the current page.
+xanatoo::SheetMemory current_memory(const App& app, const Pane& p) {
+  const SheetView& sv = p.sheets;
+  xanatoo::SheetMemory m;
+  m.settings = sv.settings;
+  if (m.settings.mode == SheetMode::Grid) {
+    m.settings.mode = sv.back;
+    m.settings.fit = sv.back_fit;
+    m.settings.zoom = sv.back_zoom;
+  }
+  m.page = std::max(0, sheet_current(app, p));
+  return m;
+}
+
+// Settings for a page document just opened in the view: remembered ones,
+// else the defaults; the remembered page is scrolled to on first layout.
+void open_settings(App& app, Pane& p) {
+  SheetView& sv = p.sheets;
+  sv.settings = xanatoo::default_sheet_settings(
+      xanatoo::sheet_pages_comic(sv.pages));
+  sv.address = xanatoo::parse_locator(pane_address(app, p)).base;
+  sv.remembered = {sv.settings, 0};
+  if (const xanatoo::SheetMemory* m =
+          xanatoo::find_sheet_memory(sheet_memories(app), sv.address)) {
+    sv.settings = m->settings;
+    sv.remembered = *m;
+    if (m->page > 0 && m->page < static_cast<int>(sv.pages.size()))
+      sv.pending_page = m->page;
+  }
+}
+
+// Notes a changed place / setting of the view for pages.conf.
+void note_memory(App& app, Pane& p) {
+  SheetView& sv = p.sheets;
+  if (!sv.on || sv.address.empty() || sv.pending_page >= 0 || sv.drag) return;
+  const xanatoo::SheetMemory m = current_memory(app, p);
+  if (m == sv.remembered) return;
+  sv.remembered = m;
+  xanatoo::remember_sheet(sheet_memories(app), sv.address, m);
+  if (std::find(app.sheet_memories_dirty.begin(),
+                app.sheet_memories_dirty.end(),
+                sv.address) == app.sheet_memories_dirty.end())
+    app.sheet_memories_dirty.push_back(sv.address);
+  app.sheet_memories_changed_at = xanatoo::sdl::ticks();
+}
+
+}  // namespace
+
+void flush_sheet_memories(App& app, bool now) {
+  if (app.sheet_memories_dirty.empty()) return;
+  if (!now && xanatoo::sdl::ticks() - app.sheet_memories_changed_at < 2000)
+    return;
+  std::vector<std::string> dirty;
+  dirty.swap(app.sheet_memories_dirty);
+  if (xanatoo::no_save()) return;
+  const std::string path = pages_conf_path();
+  if (path.empty() || !xanatoo::ensure_dir(xanatoo::state_dir())) return;
+  // Other processes write the file too: start from what is there now and
+  // put in only the documents changed here.
+  xanatoo::SheetMemories merged = read_pages_conf();
+  for (const std::string& address : dirty)
+    if (const xanatoo::SheetMemory* m =
+            xanatoo::find_sheet_memory(app.sheet_memories, address))
+      xanatoo::remember_sheet(merged, address, *m);
+  if (!xanatoo::write_file_atomic(path, xanatoo::format_sheet_memories(merged)))
+    std::cerr << "Could not write " << path << "\n";
+  app.sheet_memories = std::move(merged);
+}
+
 bool pane_sheet_doc(App& app, Pane& p) {
   SheetView& sv = p.sheets;
   const DocBuffer* b = find_buf(app, p.buf);
@@ -243,14 +345,13 @@ bool pane_sheet_doc(App& app, Pane& p) {
     sv.pages = xanatoo::sheet_pages(b->doc);
     sv.doc_gen = b->doc_gen;
     sv.doc_nodes = b->doc.next_id;
-    if (!had && !sv.pages.empty())
-      sv.settings = xanatoo::default_sheet_settings(
-          xanatoo::sheet_pages_comic(sv.pages));
+    if (!had && !sv.pages.empty()) open_settings(app, p);
     if (sv.mark >= static_cast<int>(sv.pages.size())) sv.mark = -1;
   }
   // Pipes and the gallery show something else made from the document.
   sv.doc = !sv.pages.empty() && !p.source_doc && !pane_gallery(p) &&
            !pane_image_view(p);
+  if (sv.doc) note_memory(app, p);
   return sv.doc;
 }
 
@@ -464,6 +565,53 @@ void draw_sheet_view(App& app, int pi) {
   }
 }
 
+namespace {
+
+// What a click at (x, y) in a sheet view does: the overview page it opens,
+// or the turn (-1 / +1, already in reading direction) of an outer quarter.
+// Shared by the click and the pointer cursor.
+struct SheetClick {
+  int page = -1;
+  int turn = 0;
+};
+
+SheetClick sheet_click_at(const Pane& p, int x, int y) {
+  const SheetView& sv = p.sheets;
+  SheetClick c;
+  if (!sv.on || !inside(content_rect(p), x, y)) return c;
+  switch (sv.settings.mode) {
+    case SheetMode::Grid:
+      c.page = xanatoo::sheet_page_at(sv.geom,
+                                      sv.scroll_x + static_cast<float>(x - p.x),
+                                      p.scroll_y + static_cast<float>(y - p.y));
+      break;
+    case SheetMode::Single:
+    case SheetMode::Spread: {
+      // The outer quarters turn the page (the way they point).
+      const float fx = static_cast<float>(x - p.x) / view_w(p);
+      const int dir = fx < 0.25f ? -1 : fx > 0.75f ? 1 : 0;
+      c.turn = sv.settings.rtl ? -dir : dir;
+      break;
+    }
+    case SheetMode::Scroll:
+      break;
+  }
+  return c;
+}
+
+}  // namespace
+
+SDL_Cursor* sheet_cursor_at(App& app, int x, int y) {
+  for (int pi : live_views(app)) {
+    const Pane& p = app.panes[pi];
+    if (p.sheets.drag && p.sheets.dragged) return app.cursor_sizeall;
+  }
+  const int pi = pane_at(app, static_cast<float>(x), static_cast<float>(y));
+  if (pi < 0) return nullptr;
+  const SheetClick c = sheet_click_at(app.panes[pi], x, y);
+  return c.page >= 0 || c.turn != 0 ? app.cursor_hand : nullptr;
+}
+
 bool sheet_pointer_down(App& app, int pi, int x, int y) {
   if (pi < 0 || !view_live(app, pi)) return false;
   Pane& p = app.panes[pi];
@@ -508,24 +656,11 @@ bool sheet_pointer_up(App& app, int x, int y) {
     if (!sv.drag) continue;
     sv.drag = false;
     if (sv.dragged || !sv.on) return true;
-    const float cx = sv.scroll_x + static_cast<float>(x - p.x);
-    const float cy = p.scroll_y + static_cast<float>(y - p.y);
-    switch (sv.settings.mode) {
-      case SheetMode::Grid:
-        if (const int page = xanatoo::sheet_page_at(sv.geom, cx, cy); page >= 0)
-          open_from_grid(app, p, page);
-        break;
-      case SheetMode::Single:
-      case SheetMode::Spread: {
-        // The outer quarters turn the page (the way they point).
-        const float fx = static_cast<float>(x - p.x) / view_w(p);
-        const int dir = fx < 0.25f ? -1 : fx > 0.75f ? 1 : 0;
-        if (dir != 0) turn(app, p, sv.settings.rtl ? -dir : dir);
-        break;
-      }
-      case SheetMode::Scroll:
-        break;
-    }
+    const SheetClick c = sheet_click_at(p, x, y);
+    if (c.page >= 0)
+      open_from_grid(app, p, c.page);
+    else if (c.turn != 0)
+      turn(app, p, c.turn);
     return true;
   }
   return false;

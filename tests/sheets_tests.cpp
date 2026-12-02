@@ -206,6 +206,42 @@ void test_names() {
   EXPECT(default_sheet_settings(false).fit == SheetFit::Width);
 }
 
+void test_memories() {
+  SheetMemories m;
+  SheetMemory a;
+  a.settings.mode = SheetMode::Spread;
+  a.settings.fit = SheetFit::Zoom;
+  a.settings.zoom = 1.25f;
+  a.settings.rtl = true;
+  a.page = 12;
+  remember_sheet(m, "file:///c/My Comic.cbz", a);
+  SheetMemory b;
+  remember_sheet(m, "https://x.org/a.pdf", b);
+  const SheetMemories back = parse_sheet_memories(format_sheet_memories(m));
+  EXPECT(back.size() == 2);
+  const SheetMemory* got = find_sheet_memory(back, "file:///c/My Comic.cbz");
+  EXPECT(got && *got == a);
+  EXPECT(back[1].first == "https://x.org/a.pdf" && back[1].second == b);
+  EXPECT(!find_sheet_memory(back, "file:///c/other.cbz"));
+
+  // Remembering again moves it to the end; the oldest drop beyond the cap.
+  remember_sheet(m, "file:///c/My Comic.cbz", b, 2);
+  EXPECT(m.size() == 2 && m[1].first == "file:///c/My Comic.cbz");
+  remember_sheet(m, "file:///d.pdf", a, 2);
+  EXPECT(m.size() == 2 && m[0].first == "file:///c/My Comic.cbz");
+  remember_sheet(m, "bad\taddress", a);
+  EXPECT(m.size() == 2);
+
+  // Junk and out-of-range values.
+  const SheetMemories junk = parse_sheet_memories(
+      "# comment\nnope width 1 1 0 200 0\tx\n"
+      "single page 99 1 0 5 -3\tfile:///y.cbz\r\n"
+      "single page 1 1 0 200 4\n");
+  EXPECT(junk.size() == 1);
+  EXPECT(junk[0].second.settings.zoom == 16.f &&
+         junk[0].second.settings.thumb == 60.f && junk[0].second.page == 0);
+}
+
 }  // namespace
 
 void test_sheets(int& passed, int& failed) {
@@ -215,6 +251,7 @@ void test_sheets(int& passed, int& failed) {
   test_single_and_spread();
   test_grid_and_outline();
   test_names();
+  test_memories();
   passed += g_passed;
   failed += g_failed;
 }

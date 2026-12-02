@@ -6292,6 +6292,8 @@ void present_frame(App& app) {
       } else if (app.split && app.diff_mode &&
                   within(tile_diff_track_rect(app))) {
         pointer = app.cursor_hand;
+      } else if (SDL_Cursor* sheet = sheet_cursor_at(app, mx, my)) {
+        pointer = sheet;
       } else if (app.hover.col_gap) {
         pointer = app.cursor_sizewe;
       } else if (app.hover.image_handle) {
@@ -6401,6 +6403,7 @@ void run_frame(App& app) {
   sync_nav_history(app);  // apply Back/Forward restore after remote loads
   autosave_drafts(app);
   autosave_session(app);
+  flush_sheet_memories(app);
   poll_shared_state(app);
   update_split_preview(app);
   update_sitemap(app);

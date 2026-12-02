@@ -123,6 +123,17 @@ one page or a spread per screen, or an overview of every page.
   role `gallery` background), the sheets (role `page`) and then the tiles
   with `draw_page_tiles(…, scroll_x)`. Pipes (`source_doc`), the gallery
   and the image view never use it.
+- **Remembered** (`state_dir()/pages.conf`, `SheetMemory`): mode, fit /
+  zoom, the options, thumbnail size and the current page per document
+  (the `pane_address` base), least recently used dropped beyond 500. The
+  overview saves the mode it returns to. Read on first use, restored when
+  a view first lays out the document; a change is merged into the file
+  (re-read first, other processes write it too) two seconds after it
+  settles and at shutdown (`flush_sheet_memories`). Nothing is written
+  with `--no-save`.
+- **Pointer**: a hand over a turn zone / overview page and the move
+  cursor while panning, from the same hit-test as the click
+  (`sheet_click_at`, `sheet_cursor_at`).
 - **Page strip**: a bar under the edit / service strip
   (`Pane::head_sheet`, part of `head_h`; `docs/UI.md` "Page strip").
 
@@ -164,9 +175,7 @@ one page or a spread per screen, or an overview of every page.
 
 - CBZ double-page spreads split into two pages (a thumtoo matter).
 - `#page:N` selector, and `//page:N` cutting the view to a single page.
-- Page viewer: pinch zoom on touch, remembering the mode / zoom per
-  document (today: defaults on every open), a cursor that shows a click
-  turns the page.
+- Page viewer: pinch zoom on touch.
 - Progressive loading: show the sized prefix while the rest is probed.
 - The synchronous `load_doc` path (tabs, session restore) blocks the UI
   while a large file is sized for the first time.

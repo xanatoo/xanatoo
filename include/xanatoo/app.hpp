@@ -469,6 +469,10 @@ struct SheetView {
   // view point (ax, ay). anchor < 0: the current page's top.
   int anchor = -1;
   float u = 0.f, v = 0.f, ax = 0.f, ay = 0.f;
+  // The document's address (pane_address base) and what was last noted for
+  // it in App::sheet_memories (restored on its first layout).
+  std::string address;
+  xanatoo::SheetMemory remembered;
   // Left-button pan / click.
   bool drag = false, dragged = false;
   int drag_x = 0, drag_y = 0, press_x = 0, press_y = 0;
@@ -1486,6 +1490,13 @@ struct App {
   std::map<xanatoo::ZoomSizes, std::unique_ptr<xanatoo::FontSet>> zoom_font_pool;
   // Per-site zoom steps (zoom.conf), for ZoomScope::Site.
   xanatoo::SiteZooms site_zooms;
+  // Page viewer settings and last page per document (state_dir()/
+  // pages.conf, app_sheets.cpp): read on first use, the changed addresses
+  // merged into the file a moment after the last change.
+  xanatoo::SheetMemories sheet_memories;
+  bool sheet_memories_loaded = false;
+  std::vector<std::string> sheet_memories_dirty;
+  uint32_t sheet_memories_changed_at = 0;
   float ui_scale = 1.f;        // chrome / default zoom factor (set_chrome_scale)
   float ui_scale_base = 1.f;   // display density or --ui-scale, before preference
   bool ui_scale_pending = false;  // applied after the current ImGui frame renders
@@ -2992,6 +3003,13 @@ void draw_sheet_view(App& app, int pi);
 bool sheet_pointer_down(App& app, int pi, int x, int y);
 bool sheet_pointer_motion(App& app, int x, int y);
 bool sheet_pointer_up(App& app, int x, int y);
+// The pointer cursor over (x, y) in a page view: a hand where a click
+// opens / turns a page (same hit-test), the move cursor while panning;
+// nullptr elsewhere.
+SDL_Cursor* sheet_cursor_at(App& app, int x, int y);
+// Writes the page viewer's changed per-document settings to pages.conf,
+// once they have rested a moment (or at once with `now`: shutdown).
+void flush_sheet_memories(App& app, bool now = false);
 bool sheet_wheel(App& app, int pi, float dx, float dy, bool ctrl, bool shift,
                  int mx, int my);
 bool sheet_key(App& app, SDL_Keycode key, bool ctrl, bool alt, bool shift);
