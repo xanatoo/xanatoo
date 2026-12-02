@@ -226,6 +226,8 @@ with `message-author` (`message-op` when a reply comes from the thread
 starter) and the date / score / reply-to with `message-meta`. Each message
 is a card filled with the `message` background; replies at odd depth use
 `message-alt` instead, so nesting alternates like old.reddit.
+Replies step right by the `message` role's `indent` per depth; the thread
+starter is no level of its own, so its direct replies line up with it.
 
 Their properties:
 

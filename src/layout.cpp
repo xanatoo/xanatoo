@@ -1931,6 +1931,9 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
           if (cur.rfind("about:", 0) == 0) break;
         }
       }
+      // The thread starter (story / OP) is no level of its own: its direct
+      // replies line up with it, like top-level comments on HN or Reddit.
+      if (depth > 0) --depth;
       const bool alt_card = (depth % 2) == 1;
       if (depth > 8) depth = 8;
       const float depth_x = indent(BlockRole::Message) * static_cast<float>(depth);

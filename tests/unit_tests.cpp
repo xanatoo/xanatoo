@@ -2845,6 +2845,51 @@ void test_gallery_view_style() {
   EXPECT(gallery_view_style(plain).paper == plain.paper);
 }
 
+// Replies step right by the message role's indent; the thread starter is
+// no level of its own, so its direct replies line up with it.
+void test_message_reply_indent() {
+  using namespace xanatoo;
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  auto msg = [&](const char* label, const char* parent) {
+    NodeId m = doc.create(NodeKind::Message, thread);
+    doc.get(m).label = label;
+    doc.get(m).alt = parent;
+    doc.append_text(doc.create(NodeKind::Paragraph, m), "text");
+    return m;
+  };
+  NodeId op = msg("1", "");
+  NodeId top = msg("2", "1");
+  NodeId reply = msg("3", "2");
+  NodeId deeper = msg("4", "3");
+
+  FontSet fonts;
+  std::string path = fontconfig_find("DejaVu Sans", 0, 0);
+  if (path.empty() || !fonts.load(nullptr, path, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_message_reply_indent (no font)\n");
+    return;
+  }
+  DocStyle style = builtin_style();
+  apply_style_source(style, "(role message (indent 30))");
+  LayoutEngine engine(fonts);
+  engine.set_style(&style);
+  LayoutOptions opt;
+  opt.margin_x = 0.f;
+  opt.margin_y = 0.f;
+  engine.set_options(opt);
+  LayoutResult result = engine.layout(doc, 800.f);
+  auto bar_x = [&](NodeId id) {
+    for (const LayoutBox& b : result.message_bars)
+      if (b.node == id) return b.x;
+    return -1.f;
+  };
+  EXPECT(bar_x(op) >= 0.f);
+  EXPECT_EQ(bar_x(top), bar_x(op));
+  EXPECT_EQ(bar_x(reply), bar_x(op) + 30.f);
+  EXPECT_EQ(bar_x(deeper), bar_x(op) + 60.f);
+}
+
 void test_named_style_scopes() {
   using namespace xanatoo;
   const std::string source =
@@ -11145,6 +11190,7 @@ int main() {
   test_style_sheet_parse();
   test_gallery_view_style();
   test_named_style_scopes();
+  test_message_reply_indent();
   test_style_choice_mix();
   test_style_choice_variants();
   test_article_metadata();
