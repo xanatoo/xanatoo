@@ -656,7 +656,8 @@ else()
 endif()
 
 if(UNIX AND NOT APPLE)
-  target_link_libraries(xanatoo PRIVATE m)
+  # dlopen for the X11 error guard (platform.cpp); empty on glibc >= 2.34.
+  target_link_libraries(xanatoo PRIVATE m ${CMAKE_DL_LIBS})
 endif()
 
 if(NOT EMSCRIPTEN)

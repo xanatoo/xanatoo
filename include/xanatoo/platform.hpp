@@ -17,6 +17,13 @@ namespace xanatoo {
 void platform_pre_init();
 void platform_init();
 
+// Once the window exists: on X11 ignore XInput BadDevice errors. SDL queries
+// a newly added input device (XIQueryDevice) after the hierarchy event; a
+// device that vanished meanwhile (USB hub power cycling) makes Xlib's
+// default error handler exit the process. Every other X error still goes
+// to the previous handler. A no-op on other platforms and video drivers.
+void platform_window_ready(SDL_Window* window);
+
 // Enable or disable Android update checks; a no-op on other platforms.
 void platform_auto_updates(bool enabled);
 void platform_check_for_update();

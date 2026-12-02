@@ -156,6 +156,7 @@ int main(int argc, char** argv) {
   else
     xanatoo::sdl::stop_text_input(window);
   set_window_icon(window);
+  xanatoo::platform_window_ready(window);
   SDL_Renderer* sdl = xanatoo::sdl::create_renderer(window);
   if (!sdl) {
     std::cerr << "SDL_CreateRenderer: " << SDL_GetError() << "\n";
