@@ -29,6 +29,7 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cctype>
 #include <charconv>
 #include <chrono>
@@ -37,6 +38,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <random>
 #include <unordered_map>
 #include <thread>
 
@@ -703,7 +705,13 @@ struct PagesCopy {
     ensure_dir(dir);
     path = (std::filesystem::path(dir) /
             (hex + name.substr(name.rfind('.')))).string();
-    part = path + ".part";
+    // A partial file per process and download: the same URL fetched twice
+    // at once (two views, a reload, another xanatoo) shared one ".part",
+    // and the second rename failed with "No such file or directory".
+    static const uint64_t salt = std::random_device{}();
+    static std::atomic<uint64_t> serial{0};
+    part = path + ".part" + std::to_string(salt) + "-" +
+           std::to_string(serial.fetch_add(1));
     out.open(part, std::ios::binary | std::ios::trunc);
     if (!out) {
       failed = true;
