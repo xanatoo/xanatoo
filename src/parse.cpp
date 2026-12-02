@@ -3991,6 +3991,10 @@ bool path_holds_source(std::string_view path, const Document& doc) {
 
 }  // namespace
 
+bool path_holds_lines(std::string_view path, const Document& doc) {
+  return path_uses_plain_text(path) || path_holds_source(path, doc);
+}
+
 Document parse_document(std::string_view source, std::string_view path) {
   if (path_uses_xml(path)) return parse_xml(source);
   // Before the S-expression sniff: a text file may well start with '('.
@@ -4010,8 +4014,7 @@ Document parse_document(std::string_view source, std::string_view path) {
 
 std::string serialize_document(const Document& doc, std::string_view path) {
   if (path_uses_xml(path)) return serialize_xml(doc);
-  if (path_uses_plain_text(path) || path_holds_source(path, doc))
-    return serialize_plain_text(doc);
+  if (path_holds_lines(path, doc)) return serialize_plain_text(doc);
   // S-expressions are read only: what xanatoo keeps of a .sexp document
   // (its drafts) is XML, which parse_document reads back by content.
   if (path_uses_sexpr(path)) return serialize_xml(doc);

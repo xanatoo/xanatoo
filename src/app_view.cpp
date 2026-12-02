@@ -901,6 +901,13 @@ void scroll_caret_to_top(App& app, Pane& p) {
     yopt = resolve_top();
   }
   if (!yopt) return;
+  // Deep in a tall box (a source file's `#line:200`, a quote far down a
+  // long block): the caret's own line, a line of context above it.
+  if (auto cy = caret_doc_y(app, p, p.sel.focus)) {
+    const float lh = static_cast<float>(app.fonts.regular.line_height());
+    if (*cy - *yopt > std::max(80.f, static_cast<float>(p.h)) * 0.5f)
+      yopt = *cy - 2.f * lh;
+  }
   if (p.pages.on) {
     page_goto_spread(app, p, spread_at(p, *yopt));
     return;

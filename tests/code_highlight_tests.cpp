@@ -8,6 +8,7 @@
 
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/html_page.hpp"
+#include "xanatoo/locator.hpp"
 #include "xanatoo/parse.hpp"
 
 #include <cstdio>
@@ -250,6 +251,64 @@ void test_html() {
             "");  // a bare class name may mean anything
 }
 
+// line:N against the file's own line numbers, across block splits.
+void test_lines() {
+  using namespace xanatoo;
+  const std::string src =
+      "int a;\n"          // 1
+      "int b;\n"          // 2
+      "\n"                // 3  split
+      "\n"                // 4  first line of the next block
+      "int c; // ä\n"     // 5
+      "int d;\n";         // 6
+  const Document doc = parse_document(src, "x.c");
+  EXPECT_EQ(doc.get(doc.root).children.size(), 2u);
+  const NodeId b0 = doc.get(doc.root).children[0];
+  const NodeId b1 = doc.get(doc.root).children[1];
+
+  EXPECT(parse_locator("x.c#line:5").point ==
+         (Selector{SelectorKind::Line, "5"}));
+  EXPECT_EQ(format_locator(parse_locator("x.c#line:2-5")), "x.c#line:2-5");
+  EXPECT(line_selector(7) == (Selector{SelectorKind::Line, "7"}));
+  EXPECT(line_selector(7, 9) == (Selector{SelectorKind::Line, "7-9"}));
+
+  Selection s;
+  auto line = [&](std::string_view v) {
+    return resolve_line(doc, INVALID_NODE, {SelectorKind::Line, std::string(v)}, s);
+  };
+  EXPECT(line("1") == Resolve::Exact);
+  EXPECT(s.anchor == (Caret{b0, 0, 0}) && s.focus == (Caret{b0, 0, 6}));
+  EXPECT(line("2") == Resolve::Exact);
+  EXPECT(s.anchor == (Caret{b0, 0, 7}) && s.focus == (Caret{b0, 0, 13}));
+  EXPECT(line("4") == Resolve::Exact);  // the empty first line of block 2
+  EXPECT(s.anchor == (Caret{b1, 0, 0}) && s.focus == (Caret{b1, 0, 0}));
+  EXPECT(line("3") == Resolve::Exact);  // the gap: starts at the next block
+  EXPECT(s.anchor.node == b1);
+  EXPECT(line("5") == Resolve::Exact);  // codepoints, not bytes
+  EXPECT(s.anchor == (Caret{b1, 0, 1}) && s.focus == (Caret{b1, 0, 12}));
+  EXPECT(line("6") == Resolve::Exact);
+  EXPECT(s.focus == (Caret{b1, 0, 19}));
+  EXPECT(line("2-5") == Resolve::Exact);
+  EXPECT(s.anchor == (Caret{b0, 0, 7}) && s.focus == (Caret{b1, 0, 12}));
+  EXPECT(line("6-99") == Resolve::Exact);  // clamped
+  EXPECT(line("7") == Resolve::Lost);
+  EXPECT(line("0") == Resolve::Lost);
+  EXPECT(line("x") == Resolve::Lost);
+  EXPECT(line("5-4") == Resolve::Lost);
+  EXPECT(resolve_line(doc, b0, {SelectorKind::Line, "5"}, s) == Resolve::Lost);
+
+  EXPECT_EQ(line_number(doc, Caret{b0, 0, 0}), 1u);
+  EXPECT_EQ(line_number(doc, Caret{b0, 0, 6}), 1u);
+  EXPECT_EQ(line_number(doc, Caret{b0, 0, 7}), 2u);
+  EXPECT_EQ(line_number(doc, Caret{b1, 0, 0}), 4u);
+  EXPECT_EQ(line_number(doc, Caret{b1, 0, 19}), 6u);
+  // Every line resolves back to its own number.
+  for (size_t n : {1u, 2u, 4u, 5u, 6u}) {
+    line(std::to_string(n));
+    EXPECT_EQ(line_number(doc, s.anchor), n);
+  }
+}
+
 }  // namespace
 
 void test_code_highlight(int& passed, int& failed) {
@@ -258,6 +317,7 @@ void test_code_highlight(int& passed, int& failed) {
   test_classes();
   test_document();
   test_html();
+  test_lines();
   passed += g_passed;
   failed += g_failed;
 }

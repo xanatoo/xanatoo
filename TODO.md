@@ -12,8 +12,11 @@
   `code-preprocessor`; all shipped sheets set them (typewriter: none).
   Languages also come from HTML `language-x` classes, forge previews and
   raw remote files.
+- `line:N` / `line:N-M` selector for text and source files
+  (`x.cpp#line:120`): scrolls to the line, even deep inside a long block,
+  and marks the range; bookmarks there store lines. Checked under Xvfb.
 - Later: one continuous frame for a source file (now one per block),
-  `line:N` selector, ctags definition links, then the optional LSP
+  ctags definition links, then the optional LSP
   client (semantic tokens, definitions, references, hover).
   docs/SOURCE_CODE.md.
 

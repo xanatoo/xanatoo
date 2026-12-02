@@ -22,6 +22,7 @@ enum class SelectorKind : uint8_t {
   SourceRaw, SourceXml,  // payload-free document-view pipes
   Gallery,  // payload-free: the images of what the pipes before it show
   Item,     // item:N (1-based) of a gallery, after `//gallery`
+  Line,     // line:N or line:N-M (1-based) of a text / source file
 };
 
 inline bool is_source_pipe(SelectorKind kind) {
@@ -103,6 +104,20 @@ std::string format_text_quote(const TextQuote& q);
 // `within` (INVALID_NODE = the whole document); the first match wins.
 Resolve resolve_text(const Document& doc, NodeId within, const Selector& sel,
                      Selection& out);
+
+// Lines, as a plain text or source file is written (serialize_plain_text):
+// the text blocks in document order, each ending in a line break, one
+// empty line between two blocks. `line:N` is line N, `line:N-M` lines N to
+// M (clamped to the last line); the range runs from the line's first
+// character to its last, so a line selector also marks. Lost when N is past
+// the end or the range is not below `within` (INVALID_NODE = anywhere).
+// Numbers count the whole document, also inside a cut.
+Resolve resolve_line(const Document& doc, NodeId within, const Selector& sel,
+                     Selection& out);
+// The 1-based line the caret is on, counted as above; 0 when it is in no
+// text block.
+size_t line_number(const Document& doc, const Caret& caret);
+Selector line_selector(size_t first, size_t last = 0);
 
 // Text selector for `sel` (empty: a point at its caret), with as much
 // context as it takes to be unique below `within`.

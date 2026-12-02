@@ -114,7 +114,12 @@ the LSP layer can reuse: both produce `file#line:N` targets.
 
 **Order of work**
 
-1. `line:N` selector.
+1. `line:N` selector — built: `resolve_line` / `line_number` /
+   `line_selector` (locator.hpp) count lines as `serialize_plain_text`
+   writes them (each block, then one empty line), so numbers match the
+   file in any editor. `x.cpp#line:120-140` scrolls to line 120 (also deep
+   inside a long block) and marks the range; a bookmark in a `.txt` or
+   source file stores its line, not a text quote.
 2. ctags definitions.
 3. LSP process + sync + definitions.
 4. Semantic tokens.

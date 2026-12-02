@@ -101,6 +101,7 @@ Rules:
 | `path:0.2.1` | document | child-index path, as `section_stable_key`; fallback for unlabelled nodes |
 | `text:[prefix-,]start[,end][,-suffix]` | document | text range, grammar of the web's text fragments |
 | `text:prefix-,,-suffix` | document | point between two contexts (empty start) |
+| `line:N`, `line:N-M` | text / source file | lines as the file is written (1-based, `x.cpp#line:120`); bookmarks in such files use it |
 | `rect:x,y,w,h` | image | fractions of the oriented image |
 | `at:x,y` | image | point, same units |
 | `item:N` | collection | one item (later) |

@@ -21,6 +21,7 @@ constexpr SelectorName kNames[] = {
     {"id", SelectorKind::Id},     {"path", SelectorKind::Path},
     {"text", SelectorKind::Text}, {"rect", SelectorKind::Rect},
     {"at", SelectorKind::At},     {"item", SelectorKind::Item},
+    {"line", SelectorKind::Line},
 };
 
 int hex_value(char c) {
@@ -644,6 +645,110 @@ Resolve resolve_text(const Document& doc, NodeId within, const Selector& sel,
   out.anchor = f.at[found[0].begin];
   out.focus = f.at[found[0].end];
   return Resolve::Exact;
+}
+
+namespace {
+
+// "N" or "N-M", 1-based; M >= N.
+bool parse_line_range(std::string_view v, size_t& first, size_t& last) {
+  auto number = [](std::string_view s, size_t& out) {
+    const auto r = std::from_chars(s.data(), s.data() + s.size(), out);
+    return r.ec == std::errc() && r.ptr == s.data() + s.size() && out > 0;
+  };
+  const size_t dash = v.find('-');
+  if (dash == std::string_view::npos) {
+    if (!number(v, first)) return false;
+    last = first;
+    return true;
+  }
+  return number(v.substr(0, dash), first) &&
+         number(v.substr(dash + 1), last) && last >= first;
+}
+
+// Calls fn(caret, line) at the start of every line of the text blocks and
+// fn(caret, 0) at every line end (before its '\n' / at the block's end);
+// stops when fn returns true.
+template <class F>
+void walk_lines(const Document& doc, F&& fn) {
+  std::vector<NodeId> texts;
+  collect_text_nodes(doc, doc.root, texts);
+  size_t line = 1;
+  for (size_t t = 0; t < texts.size(); ++t) {
+    if (t > 0) line += 2;  // the block's line end, then the empty line
+    const Node& n = doc.get(texts[t]);
+    Caret c{texts[t], 0, 0};
+    if (fn(c, line)) return;
+    for (size_t si = 0; si < n.spans.size(); ++si) {
+      const std::string& s = n.spans[si].text;
+      size_t cp = 0;
+      for (size_t i = 0; i < s.size(); ++i) {
+        if ((static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) continue;
+        if (s[i] == '\n') {
+          if (fn(Caret{texts[t], si, cp}, 0)) return;
+          ++line;
+          if (fn(Caret{texts[t], si, cp + 1}, line)) return;
+        }
+        ++cp;
+      }
+      c = Caret{texts[t], si, cp};
+    }
+    if (fn(c, 0)) return;
+  }
+}
+
+}  // namespace
+
+Resolve resolve_line(const Document& doc, NodeId within, const Selector& sel,
+                     Selection& out) {
+  size_t first = 0, last = 0;
+  if (sel.kind != SelectorKind::Line || !parse_line_range(sel.value, first, last))
+    return Resolve::Lost;
+  std::optional<Caret> begin, end;
+  size_t current = 0;
+  walk_lines(doc, [&](const Caret& c, size_t line) {
+    if (line != 0) {
+      current = line;
+      if (!begin && line >= first) begin = c;
+      return false;
+    }
+    if (begin) end = c;  // the latest line end so far
+    return current >= last && begin.has_value();
+  });
+  if (!begin || !end) return Resolve::Lost;
+  if (!inside(doc, begin->node, within) || !inside(doc, end->node, within))
+    return Resolve::Lost;
+  // A line on the empty gap between blocks is the next block's start; a
+  // line past the end is lost.
+  if (current < first) return Resolve::Lost;
+  out.anchor = *begin;
+  out.focus = *end;
+  return Resolve::Exact;
+}
+
+size_t line_number(const Document& doc, const Caret& caret) {
+  size_t found = 0;
+  size_t current = 0;
+  walk_lines(doc, [&](const Caret& c, size_t line) {
+    if (line != 0) {
+      current = line;
+      return false;
+    }
+    // At a line end: the caret is on this line when it is at or before it.
+    if (c.node == caret.node &&
+        (caret.span_index < c.span_index ||
+         (caret.span_index == c.span_index && caret.char_index <= c.char_index))) {
+      found = current;
+      return true;
+    }
+    return false;
+  });
+  return found;
+}
+
+Selector line_selector(size_t first, size_t last) {
+  std::string v = std::to_string(first);
+  if (last > first) v += "-" + std::to_string(last);
+  return {SelectorKind::Line, v};
 }
 
 Selector text_selector(const Document& doc, NodeId within,

@@ -125,6 +125,9 @@ Document parse_gemtext(std::string_view source);
 // block's text with blank lines, so a .txt round-trips as text, never as
 // Markdown.
 bool path_uses_plain_text(std::string_view path);
+// `doc` loaded from `path` is written as plain lines (a .txt file, a
+// source file by name or #! line), so `line:N` selectors fit it.
+bool path_holds_lines(std::string_view path, const Document& doc);
 std::string serialize_plain_text(const Document& doc);
 // Best-effort export (lossy vs full Markdown model).
 std::string serialize_gemtext(const Document& doc);

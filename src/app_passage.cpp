@@ -72,10 +72,13 @@ xanatoo::NodeId common_block(const xanatoo::Document& d,
 bool resolve_one(const xanatoo::Document& d, xanatoo::NodeId scope,
                  const xanatoo::Selector& sel, xanatoo::NodeId& node,
                  std::optional<xanatoo::Selection>& text) {
-  if (sel.kind == xanatoo::SelectorKind::Text) {
+  if (sel.kind == xanatoo::SelectorKind::Text ||
+      sel.kind == xanatoo::SelectorKind::Line) {
     xanatoo::Selection s;
-    if (xanatoo::resolve_text(d, scope, sel, s) == xanatoo::Resolve::Lost)
-      return false;
+    const xanatoo::Resolve r = sel.kind == xanatoo::SelectorKind::Line
+        ? xanatoo::resolve_line(d, scope, sel, s)
+        : xanatoo::resolve_text(d, scope, sel, s);
+    if (r == xanatoo::Resolve::Lost) return false;
     text = s;
     node = s.anchor.node;
     return true;
@@ -800,12 +803,25 @@ xanatoo::Bookmark bookmark_for_view(App& app, Pane& p, bool position) {
       }
   // The passage keeps the cut it was made in, its text is the point.
   xanatoo::Locator loc = xanatoo::parse_locator(b.address);
-  const xanatoo::Selector sel =
-      xanatoo::text_selector(d, pane_cut(app, p), p.sel);
+  // Plain text and source files by their line numbers (`#line:12`),
+  // which other tools and editors share.
+  xanatoo::Selector sel;
+  if (xanatoo::path_holds_lines(loc.base, d)) {
+    size_t a = xanatoo::line_number(d, p.sel.anchor);
+    size_t z = xanatoo::line_number(d, p.sel.focus);
+    if (a > z) std::swap(a, z);
+    if (a > 0) sel = xanatoo::line_selector(a, z);
+  }
+  if (sel.value.empty()) sel = xanatoo::text_selector(d, pane_cut(app, p), p.sel);
   loc.point = sel;
   b.address = xanatoo::format_locator(loc);
   if (!p.sel.empty()) {
     b.quote = one_line(xanatoo::selected_text(d, p.sel), 160);
+  } else if (xanatoo::Selection line;
+             sel.kind == xanatoo::SelectorKind::Line &&
+             xanatoo::resolve_line(d, xanatoo::INVALID_NODE, sel, line) ==
+                 xanatoo::Resolve::Exact) {
+    b.quote = one_line(xanatoo::selected_text(d, line), 160);  // the line
   } else if (const auto q = xanatoo::parse_text_quote(sel.value)) {
     b.quote = one_line(q->prefix, 60) + " ‸ " + one_line(q->suffix, 60);
   }
