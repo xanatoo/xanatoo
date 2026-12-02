@@ -5888,8 +5888,13 @@ void draw_context_window(App& app) {
 
   // Connector line between the quote in the main pane and its source in
   // the Context panel. Soft orange curve so the relation is obvious without
-  // fighting the text.
-  if (!source_rects.empty() && app.context_jump_pane >= 0 &&
+  // fighting the text. Like the link connector below, it lives only while
+  // the quote is hovered: the panel keeps the page (and its highlight)
+  // afterwards, but the line must not stay stuck.
+  if (!source_rects.empty() && app.hover.quote >= 0 &&
+      app.hover.quote == app.context_jump_link &&
+      app.hover.quote_pane == app.context_jump_pane &&
+      app.context_jump_pane >= 0 &&
       app.context_jump_pane < kMaxViews && app.context_jump_link >= 0) {
     Pane& qp = app.panes[app.context_jump_pane];
     if (DocBuffer* b = find_buf(app, qp.buf)) {
