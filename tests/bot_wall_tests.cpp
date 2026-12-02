@@ -128,6 +128,15 @@ void test_bot_wall(int& passed, int& failed) {
   EXPECT(std::find(args.begin(), args.end(), "--user-data-dir=/c/headless-chromium") !=
          args.end());
   EXPECT(std::find(args.begin(), args.end(), "--headless=new") != args.end());
+  const auto agent = std::find_if(args.begin(), args.end(), [](const std::string& a) {
+    return a.starts_with("--user-agent=");
+  });
+  EXPECT(agent != args.end());
+  if (agent != args.end()) {
+    EXPECT(agent->find("Chrome/") != std::string::npos);
+    EXPECT(agent->find("HeadlessChrome") == std::string::npos);
+    EXPECT(agent->find("xanatoo") == std::string::npos);
+  }
 
   passed += g_passed;
   failed += g_failed;

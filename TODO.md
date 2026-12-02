@@ -72,9 +72,10 @@
   open-access copy (OpenAlex, by DOI in the URL), Wayback, `headless:` and
   the system browser.
 - `headless:URL` loads through an installed Chromium (`--dump-dom`),
-  optional, Linux/macOS. Checked under Xvfb: Stack Overflow renders, T&F
-  banner finds the PhilPapers PDF. Plain headless Chromium passes only 2 of
-  11 walled sites; no evasion by design. docs/BOT_WALLS.md.
+  optional, Linux/macOS. `--user-agent` is a reduced Chrome 158 agent
+  (host platform) so the `HeadlessChrome` token is not sent. Checked under
+  Xvfb before that change: Stack Overflow renders, T&F banner finds the
+  PhilPapers PDF. docs/BOT_WALLS.md.
 - Later: DOI from `citation_doi` meta tags, per-site "load headless" hint.
 
 ## Status (2026-12-02) — New since last time

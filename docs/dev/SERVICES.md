@@ -680,7 +680,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   with `--headless=new --dump-dom` (args from `headless_browser_args`),
   profile `cache_dir()/headless-chromium`, own process group, reset signal
   mask (a blocked `SIGCHLD` makes Chromium hang), 60 s / 12 MiB, Esc stops.
-  No evasion of any kind. Brave is skipped (its `--dump-dom` hangs).
+  `--user-agent` is a normal reduced Chrome agent (`Chrome/158.0.0.0`) so
+  the `HeadlessChrome` token is not sent; other headless signals stay.
+  Brave is skipped (its `--dump-dom` hangs).
 - Web pages use `Mozilla/5.0 (compatible; xanatoo/X)` without a contact URL
   (MDPI 403s on it); APIs keep `user_agent()`. See `docs/BOT_WALLS.md`.
 

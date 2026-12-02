@@ -43,8 +43,9 @@ std::optional<std::string> parse_headless_ref(std::string_view ref);
 bool is_headless_ref(std::string_view ref);
 std::string headless_ref(std::string_view url);  // "" for non-http(s) URLs
 
-// Command line that prints the page's DOM after its scripts ran. The browser
-// says it is headless; nothing here hides that.
+// Command line that prints the page's DOM after its scripts ran. The agent is
+// a normal Chrome one (`--user-agent`), because headless mode's
+// "HeadlessChrome" token is what many bot checks refuse on.
 std::vector<std::string> headless_browser_args(std::string_view browser,
                                                std::string_view profile_dir,
                                                std::string_view url);

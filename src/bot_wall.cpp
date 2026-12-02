@@ -155,6 +155,28 @@ std::string headless_ref(std::string_view url) {
 std::vector<std::string> headless_browser_args(std::string_view browser,
                                                std::string_view profile_dir,
                                                std::string_view url) {
+  // Headless Chromium otherwise sends "HeadlessChrome" in the User-Agent
+  // (and sites key on that token). This is the reduced agent a windowed
+  // Chromium of the same generation sends; the major tracks current stable
+  // Chrome (158, 2026-12). Platform matches the host so it does not disagree
+  // with the rest of the browser.
+#if defined(__APPLE__)
+  constexpr std::string_view kAgent =
+      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+#elif defined(_WIN32)
+  constexpr std::string_view kAgent =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+#elif defined(__aarch64__) || defined(_M_ARM64)
+  constexpr std::string_view kAgent =
+      "Mozilla/5.0 (X11; Linux aarch64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+#else
+  constexpr std::string_view kAgent =
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36";
+#endif
   return {std::string(browser),
           "--headless=new",
           "--disable-gpu",
@@ -162,6 +184,7 @@ std::vector<std::string> headless_browser_args(std::string_view browser,
           "--no-default-browser-check",
           "--disable-extensions",
           "--mute-audio",
+          "--user-agent=" + std::string(kAgent),
           "--user-data-dir=" + std::string(profile_dir),
           // Let scripts (and a bot check's wait) run before the DOM is taken.
           "--virtual-time-budget=10000",

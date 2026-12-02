@@ -112,16 +112,16 @@ Details (`bot_wall_fetch.cpp`):
   browser flags or `file:` paths.
 - Linux and macOS desktop builds only (not Android, not the browser build).
 
-**How well it works.** Unmodified headless Chromium got through 2 of the 11
-walled sites above (ScienceDirect and Stack Overflow). Headless Chrome
-announces itself (`HeadlessChrome` in its agent, `navigator.webdriver`), and
-DataDome, PerimeterX and most Cloudflare configurations reject it.
-
-xanatoo deliberately does **not** try to hide that: no faked agent, no
-disabled automation flags, no stealth patches, no CAPTCHA solving. Getting
-around a site's explicit bot defences is an arms race we would lose and is
-not something xanatoo should do; the open-access copy, the archive and the
-user's own browser are the honest ways to such pages.
+**User-Agent.** Headless Chromium stamps `HeadlessChrome` into its agent.
+Sites treat that token as a bot and refuse the load before any script runs.
+The dump therefore passes `--user-agent` with the reduced agent a windowed
+Chromium of the same generation sends (`Chrome/158.0.0.0`, platform matching
+the host: Linux, macOS or Windows). The browser is Chromium; the flag only
+drops the headless label. Other headless signals (`navigator.webdriver`,
+client hints, the lack of a window) stay as the browser ships them. There
+is no stealth patch and no CAPTCHA solving. Pages that fingerprint past the
+agent still fail, and the open-access copy, the archive and the user's own
+browser remain the ways to those.
 
 ## Limits and later
 
