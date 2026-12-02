@@ -74,6 +74,7 @@ Forum engines with many sites:
 
 ## Social and chat
 
+- **X** — any account as `twitter:HANDLE` (a selection of popular posts; no account needed), a post with its replies as `twitter:HANDLE/status/ID`; x.com links open natively. Try [@ID_AA_Carmack](twitter:ID_AA_Carmack) · [@NASA](twitter:NASA)
 - [**Bluesky**](services/bluesky.md) — feeds, hashtags and accounts to start with; any account as `bsky:HANDLE`. Try [Discover](bsky:bsky.app/feed/whats-hot) · [Science](bsky:bossett.social/feed/for-science) · [#astronomy](bsky:hashtag/astronomy) · [@bsky.app](bsky:bsky.app)
 - [**Nostr**](services/nostr.md) — people, public groups, publications and apps. Try [recent notes](nostr:recent) · [discover groups](nostr:groups)
 - [**Matrix homeservers**](services/matrix.md) — public room directories and rooms: [matrix.org](matrix:directory/matrix.org) · [Matrix HQ](matrix:r/matrix-hq:matrix.org)

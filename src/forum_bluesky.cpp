@@ -52,69 +52,31 @@ std::string display_of(const Json& author) {
 // `kind` block per paragraph.
 void add_rich_text(Document& doc, NodeId parent, const std::string& text,
                    const std::vector<Json>& facets, NodeKind kind = NodeKind::Paragraph) {
-  struct Range {
-    size_t start, end;
-    std::string href;
-    std::string_view rel;
-  };
-  std::vector<Range> ranges;
+  std::vector<TextLink> links;
   for (const Json& f : facets) {
     const Json* idx = json_get(f, "index");
     if (!idx) continue;
     const long long a = num(*idx, "byteStart"), b = num(*idx, "byteEnd");
-    if (a < 0 || b <= a || static_cast<size_t>(b) > text.size()) continue;
-    std::string href;
-    std::string_view rel;
+    if (a < 0 || b <= a) continue;
+    TextLink l;
+    l.start = static_cast<size_t>(a);
+    l.end = static_cast<size_t>(b);
     for (const Json& feat : arr(f, "features")) {
       const std::string type = str(feat, "$type");
       if (type == "app.bsky.richtext.facet#link") {
-        href = str(feat, "uri");
-        rel = {};
+        l.href = str(feat, "uri");
+        l.rel = {};
       } else if (type == "app.bsky.richtext.facet#mention") {
-        href = bsky_ref(str(feat, "did"));
-        rel = kRelMention;
+        l.href = bsky_ref(str(feat, "did"));
+        l.rel = kRelMention;
       } else if (type == "app.bsky.richtext.facet#tag") {
-        href = bsky_ref("hashtag/" + url_encode(str(feat, "tag")));
-        rel = kRelTag;
+        l.href = bsky_ref("hashtag/" + url_encode(str(feat, "tag")));
+        l.rel = kRelTag;
       }
     }
-    if (!href.empty())
-      ranges.push_back({static_cast<size_t>(a), static_cast<size_t>(b), href, rel});
+    links.push_back(std::move(l));
   }
-  std::sort(ranges.begin(), ranges.end(),
-            [](const Range& x, const Range& y) { return x.start < y.start; });
-  // Paragraphs at blank lines; facets never cross them in practice, but a
-  // range is clipped to its paragraph to be safe.
-  size_t pos = 0;
-  size_t ri = 0;
-  while (pos <= text.size()) {
-    size_t end = text.find("\n\n", pos);
-    if (end == std::string::npos) end = text.size();
-    NodeId para = INVALID_NODE;
-    auto out = [&]() {
-      if (para == INVALID_NODE) para = doc.create(kind, parent);
-      return para;
-    };
-    size_t at = pos;
-    while (ri < ranges.size() && ranges[ri].start < at) ++ri;
-    while (at < end) {
-      if (ri < ranges.size() && ranges[ri].start < end) {
-        const Range& r = ranges[ri++];
-        if (r.start < at) continue;  // overlaps the previous facet
-        if (r.start > at) doc.append_text(out(), text.substr(at, r.start - at));
-        const size_t stop = std::min(r.end, end);
-        add_link(doc, out(), text.substr(r.start, stop - r.start), r.href);
-        doc.get(out()).spans.back().rel = std::string(r.rel);
-        at = stop;
-      } else {
-        doc.append_text(out(), text.substr(at, end - at));
-        at = end;
-      }
-    }
-    if (end >= text.size()) break;
-    pos = end + 2;
-    while (pos < text.size() && text[pos] == '\n') ++pos;
-  }
+  add_linked_text(doc, parent, text, std::move(links), kind);
 }
 
 // `full`: the original a click (and the gallery) shows; may be empty.
@@ -254,20 +216,6 @@ std::string feed_title(const Json& reply, const ForumRef& ref, const Json* head)
       return display_of(*author);
   }
   return "@" + actor;
-}
-
-// "999", "12.3K", "35.8M": profile counts at a glance.
-std::string compact(long long n) {
-  if (n < 1000) return std::to_string(n);
-  const char* unit = n < 1000000 ? "K" : "M";
-  const long long tenths = n < 1000000 ? n / 100 : n / 100000;
-  std::string s = std::to_string(tenths / 10);
-  if (tenths < 1000 && tenths % 10) s += "." + std::to_string(tenths % 10);
-  return s + unit;
-}
-
-std::string compact_count(long long n, std::string_view one, std::string_view many) {
-  return compact(n) + " " + std::string(n == 1 ? one : many);
 }
 
 // " · 12 follows" after the parts already on `line`.

@@ -39,6 +39,7 @@ constexpr SiteInfo kSites[] = {
     {ForumSite::Flarum, "flarum:", true, "Flarum"},
     {ForumSite::LessWrong, "lesswrong:", false, "LessWrong"},
     {ForumSite::Digg, "digg:", false, "Digg"},
+    {ForumSite::X, "twitter:", false, "X"},
 };
 
 const SiteInfo& info(ForumSite s) {
@@ -153,6 +154,30 @@ bool is_se_host(std::string_view h) {
          h != "chat.stackexchange.com" && h != "data.stackexchange.com";
 }
 
+// X: a handle (letters, digits, '_', up to 15) that is no x.com page.
+bool x_handle_ok(std::string_view h) {
+  if (h.empty() || h.size() > 15) return false;
+  for (char c : h)
+    if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_')) return false;
+  static constexpr std::string_view kReserved[] = {
+      "home", "explore", "search", "i", "settings", "messages", "notifications",
+      "hashtag", "intent", "share", "login", "logout", "signup", "tos", "privacy",
+      "compose", "jobs", "about", "download", "account", "lists", "communities"};
+  const std::string lower = ascii_lower(h);
+  for (std::string_view r : kReserved)
+    if (lower == r) return false;
+  return true;
+}
+
+// "HANDLE", "HANDLE/status/ID", "i/status/ID".
+bool x_path_ok(std::string_view p) {
+  const size_t sl = p.find('/');
+  if (sl == std::string_view::npos) return x_handle_ok(p);
+  const std::string_view who = p.substr(0, sl), rest = p.substr(sl + 1);
+  return (who == "i" || x_handle_ok(who)) && starts_with(rest, "status/") &&
+         all_digits(rest.substr(7)) && rest.size() <= 7 + 20;
+}
+
 }  // namespace
 
 std::optional<ForumRef> parse_forum_ref(std::string_view s) {
@@ -179,6 +204,7 @@ std::optional<ForumRef> parse_forum_ref(std::string_view s) {
     // Bare "bsky:" is the front page: without an account, the Discover feed.
     if (si.site == ForumSite::Bluesky && r.path.empty()) r.path = kBskyHome;
     if (si.site == ForumSite::Digg && !forum::digg_ref_ok(r)) return std::nullopt;
+    if (si.site == ForumSite::X && !x_path_ok(r.path)) return std::nullopt;
     return r;
   }
   return std::nullopt;
@@ -224,6 +250,8 @@ bool forum_has_post_listing(const ForumRef& ref) {
       return kind == forum::DiggPath::Kind::Feed ||
              kind == forum::DiggPath::Kind::Search;
     }
+    case ForumSite::X:
+      return false;  // a profile is a handful of popular posts, no listing to page
   }
   return false;
 }
@@ -290,6 +318,8 @@ std::string forum_web_url(const ForumRef& r) {
       break;
     case ForumSite::Digg:
       return forum::digg_web_url(r);
+    case ForumSite::X:
+      return "https://x.com/" + r.path;
     case ForumSite::LessWrong:
       url = "https://www.lesswrong.com/";
       if (r.path == "new") url += "allPosts?sortedBy=new";
@@ -422,6 +452,27 @@ std::string forum_ref_from_web_url(std::string_view url) {
     }
     return forum_ref_string(r);
   }
+  if (host == "x.com" || host == "www.x.com" || host == "mobile.x.com" ||
+      host == "twitter.com" || host == "www.twitter.com" || host == "mobile.twitter.com") {
+    r = ForumRef{};
+    r.site = ForumSite::X;
+    if (seg.empty()) return {};
+    if (seg.size() >= 3 && seg[1] == "status" && all_digits(seg[2]) &&
+        (seg[0] == "i" || x_handle_ok(seg[0])))
+      r.path = std::string(seg[0]) + "/status/" + std::string(seg[2]);
+    else if (seg.size() >= 4 && seg[0] == "i" && seg[1] == "web" && seg[2] == "status" &&
+             all_digits(seg[3]))
+      r.path = "i/status/" + std::string(seg[3]);
+    else if (x_handle_ok(seg[0]) &&
+             (seg.size() == 1 || (seg.size() == 2 && (seg[1] == "with_replies" ||
+                                                      seg[1] == "media" ||
+                                                      seg[1] == "highlights"))))
+      r.path = std::string(seg[0]);
+    else
+      return {};
+    if (!x_path_ok(r.path)) return {};
+    return forum_ref_string(r);
+  }
   if (host == "bsky.app" || host == "www.bsky.app") {
     r.site = ForumSite::Bluesky;
     r.page = 1;
@@ -457,6 +508,12 @@ std::string forum_up_ref(const ForumRef& r) {
   if (r.site == ForumSite::Digg) {
     if (p.empty()) return {};
     up.path = forum::digg_up_path(p);
+    return forum_ref_string(up);
+  }
+  if (r.site == ForumSite::X) {
+    const size_t sl = p.find('/');
+    if (sl == std::string::npos || starts_with(p, "i/")) return {};
+    up.path = p.substr(0, sl);
     return forum_ref_string(up);
   }
   if (r.site == ForumSite::Bluesky) {
@@ -548,6 +605,20 @@ std::string url_encode(std::string_view s) {
     }
   }
   return out;
+}
+
+// "999", "12.3K", "35.8M": profile counts at a glance.
+std::string compact(long long n) {
+  if (n < 1000) return std::to_string(n);
+  const char* unit = n < 1000000 ? "K" : "M";
+  const long long tenths = n < 1000000 ? n / 100 : n / 100000;
+  std::string s = std::to_string(tenths / 10);
+  if (tenths < 1000 && tenths % 10) s += "." + std::to_string(tenths % 10);
+  return s + unit;
+}
+
+std::string compact_count(long long n, std::string_view one, std::string_view many) {
+  return compact(n) + " " + std::string(n == 1 ? one : many);
 }
 
 void add_text(Document& doc, NodeId node, const std::string& text,
@@ -665,6 +736,59 @@ void append_plain(Document& doc, NodeId parent, std::string_view text) {
   }
 }
 
+void add_linked_text(Document& doc, NodeId parent, std::string_view text,
+                     std::vector<TextLink> links, NodeKind kind, bool html_escaped) {
+  links.erase(std::remove_if(links.begin(), links.end(),
+                             [&](const TextLink& l) {
+                               return l.end <= l.start || l.end > text.size() ||
+                                      (!l.drop && l.href.empty());
+                             }),
+              links.end());
+  std::stable_sort(links.begin(), links.end(), [](const TextLink& a, const TextLink& b) {
+    return a.start < b.start;
+  });
+  auto shown = [&](std::string_view s) {
+    return html_escaped ? html_decode_entities(s) : std::string(s);
+  };
+  size_t pos = 0;
+  size_t li = 0;
+  while (pos <= text.size()) {
+    size_t end = text.find("\n\n", pos);
+    if (end == std::string_view::npos) end = text.size();
+    NodeId para = INVALID_NODE;
+    auto out = [&]() {
+      if (para == INVALID_NODE) para = doc.create(kind, parent);
+      return para;
+    };
+    auto plain = [&](std::string_view s) {
+      if (!s.empty()) doc.append_text(out(), shown(s));
+    };
+    size_t at = pos;
+    while (li < links.size() && links[li].start < at) ++li;
+    while (at < end) {
+      if (li < links.size() && links[li].start < end) {
+        const TextLink& l = links[li++];
+        if (l.start < at) continue;  // overlaps the previous link
+        plain(text.substr(at, l.start - at));
+        const size_t stop = std::min(l.end, end);
+        if (!l.drop) {
+          add_link(doc, out(),
+                   l.text.empty() ? shown(text.substr(l.start, stop - l.start)) : l.text,
+                   l.href);
+          doc.get(out()).spans.back().rel = std::string(l.rel);
+        }
+        at = stop;
+      } else {
+        plain(text.substr(at, end - at));
+        at = end;
+      }
+    }
+    if (end >= text.size()) break;
+    pos = end + 2;
+    while (pos < text.size() && text[pos] == '\n') ++pos;
+  }
+}
+
 void map_links(Document& doc, const std::function<void(std::string&)>& fn) {
   for (Node& n : doc.nodes)
     for (InlineSpan& s : n.spans)
@@ -774,6 +898,10 @@ ServiceBar forum_service_bar(const ForumRef& r) {
       bar.id = "digg";
       bar.color = 0x333333;
       bar.rows = digg_service_rows(r);
+      break;
+    case ForumSite::X:
+      bar.id = "x";
+      bar.color = 0x0f1419;
       break;
   }
   if (!bar.color) bar.color = service_color_for(bar.id);

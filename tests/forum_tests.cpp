@@ -942,6 +942,136 @@ void test_digg() {
 }  // namespace
 
 // The service strip of each site, from the address alone.
+void test_x() {
+  // Addresses: x.com and twitter.com pages, tabs, photo links; x.com's own pages are none.
+  EXPECT_EQ(forum_ref_from_web_url("https://x.com/ID_AA_Carmack"), "twitter:ID_AA_Carmack");
+  EXPECT_EQ(forum_ref_from_web_url("https://twitter.com/jack/with_replies"), "twitter:jack");
+  EXPECT_EQ(forum_ref_from_web_url("https://mobile.twitter.com/jack/status/20/photo/1"),
+            "twitter:jack/status/20");
+  EXPECT_EQ(forum_ref_from_web_url("https://x.com/i/web/status/20"), "twitter:i/status/20");
+  EXPECT_EQ(forum_ref_from_web_url("https://x.com/home"), "");
+  EXPECT_EQ(forum_ref_from_web_url("https://x.com/search?q=a"), "");
+  EXPECT_EQ(forum_ref_from_web_url("https://x.com/jack/status/abc"), "");
+  EXPECT(!parse_forum_ref("twitter:a-b"));
+  EXPECT(!parse_forum_ref("twitter:jack/likes"));
+  EXPECT(!parse_forum_ref("twitter:"));
+  EXPECT_EQ(forum_web_url(ref("twitter:jack/status/20")), "https://x.com/jack/status/20");
+  EXPECT_EQ(forum_up_ref(ref("twitter:jack/status/20")), "twitter:jack");
+  EXPECT_EQ(forum_up_ref(ref("twitter:jack")), "");
+  EXPECT(!forum_has_post_listing(ref("twitter:jack")));
+
+  // Embed timeline: escaped text, a reply mention outside the shown range,
+  // a mention, a link and a photo link inside; "é" makes code points and
+  // bytes differ. Older post first in the data, newest first on the page.
+  Json timeline = parse(R"({"props":{"pageProps":{"timeline":{"entries":[
+    {"type":"tweet","content":{"tweet":{"id_str":"1","created_at":"Sat Jul 18 16:21:05 +0000 2020",
+      "full_text":"old &lt;post&gt;","display_text_range":[0,16],"entities":{},
+      "favorite_count":1200,"reply_count":0,"retweet_count":0,
+      "user":{"screen_name":"Ann","name":"Ann B","description":"I &amp; me",
+        "followers_count":1500000,"friends_count":10,"statuses_count":3}}}},
+    {"type":"tweet","content":{"tweet":{"id_str":"2","created_at":"Tue May 07 14:20:44 +0000 2024",
+      "full_text":"@bob é @cat see https://t.co/a https://t.co/m","display_text_range":[5,30],
+      "in_reply_to_status_id_str":"9","in_reply_to_screen_name":"bob",
+      "entities":{"user_mentions":[{"screen_name":"bob","indices":[0,4]},{"screen_name":"cat","indices":[7,11]}],
+        "urls":[{"url":"https://t.co/a","expanded_url":"https://example.org/page","display_url":"example.org/page","indices":[16,30]}],
+        "media":[{"url":"https://t.co/m","indices":[31,45]}]},
+      "extended_entities":{"media":[{"type":"photo","media_url_https":"https://pbs.twimg.com/media/P.jpg","ext_alt_text":"a dog"}]},
+      "favorite_count":5,"reply_count":2,"retweet_count":1,
+      "user":{"screen_name":"Ann","name":"Ann B"}}}}]}}}})");
+  Document t = x_timeline_document(timeline, ref("twitter:Ann"));
+  const std::string tt = all_text(t);
+  EXPECT(tt.find("X — Ann B (@Ann)") != std::string::npos);
+  EXPECT(tt.find("I & me") != std::string::npos);
+  EXPECT(tt.find("1.5M followers") != std::string::npos);
+  EXPECT(tt.find("old <post>") != std::string::npos);
+  EXPECT(tt.find("@bob é") == std::string::npos);  // reply mention left out
+  EXPECT(tt.find("é ") != std::string::npos);
+  EXPECT(tt.find("https://t.co/m") == std::string::npos);  // photo link dropped
+  EXPECT(has_href(t, "twitter:cat"));
+  EXPECT(has_href(t, "https://example.org/page"));
+  EXPECT(tt.find("example.org/page|") != std::string::npos);
+  EXPECT(has_href(t, "twitter:bob/status/9"));  // "Reply to @bob"
+  EXPECT(has_href(t, "twitter:Ann/status/2"));
+  EXPECT(tt.find("2 replies") != std::string::npos);
+  EXPECT(tt.find("discuss") != std::string::npos);
+  const Node* newer = message(t, "2");
+  const Node* older = message(t, "1");
+  EXPECT(newer && older && newer->id < older->id);
+  bool photo = false;
+  for (const Node& n : t.nodes)
+    photo |= n.kind == NodeKind::Image && n.src == "https://pbs.twimg.com/media/P.jpg?name=medium" &&
+             n.alt == "a dog" && !n.spans.empty() &&
+             n.spans[0].href == "https://pbs.twimg.com/media/P.jpg?name=orig";
+  EXPECT(photo);
+
+  Json none = parse(R"({"props":{"pageProps":{"hasResults":false}}})");
+  EXPECT(all_text(x_timeline_document(none, ref("twitter:nobody"))).find("No posts") !=
+         std::string::npos);
+  EXPECT(x_next_data(R"(<html><script id="__NEXT_DATA__" type="application/json">{"a":1}</script>)")
+             .has_value());
+  EXPECT(!x_next_data("<html></html>"));
+
+  // FxTwitter conversation: thread above, the post, replies to it and to a
+  // reply, a cursor for more.
+  Json conv = parse(R"({"code":200,
+    "status":{"id":"20","created_timestamp":1700000000,"author":{"screen_name":"ann","name":"Ann"},
+      "raw_text":{"text":"@zed héllo #tag https://t.co/x","display_text_range":[5,30],"facets":[
+        {"type":"mention","indices":[0,4],"original":"zed"},
+        {"type":"hashtag","indices":[11,15],"original":"tag"},
+        {"type":"url","indices":[16,30],"original":"https://t.co/x","replacement":"https://x.com/bob/status/7","display":"x.com/bob/status/7"}]},
+      "likes":3,"replies":2,"reposts":0,"replying_to":{"screen_name":"zed","status":"10"},
+      "media":{"all":[{"type":"video","url":"https://video.twimg.com/v.mp4","thumbnail_url":"https://pbs.twimg.com/v.jpg","duration":56.2}]}},
+    "thread":[{"id":"10","created_timestamp":1699990000,"author":{"screen_name":"zed","name":"Zed"},"text":"first"}],
+    "replies":[{"id":"21","created_timestamp":1700000100,"author":{"screen_name":"cy"},"text":"a reply",
+                "replying_to":{"screen_name":"ann","status":"20"}},
+               {"id":"22","created_timestamp":1700000200,"author":{"screen_name":"di"},"text":"deeper",
+                "replying_to":{"screen_name":"cy","status":"21"}}],
+    "cursor":{"bottom":"AB+c="}})");
+  Document c = x_conversation_document(conv, ref("twitter:ann/status/20"));
+  const std::string ct = all_text(c);
+  const Node* first = message(c, "10");
+  const Node* post = message(c, "20");
+  const Node* r1 = message(c, "21");
+  const Node* r2 = message(c, "22");
+  EXPECT(first && post && r1 && r2);
+  if (first && post && r1 && r2) {
+    EXPECT(first->id < post->id && post->id < r1->id && r1->id < r2->id);
+    EXPECT_EQ(r1->alt, "20");
+    EXPECT_EQ(r2->alt, "21");
+  }
+  EXPECT(ct.find("héllo") != std::string::npos);
+  EXPECT(ct.find("@zed héllo") == std::string::npos);
+  EXPECT(has_href(c, "https://x.com/hashtag/tag"));
+  EXPECT(has_href(c, "twitter:bob/status/7"));  // x.com link made native
+  EXPECT(has_href(c, "https://video.twimg.com/v.mp4"));
+  EXPECT(ct.find("Video (0:56)") != std::string::npos);
+  EXPECT(ct.find("3 likes · 2 replies") != std::string::npos);
+  EXPECT(has_href(c, "twitter:ann/status/20?cursor=AB%2Bc%3D"));
+  EXPECT(parse_forum_ref("twitter:ann/status/20?cursor=AB%2Bc%3D")->cursor == "AB%2Bc%3D");
+
+  Json gone = parse(R"({"code":404,"message":"NOT_FOUND"})");
+  EXPECT(all_text(x_conversation_document(gone, ref("twitter:ann/status/5"))).find("not found") !=
+         std::string::npos);
+
+  // X's embed card, when FxTwitter fails: a long post cut short, its parent.
+  Json card = parse(R"({"__typename":"Tweet","id_str":"20","created_at":"2024-05-07T14:20:44.000Z",
+    "text":"start of a long post","display_text_range":[0,20],"entities":{},
+    "user":{"screen_name":"ann","name":"Ann"},"favorite_count":4,"conversation_count":2,
+    "in_reply_to_status_id_str":"10","in_reply_to_screen_name":"zed","note_tweet":{"id":"N"},
+    "parent":{"id_str":"10","text":"first","user":{"screen_name":"zed"}}})");
+  Document k = x_tweet_document(card, ref("twitter:ann/status/20"), "HTTP 500");
+  const std::string kt = all_text(k);
+  EXPECT(kt.find("start of a long post…") != std::string::npos);
+  EXPECT(kt.find("Only the start") != std::string::npos);
+  const Node* kp = message(k, "10");
+  const Node* km = message(k, "20");
+  EXPECT(kp && km && kp->id < km->id && km->spans.size() > 2);
+  Json tomb = parse(R"({"__typename":"TweetTombstone","tombstone":{"text":{"text":"This Post is from a suspended account."}}})");
+  EXPECT(all_text(x_tweet_document(tomb, ref("twitter:i/status/5"))).find("suspended") !=
+         std::string::npos);
+  EXPECT(service_bar("twitter:ann").has_value());
+}
+
 void test_service_bars() {
   EXPECT(!service_bar("https://example.org/"));
   EXPECT(!service_bar("file:/tmp/x.md"));
@@ -1176,6 +1306,7 @@ void test_forums(int& passed, int& failed) {
   test_flarum();
   test_lesswrong();
   test_digg();
+  test_x();
   test_service_bars();
   test_forge_refs();
   test_git_refs();

@@ -599,6 +599,48 @@ std::optional<Document> digg_fetch(const ForumRef& ref, std::string* err) {
   return bad(ref, err);
 }
 
+// X: profiles from the embed timeline page (first-party, no account), posts
+// from FxTwitter (whole text, replies); X's own embed card when that fails.
+std::optional<Document> x_fetch(const ForumRef& ref, std::string* err) {
+  static const std::string agent = user_agent("read-only forum client");
+  const size_t at = ref.path.find("/status/");
+  if (at == std::string::npos) {
+    const std::string url =
+        "https://syndication.twitter.com/srv/timeline-profile/screen-name/" + ref.path;
+    std::cerr << "Forums: GET " << url << "\n";
+    std::string e;
+    auto resp = https_get_follow(url, agent, &e);
+    if (!resp) {
+      if (err) *err = e;
+      return std::nullopt;
+    }
+    if (resp->status != 200) {
+      if (err) *err = http_status_error(resp->status, url);
+      return std::nullopt;
+    }
+    auto data = x_next_data(resp->body);
+    if (!data) {
+      if (err) *err = url + " sent no timeline data";
+      return std::nullopt;
+    }
+    return x_timeline_document(*data, ref);
+  }
+  const std::string id = ref.path.substr(at + 8);
+  std::string why;
+  std::string url = "https://api.fxtwitter.com/2/conversation/" + id;
+  if (!ref.cursor.empty()) url += "?cursor=" + ref.cursor;
+  if (auto reply = get_json(url, &why); reply && json_get(*reply, "status"))
+    return x_conversation_document(*reply, ref);
+  if (!ref.cursor.empty()) {  // later replies have no fallback
+    if (err) *err = why.empty() ? url + " sent no replies" : why;
+    return std::nullopt;
+  }
+  auto reply = get_json(
+      "https://cdn.syndication.twimg.com/tweet-result?id=" + id + "&lang=en&token=a", err);
+  if (!reply) return std::nullopt;
+  return x_tweet_document(*reply, ref, why);
+}
+
 }  // namespace forum
 
 std::optional<Document> forum_fetch(std::string_view ref, std::string* err) {
@@ -616,6 +658,7 @@ std::optional<Document> forum_fetch(std::string_view ref, std::string* err) {
     case ForumSite::Flarum: return forum::flarum_fetch(*r, err);
     case ForumSite::LessWrong: return forum::lesswrong_fetch(*r, err);
     case ForumSite::Digg: return forum::digg_fetch(*r, err);
+    case ForumSite::X: return forum::x_fetch(*r, err);
   }
   return std::nullopt;
 }

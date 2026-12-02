@@ -282,6 +282,7 @@ add_executable(xanatoo
   src/forum_flarum.cpp
   src/forum_lesswrong.cpp
   src/forum_digg.cpp
+  src/forum_x.cpp
   src/service_bar.cpp
   src/forum_fetch.cpp
   src/nntp.cpp
@@ -862,6 +863,7 @@ add_executable(xanatoo_tests
   src/forum_flarum.cpp
   src/forum_lesswrong.cpp
   src/forum_digg.cpp
+  src/forum_x.cpp
   src/service_bar.cpp
   src/youtube.cpp
   src/video_sites.cpp

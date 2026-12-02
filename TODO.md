@@ -2,6 +2,20 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — X (Twitter) as `twitter:`
+
+- x.com is a JS shell, so a style sheet cannot help; a forum site does
+  (`src/forum_x.cpp`, `docs/FORUMS.md` "X"). `twitter:HANDLE` reads X's
+  embed timeline (first party, no account: ~100 popular posts, not the
+  latest); `twitter:HANDLE/status/ID` reads FxTwitter (thread, whole long
+  posts, replies with a "More replies" cursor), falling back to X's embed
+  card. x.com / twitter.com links map natively. Bluesky facets and X
+  entities share `add_linked_text`. Checked under Xvfb with
+  `twitter:ID_AA_Carmack` and one of its posts.
+- Open: an account's latest posts (X gives none without login), search,
+  quote-post lists, subscriptions (not a listing: `forum_has_post_listing`
+  is false).
+
 ## Status (2026-12-02) — Page viewer for PDF / DjVu / comics
 
 - Page documents get their own viewer (`sheets.hpp`, `app_sheets.cpp`,
@@ -4849,7 +4863,7 @@ Next bundle number: **348** (this delivery is **347**)
   with curl when the list was written (feeds returned entries); dead ones
   were left out, not guessed. Feed URLs `is_feed_url` cannot recognise carry
   a `feed:` prefix.
-- Findings: Twitter / X, Instagram and TikTok have no usable public feeds
+- Findings: Twitter / X (later: `twitter:` service, 2026-12-03), Instagram and TikTok have no usable public feeds
   (Nitter gone, login walls, JS-only). Open per-user / per-tag RSS: Mastodon,
   Bluesky (`/profile/h/rss`), Tumblr, Pixelfed, Flickr, Pinterest, YouTube
   (`channel_id`), Medium, Substack, DeviantArt, Stack Exchange, GitHub.

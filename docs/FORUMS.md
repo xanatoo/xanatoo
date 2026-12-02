@@ -1,4 +1,4 @@
-# Forums (Discourse, Lobsters, 4chan, Stack Exchange, Bluesky, Flarum, LessWrong, Digg)
+# Forums (Discourse, Lobsters, 4chan, Stack Exchange, Bluesky, Flarum, LessWrong, Digg, X)
 
 Read-only, local-only clients for discussion sites with public JSON APIs,
 in the same shape as `hn:` and `lemmy:`: listings become a Thread of
@@ -47,6 +47,11 @@ recorded replies.
 | `digg:post/UUID[?page=N]` | story: picture, article, comments, then its sources (20 a page) |
 | `digg:TOPIC/ID` | the same story by the short id of its web address (`digg.com/ai/7xbz1s0w`) |
 | `digg:post/UUID/comments[/UUID]` | more comments of a story / the replies to one comment |
+| `twitter:HANDLE` | X profile: bio, counts, about 100 of the account's popular posts, newest first |
+| `twitter:HANDLE/status/ID[?cursor=C]` | X post: the posts above it, the whole text, replies (more by cursor) |
+| `twitter:i/status/ID` | the same without the author's handle (`x.com/i/web/status/ID`) |
+
+X's prefix is `twitter:`: `x:` would be a Windows drive letter.
 
 The 4chan prefix is `fourchan:` because a URI scheme must start with a
 letter: `4chan:g/` would be read as a local path.
@@ -54,7 +59,8 @@ letter: `4chan:g/` would be read as a local path.
 Discourse and Flarum run on any host, so their web URLs are never guessed;
 type the ref. Web pages of the fixed-host sites (lobste.rs,
 boards.4chan.org / 4channel.org, stackoverflow.com and the other Stack
-Exchange hosts, bsky.app, lesswrong.com: `/posts/ID/slug?commentId=C` →
+Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
+`/photo/N`), lesswrong.com: `/posts/ID/slug?commentId=C` →
 `#id:C`, `/users/`, `/w/` and `/tag/`, `/quicktakes`, `/search`) map to refs for the "Native view" toggle
 (`forum_ref_from_web_url`); `forum_web_url` goes back, `forum_up_ref` is Up
 (thread → listing → site).
@@ -105,6 +111,23 @@ Exchange hosts, bsky.app, lesswrong.com: `/posts/ID/slug?commentId=C` →
   Personalised feeds (Following, Popular With Friends) need an account.
   The Services menu opens `examples/services/bluesky.md` (feeds, hashtags,
   accounts, checked 2026-11-24).
+- X: x.com is a script with no text in it, so a style sheet has nothing
+  to work with. Profiles come from X's own embed timeline
+  (`syndication.twitter.com/srv/timeline-profile/screen-name/H`, the
+  `__NEXT_DATA__` JSON of the page, API v1.1 posts): without an account X
+  hands out only a selection of about 100 popular posts, not the latest.
+  Posts come from FxTwitter (`api.fxtwitter.com/2/conversation/ID`, a
+  third party that sees which posts are read): the thread above, the
+  whole text of long posts, replies paged by `cursor.bottom`. When it
+  fails, X's embed card (`cdn.syndication.twimg.com/tweet-result`) shows
+  the post and its parent, long posts cut short, with a note. Text indices
+  count code points; v1.1 text is HTML-escaped; reply mentions before
+  `display_text_range` and t.co links of attached media are left out, a
+  facet whose text does not match its claim is not linked. Mentions link
+  `twitter:H`, hashtags x.com; photos at `name=medium` link `name=orig`,
+  videos are their poster and a "Video (m:ss)" link to the best MP4.
+  xcancel / Nitter (blocked) and vxtwitter (Cloudflare) were tried, as was
+  FxTwitter's profile timeline (404). No search, no latest posts.
 - Flarum: JSON:API `/api/discussions` and
   `/api/posts?filter[discussion]=ID&sort=number`, 20 per page; only
   `comment` posts are shown (renames, tag changes are left out).

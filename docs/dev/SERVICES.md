@@ -555,7 +555,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   needs TLS). Read-only Discourse / Lobsters / 4chan / Stack Exchange /
   Bluesky / Flarum / LessWrong: `discourse:HOST/t/…`, `lobsters:s/ID`,
   `fourchan:B/thread/N`, `stackexchange:HOST/questions/ID` (and `/users/ID`),
-  `bsky:HANDLE/post/RKEY` (also `/feed/RKEY`, `bsky:hashtag/TAG`; bare `bsky:` parses as the Discover feed `bsky.app/feed/whats-hot`), `flarum:HOST/d/ID`, `lesswrong:posts/ID`.
+  `bsky:HANDLE/post/RKEY` (also `/feed/RKEY`, `bsky:hashtag/TAG`; bare `bsky:` parses as the Discover feed `bsky.app/feed/whats-hot`), `flarum:HOST/d/ID`, `lesswrong:posts/ID`, `twitter:HANDLE[/status/ID]`
+  (X: embed timeline + FxTwitter, `src/forum_x.cpp`).
   Subscriptions use `forum_has_post_listing` to recognize feeds and topic
   listings. See `docs/FORUMS.md`.
 - LessWrong asks GraphQL by POST (`lw_query` in `forum_fetch.cpp`, a
@@ -567,7 +568,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   bylines are Metadata records built with `add_author` / `add_field`
   (rel'd fields, no "by" / " · " text; `add_sep` skips records, the
   layout writes the glue — `docs/AUTHORS.md`); new sites add
-  a mapper file, a `kSites` row and a `forum_fetch` case.
+  a mapper file, a `kSites` row and a `forum_fetch` case. Post text with
+  link ranges (Bluesky facets, X entities) goes through `add_linked_text`
+  (byte ranges, paragraphs, overlaps, drop ranges, HTML-escaped text).
 - Ref schemes must start with a letter (`looks_like_local_path`): hence
   `fourchan:`, not `4chan:`.
 - A thumbnail with a full-size original (4chan `s.jpg`, Bluesky `thumb` /

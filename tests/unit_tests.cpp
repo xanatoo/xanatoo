@@ -9205,6 +9205,8 @@ void test_wikipedia() {
   EXPECT_EQ(native_url_for("https://lobste.rs/s/abc/title"), "lobsters:s/abc");
   EXPECT_EQ(native_url_for("https://bsky.app/profile/dps2004.bsky.social/post/3n344fvjuy22t"),
             "bsky:dps2004.bsky.social/post/3n344fvjuy22t");
+  EXPECT_EQ(native_url_for("https://x.com/ID_AA_Carmack"), "twitter:ID_AA_Carmack");
+  EXPECT_EQ(alternate_view_url("twitter:jack/status/20"), "https://x.com/jack/status/20");
   EXPECT_EQ(web_url_for("fourchan:g/thread/1"), "https://boards.4chan.org/g/thread/1");
   EXPECT_EQ(alternate_view_url("stackexchange:superuser.com/questions/5"),
             "https://superuser.com/questions/5");

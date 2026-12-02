@@ -97,7 +97,7 @@ AboutSection services() {
                      "hn:", "`-DXANATOO_HN=ON`"});
   s.items.push_back({"Forums", XANATOO_FORUMS,
                      "`discourse:host`, `lobsters:`, `fourchan:board/`, "
-                     "`stackexchange:host`, `bsky:handle`, `flarum:host` and "
+                     "`stackexchange:host`, `bsky:handle`, `twitter:handle`, `flarum:host` and "
                      "`lesswrong:` listings and threads (public JSON / GraphQL "
                      "APIs; LessWrong search)",
                      "lobsters:", "`-DXANATOO_FORUMS=ON`"});

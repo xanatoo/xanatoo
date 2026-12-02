@@ -30,6 +30,9 @@ std::string iso_from_unix(int64_t t);
 std::string short_time(std::string_view iso);
 // "1 point" / "2 points".
 std::string count(long long n, std::string_view one, std::string_view many);
+// "999", "12.3K", "35.8M"; with a noun: "1.2K follows".
+std::string compact(long long n);
+std::string compact_count(long long n, std::string_view one, std::string_view many);
 // Percent-encode a query value (unreserved characters kept).
 std::string url_encode(std::string_view s);
 // JSON / GraphQL string literal with quotes.
@@ -70,6 +73,22 @@ void append_html(Document& doc, NodeId parent, std::string_view html,
                  const std::string& base, bool images = true);
 // Plain text (paragraphs at blank lines, line breaks kept).
 void append_plain(Document& doc, NodeId parent, std::string_view text);
+
+// A link (or a cut) over bytes [start, end) of a post's text.
+struct TextLink {
+  size_t start = 0, end = 0;
+  std::string href;      // "" with `drop`
+  std::string_view rel;  // kRelMention, kRelTag or ""
+  std::string text;      // shown instead of the text it covers ("" = that text)
+  bool drop = false;     // leave the range out (a link to media shown below)
+};
+// Text with links, line breaks kept, under `parent`: one `kind` block per
+// paragraph (blank lines). Overlapping links after the first are ignored,
+// links are clipped to their paragraph. `html_escaped`: the text has
+// &amp; &lt; &gt; (Twitter), decoded per piece after cutting.
+void add_linked_text(Document& doc, NodeId parent, std::string_view text,
+                     std::vector<TextLink> links, NodeKind kind = NodeKind::Paragraph,
+                     bool html_escaped = false);
 
 // Apply `fn` to every link href under the document (spans of all nodes).
 void map_links(Document& doc, const std::function<void(std::string&)>& fn);
@@ -132,6 +151,7 @@ std::optional<Document> bsky_fetch(const ForumRef& ref, std::string* err);
 std::optional<Document> flarum_fetch(const ForumRef& ref, std::string* err);
 std::optional<Document> lesswrong_fetch(const ForumRef& ref, std::string* err);
 std::optional<Document> digg_fetch(const ForumRef& ref, std::string* err);
+std::optional<Document> x_fetch(const ForumRef& ref, std::string* err);
 #endif
 
 }  // namespace xanatoo::forum

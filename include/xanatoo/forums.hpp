@@ -35,6 +35,9 @@
 //   digg:post/UUID[?page=N]            story, comments, sources (20 a page)
 //   digg:TOPIC/ID                      the same, by the id in its web address
 //   digg:post/UUID/comments[/UUID]     more comments / replies to one
+//   twitter:HANDLE                     X profile: ~100 popular posts (embed timeline)
+//   twitter:HANDLE/status/ID[?cursor=C] X post, thread and replies (FxTwitter API)
+//   twitter:i/status/ID                the same without the author's handle
 //
 // Parsers are pure (JSON in, Document out) and tested with cut-down recorded
 // replies; only forum_fetch touches the network.
@@ -51,7 +54,7 @@
 namespace xanatoo {
 
 enum class ForumSite {
-  Discourse, Lobsters, FourChan, StackExchange, Bluesky, Flarum, LessWrong, Digg
+  Discourse, Lobsters, FourChan, StackExchange, Bluesky, Flarum, LessWrong, Digg, X
 };
 
 struct ForumRef {
@@ -162,6 +165,14 @@ Document lesswrong_user_document(const Json& user, const Json& posts,
 Document lesswrong_tag_document(const Json& tag, const Json& posts,
                                 const ForumRef& ref);
 Document lesswrong_search_document(const Json& reply, const ForumRef& ref);
+// X (forum_x.cpp): the __NEXT_DATA__ JSON of an embed timeline page; the
+// profile from it; an api.fxtwitter.com/2/conversation reply; a
+// cdn.syndication.twimg.com/tweet-result reply (the fallback; `why`: the
+// FxTwitter error).
+std::optional<Json> x_next_data(std::string_view html);
+Document x_timeline_document(const Json& next_data, const ForumRef& ref);
+Document x_conversation_document(const Json& reply, const ForumRef& ref);
+Document x_tweet_document(const Json& reply, const ForumRef& ref, const std::string& why = {});
 
 #if defined(XANATOO_FORUMS) && XANATOO_FORUMS
 std::optional<Document> forum_fetch(std::string_view ref,
