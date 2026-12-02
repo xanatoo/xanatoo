@@ -6,9 +6,10 @@
 
 - The Context panel's right-click menu has "Open in Current Tab"
   (`OpenInView`, the focused view) and "Open in New Tab" above its
-  zoom items; the new tab: the page it shows (or is loading) opens as a real tab via
-  `OpenLinkInTab`, a picture via `OpenImageInTab`
-  (`context_page_address`). Not offered when the panel shows nothing.
+  zoom items. Both take the page it shows (or is loading) or its
+  picture (`context_page_address`); a new tab opens through
+  `OpenLinkInTab` / `OpenImageInTab`. Not offered when the panel shows
+  nothing.
 
 ## Status (2026-12-02) — Tabs seated on the strip edge
 
