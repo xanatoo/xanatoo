@@ -423,6 +423,7 @@ struct UiServiceBar {
   int view = 0;
   int x = 0, y = 0, w = 0, h = 0;
   bool floating = false;  // in a document window (drawn with its frame)
+  bool focused = false;   // the focused view: carries the focus bar
   std::string id;         // ServiceBar::id (keeps the search text apart)
   std::string name;
   std::string home;

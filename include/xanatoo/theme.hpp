@@ -67,6 +67,8 @@ struct Palette {
   Rgb accent = rgb(0x4E, 0x88, 0xB8);
   Rgb accent_dark = rgb(0x34, 0x65, 0xA4);
   Rgb accent_soft = rgb(0xD2, 0xE6, 0xF8);
+  // The bar along the top of the focused tile.
+  Rgb focus_bar = rgb(0x19, 0x5A, 0xAA);
   // Tooltip / notice (BeOS-style pale yellow)
   Rgb notice = rgb(0xFF, 0xFA, 0xD2);
   Rgb notice_text = rgb(0x3A, 0x30, 0x10);

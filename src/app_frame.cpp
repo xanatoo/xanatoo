@@ -421,6 +421,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.w = sp.w + (sp.sb_left ? kSbW : 0);
     bar.h = sp.head_h;
     bar.floating = vi >= kCentreViews;
+    bar.focused = vi == app.focus;
     bar.id = s.id;
     bar.name = s.name;
     bar.home = s.home;
@@ -4630,11 +4631,14 @@ static void draw_pane_overlays(App& app, int i) {
     }
   }
 
-  // Focus indicator: thin bar at top of focused pane content
-  // Right under the tab strip it skips the active tab's open bottom edge,
-  // which would otherwise be cut off from the page.
-  if (i == app.focus) {
-    SDL_SetRenderDrawColor(app.sdl, 25, 90, 170, 255);
+  // Focus indicator: a thin bar along the top of the focused tile. A tile
+  // with an edit or service strip has the strip draw it (Ui::edit_bars /
+  // service_bars), above its own controls. Right under the tab strip it
+  // skips the active tab's open bottom edge, which would otherwise be cut
+  // off from the page.
+  if (i == app.focus && pane.head_h <= 0) {
+    const xanatoo::theme::Rgb c = xanatoo::theme::palette().focus_bar;
+    SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, 255);
     const int x0 = pane.x, x1 = pane.x + pane.w;
     int gap0 = x1, gap1 = x1;
     if (clip_y <= static_cast<int>(std::ceil(app.ui_top)) &&
