@@ -1027,30 +1027,18 @@ static void zoom_scope_items(const UiState& state, UiCommand& cmd,
   item("Each Tab", "tab", "Every tab keeps its own size until it is closed");
 }
 
+// The focused tile's blue bar along the top of its edit or service strip
+// (the page draws it for a tile without one, draw_pane_content).
+static void draw_focus_bar(float x0, float y, float x1) {
+  const theme::Rgb c = theme::palette().focus_bar;
+  ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + 3.f),
+                                            IM_COL32(c.r, c.g, c.b, 255));
+}
+
 // The edit strip of each editable view, on top of its text (docs/UI.md
 // "Editable documents"). The groups wrap as edit_bar_rows() predicts, so
 // the height the app reserved fits. A locked document keeps its strip (and
 // layout) with every tool but the lock disabled.
-// The focused tile's blue bar along the top of its edit or service strip
-// (the page draws it for a tile without one, draw_pane_content). Right under
-// the tab strip it skips the active tab's open bottom edge, so the tab and
-// its page stay one piece.
-static void draw_focus_bar(const UiFrameResult& result, float x0, float y,
-                           float x1) {
-  const theme::Rgb c = theme::palette().focus_bar;
-  const ImU32 col = IM_COL32(c.r, c.g, c.b, 255);
-  ImDrawList* draw = ImGui::GetWindowDrawList();
-  constexpr float h = 3.f;
-  const float gap0 = std::clamp(result.active_tab_x0, x0, x1);
-  const float gap1 = std::clamp(result.active_tab_x1, x0, x1);
-  if (y <= std::ceil(result.top_reserved) && gap1 > gap0) {
-    if (gap0 > x0) draw->AddRectFilled(ImVec2(x0, y), ImVec2(gap0, y + h), col);
-    if (x1 > gap1) draw->AddRectFilled(ImVec2(gap1, y), ImVec2(x1, y + h), col);
-  } else {
-    draw->AddRectFilled(ImVec2(x0, y), ImVec2(x1, y + h), col);
-  }
-}
-
 void Ui::edit_bars(const UiState& state, UiFrameResult& result,
                    UiCommand& cmd) {
   constexpr ImGuiWindowFlags flags =
@@ -1089,7 +1077,7 @@ void Ui::edit_bars(const UiState& state, UiFrameResult& result,
           ImVec2(at.x, at.y + static_cast<float>(bar.h) - 1.f),
           ImVec2(at.x + width, at.y + static_cast<float>(bar.h) - 1.f),
           ImGui::GetColorU32(ImGuiCol_Border));
-      if (bar.focused) draw_focus_bar(result, at.x, at.y, at.x + width);
+      if (bar.focus_bar) draw_focus_bar(at.x, at.y, at.x + width);
       const float avail_w = width - 2.f * kEditBarPadX;
       const bool on = !bar.locked;
       const bool sel = on && bar.focused && bar.selection;
@@ -1297,7 +1285,7 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
           ImVec2(at.x + width, at.y + static_cast<float>(bar.h)),
           IM_COL32(bar.color >> 16 & 0xff, bar.color >> 8 & 0xff,
                    bar.color & 0xff, 255));
-      if (bar.focused) draw_focus_bar(result, at.x, at.y, at.x + width);
+      if (bar.focus_bar) draw_focus_bar(at.x, at.y, at.x + width);
       const ImGuiStyle& style = ImGui::GetStyle();
       auto open = [&](const std::string& ref) {
         cmd = UiCommand::NavigateUrl;
@@ -3721,8 +3709,6 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         }
       }
       ImGui::PopClipRect();
-      result.active_tab_x0 = active_x0;
-      result.active_tab_x1 = active_x1;
       {
         // Baseline across the strip; the active tab has none, so it reads
         // as one piece with the page beneath it.

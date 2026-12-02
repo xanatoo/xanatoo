@@ -139,11 +139,10 @@ bottom edge (no bottom padding, window border or ImGui separator); a hand-drawn
 baseline in `ImGuiCol_Border` runs across the strip and leaves a gap under
 the active tab so it joins the page below. The active tab rises two
 pixels above the bar and the inactive tabs start two below it. The blue focus
-bar (`Palette::focus_bar`) runs along the top of the focused tile, above its
-edit or service strip (the strip draws it, `draw_focus_bar` in `ui.cpp`;
-without a strip `draw_pane_content` does), and skips the active tab's span
-when it sits right under the tab strip (`UiFrameResult::active_tab_x0` /
-`x1`). **Panels → Vertical Tabs**
+bar (`Palette::focus_bar`) marks the focused tile only while two tiles show
+(and on a focused document window); it is a solid line along the top of the
+tile, above its edit or service strip (the strip draws it, `draw_focus_bar`
+in `ui.cpp`; without a strip `draw_pane_content` does). **Panels → Vertical Tabs**
 opens a native tool window that can dock using the usual title drag.
 It groups the same tabs by opener, indents children beneath their parent,
 and keeps siblings in tab order. An opener in a floating document is skipped

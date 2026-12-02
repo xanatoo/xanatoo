@@ -408,6 +408,7 @@ struct UiEditBar {
   int view = 0;
   int x = 0, y = 0, w = 0, h = 0;
   bool focused = false;  // the focused view: its rows reflect the caret
+  bool focus_bar = false;  // draw the focused-tile bar along the top
   bool floating = false;  // in a document window (drawn with its frame)
   bool locked = false;
   bool autosaved_document = false;
@@ -423,7 +424,7 @@ struct UiServiceBar {
   int view = 0;
   int x = 0, y = 0, w = 0, h = 0;
   bool floating = false;  // in a document window (drawn with its frame)
-  bool focused = false;   // the focused view: carries the focus bar
+  bool focus_bar = false;  // draw the focused-tile bar along the top
   std::string id;         // ServiceBar::id (keeps the search text apart)
   std::string name;
   std::string home;
@@ -908,11 +909,6 @@ struct UiFrameResult {
   // Pixels reserved at the top of the window for menu + toolbar.
   float top_reserved = 0.f;
   float bottom_reserved = 0.f;  // virtual keyboard, etc.
-  // Screen x span of the active tab's open bottom edge on the tab strip
-  // (empty when the strip is hidden or the tab scrolled away): the page
-  // beneath leaves it uncovered so tab and page read as one piece.
-  float active_tab_x0 = 0.f;
-  float active_tab_x1 = 0.f;
   // Optional payload (e.g. example filename for OpenExample).
   std::string arg;
   // A tab is being dragged away from the strip (the app shows where a drop

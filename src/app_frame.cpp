@@ -197,6 +197,13 @@ static bool highlighting_author(App& app, const xanatoo::Agent& who) {
          p.author_marks.key == xanatoo::agent_key(who);
 }
 
+// The blue bar marking the focused view: only while two tiles are shown
+// (and on a focused document window). It is always a solid line; with one
+// tile the tab strip already says which page is current.
+static bool shows_focus_bar(App& app, int vi) {
+  return vi == app.focus && (vi >= kCentreViews || app.split);
+}
+
 static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   sync_pinned_style(app);
   const DocBuffer& focused_buffer = buf(app, focused_pane(app).buf);
@@ -400,6 +407,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.w = ep.w + (ep.sb_left ? kSbW : 0);
     bar.h = ep.head_h;
     bar.focused = vi == app.focus;
+    bar.focus_bar = shows_focus_bar(app, vi);
     bar.floating = vi >= kCentreViews;
     bar.locked = pane_locked(app, ep);
     bar.autosaved_document = is_stored_document_ref(eb->path);
@@ -421,7 +429,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.w = sp.w + (sp.sb_left ? kSbW : 0);
     bar.h = sp.head_h;
     bar.floating = vi >= kCentreViews;
-    bar.focused = vi == app.focus;
+    bar.focus_bar = shows_focus_bar(app, vi);
     bar.id = s.id;
     bar.name = s.name;
     bar.home = s.home;
@@ -3633,8 +3641,6 @@ void run_chrome(App& app) {
   }
   auto ui_frame = app.ui.begin_frame(ui_state);
   app.ui_top = ui_frame.top_reserved;
-  app.active_tab_x0 = ui_frame.active_tab_x0;
-  app.active_tab_x1 = ui_frame.active_tab_x1;
   app.ui_bottom = ui_frame.bottom_reserved;
   place_centre_rows(app);  // the toolbar may have changed height
   if (!ui_state.find_open || app.ui.find_field_active())
@@ -4633,23 +4639,12 @@ static void draw_pane_overlays(App& app, int i) {
 
   // Focus indicator: a thin bar along the top of the focused tile. A tile
   // with an edit or service strip has the strip draw it (Ui::edit_bars /
-  // service_bars), above its own controls. Right under the tab strip it
-  // skips the active tab's open bottom edge, which would otherwise be cut
-  // off from the page.
-  if (i == app.focus && pane.head_h <= 0) {
+  // service_bars), above its own controls.
+  if (pane.head_h <= 0 && shows_focus_bar(app, i)) {
     const xanatoo::theme::Rgb c = xanatoo::theme::palette().focus_bar;
     SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, 255);
-    const int x0 = pane.x, x1 = pane.x + pane.w;
-    int gap0 = x1, gap1 = x1;
-    if (clip_y <= static_cast<int>(std::ceil(app.ui_top)) &&
-        app.active_tab_x1 > app.active_tab_x0) {
-      gap0 = std::clamp(static_cast<int>(std::floor(app.active_tab_x0)), x0, x1);
-      gap1 = std::clamp(static_cast<int>(std::ceil(app.active_tab_x1)), x0, x1);
-    }
-    SDL_Rect left{x0, clip_y, gap0 - x0, 3};
-    SDL_Rect right{gap1, clip_y, x1 - gap1, 3};
-    if (left.w > 0) xanatoo::sdl::fill_rect(app.sdl, &left);
-    if (right.w > 0) xanatoo::sdl::fill_rect(app.sdl, &right);
+    SDL_Rect bar{pane.x, clip_y, pane.w, 3};
+    xanatoo::sdl::fill_rect(app.sdl, &bar);
   }
 
   // Version-diff marks (orange bars on changed text blocks); the diff is
