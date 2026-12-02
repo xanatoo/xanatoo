@@ -284,7 +284,10 @@ names above), `background` (only `code` uses it) and `underline` (`#t` /
 code block that names its language (a fenced block such as ```` ```cpp ````,
 an HTML `<pre><code class="language-…">`, a source file). Only `color`
 applies; `(color none)` leaves a token in the code block's own colour
-(`typewriter.xss` does this for all six). `docs/SOURCE_CODE.md`.
+(`typewriter.xss` does this for all six). `code-function`,
+`code-variable` and `code-parameter` colour names a language server
+classifies (semantic tokens); no shipped sheet colours them, and a role
+without a colour leaves the lexer's class in place. `docs/SOURCE_CODE.md`.
 
 **Inline semantic role:** `metadata` is independent of the kind of span.
 An article's source hostname can be metadata *inside its title line*;

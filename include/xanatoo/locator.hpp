@@ -118,6 +118,13 @@ Resolve resolve_line(const Document& doc, NodeId within, const Selector& sel,
 // text block.
 size_t line_number(const Document& doc, const Caret& caret);
 Selector line_selector(size_t first, size_t last = 0);
+// The text blocks in document order with the 1-based line each starts on,
+// counted as above.
+struct TextBlockLine {
+  NodeId node = INVALID_NODE;
+  size_t first_line = 0;
+};
+std::vector<TextBlockLine> text_block_lines(const Document& doc);
 
 // Text selector for `sel` (empty: a point at its caret), with as much
 // context as it takes to be unique below `within`.

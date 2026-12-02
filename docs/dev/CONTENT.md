@@ -252,6 +252,17 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   and `LspPending` requests); `poll_lsp` runs each frame (messages, dead
   servers, timeouts, `didClose`, debounced `didChange`). Pure protocol:
   `lsp.hpp`; processes and threads: `lsp_client.hpp`.
+- Semantic tokens: `open_shown` (start of `poll_lsp`) opens every source
+  file a live view shows in a project's server; after each sync
+  `poll_lsp` requests `semanticTokens/full`, and `on_tokens` stores
+  `lsp::semantic_overlays` in `DocBuffer::code_overlays` (NodeId →
+  `CodeOverlay{text_hash, classes}`). `FoldScope` (app_view.cpp) hands the
+  buffer's overlays to the `LayoutEngine` while it lays out a pane showing
+  that buffer's own document; `highlight_code_glyphs` uses an overlay
+  class only when its hash equals the block's current `code_text_hash`.
+  A stored copy of a local file (`db:doc:`, made by the first edit) stays
+  the same server document through `local_file_of` (its
+  `DocumentOrigin::source`).
 
 ## HTML fragments (`html_min.hpp`)
 

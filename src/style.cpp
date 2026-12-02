@@ -89,6 +89,9 @@ constexpr CodeRoleName kCodeRoles[] = {
     {"code-comment", CodeToken::Comment},
     {"code-number", CodeToken::Number},
     {"code-preprocessor", CodeToken::Preprocessor},
+    {"code-function", CodeToken::Function},
+    {"code-variable", CodeToken::Variable},
+    {"code-parameter", CodeToken::Parameter},
 };
 
 constexpr InlineName kInlineRoles[] = {

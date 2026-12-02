@@ -6,7 +6,9 @@
 // message framing, the JSON xanatoo sends, reading the answers, position
 // conversion and the server table. The processes are lsp_client.hpp.
 
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/json_dom.hpp"
+#include "xanatoo/types.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -94,8 +96,31 @@ std::vector<std::string> server_command(std::string_view lang,
 
 // The project a file belongs to: the nearest ancestor holding `.git`,
 // `compile_commands.json`, `Cargo.toml`, `go.mod`, `pyproject.toml`,
-// `package.json` or `flake.nix`, else the file's own directory. Touches
-// the file system.
-std::string project_root(std::string_view file_path);
+// `package.json` or `flake.nix`, else the file's own directory (then
+// `*marked` is false). Touches the file system.
+std::string project_root(std::string_view file_path, bool* marked = nullptr);
+
+// Semantic tokens (textDocument/semanticTokens/full).
+std::string semantic_tokens_params(std::string_view uri);
+// The class of a semantic token type name ("function", "class", …); None
+// for the ones the lexer knows better or xanatoo does not colour.
+CodeToken semantic_class(std::string_view type);
+// The class of each token type index the server announced in its
+// `initialize` result (capabilities.semanticTokensProvider.legend); empty
+// when it offers no full-document tokens.
+std::vector<CodeToken> semantic_legend(const Json* init_result);
+struct SemanticToken {
+  size_t line = 0;    // 0-based
+  size_t start = 0;   // UTF-16
+  size_t length = 0;  // UTF-16
+  uint32_t type = 0;  // legend index
+};
+// The answer's `data`, made absolute.
+std::vector<SemanticToken> parse_semantic_tokens(const Json* result);
+// The tokens on the code blocks of `doc` (a source document: lines as
+// serialize_plain_text writes them), by `legend` class.
+CodeOverlays semantic_overlays(const Document& doc,
+                               const std::vector<SemanticToken>& tokens,
+                               const std::vector<CodeToken>& legend);
 
 }  // namespace xanatoo::lsp

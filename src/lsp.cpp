@@ -4,8 +4,10 @@
 #include "xanatoo/lsp.hpp"
 
 #include "xanatoo/code_highlight.hpp"
+#include "xanatoo/locator.hpp"
 #include "xanatoo/util.hpp"
 
+#include <algorithm>
 #include <charconv>
 #include <cmath>
 #include <cstdio>
@@ -142,7 +144,18 @@ std::string initialize_params(int64_t pid, std::string_view root_uri,
          "\"textDocument\":{"
          "\"synchronization\":{\"dynamicRegistration\":false,\"didSave\":false},"
          "\"definition\":{\"linkSupport\":true},"
-         "\"declaration\":{\"linkSupport\":true}}}}";
+         "\"declaration\":{\"linkSupport\":true},"
+         "\"semanticTokens\":{\"dynamicRegistration\":false,"
+         "\"requests\":{\"full\":true},"
+         "\"tokenTypes\":[\"namespace\",\"type\",\"class\",\"enum\","
+         "\"interface\",\"struct\",\"typeParameter\",\"parameter\","
+         "\"variable\",\"property\",\"enumMember\",\"event\",\"function\","
+         "\"method\",\"macro\",\"keyword\",\"modifier\",\"comment\","
+         "\"string\",\"number\",\"regexp\",\"operator\",\"decorator\","
+         "\"concept\"],"
+         "\"tokenModifiers\":[],\"formats\":[\"relative\"],"
+         "\"overlappingTokenSupport\":false,"
+         "\"multilineTokenSupport\":false}}}}";
 }
 
 std::string did_open_params(std::string_view uri, std::string_view language_id,
@@ -326,7 +339,8 @@ std::vector<std::string> server_command(std::string_view lang,
   return {};
 }
 
-std::string project_root(std::string_view file_path) {
+std::string project_root(std::string_view file_path, bool* marked) {
+  if (marked) *marked = false;
   namespace fs = std::filesystem;
   std::error_code ec;
   const fs::path start = fs::path(std::string(file_path)).parent_path();
@@ -335,12 +349,125 @@ std::string project_root(std::string_view file_path) {
     for (const char* marker : {".git", "compile_commands.json", "Cargo.toml",
                                "go.mod", "pyproject.toml", "package.json",
                                "flake.nix"})
-      if (fs::exists(dir / marker, ec)) return dir.string();
+      if (fs::exists(dir / marker, ec)) {
+        if (marked) *marked = true;
+        return dir.string();
+      }
     const fs::path up = dir.parent_path();
     if (up == dir) break;
     dir = up;
   }
   return start.string();
+}
+
+std::string semantic_tokens_params(std::string_view uri) {
+  return "{\"textDocument\":{\"uri\":" + json_quote(uri) + "}}";
+}
+
+CodeToken semantic_class(std::string_view t) {
+  if (t == "namespace" || t == "type" || t == "class" || t == "enum" ||
+      t == "interface" || t == "struct" || t == "typeParameter" || t == "concept")
+    return CodeToken::Type;
+  if (t == "function" || t == "method") return CodeToken::Function;
+  if (t == "variable" || t == "property" || t == "enumMember" || t == "event")
+    return CodeToken::Variable;
+  if (t == "parameter") return CodeToken::Parameter;
+  if (t == "macro" || t == "decorator") return CodeToken::Preprocessor;
+  return CodeToken::None;  // keywords, strings, comments …: the lexer's
+}
+
+std::vector<CodeToken> semantic_legend(const Json* init_result) {
+  if (!init_result) return {};
+  const Json* caps = json_get(*init_result, "capabilities");
+  const Json* prov = caps ? json_get(*caps, "semanticTokensProvider") : nullptr;
+  if (!prov || prov->type != Json::Type::Object) return {};
+  const Json* full = json_get(*prov, "full");
+  const bool has_full = full && ((full->type == Json::Type::Bool && full->b) ||
+                                 full->type == Json::Type::Object);
+  const Json* legend = json_get(*prov, "legend");
+  const Json* types = legend ? json_get(*legend, "tokenTypes") : nullptr;
+  if (!has_full || !types || types->type != Json::Type::Array) return {};
+  std::vector<CodeToken> out;
+  for (const Json& t : types->items) out.push_back(semantic_class(json_string(&t)));
+  return out;
+}
+
+std::vector<SemanticToken> parse_semantic_tokens(const Json* result) {
+  const Json* data = result ? json_get(*result, "data") : nullptr;
+  if (!data || data->type != Json::Type::Array) return {};
+  const auto& v = data->items;
+  std::vector<SemanticToken> out;
+  out.reserve(v.size() / 5);
+  size_t line = 0, start = 0;
+  for (size_t i = 0; i + 4 < v.size(); i += 5) {
+    bool ok = true;
+    for (size_t k = 0; k < 4; ++k)
+      ok = ok && v[i + k].type == Json::Type::Number && v[i + k].n >= 0;
+    if (!ok) return {};
+    const auto dline = static_cast<size_t>(v[i].n);
+    const auto dstart = static_cast<size_t>(v[i + 1].n);
+    line += dline;
+    start = dline ? dstart : start + dstart;
+    out.push_back({line, start, static_cast<size_t>(v[i + 2].n),
+                   static_cast<uint32_t>(v[i + 3].n)});
+  }
+  return out;
+}
+
+CodeOverlays semantic_overlays(const Document& doc,
+                               const std::vector<SemanticToken>& tokens,
+                               const std::vector<CodeToken>& legend) {
+  CodeOverlays out;
+  const std::vector<TextBlockLine> blocks = text_block_lines(doc);
+  // The block being filled: its text, where its lines start (bytes) and
+  // how many codepoints come before each line.
+  size_t cur = SIZE_MAX;
+  std::string text;
+  std::vector<size_t> line_byte, line_cp;
+  CodeOverlay* ov = nullptr;
+  auto enter = [&](size_t bi) {
+    cur = bi;
+    text.clear();
+    for (const InlineSpan& sp : doc.get(blocks[bi].node).spans) text += sp.text;
+    line_byte.assign(1, 0);
+    line_cp.assign(1, 0);
+    size_t cps = 0;
+    for (size_t i = 0; i < text.size(); ++i) {
+      if ((static_cast<unsigned char>(text[i]) & 0xC0) != 0x80) ++cps;
+      if (text[i] == '\n') {
+        line_byte.push_back(i + 1);
+        line_cp.push_back(cps);
+      }
+    }
+    ov = nullptr;
+    if (doc.get(blocks[bi].node).kind != NodeKind::CodeBlock) return;
+    const auto [it, fresh] = out.try_emplace(blocks[bi].node);
+    ov = &it->second;
+    if (!fresh) return;  // tokens out of order: back to a block
+    ov->text_hash = code_text_hash(text);
+    ov->classes.assign(cps, CodeToken::None);
+  };
+  for (const SemanticToken& t : tokens) {
+    if (t.type >= legend.size() || legend[t.type] == CodeToken::None) continue;
+    const size_t line1 = t.line + 1;
+    // The last block starting at or before the line.
+    auto it = std::upper_bound(blocks.begin(), blocks.end(), line1,
+                               [](size_t l, const TextBlockLine& b) { return l < b.first_line; });
+    if (it == blocks.begin()) continue;
+    const size_t bi = static_cast<size_t>(it - blocks.begin()) - 1;
+    if (bi != cur) enter(bi);
+    if (!ov) continue;
+    const size_t local = line1 - blocks[bi].first_line;
+    if (local >= line_byte.size()) continue;  // the gap between blocks
+    const size_t from = line_byte[local];
+    size_t to = local + 1 < line_byte.size() ? line_byte[local + 1] - 1 : text.size();
+    const std::string_view line(text.data() + from, to - from);
+    const size_t end = local + 1 < line_cp.size() ? line_cp[local + 1] - 1 : ov->classes.size();
+    const size_t a = line_cp[local] + codepoint_column(line, t.start);
+    const size_t b = std::min(end, line_cp[local] + codepoint_column(line, t.start + t.length));
+    for (size_t k = a; k < b; ++k) ov->classes[k] = legend[t.type];
+  }
+  return out;
 }
 
 }  // namespace xanatoo::lsp

@@ -3330,7 +3330,7 @@ void LayoutEngine::highlight_code_glyphs(const Node& node, size_t glyph0,
   if (!any) return;
   std::string text;
   for (const InlineSpan& sp : node.spans) text += sp.text;
-  const size_t hash = std::hash<std::string>{}(text);
+  const size_t hash = code_text_hash(text);
   CodeClasses& cc = code_cache_[node.id];
   if (cc.lang != node.src || cc.text_hash != hash || cc.text_size != text.size()) {
     if (code_cache_.size() > 4096) {
@@ -3354,12 +3354,26 @@ void LayoutEngine::highlight_code_glyphs(const Node& node, size_t glyph0,
   }
   const CodeClasses& use = code_cache_[node.id];
   if (use.classes.empty()) return;
+  // A language server's classes win where its role has a colour.
+  const std::vector<CodeToken>* sem = nullptr;
+  if (code_overlays_) {
+    const auto it = code_overlays_->find(node.id);
+    if (it != code_overlays_->end() && it->second.text_hash == hash)
+      sem = &it->second.classes;
+  }
   for (size_t gi = glyph0; gi < out.glyphs.size(); ++gi) {
     PositionedGlyph& g = out.glyphs[gi];
     if (g.node != node.id || g.auto_link || g.kind == InlineKind::Link ||
         g.span_index >= use.span_start.size())
       continue;
     const size_t k = use.span_start[g.span_index] + g.char_index;
+    if (sem && k < sem->size() && (*sem)[k] != CodeToken::None) {
+      const InlineStyle& is = (*style_)[(*sem)[k]];
+      if (is.has_color && is.color.visible()) {
+        g.color = is.color;
+        continue;
+      }
+    }
     if (k >= use.classes.size() || use.classes[k] == CodeToken::None) continue;
     const InlineStyle& is = (*style_)[use.classes[k]];
     if (is.has_color && is.color.visible()) g.color = is.color;

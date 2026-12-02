@@ -518,6 +518,71 @@ void test_lsp() {
   fs::remove_all(root, ec);
 }
 
+void test_lsp_semantic() {
+  namespace lsp = xanatoo::lsp;
+  auto init = xanatoo::json_parse(
+      "{\"capabilities\":{\"semanticTokensProvider\":{\"full\":{\"delta\":true},"
+      "\"legend\":{\"tokenTypes\":[\"variable\",\"class\",\"keyword\",\"function\","
+      "\"parameter\",\"macro\"],\"tokenModifiers\":[]}}}}");
+  EXPECT(init.has_value());
+  const auto legend = lsp::semantic_legend(&*init);
+  EXPECT(legend == std::vector<CodeToken>({CodeToken::Variable, CodeToken::Type,
+                                           CodeToken::None, CodeToken::Function,
+                                           CodeToken::Parameter, CodeToken::Preprocessor}));
+  auto none = xanatoo::json_parse("{\"capabilities\":{\"semanticTokensProvider\":"
+                                  "{\"range\":true,\"legend\":{\"tokenTypes\":[\"class\"]}}}}");
+  EXPECT(none && lsp::semantic_legend(&*none).empty());
+
+  // Relative encoding: same line adds to the previous start.
+  auto ans = xanatoo::json_parse(
+      "{\"data\":[0,4,4,3,0, 0,6,3,4,0, 2,1,6,1,0, 5,9,5,0,0]}");
+  const auto toks = lsp::parse_semantic_tokens(&*ans);
+  EXPECT_EQ(toks.size(), 4u);
+  EXPECT(toks.size() == 4 && toks[1].line == 0 && toks[1].start == 10 &&
+         toks[2].line == 2 && toks[2].start == 1 && toks[3].line == 7 &&
+         toks[3].start == 9);
+
+  // Lines across blocks; "größe" on the last line puts columns after ö/ß.
+  const std::string text =
+      "void twice(int x) {}\n"   // line 0
+      "\n"
+      "int main() {\n"            // line 2 (block 2 starts)
+      "  Square größe{3};\n"      // line 3
+      "}\n";
+  const xanatoo::Document doc = xanatoo::source_code_document(text, "cpp");
+  std::vector<lsp::SemanticToken> st = {
+      {0, 5, 5, 3}, {0, 15, 1, 4},   // twice: function, x: parameter
+      {3, 2, 6, 1}, {3, 9, 5, 0},    // Square: class, größe: variable
+      {1, 0, 3, 1},                  // the gap: ignored
+      {3, 2, 99, 2},                 // keyword: the lexer's
+  };
+  const xanatoo::CodeOverlays ov = lsp::semantic_overlays(doc, st, legend);
+  auto class_of = [&](std::string_view word) {
+    for (const xanatoo::NodeId id : doc.get(doc.root).children) {
+      std::string t;
+      for (const auto& sp : doc.get(id).spans) t += sp.text;
+      const size_t at = t.find(word);
+      if (at == std::string::npos) continue;
+      const auto it = ov.find(id);
+      if (it == ov.end() || it->second.text_hash != xanatoo::code_text_hash(t))
+        return CodeToken::Keyword;
+      size_t cp = 0;
+      for (size_t i = 0; i < at; ++i) cp += (static_cast<unsigned char>(t[i]) & 0xC0) != 0x80;
+      return cp < it->second.classes.size() ? it->second.classes[cp] : CodeToken::Keyword;
+    }
+    return CodeToken::Keyword;
+  };
+  EXPECT(class_of("twice") == CodeToken::Function);
+  EXPECT(class_of("x)") == CodeToken::Parameter);
+  EXPECT(class_of("Square") == CodeToken::Type);
+  EXPECT(class_of("größe") == CodeToken::Variable);
+  EXPECT(class_of("{3}") == CodeToken::None);
+  EXPECT(class_of("int main") == CodeToken::None);
+
+  const auto lines = xanatoo::text_block_lines(doc);
+  EXPECT(lines.size() == 2 && lines[0].first_line == 1 && lines[1].first_line == 3);
+}
+
 }  // namespace
 
 void test_code_highlight(int& passed, int& failed) {
@@ -529,6 +594,7 @@ void test_code_highlight(int& passed, int& failed) {
   test_lines();
   test_tags();
   test_lsp();
+  test_lsp_semantic();
   passed += g_passed;
   failed += g_failed;
 }

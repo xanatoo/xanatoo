@@ -323,6 +323,9 @@ public:
   }
   // Fold state of lists and stretchtext (fold.hpp; nullptr / missing entry =
   // the node's markup). Must outlive layout() calls.
+  // A language server's classes for the code blocks of the document laid
+  // out next (null = the lexer's only).
+  void set_code_overlays(const CodeOverlays* overlays) { code_overlays_ = overlays; }
   void set_folds(const std::unordered_map<NodeId, bool>* folds) {
     folds_ = folds;
   }
@@ -363,6 +366,7 @@ private:
   size_t active_style_index_ = 0;
   const std::unordered_map<NodeId, CollectionView>* collection_views_ = nullptr;
   const std::unordered_map<NodeId, bool>* folds_ = nullptr;
+  const CodeOverlays* code_overlays_ = nullptr;
   // The paragraph that ends a folded stretch's summary: gets the cue of
   // `fold` after its text (layout_stretch).
   struct FoldCue {

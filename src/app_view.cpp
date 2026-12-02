@@ -648,13 +648,20 @@ void keep_views(App& app) {
   for (int pi : live_views(app)) keep_view(app, app.panes[pi]);
 }
 
-// The buffer's folds, for layouts of that buffer only.
+// The buffer's folds and code token classes, for layouts of that buffer
+// only.
 struct FoldScope {
   App& app;
-  FoldScope(App& a, const Pane& p) : app(a) {
-    app.layout_engine.set_folds(&buf(app, p.buf).folds);
+  FoldScope(App& a, Pane& p) : app(a) {
+    DocBuffer& b = buf(app, p.buf);
+    app.layout_engine.set_folds(&b.folds);
+    if (&doc_of(app, p) == &b.doc && !b.code_overlays.empty())
+      app.layout_engine.set_code_overlays(&b.code_overlays);
   }
-  ~FoldScope() { app.layout_engine.set_folds(nullptr); }
+  ~FoldScope() {
+    app.layout_engine.set_folds(nullptr);
+    app.layout_engine.set_code_overlays(nullptr);
+  }
   FoldScope(const FoldScope&) = delete;
   FoldScope& operator=(const FoldScope&) = delete;
 };

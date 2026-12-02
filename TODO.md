@@ -23,7 +23,13 @@
   server (started lazily per project; clangd, rust-analyzer, … or
   `lsp.conf`), and falls back to ctags (`lsp.hpp`, `lsp_client.hpp`,
   `app_lsp.cpp`). Checked under Xvfb with clangd.
-- Next (docs/SOURCE_CODE.md order): semantic tokens, references / hover,
+- Semantic tokens: servers now start when a view shows a source file of
+  a project; their tokens overlay the lexer per block (checked against the
+  block text hash) with the new roles `code-function`, `code-variable`,
+  `code-parameter` (uncoloured by default). Edits keep the server in sync
+  also after the file turned into a stored copy. Checked under Xvfb with
+  clangd.
+- Next (docs/SOURCE_CODE.md order): references / hover,
   diagnostics; one continuous frame for a source file (now one per
   block).
   docs/SOURCE_CODE.md.

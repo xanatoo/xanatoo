@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
-// Language servers (docs/SOURCE_CODE.md "Layer 3"): started by the first
-// Go to Definition in a project, then kept in sync with the buffers they
-// were shown; definitions open as `file#line:N`. Without a server the
-// ctags lookup (app_tags.cpp) answers.
+// Language servers (docs/SOURCE_CODE.md "Layer 3"): started when a view
+// shows a source file of a project (or by Go to Definition anywhere), then
+// kept in sync with the buffers they were shown. Their semantic tokens
+// colour the code (DocBuffer::code_overlays); definitions open as
+// `file#line:N`. Without a server the lexer colours and the ctags lookup
+// (app_tags.cpp) answers.
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/code_highlight.hpp"
@@ -14,6 +16,7 @@
 #include "xanatoo/lsp_client.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/paths.hpp"
+#include "xanatoo/revstore.hpp"
 #include "xanatoo/tags.hpp"
 #include "xanatoo/version.hpp"
 
@@ -58,6 +61,23 @@ void send(LspServer& s, std::string body) {
 
 bool valid_pane(int pi) { return pi >= 0 && pi < kMaxViews; }
 
+// The local file `b` shows: its content file, or for a stored copy (the
+// first edit of a local file makes one, app_drafts.cpp) the file it was
+// imported from; the server then sees the copy as that file's unsaved
+// text. Absolute; "" when there is none. Touches the file system.
+std::string local_file_of(const DocBuffer& b) {
+  std::error_code ec;
+  std::string file = content_file(b);
+  if (is_stored_document_ref(b.path)) {
+    file.clear();
+    if (const auto origin = find_document_origin(std::string_view(b.path).substr(3)))
+      if (origin->source.starts_with("file:")) file = origin->source.substr(5);
+  }
+  if (file.empty() || !fs::is_regular_file(file, ec)) return {};
+  const fs::path abs = fs::weakly_canonical(fs::absolute(file, ec), ec);
+  return ec ? file : abs.string();
+}
+
 // The local source file view `pi` shows, and its language.
 struct Source {
   std::string content;  // content_file() as is (sync compares this)
@@ -70,18 +90,16 @@ Source source_of(App& app, int pi) {
   Pane& p = app.panes[pi];
   const DocBuffer* b = find_buf(app, p.buf);
   if (!b || &doc_of(app, p) != &b->doc) return {};
-  const std::string& content = content_file(*b);
-  std::error_code ec;
-  if (content.empty() || !fs::is_regular_file(content, ec)) return {};
+  const std::string file = local_file_of(*b);
+  if (file.empty()) return {};
   Source src;
-  src.lang = xanatoo::source_language(content);
+  src.lang = xanatoo::source_language(file);
   if (src.lang.empty())  // an extensionless script: its #! line
     src.lang = xanatoo::source_language(
-        content, xanatoo::serialize_plain_text(b->doc).substr(0, 256));
+        file, xanatoo::serialize_plain_text(b->doc).substr(0, 256));
   if (src.lang.empty() || lsp::language_id(src.lang).empty()) return {};
-  src.content = content;
-  fs::path abs = fs::weakly_canonical(fs::absolute(content, ec), ec);
-  src.file = ec ? content : abs.string();
+  src.content = content_file(*b);
+  src.file = file;
   return src;
 }
 
@@ -92,16 +110,20 @@ std::string key_of(const std::vector<std::string>& argv, const std::string& root
 }
 
 // The running server for `src`, started when needed; null when there is
-// none (not configured, not installed, failed before).
-LspServer* server_for(App& app, const Source& src) {
+// none (not configured, not installed, failed before). `shown`: only
+// because a view shows the file, so not for a file outside any project
+// (a server per loose directory is too many).
+LspServer* server_for(App& app, const Source& src, bool shown = false) {
   if (!lsp::supported()) return nullptr;
   load_conf(app);
   const auto argv = lsp::server_command(src.lang, app.lsp.conf);
   if (argv.empty()) return nullptr;
-  const std::string root = lsp::project_root(src.file);
+  bool marked = false;
+  const std::string root = lsp::project_root(src.file, &marked);
   const std::string key = key_of(argv, root);
   for (LspServer& s : app.lsp.servers)
     if (s.key == key) return s.dead ? nullptr : &s;
+  if (shown && !marked) return nullptr;
   LspServer s;
   s.key = key;
   s.root = root;
@@ -150,6 +172,7 @@ LspDoc& open_doc(LspServer& s, const DocBuffer& b, const Source& src) {
   LspDoc d;
   d.buf = b.id;
   d.content = src.content;
+  d.file = src.file;
   d.uri = uri;
   d.sent_gen = b.doc_gen;
   send(s, lsp::notification("textDocument/didOpen",
@@ -233,12 +256,23 @@ void on_definition(App& app, LspServer& s, const LspPending& q, const lsp::Messa
       break;
     }
   const Target& t = targets[pick];
-  if (!navigate_pane(app, q.pane, t.file + "#line:" + std::to_string(t.line))) return;
+  // In a stored copy of the file, its own lines are the copy's.
+  const std::string& here = content_file(*b);
+  const std::string base = t.file == q.file && here != t.file ? b->path : t.file;
+  if (!navigate_pane(app, q.pane, base + "#line:" + std::to_string(t.line))) return;
   std::string msg = fs::path(t.file).filename().string() + ":" + std::to_string(t.line) +
                     " (" + s.name + ")";
   if (targets.size() > 1)
     msg += ", " + std::to_string(pick + 1) + " of " + std::to_string(targets.size());
   flash_status(app, msg);
+}
+
+void on_tokens(App& app, const LspServer& s, const LspPending& q, const lsp::Message& m) {
+  DocBuffer* b = find_buf(app, q.buf);
+  if (!b || b->doc_gen != q.doc_gen || !m.error().empty()) return;  // a newer ask follows
+  b->code_overlays =
+      lsp::semantic_overlays(b->doc, lsp::parse_semantic_tokens(m.result()), s.legend);
+  app.needs_layout = true;
 }
 
 // The server asked something: a plain answer keeps it going.
@@ -281,6 +315,7 @@ void handle(App& app, LspServer& s, const lsp::Message& m) {
       return;
     }
     s.ready = true;
+    s.legend = lsp::semantic_legend(m.result());
     send_now(s, lsp::notification("initialized", "{}"));
     for (std::string& w : s.waiting) send_now(s, std::move(w));
     s.waiting.clear();
@@ -290,7 +325,8 @@ void handle(App& app, LspServer& s, const lsp::Message& m) {
     if (s.pending[i].id == m.id) {
       const LspPending q = s.pending[i];
       s.pending.erase(s.pending.begin() + static_cast<std::ptrdiff_t>(i));
-      on_definition(app, s, q, m);
+      if (q.kind == LspPending::Kind::Tokens) on_tokens(app, s, q, m);
+      else on_definition(app, s, q, m);
       return;
     }
 }
@@ -354,7 +390,36 @@ bool go_to_definition(App& app, int pi, const xanatoo::Caret& at) {
   return ctags_definition(app, pi, at, hint);
 }
 
+namespace {
+
+// Views showing a source file of a project open it with its server (the
+// file checks run only when what a view shows changes).
+void open_shown(App& app) {
+  if (!lsp::supported()) return;
+  for (const int pi : live_views(app)) {
+    if (!valid_pane(pi)) continue;
+    const DocBuffer* b = find_buf(app, app.panes[pi].buf);
+    LspState::Seen& seen = app.lsp.seen[pi];
+    const std::string& content = b ? content_file(*b) : std::string();
+    if (!b || (seen.buf == b->id && seen.content == content)) continue;
+    seen.buf = b->id;
+    seen.content = content;
+    const Source src = source_of(app, pi);
+    if (src.file.empty()) continue;
+    if (LspServer* s = server_for(app, src, true)) open_doc(*s, *b, src);
+  }
+}
+
+bool tokens_pending(const LspServer& s, BufferId buf) {
+  for (const LspPending& q : s.pending)
+    if (q.kind == LspPending::Kind::Tokens && q.buf == buf) return true;
+  return false;
+}
+
+}  // namespace
+
 void poll_lsp(App& app) {
+  open_shown(app);
   for (LspServer& s : app.lsp.servers) {
     if (s.dead || !s.proc) continue;
     for (const std::string& body : lsp::receive(*s.proc)) {
@@ -375,7 +440,8 @@ void poll_lsp(App& app) {
     }
     for (size_t i = 0; i < s.pending.size();) {
       if (since(s.pending[i].sent_ms) > kAnswerTimeoutMs) {
-        flash_status(app, "No answer from " + s.name);
+        if (s.pending[i].kind == LspPending::Kind::Definition)
+          flash_status(app, "No answer from " + s.name);
         s.pending.erase(s.pending.begin() + static_cast<std::ptrdiff_t>(i));
       } else {
         ++i;
@@ -386,7 +452,12 @@ void poll_lsp(App& app) {
     for (size_t i = 0; i < s.docs.size();) {
       LspDoc& d = s.docs[i];
       const DocBuffer* b = find_buf(app, d.buf);
+      // A first edit turns the file into a stored copy of it: still the
+      // same file for the server.
+      if (b && content_file(*b) != d.content && local_file_of(*b) == d.file)
+        d.content = content_file(*b);
       if (!b || content_file(*b) != d.content) {
+        if (DocBuffer* shown = find_buf(app, d.buf)) shown->code_overlays.clear();
         send(s, lsp::notification("textDocument/didClose", lsp::did_close_params(d.uri)));
         s.docs.erase(s.docs.begin() + static_cast<std::ptrdiff_t>(i));
         continue;
@@ -394,6 +465,20 @@ void poll_lsp(App& app) {
       if (b->doc_gen != d.sent_gen) {
         if (d.changed_ms == 0) d.changed_ms = now_ms() | 1;
         else if (since(d.changed_ms) >= kSyncDelayMs) send_change(s, d, *b);
+      }
+      // Fresh tokens for each new version the server has.
+      if (s.ready && !s.legend.empty() && d.sent_gen == b->doc_gen &&
+          d.tokens_version != d.version && !tokens_pending(s, d.buf)) {
+        LspPending q;
+        q.kind = LspPending::Kind::Tokens;
+        q.id = s.next_id++;
+        q.buf = d.buf;
+        q.doc_gen = b->doc_gen;
+        q.sent_ms = now_ms();
+        d.tokens_version = d.version;
+        send_now(s, lsp::request(q.id, "textDocument/semanticTokens/full",
+                                 lsp::semantic_tokens_params(d.uri)));
+        s.pending.push_back(q);
       }
       ++i;
     }

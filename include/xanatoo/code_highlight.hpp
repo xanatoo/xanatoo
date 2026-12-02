@@ -10,18 +10,35 @@
 #include "xanatoo/types.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <string_view>
+#include <unordered_map>
 #include <vector>
 
 namespace xanatoo {
 
 // What a run of code text is; the sheet roles `code-keyword`, `code-type`,
-// `code-string`, `code-comment`, `code-number`, `code-preprocessor`.
+// `code-string`, `code-comment`, `code-number`, `code-preprocessor`, and
+// from a language server only `code-function`, `code-variable`,
+// `code-parameter`.
 enum class CodeToken : uint8_t {
-  None, Keyword, Type, String, Comment, Number, Preprocessor
+  None, Keyword, Type, String, Comment, Number, Preprocessor,
+  Function, Variable, Parameter
 };
-inline constexpr size_t kCodeTokenCount = 7;  // None included
+inline constexpr size_t kCodeTokenCount = 10;  // None included
+
+// Classes a language server gave a code block's codepoints (None = the
+// lexer's), valid while the block's text hashes to `text_hash`
+// (code_text_hash of its spans' text). Derived, never stored.
+struct CodeOverlay {
+  size_t text_hash = 0;
+  std::vector<CodeToken> classes;
+};
+using CodeOverlays = std::unordered_map<NodeId, CodeOverlay>;
+inline size_t code_text_hash(std::string_view text) {
+  return std::hash<std::string_view>{}(text);
+}
 
 // A run of one class, in bytes of the lexed text.
 struct CodeRun {

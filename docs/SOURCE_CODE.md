@@ -1,7 +1,7 @@
 # Source code
 
-Browsing and editing source files: syntax colours, and definitions
-through a language server or a ctags file; later semantic tokens,
+Browsing and editing source files: syntax colours, semantic colours and
+definitions through a language server or a ctags file; later
 references, hover and diagnostics from the server.
 
 ## Layer 1 — source files are code documents (built)
@@ -62,7 +62,7 @@ Every place that knows a language feeds `src`:
 - forge file previews,
 - remote `text/*` responses, by the URL's file name.
 
-## Layer 3 — language server (definitions built)
+## Layer 3 — language server (definitions and semantic tokens built)
 
 Optional. Without a server installed, layers 1 and 2 behave exactly as
 they do now.
@@ -135,8 +135,9 @@ the LSP layer can reuse: both produce `file#line:N` targets.
    for Location / Location[] / LocationLink[], UTF-16 ↔ codepoint columns,
    `lsp.conf` parsing, `project_root`); the child process with a writer
    and a reader thread in `lsp_client.hpp` (Linux / macOS only); the app
-   side in `app_lsp.cpp`. A server starts lazily, on the first F12 /
-   Ctrl+click in a project, never on mere opening; its stderr goes to
+   side in `app_lsp.cpp`. A server starts when a view shows a source file
+   inside a project (a marked root: `.git`, `Cargo.toml`, …), or on the
+   first F12 / Ctrl+click anywhere; its stderr goes to
    `cache_dir()/lsp/<server>.log`. Messages wait until `initialize` is
    answered. Then the buffer is opened (`didOpen`), edits follow as
    full-text `didChange` (300 ms debounce), and closing the buffer sends
@@ -157,6 +158,26 @@ the LSP layer can reuse: both produce `file#line:N` targets.
    typescript-language-server (js, ts), lua-language-server,
    bash-language-server, haskell-language-server-wrapper. Checked under
    Xvfb with clangd, including a column after `ö` / `ß`.
-4. Semantic tokens.
+4. Semantic tokens — built. `initialize` asks for full-document tokens;
+   the legend's type names map to classes by `semantic_class` (types,
+   classes, namespaces, concepts → `code-type`; functions and methods →
+   `code-function`; variables, properties, enum members →
+   `code-variable`; parameters → `code-parameter`; macros →
+   `code-preprocessor`; the rest, keywords included, stay the lexer's).
+   After every `didOpen` / `didChange` xanatoo asks
+   `textDocument/semanticTokens/full` again; `semantic_overlays` turns the
+   answer into per-block classes (`DocBuffer::code_overlays`, block found
+   by its first line, `text_block_lines`), each stamped with the hash of
+   the block text it was computed for. Layout lays a block's overlay over
+   the lexer classes only while that hash still matches, so an edited
+   block shows the lexer's colours until the next answer, never stale
+   ones. A semantic class whose role has no colour leaves the lexer's.
+   The new roles `code-function`, `code-variable` and `code-parameter`
+   have no colour in the shipped sheets; a user sheet can set them.
+   Editing a local source file makes a stored copy of it (`db:doc:…`);
+   the server keeps seeing the copy as the file it came from (its
+   `DocumentOrigin`), so colours and definitions keep working, and a
+   definition in the same file stays in the copy. Checked under Xvfb with
+   clangd.
 5. References / hover.
 6. Diagnostics.

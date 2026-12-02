@@ -139,6 +139,9 @@ struct DocBuffer {
   xanatoo::Document doc;
   // Lists and stretches the reader folded / unfolded (fold.hpp); gone with `doc`.
   xanatoo::Folds folds;
+  // A language server's token classes for the code blocks (app_lsp.cpp);
+  // each is checked against its block's text when used.
+  xanatoo::CodeOverlays code_overlays;
   // Bumped when `doc` changes (note_edit, refresh_views_of_buf); derived
   // per-document data compares it.
   uint64_t doc_gen = 0;
@@ -652,6 +655,8 @@ struct TagsFile {
 
 // A request to a language server whose answer is still out.
 struct LspPending {
+  enum class Kind { Definition, Tokens };
+  Kind kind = Kind::Definition;
   int64_t id = 0;
   int pane = -1;           // the view that asked
   BufferId buf = kNoBuffer;
@@ -666,14 +671,17 @@ struct LspPending {
 struct LspDoc {
   BufferId buf = kNoBuffer;
   std::string content;  // content_file() it was opened as
+  std::string file;     // the source file (absolute), also for a stored copy
   std::string uri;
   int64_t version = 1;
   uint64_t sent_gen = 0;    // DocBuffer::doc_gen the server has
   uint64_t changed_ms = 0;  // first unsent edit (debounce), 0 = none
+  int64_t tokens_version = 0;  // `version` semantic tokens were asked for
 };
 
 // One running language server (docs/SOURCE_CODE.md "Layer 3"), per
-// (command, project root); started by the first Go to Definition there.
+// (command, project root); started when a view shows a source file of a
+// project (or by Go to Definition anywhere).
 struct LspServer {
   std::string key;  // command + "\n" + root
   std::string name;  // argv[0]'s file name, for messages
@@ -684,6 +692,8 @@ struct LspServer {
   std::string error;
   int64_t next_id = 1;
   int64_t init_id = 0;
+  // Class of each semantic token type; empty = the server has no tokens.
+  std::vector<xanatoo::CodeToken> legend;
   std::vector<std::string> waiting;  // bodies held until ready
   std::vector<LspDoc> docs;
   std::vector<LspPending> pending;
@@ -693,6 +703,13 @@ struct LspState {
   bool conf_loaded = false;
   std::vector<xanatoo::lsp::ServerConf> conf;  // config_dir()/lsp.conf
   std::vector<LspServer> servers;
+  // What each view showed when last looked at, so the file checks run
+  // only when that changes.
+  struct Seen {
+    BufferId buf = kNoBuffer;
+    std::string content;
+  };
+  Seen seen[kMaxViews];
 };
 
 // What the pointer is currently over (rebuilt on every mouse move).

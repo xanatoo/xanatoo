@@ -745,6 +745,21 @@ size_t line_number(const Document& doc, const Caret& caret) {
   return found;
 }
 
+std::vector<TextBlockLine> text_block_lines(const Document& doc) {
+  std::vector<NodeId> texts;
+  collect_text_nodes(doc, doc.root, texts);
+  std::vector<TextBlockLine> out;
+  out.reserve(texts.size());
+  size_t line = 1;
+  for (const NodeId id : texts) {
+    out.push_back({id, line});
+    for (const InlineSpan& sp : doc.get(id).spans)
+      for (const char c : sp.text) line += c == '\n';
+    line += 2;  // the block's line end, then the empty line
+  }
+  return out;
+}
+
 Selector line_selector(size_t first, size_t last) {
   std::string v = std::to_string(first);
   if (last > first) v += "-" + std::to_string(last);
