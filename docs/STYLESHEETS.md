@@ -279,6 +279,13 @@ properties `color` (beats the block colour), `font` (one of the block face
 names above), `background` (only `code` uses it) and `underline` (`#t` /
 `#f`).
 
+**Code token roles:** `code-keyword`, `code-type`, `code-string`,
+`code-comment`, `code-number`, `code-preprocessor` colour the tokens of a
+code block that names its language (a fenced block such as ```` ```cpp ````,
+an HTML `<pre><code class="language-…">`, a source file). Only `color`
+applies; `(color none)` leaves a token in the code block's own colour
+(`typewriter.xss` does this for all six). `docs/SOURCE_CODE.md`.
+
 **Inline semantic role:** `metadata` is independent of the kind of span.
 An article's source hostname can be metadata *inside its title line*;
 the link to its discussion can be metadata and still be a clickable `link`.

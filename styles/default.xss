@@ -96,4 +96,14 @@
   (role cite   (color "#5a328c") (underline #t))
   (role footnote-ref (color "#1e5ab4"))
   (role code   (color "#82371e") (background (rgba 245 235 220 200)))
-  (role strike (color "#5a5a5f")))
+  (role strike (color "#5a5a5f"))
+
+  ;; Syntax highlighting in code blocks that name their language (```cpp,
+  ;; source files). Only the colour counts; (color none) leaves the token
+  ;; in the code block's own colour.
+  (role code-keyword      (color "#7a2e8c"))
+  (role code-type         (color "#1f6f8b"))
+  (role code-string       (color "#2e7d32"))
+  (role code-comment      (color "#7a776e"))
+  (role code-number       (color "#b3541e"))
+  (role code-preprocessor (color "#9a6a00")))

@@ -2,6 +2,21 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Source code highlighting
+
+- Source files (by extension, `CMakeLists.txt`, `Makefile`, `#!` line) open
+  as code documents instead of Markdown and save back byte for byte
+  (`code_highlight.hpp`); dropping one on the window opens it too.
+- Code blocks naming a language are coloured by a small built-in lexer
+  (29 languages) through the new sheet roles `code-keyword` …
+  `code-preprocessor`; all shipped sheets set them (typewriter: none).
+  Languages also come from HTML `language-x` classes, forge previews and
+  raw remote files.
+- Later: one continuous frame for a source file (now one per block),
+  `line:N` selector, ctags definition links, then the optional LSP
+  client (semantic tokens, definitions, references, hover).
+  docs/SOURCE_CODE.md.
+
 ## Status (2026-12-02) — Let Android sleep after playback
 
 - Text to speech and media playback kept the device awake for good: the

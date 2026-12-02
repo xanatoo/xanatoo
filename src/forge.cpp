@@ -4,6 +4,7 @@
 #include "xanatoo/forge.hpp"
 
 #include "forum_common.hpp"
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/html_min.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/http_url.hpp"
@@ -600,7 +601,9 @@ std::optional<Document> file_page(const ForgeRef& ref, std::string* err) {
   } else if (body.empty()) {
     forum::add_note(doc, root, "Empty file.");
   } else {
-    doc.append_text(doc.create(NodeKind::CodeBlock, root), body);
+    const NodeId code = doc.create(NodeKind::CodeBlock, root);
+    doc.get(code).src = source_language(forge_filename(ref), body);
+    doc.append_text(code, body);
   }
   err->clear();
   return doc;

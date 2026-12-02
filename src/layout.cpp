@@ -2079,7 +2079,9 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         text_x = x;
         text_w = max_width;
       }
+      const size_t glyph0 = out.glyphs.size();
       layout_role_text(doc, node, BlockRole::CodeBlock, text_x, y, text_w, out);
+      if (!node.src.empty()) highlight_code_glyphs(node, glyph0, out);
       out.code_blocks.push_back({id, x, start_y, max_width, y - start_y});
       y += after(BlockRole::CodeBlock);
       out.boxes.push_back({id, x, start_y, max_width, y - start_y});
@@ -3315,6 +3317,53 @@ void LayoutEngine::layout_role_text(const Document& doc, const Node& node,
                                     BlockRole role, float x, float& y,
                                     float max_width, LayoutResult& out) {
   layout_paragraph(doc, node, x, y, max_width, out, (*style_)[role].font, role);
+}
+
+void LayoutEngine::highlight_code_glyphs(const Node& node, size_t glyph0,
+                                         LayoutResult& out) {
+  if (glyph0 >= out.glyphs.size()) return;
+  bool any = false;
+  for (size_t t = 1; t < kCodeTokenCount; ++t) {
+    const InlineStyle& is = style_->code_tokens[t];
+    any = any || (is.has_color && is.color.visible());
+  }
+  if (!any) return;
+  std::string text;
+  for (const InlineSpan& sp : node.spans) text += sp.text;
+  const size_t hash = std::hash<std::string>{}(text);
+  CodeClasses& cc = code_cache_[node.id];
+  if (cc.lang != node.src || cc.text_hash != hash || cc.text_size != text.size()) {
+    if (code_cache_.size() > 4096) {
+      // Pages come and go; keep only this one.
+      CodeClasses keep;
+      code_cache_.clear();
+      code_cache_[node.id] = std::move(keep);
+    }
+    CodeClasses& fresh = code_cache_[node.id];
+    fresh.lang = node.src;
+    fresh.text_hash = hash;
+    fresh.text_size = text.size();
+    fresh.classes = code_token_classes(node.src, text);
+    fresh.span_start.clear();
+    uint32_t cps = 0;
+    for (const InlineSpan& sp : node.spans) {
+      fresh.span_start.push_back(cps);
+      for (char c : sp.text)
+        if ((static_cast<unsigned char>(c) & 0xC0) != 0x80) ++cps;
+    }
+  }
+  const CodeClasses& use = code_cache_[node.id];
+  if (use.classes.empty()) return;
+  for (size_t gi = glyph0; gi < out.glyphs.size(); ++gi) {
+    PositionedGlyph& g = out.glyphs[gi];
+    if (g.node != node.id || g.auto_link || g.kind == InlineKind::Link ||
+        g.span_index >= use.span_start.size())
+      continue;
+    const size_t k = use.span_start[g.span_index] + g.char_index;
+    if (k >= use.classes.size() || use.classes[k] == CodeToken::None) continue;
+    const InlineStyle& is = (*style_)[use.classes[k]];
+    if (is.has_color && is.color.visible()) g.color = is.color;
+  }
 }
 
 void LayoutEngine::layout_cued_text(const Document& doc, const Node& node,

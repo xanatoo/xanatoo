@@ -3,6 +3,7 @@
 
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/parse.hpp"
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/html_page.hpp"
 #include "xanatoo/org.hpp"
@@ -3972,9 +3973,29 @@ std::string serialize_stored_document(const Document& doc) {
   return serialize_xml(doc, nullptr, XmlInvalid::Replace);
 }
 
+namespace {
+
+// A source file (source_language): by its name, or a script without an
+// extension whose first code block starts with "#!".
+bool path_holds_source(std::string_view path, const Document& doc) {
+  if (!source_language(path).empty()) return true;
+  if (doc.root == INVALID_NODE) return false;
+  const Node& root = doc.get(doc.root);
+  if (root.children.empty()) return false;
+  const Node& first = doc.get(root.children.front());
+  if (first.kind != NodeKind::CodeBlock || first.src.empty() ||
+      first.spans.empty())
+    return false;
+  return !source_language(path, first.spans.front().text).empty();
+}
+
+}  // namespace
+
 Document parse_document(std::string_view source, std::string_view path) {
   if (path_uses_xml(path)) return parse_xml(source);
   // Before the S-expression sniff: a text file may well start with '('.
+  if (const std::string lang = source_language(path, source); !lang.empty())
+    return source_code_document(source, lang);
   if (path_uses_plain_text(path)) return plain_text_document(source);
   if (looks_like_sexpr(source)) return parse_sexpr(source);
   if (path_uses_sexpr(path)) return parse_xml(source);
@@ -3989,7 +4010,8 @@ Document parse_document(std::string_view source, std::string_view path) {
 
 std::string serialize_document(const Document& doc, std::string_view path) {
   if (path_uses_xml(path)) return serialize_xml(doc);
-  if (path_uses_plain_text(path)) return serialize_plain_text(doc);
+  if (path_uses_plain_text(path) || path_holds_source(path, doc))
+    return serialize_plain_text(doc);
   // S-expressions are read only: what xanatoo keeps of a .sexp document
   // (its drafts) is XML, which parse_document reads back by content.
   if (path_uses_sexpr(path)) return serialize_xml(doc);

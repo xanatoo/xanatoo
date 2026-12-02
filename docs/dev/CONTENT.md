@@ -221,6 +221,26 @@ the author source). HN lists and feed entries write records.
 by Author: `Pane::author_marks`, one range per text node because highlight
 ranges compare node ids, washed with `DocStyle::author_mark`).
 
+## Source code (`code_highlight.hpp`)
+
+- `parse_document` checks `source_language(path, text)` first: a known
+  extension / file name (`CMakeLists.txt`, `Makefile`, …) or, without an
+  extension, a `#!` line makes the file a `source_code_document`: code
+  blocks with `src` = language id, split at empty lines that no comment or
+  string spans. `serialize_document` writes such a path back with
+  `serialize_plain_text` (byte-exact for `\n` files ending in a newline).
+- Highlighting is derived, never stored: `LayoutEngine::highlight_code_glyphs`
+  colours a CodeBlock's glyphs with `code_token_classes` (one class per
+  codepoint, cached per node by text hash) and the sheet's
+  `DocStyle::code_tokens`. Links keep their link colour.
+- Other sources of `src`: Markdown fences / `:::code lang=`, HTML
+  `language-x` / `lang-x` / `highlight-source-x` / pandoc `sourceCode x` /
+  `data-lang` on `<pre>` or `<code>` (`html_code_language`), forge file
+  previews, and remote `text/*` responses by URL file name (`web_fetch`).
+- Adding a language: one `Lang` entry in `code_highlight.cpp`, its aliases
+  and extensions in the tables below it, a test in
+  `tests/code_highlight_tests.cpp`. Design and LSP plan: `docs/SOURCE_CODE.md`.
+
 ## HTML fragments (`html_min.hpp`)
 
 - `html_append_blocks`: tag soup → Paragraph / Heading / List / ListItem /

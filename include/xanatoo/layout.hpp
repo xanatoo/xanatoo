@@ -470,6 +470,20 @@ private:
   std::shared_ptr<const MathBox> math_box(const InlineSpan& sp);
   std::unordered_map<std::string, std::shared_ptr<const MathBox>> math_cache_;
 
+  // Syntax highlighting of a code block with a language (node.src): the
+  // token class of each codepoint of its text, cached by node while the
+  // language and text stay the same (code_highlight.hpp).
+  struct CodeClasses {
+    std::string lang;
+    size_t text_hash = 0;
+    size_t text_size = 0;
+    std::vector<uint32_t> span_start;  // codepoint offset of each span
+    std::vector<CodeToken> classes;
+  };
+  std::unordered_map<NodeId, CodeClasses> code_cache_;
+  // Recolour the glyphs `glyph0`… of code block `node` by token class.
+  void highlight_code_glyphs(const Node& node, size_t glyph0, LayoutResult& out);
+
   // Author of the Thread's first Message while laying out that Thread.
   std::string thread_op_;
   bool skipped_any_ = false;

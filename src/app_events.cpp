@@ -16,6 +16,7 @@
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/gallery.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/drop_url.hpp"
@@ -119,7 +120,8 @@ static void on_dropfile(App& app, SDL_Event& ev, bool imgui_mouse,
        xanatoo::ends_with(low, ".txt") ||
        xanatoo::ends_with(low, ".org") || xanatoo::ends_with(low, ".gmi") ||
        xanatoo::ends_with(low, ".gemini") || xanatoo::path_uses_html(low) ||
-       xanatoo::is_pandoc_path(low) || xanatoo::is_fixed_layout_path(low));
+       xanatoo::is_pandoc_path(low) || xanatoo::is_fixed_layout_path(low) ||
+       !xanatoo::source_language(low).empty());
 
   if (is_doc) {
     if (!std::filesystem::exists(fpath)) {

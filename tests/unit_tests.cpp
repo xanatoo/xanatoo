@@ -106,6 +106,7 @@ void test_snapshots(int& passed, int& failed);
 void test_bot_wall(int& passed, int& failed);
 void test_audio(int& passed, int& failed);
 void test_time_stretch(int& passed, int& failed);
+void test_code_highlight(int& passed, int& failed);
 void test_media(int& passed, int& failed);
 void test_attribution(int& passed, int& failed);
 void test_speech_cast(int& passed, int& failed);
@@ -2966,6 +2967,11 @@ void test_style_sheets_shipped() {
     EXPECT(a->has_color == b->has_color && a->has_font == b->has_font &&
            (!a->has_color || a->color == b->color) &&
            (!a->has_font || a->font == b->font));
+  }
+  for (size_t i = 0; i < kCodeTokenCount; ++i) {
+    const InlineStyle& a = def.code_tokens[i];
+    const InlineStyle& b = builtin.code_tokens[i];
+    EXPECT(a.has_color == b.has_color && (!a.has_color || a.color == b.color));
   }
   EXPECT(def.metadata.has_font == builtin.metadata.has_font);
   EXPECT(def.metadata.font == builtin.metadata.font);
@@ -11107,6 +11113,7 @@ int main() {
   test_audio(g_passed, g_failed);
   test_media(g_passed, g_failed);
   test_time_stretch(g_passed, g_failed);
+  test_code_highlight(g_passed, g_failed);
   test_attribution(g_passed, g_failed);
   test_speech_cast(g_passed, g_failed);
 

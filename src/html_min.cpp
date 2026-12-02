@@ -8,6 +8,7 @@
 
 #include "xanatoo/html_min.hpp"
 #include "xanatoo/attribution.hpp"
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/table_grid.hpp"
 #include "xanatoo/util.hpp"
@@ -169,6 +170,7 @@ constexpr int kIconEdge = 48;
 
 template <class F>
 void for_each_class(std::string_view attrs, F&& fn);
+std::string html_code_language(std::string_view attrs);
 std::string table_float_side(std::string_view attrs);
 std::string css_decl(std::string_view attrs, std::string_view key);
 std::string html_cell_align(std::string_view attrs);
@@ -767,6 +769,12 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
   }
   if (tag == "code" || tag == "tt" || tag == "kbd" || tag == "samp") {
     ++code_;
+    // <pre><code class="language-rust">: the code block's language.
+    if (tag == "code" && pre_mode() && owner() != INVALID_NODE) {
+      Node& n = doc_.get(owner());
+      if (n.kind == NodeKind::CodeBlock && n.src.empty())
+        n.src = html_code_language(attrs);
+    }
     return;
   }
   if (tag == "del" || tag == "s" || tag == "strike") {
@@ -949,6 +957,7 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
                                          : NodeKind::Heading;
       f.node = doc_.create(k, container());
       if (k == NodeKind::Heading) doc_.get(f.node).level = tag[1] - '0';
+      if (k == NodeKind::CodeBlock) doc_.get(f.node).src = html_code_language(attrs);
     }
     strong_ += f.strong_add;
     push(std::move(f));
@@ -1208,6 +1217,27 @@ void for_each_class(std::string_view attrs, F&& fn) {
     if (!tok.empty() && fn(tok)) return;
     p = e + 1;
   }
+}
+
+// The language of <pre> / <code> by its classes: "language-x", "lang-x",
+// "highlight-source-x" (GitHub), "sourceCode x" (pandoc), or data-lang.
+std::string html_code_language(std::string_view attrs) {
+  std::string lang = code_language(html_attr(attrs, "data-lang"));
+  if (!lang.empty()) return lang;
+  bool source_code = false;
+  for_each_class(attrs, [&](std::string_view tok) {
+    source_code = source_code || tok == "sourcecode";
+    return false;
+  });
+  for_each_class(attrs, [&](std::string_view tok) {
+    const bool prefixed = starts_with(tok, "language-") ||
+                          starts_with(tok, "lang-") ||
+                          starts_with(tok, "highlight-source-");
+    if (!prefixed && !source_code) return false;
+    lang = code_language(tok);
+    return !lang.empty();
+  });
+  return lang;
 }
 
 std::string figure_float_side(std::string_view attrs) {

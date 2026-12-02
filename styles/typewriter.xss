@@ -28,4 +28,8 @@
   (role message-meta (color "#666666"))
   (role link       (color "#222222") (underline #t))
   (role cite       (color "#222222") (underline #t))
-  (role code       (color "#222222") (background "#ecece4")))
+  (role code       (color "#222222") (background "#ecece4"))
+  ;; One ribbon: no syntax colours.
+  (role code-keyword (color none)) (role code-type (color none))
+  (role code-string (color none)) (role code-comment (color none))
+  (role code-number (color none)) (role code-preprocessor (color none)))

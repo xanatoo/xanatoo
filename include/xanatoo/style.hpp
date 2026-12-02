@@ -10,6 +10,7 @@
 // Precedence: reader view prefs (line spacing, margins, measure, zoom,
 // --font) > style sheet > built-in default.
 
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/font.hpp"
 #include "xanatoo/sexpr.hpp"
 #include "xanatoo/types.hpp"
@@ -181,6 +182,10 @@ struct DocStyle {
   // Links whose page was visited before (`visited-link`). Without a colour
   // the link colour is faded towards the paper (visited_link_color).
   InlineStyle visited;
+  // Syntax highlighting in code blocks with a language (code_highlight.hpp):
+  // `code-keyword`, `code-type`, … by CodeToken. Only the colour is used; an
+  // unset or invisible (`none`) colour leaves the code block's own.
+  InlineStyle code_tokens[kCodeTokenCount];
   // One part per sheet that contributes to the variant (see StyleVariant).
   std::map<std::string, std::vector<StyleVariant>> variants;
   // Sheets that lent the colour / font group (StyleChoice); empty = the
@@ -195,6 +200,12 @@ struct DocStyle {
   }
   const InlineStyle& operator[](InlineKind k) const {
     return inl[static_cast<size_t>(k)];
+  }
+  const InlineStyle& operator[](CodeToken t) const {
+    return code_tokens[static_cast<size_t>(t)];
+  }
+  InlineStyle& operator[](CodeToken t) {
+    return code_tokens[static_cast<size_t>(t)];
   }
   InlineStyle& operator[](RelRole r) { return rel_roles[static_cast<size_t>(r)]; }
   const InlineStyle& operator[](RelRole r) const {

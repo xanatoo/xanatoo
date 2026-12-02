@@ -5,6 +5,7 @@
 
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/bot_wall.hpp"
+#include "xanatoo/code_highlight.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/html_footnotes.hpp"
@@ -993,8 +994,14 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
   if (type == "text/markdown" || type == "text/x-markdown")
     return parse_document(body, "remote.md");
   if (type == "text/gemini") return parse_gemtext(body);
-  if (starts_with(type, "text/") || type == "application/json")
+  if (starts_with(type, "text/") || type == "application/json" ||
+      type == "application/javascript" || type == "application/x-sh") {
+    // Source files by the URL's file name (raw GitHub files are text/plain).
+    std::string lang = source_language(fin, body);
+    if (lang.empty() && type == "application/json") lang = "json";
+    if (!lang.empty()) return source_code_document(body, lang);
     return plain_text_document(body);
+  }
   if (failed) return std::nullopt;  // keep the HTTP error text
   if (err) *err = "cannot show " + type + " (" + std::to_string(body.size()) + " bytes)";
   return std::nullopt;

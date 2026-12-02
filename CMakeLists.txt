@@ -209,6 +209,7 @@ add_executable(xanatoo
   src/parse.cpp
   src/xml.cpp
   src/source_view.cpp
+  src/code_highlight.cpp
   src/gallery.cpp
   src/org.cpp
   src/editor.cpp
@@ -803,6 +804,7 @@ add_executable(xanatoo_tests
   tests/audio_tests.cpp
   tests/media_tests.cpp
   tests/time_stretch_tests.cpp
+  tests/code_highlight_tests.cpp
   src/ui_help.cpp
   src/fixed_layout.cpp
   src/paginate.cpp
@@ -822,6 +824,7 @@ add_executable(xanatoo_tests
   src/parse.cpp
   src/xml.cpp
   src/source_view.cpp
+  src/code_highlight.cpp
   src/gallery.cpp
   src/org.cpp
   src/editor.cpp
@@ -1161,7 +1164,7 @@ target_compile_definitions(xanatoo_youtube_tests PRIVATE XANATOO_YOUTUBE=0
 add_test(NAME youtube_tests COMMAND xanatoo_youtube_tests)
 add_executable(xanatoo_video_sites_tests
   tests/video_sites_tests.cpp src/video_sites.cpp src/util.cpp src/paths.cpp
-  src/version.cpp src/document.cpp src/search.cpp src/html_min.cpp)
+  src/version.cpp src/document.cpp src/search.cpp src/html_min.cpp src/code_highlight.cpp)
 target_include_directories(xanatoo_video_sites_tests PRIVATE include ${SDL2_INCLUDE_DIRS})
 target_link_libraries(xanatoo_video_sites_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_video_sites_tests PRIVATE XANATOO_VIDEO=0
@@ -1170,7 +1173,7 @@ target_compile_definitions(xanatoo_video_sites_tests PRIVATE XANATOO_VIDEO=0
 add_test(NAME video_sites_tests COMMAND xanatoo_video_sites_tests)
 add_executable(xanatoo_archive_tests
   tests/archive_tests.cpp src/archive.cpp src/util.cpp src/paths.cpp
-  src/version.cpp src/document.cpp src/html_min.cpp src/search.cpp)
+  src/version.cpp src/document.cpp src/html_min.cpp src/search.cpp src/code_highlight.cpp)
 target_include_directories(xanatoo_archive_tests PRIVATE include ${SDL2_INCLUDE_DIRS})
 target_link_libraries(xanatoo_archive_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_archive_tests PRIVATE XANATOO_HTTPS=0

@@ -78,6 +78,19 @@ constexpr RelRoleName kRelRoles[] = {
     {"score", RelRole::Score},
 };
 
+struct CodeRoleName {
+  const char* name;
+  CodeToken token;
+};
+constexpr CodeRoleName kCodeRoles[] = {
+    {"code-keyword", CodeToken::Keyword},
+    {"code-type", CodeToken::Type},
+    {"code-string", CodeToken::String},
+    {"code-comment", CodeToken::Comment},
+    {"code-number", CodeToken::Number},
+    {"code-preprocessor", CodeToken::Preprocessor},
+};
+
 constexpr InlineName kInlineRoles[] = {
     {"text", InlineKind::Text},     {"emphasis", InlineKind::Emphasis},
     {"strong", InlineKind::Strong}, {"strike", InlineKind::Strike},
@@ -391,6 +404,11 @@ class SheetReader {
     for (const auto& r : kRelRoles) {
       if (name != r.name) continue;
       inline_props(f, style_[r.role]);
+      return;
+    }
+    for (const auto& r : kCodeRoles) {
+      if (name != r.name) continue;
+      inline_props(f, style_[r.token]);
       return;
     }
     warn("unknown role " + name);
@@ -731,6 +749,16 @@ DocStyle builtin_style() {
   rel(RelRole::Hashtag, {47, 125, 50, 255});
   rel(RelRole::Date, {74, 101, 133, 255});
   rel(RelRole::Score, {163, 50, 60, 255});
+  const auto code = [&](CodeToken t, Rgba c) {
+    s[t].has_color = true;
+    s[t].color = c;
+  };
+  code(CodeToken::Keyword, {122, 46, 140, 255});
+  code(CodeToken::Type, {31, 111, 139, 255});
+  code(CodeToken::String, {46, 125, 50, 255});
+  code(CodeToken::Comment, {122, 119, 110, 255});
+  code(CodeToken::Number, {179, 84, 30, 255});
+  code(CodeToken::Preprocessor, {154, 106, 0, 255});
   return s;
 }
 
@@ -909,6 +937,8 @@ void copy_style_group(DocStyle& dst, const DocStyle& src, unsigned groups) {
   inl(dst.metadata, src.metadata);
   inl(dst.visited, src.visited);
   for (size_t i = 0; i < kRelRoleCount; ++i) inl(dst.rel_roles[i], src.rel_roles[i]);
+  for (size_t i = 0; i < kCodeTokenCount; ++i)
+    inl(dst.code_tokens[i], src.code_tokens[i]);
 }
 
 bool load_style(const StyleChoice& choice, DocStyle& out, std::string* error) {
