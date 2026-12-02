@@ -2733,20 +2733,28 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         }
         float bottom = top;
         const size_t first_img = out.images.size();
+        const size_t first_box = out.boxes.size();
         in_image_float_ = true;
         layout_node(doc, id, bx, bottom, fw, out);
         in_image_float_ = false;
         if (bottom > top) {
           // The image may be narrower than the room reserved for it (a
-          // remote thumbnail has a fixed edge): wrap text at what is drawn
-          // (left floats; a right float stays against the column edge).
+          // remote thumbnail has a fixed edge): wrap text at what is drawn.
+          // A right float moves over to stay against the column edge.
           float used = fw;
           for (size_t k = first_img; k < out.images.size(); ++k)
             if (out.images[k].node == id) used = std::min(fw, out.images[k].width);
+          if (right && used < fw) {
+            const float dx = fw - used;
+            for (size_t k = first_img; k < out.images.size(); ++k)
+              if (out.images[k].node == id) out.images[k].x += dx;
+            for (size_t k = first_box; k < out.boxes.size(); ++k)
+              if (out.boxes[k].node == id) out.boxes[k].x += dx;
+          }
           FloatBox fb;
           fb.top = top; fb.bottom = bottom;
           fb.side = right ? FloatSide::Right : FloatSide::Left;
-          fb.left = right ? bx - gap : bx;
+          fb.left = right ? x + max_width - used - gap : bx;
           fb.right = right ? bx + fw : bx + used + gap;
           floats_.push_back(fb);
         }

@@ -3395,6 +3395,41 @@ void test_layout_figure_rows() {
     if (pi) EXPECT(text_x >= pi->x + pi->width);
   }
 
+  // A right float narrower than its slot sits against the column's right
+  // edge, and the text beside it runs up to the drawn image (regression:
+  // Digg feed thumbnails kept a wide gap on their right).
+  {
+    Document fdoc;
+    const NodeId froot = fdoc.create(NodeKind::Document);
+    const NodeId fim = fdoc.create(NodeKind::Image, froot);
+    fdoc.get(fim).src = "https://example.org/thumb.jpg";
+    fdoc.get(fim).float_side = "right";
+    const NodeId fp = fdoc.create(NodeKind::Paragraph, froot);
+    fdoc.append_text(fp, "Text beside the floating thumbnail, long enough to "
+                         "wrap a few times before it runs past the image.");
+    LayoutResult fl = engine.layout(fdoc, width);
+    const PositionedImage* pi = nullptr;
+    for (const PositionedImage& im : fl.images)
+      if (im.node == fim) pi = &im;
+    const LayoutBox* ib = nullptr;
+    const LayoutBox* pb = nullptr;
+    for (const LayoutBox& bx : fl.boxes) {
+      if (bx.node == fim) ib = &bx;
+      if (bx.node == fp) pb = &bx;
+    }
+    float text_r = -1e9f;
+    for (const PositionedGlyph& g : fl.glyphs)
+      if (g.node == fp && g.y < (pi ? pi->y + pi->height : 0.f))
+        text_r = std::max(text_r, g.x + g.advance);
+    EXPECT(pi != nullptr && ib != nullptr && pb != nullptr);
+    if (pi && ib && pb) {
+      EXPECT(std::fabs(pi->x + pi->width - (pb->x + pb->width)) < 1.f);
+      EXPECT(ib->x == pi->x);
+      EXPECT(text_r <= pi->x);
+      EXPECT(text_r > pi->x - 4.f * 18.f);
+    }
+  }
+
   // Plain block images share rows the same way; one alone does not.
   Document idoc;
   const NodeId iroot = idoc.create(NodeKind::Document);
