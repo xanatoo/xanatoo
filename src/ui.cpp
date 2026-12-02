@@ -3352,8 +3352,8 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
   if (state.tab_bar_visible && !state.tab_labels.empty()) {
     // The tabs stand on the strip's bottom edge: no bottom padding and no
     // window border, so the active tab flows straight into the page below.
-    const float tab_top_pad = 3.f * scale_;
-    const float tab_h = tab_top_pad + 26.f * scale_;
+    const float tab_top_pad = std::round(3.f * scale_);
+    const float tab_h = tab_top_pad + std::round(26.f * scale_);
     // Tab-strip spacing is intentionally tight, but its context popup must
     // use the same comfortable padding as the other menus.
     const ImVec2 menu_window_padding = ImGui::GetStyle().WindowPadding;
@@ -3368,6 +3368,9 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.f * scale_, tab_top_pad));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+    // The default 32px minimum would stretch the strip past top_reserved and
+    // paint its background over the page and docked panels.
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowMinSize, ImVec2(1.f, 1.f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.f * scale_, 0.f));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(9.f * scale_, 4.f * scale_));
     ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 4.f * scale_);
@@ -3731,7 +3734,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       }
     }
     ImGui::End();
-    ImGui::PopStyleVar(8);
+    ImGui::PopStyleVar(9);
     result.top_reserved += tab_h;
   }
 }
