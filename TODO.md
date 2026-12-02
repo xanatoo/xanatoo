@@ -2,10 +2,11 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
-## Status (2026-12-02) — Context panel: Open in New Tab
+## Status (2026-12-02) — Context panel: Open in Current / New Tab
 
-- The Context panel's right-click menu has "Open in New Tab" above its
-  zoom items: the page it shows (or is loading) opens as a real tab via
+- The Context panel's right-click menu has "Open in Current Tab"
+  (`OpenInView`, the focused view) and "Open in New Tab" above its
+  zoom items; the new tab: the page it shows (or is loading) opens as a real tab via
   `OpenLinkInTab`, a picture via `OpenImageInTab`
   (`context_page_address`). Not offered when the panel shows nothing.
 

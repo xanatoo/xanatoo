@@ -5062,6 +5062,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   }
   if (ImGui::BeginPopup("##panel_zoom_menu")) {
     if (!zoom_menu_page_.empty()) {
+      if (ImGui::MenuItem("Open in Current Tab")) {
+        cmd = UiCommand::OpenInView;
+        result.arg = zoom_menu_page_;
+      }
       if (ImGui::MenuItem("Open in New Tab")) {
         cmd = zoom_menu_page_image_ ? UiCommand::OpenImageInTab
                                     : UiCommand::OpenLinkInTab;

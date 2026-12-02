@@ -2460,6 +2460,12 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::OpenLinkInTab:
       if (!arg.empty()) open_link_in_tab(app, app.focus, arg);
       break;
+    case C::OpenInView:
+      if (!arg.empty()) {
+        app.key_focus = KeyFocus::Document;  // the page it opens is read next
+        navigate_to_url(app, arg);
+      }
+      break;
     case C::OpenLinkInTrail:
       if (!arg.empty()) open_link_in_trail(app, app.focus, arg);
       break;

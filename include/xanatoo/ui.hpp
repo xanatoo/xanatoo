@@ -148,6 +148,7 @@ enum class UiCommand {
   CopyText,        // arg = text for the clipboard (an address)
   OpenBookmarkInTab, // arg = bookmark address: new top-level tab
   OpenLinkInTab,   // arg = href of a link in the focused view: new tab
+  OpenInView,      // arg = absolute address: open it in the focused view
   OpenLinkInTrail, // arg = href of a link in the focused view: Trail tiles
   OpenBlock,        // arg = index into UiState::context_blocks: cut the view to it
   OpenBlockInWindow, // … in a new document window (tabs keep no cut)
@@ -984,8 +985,9 @@ public:
   void open_window_menu(float x, float y, uint32_t buffer_id);
   // Right-click on a document panel (Context, Help): its zoom; `target` is
   // the ZoomIn arg ("context", "help"), `percent` its zoom now. A non-empty
-  // `page` (the address the panel shows) adds "Open in New Tab", as a
-  // picture (OpenImageInTab) when `page_is_image`.
+  // `page` (the address the panel shows) adds "Open in Current Tab"
+  // (OpenInView) and "Open in New Tab" (OpenImageInTab when
+  // `page_is_image`).
   void open_zoom_menu(float x, float y, const std::string& target, int percent,
                       const std::string& page = {}, bool page_is_image = false);
   // Divider badge / right-click: relationship and orientation menu.
