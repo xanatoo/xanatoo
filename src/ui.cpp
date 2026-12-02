@@ -3350,7 +3350,10 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
 
   // ---- Document tab strip (browser-style) ----
   if (state.tab_bar_visible && !state.tab_labels.empty()) {
-    const float tab_h = 32.f * scale_;
+    // The tabs stand on the strip's bottom edge: no bottom padding and no
+    // window border, so the active tab flows straight into the page below.
+    const float tab_top_pad = 3.f * scale_;
+    const float tab_h = tab_top_pad + 26.f * scale_;
     // Tab-strip spacing is intentionally tight, but its context popup must
     // use the same comfortable padding as the other menus.
     const ImVec2 menu_window_padding = ImGui::GetStyle().WindowPadding;
@@ -3363,19 +3366,24 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
         ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
         ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoCollapse;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.f * scale_, 3.f * scale_));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(4.f * scale_, tab_top_pad));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(4.f * scale_, 0.f));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(9.f * scale_, 4.f * scale_));
     ImGui::PushStyleVar(ImGuiStyleVar_TabRounding, 4.f * scale_);
     ImGui::PushStyleVar(ImGuiStyleVar_TabBorderSize, 1.f);
     ImGui::PushStyleVar(ImGuiStyleVar_TabBarOverlineSize, 2.f * scale_);
+    // No separator: the baseline below is drawn by hand, open under the
+    // active tab.
+    ImGui::PushStyleVar(ImGuiStyleVar_TabBarBorderSize, 0.f);
     if (ImGui::Begin("##tabs", nullptr, tab_flags)) {
       // Dragging reorders; the new order goes back as ReorderTabs. Ids are
       // the buffer ids, so a tab keeps its place when the order changes.
       std::vector<std::pair<ImGuiID, uint32_t>> tab_item_ids;
       const float strip_top = vp->Pos.y + result.top_reserved;
       const float button_w = 26.f * scale_;
-      const float tab_button_h = tab_h - 6.f * scale_;
+      const float strip_bottom = strip_top + tab_h;
+      const float tab_button_h = tab_h - tab_top_pad;
       const int button_colors = push_toolbar_button_style();
       // New document: a blank local (database) document in a new tab, ready
       // to type into; it is listed under Local documents at once.
@@ -3405,9 +3413,17 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       const float tab_offset = std::max(1.f, std::round(scale_));
       ImDrawList* strip_draw = ImGui::GetWindowDrawList();
       ImVec2 clip_top = strip_draw->GetClipRectMin();
-      // Let the raised accent use the strip padding above the child.
+      ImVec2 clip_bottom = strip_draw->GetClipRectMax();
+      // Let the raised accent use the strip padding above the child, and
+      // the tabs reach the strip's bottom edge (the parent clips its padding).
       clip_top.y = std::max(strip_top, clip_top.y - tab_offset - 1.f);
-      ImGui::PushClipRect(clip_top, strip_draw->GetClipRectMax(), false);
+      clip_bottom.y = strip_bottom;
+      ImGui::PushClipRect(clip_top, clip_bottom, false);
+      // Put the tab bottoms (incl. the inactive tabs' bottom offset) on the
+      // strip's bottom edge.
+      ImGui::SetCursorPosY(std::max(
+          0.f, tab_button_h - ImGui::GetFrameHeight() - tab_offset));
+      float active_x0 = 0.f, active_x1 = 0.f;  // gap in the baseline
       if (ImGui::BeginTabBar("##doctabs",
                              ImGuiTabBarFlags_FittingPolicyScroll |
                                  ImGuiTabBarFlags_Reorderable |
@@ -3520,6 +3536,8 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             draw->PushClipRect(ImVec2(bar->ScrollingRectMinX, min.y),
                                ImVec2(bar->ScrollingRectMaxX, max.y), true);
             if (active) {
+              active_x0 = std::max(min.x + 1.f, bar->ScrollingRectMinX);
+              active_x1 = std::min(max.x - 1.f, bar->ScrollingRectMaxX);
               // Leave the accent overline visible above the raised top edge.
               const float inset = std::max(1.f, scale_);
               const ImGuiStyle& style = ImGui::GetStyle();
@@ -3674,6 +3692,21 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         }
       }
       ImGui::PopClipRect();
+      {
+        // Baseline across the strip; the active tab has none, so it reads
+        // as one piece with the page beneath it.
+        const float x0 = vp->Pos.x, x1 = vp->Pos.x + vp->Size.x;
+        const float y1 = strip_bottom, y0 = y1 - 1.f;
+        const ImU32 line = ImGui::GetColorU32(ImGuiCol_Border);
+        strip_draw->PushClipRect(ImVec2(x0, y0), ImVec2(x1, y1), false);
+        if (active_x1 > active_x0) {
+          strip_draw->AddRectFilled(ImVec2(x0, y0), ImVec2(active_x0, y1), line);
+          strip_draw->AddRectFilled(ImVec2(active_x1, y0), ImVec2(x1, y1), line);
+        } else {
+          strip_draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), line);
+        }
+        strip_draw->PopClipRect();
+      }
       ImGui::EndChild();
       if (tab_tear_id_ != 0 && ImGui::IsMouseReleased(ImGuiMouseButton_Left)) {
         const ImVec2 mp = ImGui::GetMousePos();
@@ -3698,7 +3731,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       }
     }
     ImGui::End();
-    ImGui::PopStyleVar(6);
+    ImGui::PopStyleVar(8);
     result.top_reserved += tab_h;
   }
 }

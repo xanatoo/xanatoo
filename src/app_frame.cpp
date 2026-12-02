@@ -5941,7 +5941,7 @@ void draw_context_window(App& app) {
 
 void draw_dock_preview(App& app) {
   if (app.tab_drop_preview) {
-    const int h = static_cast<int>(28.f * app.ui_scale);
+    const int h = static_cast<int>(29.f * app.ui_scale);
     SDL_Rect strip{0, static_cast<int>(app.ui_top) - h, app.win_w, h};
     SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
     SDL_SetRenderDrawColor(app.sdl, 40, 100, 180, 90);

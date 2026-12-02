@@ -134,7 +134,10 @@ A ten-entry in-memory stack keeps closed buffers and their Back / Forward
 trails for the current session.
 The session stores parent links by saved tab position so they survive new buffer
 IDs. Older sessions restore their saved tabs as roots.
-**View → Tab Bar** toggles the horizontal strip. **Panels → Vertical Tabs**
+**View → Tab Bar** toggles the horizontal strip. Its tabs stand on the strip's
+bottom edge (no bottom padding, window border or ImGui separator); a hand-drawn
+baseline in `ImGuiCol_Border` runs across the strip and leaves a gap under
+the active tab so it joins the page below. **Panels → Vertical Tabs**
 opens a native tool window that can dock using the usual title drag.
 It groups the same tabs by opener, indents children beneath their parent,
 and keeps siblings in tab order. An opener in a floating document is skipped
