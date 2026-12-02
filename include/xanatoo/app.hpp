@@ -1466,6 +1466,7 @@ struct App {
   bool android_background = false;
   bool android_media_active = false;
 #endif
+  bool screen_held = false;  // SDL_DisableScreenSaver while a video plays
   bool needs_layout = true;
   int last_layout_w = 0;
   int last_layout_h = 0;

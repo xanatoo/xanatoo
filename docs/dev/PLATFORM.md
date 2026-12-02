@@ -90,6 +90,9 @@ ports, the SDL3 transition and Android.
   The activity requests a media playback foreground service while an item
   loads or plays. It stops the service on pause, completion, error or Stop.
   The Android task owns the player and its service.
+  Paused, ended or stopped sound closes the SDL audio device (an open
+  AAudio stream plays silence and keeps the device awake), and the screen
+  stays on only during video, so the phone can sleep after playback.
 - Updates: Help → Check for Updates and the optional daily startup check
   share `AndroidUpdater`. It streams the APK into a PackageInstaller session
   and waits for the activity to resume before opening Settings or Android's

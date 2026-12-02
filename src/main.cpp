@@ -133,6 +133,10 @@ int main(int argc, char** argv) {
 #ifdef SDL_HINT_APP_NAME
   SDL_SetHint(SDL_HINT_APP_NAME, "xanatoo");
 #endif
+  // SDL keeps the screen on (Android: FLAG_KEEP_SCREEN_ON) for as long as
+  // it runs; a reader lets it sleep and only holds it during a video
+  // (sync_screen_saver in app_frame.cpp).
+  SDL_SetHint(SDL_HINT_VIDEO_ALLOW_SCREENSAVER, "1");
 
   if (!xanatoo::sdl::init_video_and_gamepads()) {
     std::cerr << "SDL_Init: " << SDL_GetError() << "\n";

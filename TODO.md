@@ -2,6 +2,17 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — Let Android sleep after playback
+
+- Text to speech and media playback kept the device awake for good: the
+  app never blocks SDL on pause, so the AAudio stream stayed open playing
+  silence after the end. `sdl::pause_audio_out` now closes the device and
+  reopens it on resume. SDL's whole-run screen-on (also the desktop
+  screen saver inhibit) is replaced by holding it only while a video plays.
+- Tests pass; with SDL's disk audio driver under Xvfb, output now stops at
+  the end of a clip (before: silence forever), pause / resume / replay ok.
+  Not yet tried on a device.
+
 ## Status (2026-12-02) — 403s and bot walls
 
 - Web page User-Agent drops its `+https://…` contact URL: MDPI (and

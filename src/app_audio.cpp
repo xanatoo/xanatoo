@@ -336,7 +336,12 @@ void start_media(App& app) {
       return;
     }
     a.play = std::move(s);
-    xanatoo::sdl::pause_audio_out(a.play->out, false);
+    if (!xanatoo::sdl::pause_audio_out(a.play->out, false)) {
+      a.state = AudioState::Failed;
+      a.error = std::string("no sound device: ") + SDL_GetError();
+      flash_status(app, "Cannot play " + a.title + ": " + a.error);
+      return;
+    }
   }
   if (info.has_video) {
     a.video_w = info.width;
@@ -1322,7 +1327,11 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
 
 void audio_pause(App& app, bool paused) {
   AudioPlayer& a = app.audio;
-  if (a.play) xanatoo::sdl::pause_audio_out(a.play->out, paused);
+  if (a.play && !xanatoo::sdl::pause_audio_out(a.play->out, paused)) {
+    flash_status(app, std::string("No sound device: ") + SDL_GetError());
+    paused = true;
+    app.speech.playing = false;
+  }
   if (a.media) xanatoo::media_set_paused(*a.media, paused, now_s());
   a.state = paused ? AudioState::Paused : AudioState::Playing;
 }

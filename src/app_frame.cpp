@@ -6239,6 +6239,18 @@ void note_program_selection(App& app) {
   app.primary_sel = {app.focus, p.buf, p.sel};
 }
 
+// Keep the screen awake only while a video is playing; reading, listening
+// and paused or finished media let it sleep as usual.
+static void sync_screen_saver(App& app) {
+  const bool hold = app.audio.state == AudioState::Playing && app.audio.video_w > 0;
+  if (hold == app.screen_held) return;
+  app.screen_held = hold;
+  if (hold)
+    SDL_DisableScreenSaver();
+  else
+    SDL_EnableScreenSaver();
+}
+
 void run_frame(App& app) {
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
@@ -6259,6 +6271,7 @@ void run_frame(App& app) {
     app.android_media_active = active;
     xanatoo::platform_media_active(active);
   }
+  sync_screen_saver(app);
   if (app.android_background) {
     SDL_Delay(20);
     return;
@@ -6273,6 +6286,7 @@ void run_frame(App& app) {
 #if !defined(__ANDROID__) || !defined(XANATOO_SDL3) || !XANATOO_SDL3
   update_audio(app);
   update_speech(app, true);
+  sync_screen_saver(app);
 #endif
   sync_nav_history(app);  // apply Back/Forward restore after remote loads
   autosave_drafts(app);

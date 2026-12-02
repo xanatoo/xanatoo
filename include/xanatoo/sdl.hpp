@@ -837,17 +837,26 @@ inline void stop_text_input(SDL_Window* window) {
 // channel count; SDL converts to the device. `fill` runs on SDL's audio
 // thread and must write `frames` × channels floats. The AudioOut must stay
 // where it is while open (SDL holds its address).
+//
+// A paused AudioOut holds no sound device. SDL keeps a device running (and
+// feeding silence) for as long as it is open, even with every stream on it
+// paused, and on Android a running output keeps the phone awake. So pausing
+// closes the device and resuming opens it again; SDL3 keeps the queued data
+// in the stream in between.
 using AudioFill = void (*)(void* user, float* out, int frames);
 struct AudioOut {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_AudioStream* stream = nullptr;
+  SDL_AudioDeviceID dev = 0;  // while playing
   float* scratch = nullptr;  // SDL3 asks for bytes, we hand it floats
   int scratch_frames = 0;
 #else
-  SDL_AudioDeviceID dev = 0;
+  SDL_AudioDeviceID dev = 0;  // while playing
+  bool opened = false;
 #endif
   AudioFill fill = nullptr;
   void* user = nullptr;
+  int rate = 0;
   int channels = 0;
 };
 
@@ -855,7 +864,7 @@ inline bool audio_out_open(const AudioOut& out) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   return out.stream != nullptr;
 #else
-  return out.dev != 0;
+  return out.opened;
 #endif
 }
 
@@ -878,53 +887,87 @@ inline void audio_out_callback(void* user, Uint8* stream, int len) {
   out->fill(out->user, reinterpret_cast<float*>(stream),
             len / static_cast<int>(sizeof(float)) / out->channels);
 }
-#endif
 
-// Opens the default playback device, paused. False with SDL_GetError() set.
-inline bool open_audio_out(AudioOut& out, int rate, int channels,
-                           AudioFill fill, void* user) {
-  out.fill = fill;
-  out.user = user;
-  out.channels = channels;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
-  if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO))
-    return false;
-  out.scratch_frames = 2048;
-  out.scratch = new float[static_cast<size_t>(out.scratch_frames) * channels];
-  const SDL_AudioSpec spec{SDL_AUDIO_F32, channels, rate};
-  out.stream = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK,
-                                         &spec, audio_out_callback, &out);
-  if (!out.stream) {
-    delete[] out.scratch;
-    out.scratch = nullptr;
-    return false;
-  }
-  return true;
-#else
-  if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
-    return false;
+inline SDL_AudioDeviceID open_sdl2_audio_device(AudioOut& out) {
   SDL_AudioSpec want{};
-  want.freq = rate;
+  want.freq = out.rate;
   want.format = AUDIO_F32SYS;
-  want.channels = static_cast<Uint8>(channels);
+  want.channels = static_cast<Uint8>(out.channels);
   want.samples = 2048;
   want.callback = audio_out_callback;
   want.userdata = &out;
   SDL_AudioSpec have{};
-  out.dev = SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
-  return out.dev != 0;
+  return SDL_OpenAudioDevice(nullptr, 0, &want, &have, 0);
+}
+#endif
+
+// Prepares playback, paused (no device held yet). False with SDL_GetError()
+// set; SDL2 checks for a device here so the caller hears about a missing one.
+inline bool open_audio_out(AudioOut& out, int rate, int channels,
+                           AudioFill fill, void* user) {
+  out.fill = fill;
+  out.user = user;
+  out.rate = rate;
+  out.channels = channels;
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  if (!SDL_WasInit(SDL_INIT_AUDIO) && !SDL_InitSubSystem(SDL_INIT_AUDIO))
+    return false;
+  const SDL_AudioSpec spec{SDL_AUDIO_F32, channels, rate};
+  out.stream = SDL_CreateAudioStream(&spec, nullptr);
+  if (!out.stream) return false;
+  if (!SDL_SetAudioStreamGetCallback(out.stream, audio_out_callback, &out)) {
+    SDL_DestroyAudioStream(out.stream);
+    out.stream = nullptr;
+    return false;
+  }
+  out.scratch_frames = 2048;
+  out.scratch = new float[static_cast<size_t>(out.scratch_frames) * channels];
+  return true;
+#else
+  if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0)
+    return false;
+  const SDL_AudioDeviceID probe = open_sdl2_audio_device(out);
+  if (probe == 0) return false;
+  SDL_CloseAudioDevice(probe);
+  out.opened = true;
+  return true;
 #endif
 }
 
-inline void pause_audio_out(AudioOut& out, bool pause) {
+// Starts (opens the device) or stops (closes it; the callback is not
+// running when this returns). False when no device would open.
+inline bool pause_audio_out(AudioOut& out, bool pause) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
-  if (!out.stream) return;
-  if (pause)
-    SDL_PauseAudioStreamDevice(out.stream);
-  else
-    SDL_ResumeAudioStreamDevice(out.stream);
+  if (!out.stream) return false;
+  if (pause) {
+    if (out.dev) {
+      SDL_UnbindAudioStream(out.stream);
+      SDL_CloseAudioDevice(out.dev);
+      out.dev = 0;
+    }
+    return true;
+  }
+  if (out.dev) return true;
+  const SDL_AudioSpec spec{SDL_AUDIO_F32, out.channels, out.rate};
+  out.dev = SDL_OpenAudioDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec);
+  if (!out.dev) return false;
+  if (!SDL_BindAudioStream(out.dev, out.stream)) {
+    SDL_CloseAudioDevice(out.dev);
+    out.dev = 0;
+    return false;
+  }
+  return true;
 #else
-  if (out.dev) SDL_PauseAudioDevice(out.dev, pause ? 1 : 0);
+  if (!out.opened) return false;
+  if (pause) {
+    if (out.dev) SDL_CloseAudioDevice(out.dev);
+    out.dev = 0;
+    return true;
+  }
+  if (!out.dev) out.dev = open_sdl2_audio_device(out);
+  if (!out.dev) return false;
+  SDL_PauseAudioDevice(out.dev, 0);
+  return true;
 #endif
 }
 
@@ -939,14 +982,14 @@ inline void flush_audio_out(AudioOut& out) {
 
 // Stops the callback (it is not running when this returns) and closes.
 inline void close_audio_out(AudioOut& out) {
+  pause_audio_out(out, true);
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   if (out.stream) SDL_DestroyAudioStream(out.stream);
   out.stream = nullptr;
   delete[] out.scratch;
   out.scratch = nullptr;
 #else
-  if (out.dev) SDL_CloseAudioDevice(out.dev);
-  out.dev = 0;
+  out.opened = false;
 #endif
 }
 

@@ -684,7 +684,13 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   callback device / SDL3 device stream, F32 at the file's rate and
   channels, SDL converts). The callback reads the decoder under
   `AudioShared::m`; seeks take the same lock. End of file pauses the device
-  (`AudioState::Ended`); Play replays from the start.
+  (`AudioState::Ended`); Play replays from the start. A paused `AudioOut`
+  holds no device: SDL keeps an open device running on silence (on Android
+  that keeps the phone awake), so pausing closes it and resuming reopens it
+  (SDL3: the stream with its queue stays, only its binding changes).
+- Screen saver: SDL's default inhibition is off
+  (`SDL_HINT_VIDEO_ALLOW_SCREENSAVER`); `sync_screen_saver` (app_frame.cpp)
+  holds the screen on only while a video is playing.
 - Controls: the Media panel (`WindowRole::Media`, `App::media_win`,
   session key `media`, Panels → Media). `play_audio` opens it; closing it
   stops the sound (`close_media_panel`). Native-drawn in `app_audio.cpp`:
