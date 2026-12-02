@@ -643,6 +643,7 @@ DocStyle builtin_style() {
     b.font = FontRole::Small;
     b.space_before = px(4);
     b.space_after = px(14);
+    b.indent = px(28);  // per reply depth
     b.border = {40, 130, 140, 255};
     b.background = {255, 255, 255, 150};
   }

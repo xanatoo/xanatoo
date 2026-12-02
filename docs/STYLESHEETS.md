@@ -232,7 +232,7 @@ Their properties:
 | property | meaning |
 |----------|---------|
 | `space-before`, `space-after` | vertical gap around the block |
-| `indent` | text inset: after the side bar (quote, note, transclusion), list marker slot, code padding, definition / bibliography / footnote hang, nested section inset |
+| `indent` | text inset: after the side bar (quote, note, transclusion), list marker slot, code padding, definition / bibliography / footnote hang, nested section inset, `message` step per reply depth |
 | `font` | `body`, `bold`, `italic`, `bold-italic`, `heading`, `code`; `small`, `small-bold`, `small-italic`, `small-bold-italic`, `small-code` are the same faces at 0.85 × the body size |
 | `color` | text colour (else the page colour) |
 | `background` | code-block fill, table header fill, message card fill, band behind a `heading` / `thread` title |

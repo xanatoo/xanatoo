@@ -1935,11 +1935,11 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       }
       const bool alt_card = (depth % 2) == 1;
       if (depth > 8) depth = 8;
-      const float indent = 16.f * static_cast<float>(depth);
+      const float depth_x = indent(BlockRole::Message) * static_cast<float>(depth);
       const float bar_w = 3.f;
       const float pad = 6.f * dp;  // card inset above the header / at the right
-      float body_x = x + indent + bar_w + 10.f;
-      float body_w = max_width - indent - bar_w - 10.f - pad;
+      float body_x = x + depth_x + bar_w + 10.f;
+      float body_w = max_width - depth_x - bar_w - 10.f - pad;
       if (body_w < 48.f) {
         body_x = x + 8.f;
         body_w = max_width - 8.f;
@@ -2068,13 +2068,13 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
                     next_is_metadata(doc, node.children, i));
       contain_floats(first_float, y);
       out.message_cards.push_back(
-          {{id, x + indent, start_y, max_width - indent, y - start_y},
+          {{id, x + depth_x, start_y, max_width - depth_x, y - start_y},
            alt_card});
       out.message_bars.push_back(
-          {id, x + indent, start_y, bar_w, y - start_y});
+          {id, x + depth_x, start_y, bar_w, y - start_y});
       y += after(BlockRole::Message);
       // The box keeps the trailing gap: its height is the virtualization hint.
-      out.boxes.push_back({id, x + indent, start_y, max_width - indent,
+      out.boxes.push_back({id, x + depth_x, start_y, max_width - depth_x,
                            y - start_y});
       break;
     }

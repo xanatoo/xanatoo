@@ -12,6 +12,7 @@
   (define beige  "#f6f6ef")
 
   (page (background beige) (color "#000000")
+        (margin-background "#ffffff")
         (selection (rgba 60 130 220 80)))   ; not the orange of the title bar
 
   (fonts (body "Verdana" "DejaVu Sans" "Bitstream Vera Sans" "sans-serif")
@@ -29,10 +30,10 @@
   (role metadata-block (color grey) (space-after 0.1em))
   (role thread      (background orange) (color "#000000")
                     (space-before 0.4em) (space-after 0.6em))
-  (role message     (font small) (space-before 0.3em) (space-after 0.85em)
-                    (border none) (background none))
+  (role message     (font small) (space-before 0.2em) (space-after 0.4em)
+                    (border none) (background none) (indent 2em))
   (role message-alt (background none))
-  (role message-author (color "#404040"))
+  (role message-author (color "#4b9e4a"))
   (role message-op  (color "#a85a00"))
   (role message-meta (color grey))
   (role block-quote (indent 1em) (color "#5a5a5a") (border "#b8b8a8"))
@@ -41,9 +42,9 @@
   (role rule        (border "#d8d8cc"))
   (role footnote    (border "#d8d8cc"))
 
-  (role link   (color "#000000") (underline #t))
+  (role link   (color "#000000") (underline #f))
   (role visited-link (color "#828282"))
-  (role metadata (font small) (color grey))
+  (role metadata (font small) (color "#4b9e4a"))
   (role cite   (color "#000000"))
   (role footnote-ref (color grey))
   (role code   (color "#000000") (background none)))
