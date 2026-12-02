@@ -6,11 +6,18 @@
 
 #include <algorithm>
 #include <cctype>
+#include <atomic>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 namespace fs = std::filesystem;
 
@@ -176,10 +183,23 @@ bool is_image_url(std::string_view url) {
   return false;
 }
 
+static long process_id() {
+#ifdef _WIN32
+  return static_cast<long>(_getpid());
+#else
+  return static_cast<long>(getpid());
+#endif
+}
+
 bool write_file_atomic(const std::string& path, std::string_view content) {
   const fs::path target(path);
   if (!ensure_dir(target.parent_path().string())) return false;
-  const fs::path tmp = fs::path(path + ".tmp");
+  // A name per process and call: several xanatoo processes share the state
+  // files, and a shared "<path>.tmp" let one rename the other's file away
+  // ("cannot replace …: No such file or directory").
+  static std::atomic<unsigned> serial{0};
+  const fs::path tmp = fs::path(path + ".tmp." + std::to_string(process_id()) +
+                                "." + std::to_string(serial++));
   {
     std::ofstream out(tmp, std::ios::binary | std::ios::trunc);
     out.write(content.data(), static_cast<std::streamsize>(content.size()));
