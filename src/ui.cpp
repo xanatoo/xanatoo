@@ -2011,8 +2011,11 @@ void Ui::open_window_menu(float x, float y, uint32_t buffer_id) {
 }
 
 void Ui::open_zoom_menu(float x, float y, const std::string& target,
-                        int percent) {
+                        int percent, const std::string& page,
+                        bool page_is_image) {
   zoom_menu_open_ = true;
+  zoom_menu_page_ = page;
+  zoom_menu_page_image_ = page_is_image;
   zoom_menu_x_ = x;
   zoom_menu_y_ = y;
   zoom_menu_target_ = target;
@@ -5058,6 +5061,14 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     zoom_menu_open_ = false;
   }
   if (ImGui::BeginPopup("##panel_zoom_menu")) {
+    if (!zoom_menu_page_.empty()) {
+      if (ImGui::MenuItem("Open in New Tab")) {
+        cmd = zoom_menu_page_image_ ? UiCommand::OpenImageInTab
+                                    : UiCommand::OpenLinkInTab;
+        result.arg = zoom_menu_page_;
+      }
+      ImGui::Separator();
+    }
     zoom_items(zoom_menu_target_.c_str(), zoom_menu_percent_, cmd, result.arg);
     ImGui::EndPopup();
   }

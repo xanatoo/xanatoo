@@ -820,9 +820,14 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
               w->role == WindowRole::HoverHelp)) {
       const ZoomTarget t = w->role == WindowRole::Context ? ZoomTarget::Context
                                                           : ZoomTarget::Help;
+      // The Context panel's page (or picture) can also open as a real tab.
+      bool is_image = false;
+      const std::string page = t == ZoomTarget::Context
+                                   ? context_page_address(app, is_image)
+                                   : std::string{};
       app.ui.open_zoom_menu(static_cast<float>(rx), static_cast<float>(ry),
                             t == ZoomTarget::Context ? "context" : "help",
-                            zoom_percent_of(app, t, -1));
+                            zoom_percent_of(app, t, -1), page, is_image);
       return;
     }
     const bool over_soft = over_float_chrome(app, rx, ry);

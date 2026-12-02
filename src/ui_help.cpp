@@ -607,7 +607,8 @@ const std::vector<UiHelpTopic> kTopics = {
     {"@panel:context", "Context panel",
      "Shows what the pointer is over in a page: quoted message, include "
      "source, link target or a picture. Select its text and copy it; a "
-     "click on one of its links opens it in the current tab."},
+     "click on one of its links opens it in the current tab. Right-click "
+     "for its zoom, or to open what it shows in a new tab."},
     {"@panel:subscriptions", "Subscriptions panel",
      "Watched sources with unread counts; click to open and mark read."},
     {"@panel:downloads", "Downloads panel",

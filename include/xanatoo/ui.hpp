@@ -983,8 +983,11 @@ public:
   // Right-click on the chrome of a document FloatWindow (exact buffer id).
   void open_window_menu(float x, float y, uint32_t buffer_id);
   // Right-click on a document panel (Context, Help): its zoom; `target` is
-  // the ZoomIn arg ("context", "help"), `percent` its zoom now.
-  void open_zoom_menu(float x, float y, const std::string& target, int percent);
+  // the ZoomIn arg ("context", "help"), `percent` its zoom now. A non-empty
+  // `page` (the address the panel shows) adds "Open in New Tab", as a
+  // picture (OpenImageInTab) when `page_is_image`.
+  void open_zoom_menu(float x, float y, const std::string& target, int percent,
+                      const std::string& page = {}, bool page_is_image = false);
   // Divider badge / right-click: relationship and orientation menu.
   void open_tile_menu(float x, float y);
   // The menu of a bookmark's margin icon (UiState::bookmark_menu).
@@ -1065,6 +1068,8 @@ private:
   bool zoom_menu_open_ = false;
   std::string zoom_menu_target_;
   int zoom_menu_percent_ = 100;
+  std::string zoom_menu_page_;
+  bool zoom_menu_page_image_ = false;
   float zoom_menu_x_ = 0.f;
   float zoom_menu_y_ = 0.f;
   bool tile_menu_open_ = false;

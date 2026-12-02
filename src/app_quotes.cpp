@@ -384,6 +384,22 @@ std::string context_link_target(App& app, const std::string& href) {
   return resolve_doc_href(app, href, base);
 }
 
+std::string context_page_address(App& app, bool& is_image) {
+  is_image = false;
+  if (!app.context_panel_open) return {};
+  if (!app.context_image_src.empty()) {
+    is_image = true;
+    if (xanatoo::is_remote_image(app.context_image_src))
+      return app.context_image_src;
+    std::error_code ec;
+    const auto path = std::filesystem::absolute(
+        app.images.resolve(app.context_image_src, app.context_image_base), ec);
+    return ec ? std::string{} : path.lexically_normal().string();
+  }
+  if (!app.context_pending_url.empty()) return app.context_pending_url;
+  return app.context_has_doc ? app.context_address : std::string{};
+}
+
 void follow_context_link(App& app, const std::string& href) {
   // An anchor of a document with no known page: scroll the panel to it.
   if (!href.empty() && href[0] == '#' && app.context_address.empty()) {

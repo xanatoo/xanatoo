@@ -2670,6 +2670,10 @@ void refresh_context_panel(App& app);
 // Absolute address of link `href` in the Context panel's document
 // (resolved against App::context_address); empty when it names nothing.
 std::string context_link_target(App& app, const std::string& href);
+// Address of what the Context panel shows (its page, the page still
+// loading, or the picture's file / URL; `is_image` tells which); empty when
+// it shows nothing openable.
+std::string context_page_address(App& app, bool& is_image);
 // Click on a Context panel link: open it in the focused view (a new tab
 // while App::click_new_tab is set); outside links go to the system browser.
 void follow_context_link(App& app, const std::string& href);
