@@ -398,6 +398,12 @@ private:
     FloatSide side = FloatSide::Right;
   };
   std::vector<FloatBox> floats_;
+  // Set by layout_children_sequential for the CodeBlock it lays out next, in
+  // a Document::meta.lines document: the neighbouring sibling is a chunk of
+  // the same text (one box, a blank line between). Read and cleared by the
+  // CodeBlock case.
+  bool code_joins_prev_ = false;
+  bool code_joins_next_ = false;
   // Line starts of a big text block from an earlier layout() call. With a
   // viewport only the lines near it get glyphs (line-level virtualization);
   // a later layout of the unchanged block re-breaks just those lines and

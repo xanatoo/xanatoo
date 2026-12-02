@@ -3871,6 +3871,40 @@ void test_layout_code_block_spacing() {
   }
 }
 
+// A source file is cut into code blocks at blank lines only to keep layout
+// virtualised: the chunks show as one box, a blank line apart, while
+// separate Markdown fences keep their own boxes.
+void test_layout_source_chunks_one_box() {
+  using namespace xanatoo;
+  FontSet fonts;
+  std::string path = fontconfig_find("DejaVu Sans", 0, 0);
+  if (path.empty() || !fonts.load(nullptr, path, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_layout_source_chunks_one_box (no font)\n");
+    return;
+  }
+  Document doc = parse_document("int a;\nint b;\n\nint c;\n\nint d;\n", "x.cpp");
+  EXPECT_EQ(doc.get(doc.root).children.size(), 3u);
+  DocStyle style = builtin_style();
+  LayoutEngine engine(fonts, nullptr);
+  engine.set_style(&style);
+  LayoutResult r = engine.layout(doc, 800.f);
+  EXPECT_EQ(r.code_blocks.size(), 1u);
+  std::vector<float> rows;
+  for (const PositionedGlyph& g : r.glyphs)
+    if (g.codepoint == 'i' && (rows.empty() || g.y > rows.back() + 1.f))
+      rows.push_back(g.y);
+  EXPECT_EQ(rows.size(), 4u);
+  if (rows.size() == 4 && r.code_blocks.size() == 1) {
+    const float line = rows[1] - rows[0];
+    EXPECT(std::fabs((rows[2] - rows[1]) - 2.f * line) < 0.5f);
+    EXPECT(std::fabs((rows[3] - rows[2]) - 2.f * line) < 0.5f);
+    EXPECT(r.code_blocks.front().y < rows[0]);
+    EXPECT(r.code_blocks.front().y + r.code_blocks.front().height > rows[3]);
+  }
+  Document md = parse_document("```\nint a;\n```\n\n```\nint b;\n```\n", "x.md");
+  EXPECT_EQ(engine.layout(md, 800.f).code_blocks.size(), 2u);
+}
+
 // Articles are separate sheets on a margin: gaps between them, the page
 // sheet only when the style has a margin.
 void test_layout_article_gaps() {
@@ -11079,6 +11113,7 @@ int main() {
   test_article_metadata();
   test_layout_quote_bar_spacing();
   test_layout_code_block_spacing();
+  test_layout_source_chunks_one_box();
   test_layout_article_gaps();
   test_layout_inline_metadata();
   test_layout_metadata_record();

@@ -611,6 +611,7 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
 
 Document plain_text_document(std::string_view text) {
   Document doc;
+  doc.meta.lines = true;
   NodeId root = doc.create(NodeKind::Document);
   // Blank-line separated chunks: small blocks keep layout virtualised.
   std::string chunk;

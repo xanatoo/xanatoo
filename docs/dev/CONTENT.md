@@ -229,6 +229,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   blocks with `src` = language id, split at empty lines that no comment or
   string spans. `serialize_document` writes such a path back with
   `serialize_plain_text` (byte-exact for `\n` files ending in a newline).
+- The blank-line split only keeps layout virtualised and must not show:
+  `source_code_document` and `plain_text_document` set
+  `DocumentMeta::lines`, and layout then joins neighbouring top-level
+  CodeBlocks (`code_joins_prev_` / `code_joins_next_`, set by
+  `layout_children_sequential`) into one `code_blocks` rect, with exactly
+  one blank line between the chunks and no space-before / space-after.
 - Highlighting is derived, never stored: `LayoutEngine::highlight_code_glyphs`
   colours a CodeBlock's glyphs with `code_token_classes` (one class per
   codepoint, cached per node by text hash) and the sheet's

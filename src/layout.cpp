@@ -397,6 +397,14 @@ void LayoutEngine::layout_children_sequential(
         !floating && !row_follower &&
         try_skip_block(child, x, y, max_width, out))
       continue;
+    if (kind == NodeKind::CodeBlock && doc.meta.lines) {
+      auto code = [&](size_t j) {
+        return j < children.size() && children[j] != INVALID_NODE &&
+               doc.get(children[j]).kind == NodeKind::CodeBlock;
+      };
+      code_joins_prev_ = i > 0 && code(i - 1);
+      code_joins_next_ = code(i + 1);
+    }
     layout_node(doc, child, x, y, max_width, out,
                 next_is_metadata(doc, children, i));
   }
@@ -2072,7 +2080,12 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
     }
 
     case NodeKind::CodeBlock: {
-      y += before(BlockRole::CodeBlock);
+      // Chunks of one text file (Document::meta.lines) form one box: the
+      // split at blank lines is for virtualisation only and must not show.
+      const bool joins_prev = code_joins_prev_;
+      const bool joins_next = code_joins_next_;
+      code_joins_prev_ = code_joins_next_ = false;
+      if (!joins_prev) y += before(BlockRole::CodeBlock);
       float start_y = y;
       const float pad = indent(BlockRole::CodeBlock);
       float text_x = x + pad;
@@ -2084,8 +2097,26 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const size_t glyph0 = out.glyphs.size();
       layout_role_text(doc, node, BlockRole::CodeBlock, text_x, y, text_w, out);
       if (!node.src.empty()) highlight_code_glyphs(node, glyph0, out);
-      out.code_blocks.push_back({id, x, start_y, max_width, y - start_y});
-      y += after(BlockRole::CodeBlock);
+      if (joins_next) {
+        // The blank line the split took out: the next chunk's first
+        // baseline lands one line advance below an empty line, as within a
+        // block (layout_paragraph ends 0.2 line heights below the last line).
+        const Font& m = fonts_->pick(FontRole::Body);
+        const float lh = static_cast<float>(m.line_height());
+        y += std::max(0.f, lh * options_.line_spacing - lh * 0.2f);
+      }
+      LayoutBox* run = nullptr;
+      if (joins_prev && !out.code_blocks.empty()) {
+        LayoutBox& last = out.code_blocks.back();
+        if (last.x == x && last.width == max_width &&
+            std::fabs(last.y + last.height - start_y) < 0.5f)
+          run = &last;
+      }
+      if (run)
+        run->height = y - run->y;  // one rect: no seam, no border between
+      else
+        out.code_blocks.push_back({id, x, start_y, max_width, y - start_y});
+      if (!joins_next) y += after(BlockRole::CodeBlock);
       out.boxes.push_back({id, x, start_y, max_width, y - start_y});
       break;
     }

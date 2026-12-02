@@ -224,6 +224,11 @@ struct DocumentMeta {
   std::string front_matter;
   // Native view discovered from the imported web page.
   std::string native_view_url;
+  // The document is the lines of one text or source file (plain_text_document,
+  // source_code_document): its top-level code blocks are chunks of that one
+  // text, cut at blank lines only so layout stays virtualised. Layout draws
+  // neighbouring chunks as one box with a blank line between them.
+  bool lines = false;
 };
 
 // Simple arena-style store: contiguous nodes, IDs are indices+1

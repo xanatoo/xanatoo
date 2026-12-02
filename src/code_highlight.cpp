@@ -1237,6 +1237,7 @@ std::vector<CodeToken> code_token_classes(std::string_view lang,
 
 Document source_code_document(std::string_view text, std::string_view lang) {
   Document doc;
+  doc.meta.lines = true;
   const NodeId root = doc.create(NodeKind::Document);
   const std::string id = code_language(lang);
   // Bytes inside a comment or string that spans lines: no split there.
