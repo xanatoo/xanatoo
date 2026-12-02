@@ -4,6 +4,7 @@
 #include "xanatoo/html_page.hpp"
 
 #include "xanatoo/attribution.hpp"
+#include "xanatoo/bot_wall.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/html_footnotes.hpp"
@@ -611,6 +612,9 @@ std::string refusal_hint(const HttpStreamHeaders& h, std::string_view body) {
   else if (has("cf-challenge") || has("challenge-platform") ||
            has("just a moment..."))
     add("Cloudflare bot-check page (needs JavaScript)");
+  if (const std::string vendor = bot_wall_vendor(h.status, h.server, h.cf_mitigated, body);
+      !vendor.empty() && vendor != "Cloudflare")
+    add(vendor + " bot check (needs a full browser)");
   if (has("captcha") || has("unusual traffic") || has("are you a robot") ||
       has("verify you are human"))
     add("CAPTCHA / bot check");
@@ -744,9 +748,11 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
                                   std::string* html_change_key,
                                   bool follow_marginalia_wait) {
   if (html_change_key) html_change_key->clear();
+  // No "+https://…" contact URL here, unlike user_agent() for APIs: bot
+  // filters (MDPI's, for one) read a URL in the agent as "crawler" and
+  // answer 403. docs/BOT_WALLS.md.
   static const std::string kUserAgent =
-      std::string("Mozilla/5.0 (compatible; xanatoo/") + version_string() +
-      "; +https://github.com/xanatoo/xanatoo)";
+      std::string("Mozilla/5.0 (compatible; xanatoo/") + version_string() + ")";
   std::string url(url_in.substr(0, url_in.find('#')));
   const bool marginalia = url.starts_with("https://marginalia-search.com/search?");
   // The search continuation may carry an upstream token in its query.

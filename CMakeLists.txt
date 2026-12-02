@@ -283,6 +283,8 @@ add_executable(xanatoo
   src/mega.cpp
   src/forge.cpp
   src/wayback.cpp
+  src/bot_wall.cpp
+  src/bot_wall_fetch.cpp
   src/time.cpp
   src/ebooks.cpp
   src/feed.cpp
@@ -796,6 +798,7 @@ add_executable(xanatoo_tests
   tests/sqlite_db_tests.cpp
   tests/history_trail_tests.cpp
   tests/snapshot_tests.cpp
+  tests/bot_wall_tests.cpp
   tests/audio_tests.cpp
   tests/media_tests.cpp
   tests/time_stretch_tests.cpp
@@ -850,6 +853,7 @@ add_executable(xanatoo_tests
   src/http_url.cpp
   src/forge.cpp
   src/wayback.cpp
+  src/bot_wall.cpp
   src/time.cpp
   src/ebooks.cpp
   src/feed.cpp

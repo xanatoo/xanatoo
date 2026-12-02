@@ -796,6 +796,10 @@ struct FetchShared {
   xanatoo::TransferMeter meter;
   std::string error;      // with `doc` set: the page is an HTTP error body
   int http_status = 0;    // non-200 answer whose body is in `doc`
+  // That answer came from a bot-protection service ("Cloudflare", …;
+  // bot_wall.hpp), and an open-access copy of the paper, if one was found.
+  std::string bot_wall;
+  std::string open_access_url;
   std::string final_url;  // page URL after redirects (buffer path)
   std::string content_path;  // local file of the document (DocBuffer::content_path)
   xanatoo::PageObservation observed;  // set with `doc` (finish_fetch)

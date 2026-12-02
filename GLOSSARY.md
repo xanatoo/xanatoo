@@ -251,6 +251,7 @@ mark is dropped, then the containing directory (`page_up_url`).
 | `sitemap:host` | A site's map as a page |
 | `feed:` | A feed shown as a thread |
 | `wayback:` | A Wayback Machine capture |
+| `headless:https://…` | A page loaded through an installed headless Chromium |
 | `about:` | The About page (build features, libraries) |
 | `external:https://…` | A link that opens in the system browser |
 
@@ -750,6 +751,11 @@ Discogs) may need API keys, set in Edit → Credentials.
 **Subscription** — A watched, changing collection (feed, community,
 profile) with an unread count; unlike a bookmark, which marks one page
 (`docs/SUBSCRIPTIONS.md`).
+
+**Bot wall** — A bot-protection service (Cloudflare, DataDome, …) that
+answers non-browsers with a JavaScript challenge instead of the page; the
+error banner then offers an open copy, the archive, `headless:` or the
+system browser (`docs/BOT_WALLS.md`).
 
 **Wayback Machine (`wayback:`)** — The Internet Archive's archive of old
 versions of web pages; a *capture* is one stored copy.

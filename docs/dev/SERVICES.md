@@ -667,6 +667,23 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Live Page is `UiCommand::ToggleArchive`; HTTP error banners link to it
   (`add_http_banner`). See `docs/ARCHIVE.md`.
 
+## Bot walls and `headless:` (`bot_wall.hpp`)
+
+- `bot_wall_vendor` (pure) names the service behind a challenge answer
+  (Cloudflare, DataDome, PerimeterX, Imperva, AWS WAF, Akamai); the web
+  branch of the fetch worker stores it in `FetchShared::bot_wall`, and for a
+  DOI in the URL (`doi_in_url`) `open_access_lookup` (OpenAlex, no key; not
+  Unpaywall, which wants an e-mail) fills `FetchShared::open_access_url`.
+  `add_http_banner` then lists open copy / Wayback / `headless:` /
+  `external:` instead of the plain Wayback link.
+- `headless:URL` (`bot_wall_fetch.cpp`) runs Chromium found on `PATH`
+  with `--headless=new --dump-dom` (args from `headless_browser_args`),
+  profile `cache_dir()/headless-chromium`, own process group, reset signal
+  mask (a blocked `SIGCHLD` makes Chromium hang), 60 s / 12 MiB, Esc stops.
+  No evasion of any kind. Brave is skipped (its `--dump-dom` hangs).
+- Web pages use `Mozilla/5.0 (compatible; xanatoo/X)` without a contact URL
+  (MDPI 403s on it); APIs keep `user_agent()`. See `docs/BOT_WALLS.md`.
+
 ## Similar websites (`related_sites.hpp`)
 
 Related Sites panel source. `related_domains` drops `www.` and falls

@@ -30,9 +30,11 @@
 #include "xanatoo/finger.hpp"
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/html_page.hpp"
+#include "xanatoo/http_url.hpp"
 #include "xanatoo/https.hpp"
 #include "xanatoo/sitemap.hpp"
 #include "xanatoo/wayback.hpp"
+#include "xanatoo/bot_wall.hpp"
 #include "xanatoo/wikipedia.hpp"
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/forums.hpp"
@@ -757,6 +759,18 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
       note_response(*out, response);
     }
 #endif
+  } else if (auto target = xanatoo::parse_headless_ref(url)) {
+#if defined(XANATOO_WEB) && XANATOO_WEB
+    // The page as a local headless browser renders it (scripts run); its
+    // links lead back to ordinary fetches.
+    out->service = "Headless browser";
+    if (auto html = xanatoo::headless_fetch(*target, &out->error)) {
+      out->doc = xanatoo::parse_html_page(*html, *target);
+      out->raw_source = std::move(*html);
+    }
+#else
+    (void)target;
+#endif
   } else if (xanatoo::is_web_url(url)) {
 #if defined(XANATOO_WEB) && XANATOO_WEB
     out->service = "Web";
@@ -775,6 +789,18 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
                                   out->subscription_check ? &out->html_change_key
                                                           : nullptr,
                                   follow_marginalia_wait);
+    // A bot wall instead of the page: look for an open copy of a paper
+    // (the error page offers it with the other ways round, docs/BOT_WALLS.md).
+    if (out->http_status >= 400 && !out->subscription_check) {
+      out->bot_wall = xanatoo::bot_wall_vendor(out->http_status, response.server,
+                                               response.cf_mitigated, body);
+      const std::string page = out->final_url.empty() ? url : out->final_url;
+      if (!out->bot_wall.empty())
+        if (const std::string doi = xanatoo::doi_in_url(page); !doi.empty()) {
+          const auto u = xanatoo::parse_http_url(page);
+          out->open_access_url = xanatoo::open_access_lookup(doi, u ? u->host : "");
+        }
+    }
     if (out->doc) {
       if (!out->subscription_check) out->raw_source = std::move(body);
       note_response(*out, response);
@@ -994,18 +1020,55 @@ void add_http_banner(xanatoo::Document& doc, const FetchJob& job) {
   doc.append_text(n, " \u2014 " + job.url +
                          " could not be loaded; this is the page the server "
                          "sent instead.");
+  auto link = [&doc](xanatoo::NodeId at, const std::string& text,
+                     const std::string& href) {
+    doc.append_text(at, text, xanatoo::InlineKind::Link);
+    doc.get(at).spans.back().href = href;
+  };
+  const std::string& wall = job.shared->bot_wall;
   // A page that is gone may still be in the Wayback Machine.
   if (const std::string ref = xanatoo::wayback_lookup_ref(job.url);
-      !ref.empty() && (job.shared->http_status == 404 ||
-                       job.shared->http_status == 410 ||
-                       job.shared->http_status >= 500)) {
+      !ref.empty() && wall.empty() &&
+      (job.shared->http_status == 404 || job.shared->http_status == 410 ||
+       job.shared->http_status >= 500)) {
     doc.append_text(n, "  ");
-    doc.append_text(n, "Look for an old version at archive.org",
-                    xanatoo::InlineKind::Link);
-    doc.get(n).spans.back().href = ref;
+    link(n, "Look for an old version at archive.org", ref);
   }
   auto& kids = doc.get(doc.root).children;
   std::rotate(kids.begin(), kids.end() - 1, kids.end());
+  if (wall.empty()) return;
+
+  // A bot wall: it wants a full browser. The ways round it, best first
+  // (docs/BOT_WALLS.md).
+  // Right under the banner (create appends; it may move the node storage).
+  const xanatoo::NodeId list = doc.create(xanatoo::NodeKind::List, doc.root);
+  auto& top = doc.get(doc.root).children;
+  std::rotate(top.begin() + 1, top.end() - 1, top.end());
+  auto item = [&]() { return doc.create(xanatoo::NodeKind::ListItem, list); };
+  {
+    const xanatoo::NodeId p = item();
+    doc.append_text(p, "Blocked by the " + wall + " bot check, which only lets "
+                    "full browsers through.");
+  }
+  if (!job.shared->open_access_url.empty()) {
+    const xanatoo::NodeId p = item();
+    link(p, "Read the open-access copy", job.shared->open_access_url);
+    doc.append_text(p, " (found by OpenAlex)");
+  }
+  if (const std::string ref = xanatoo::wayback_lookup_ref(job.url); !ref.empty())
+    link(item(), "Look for a copy at archive.org", ref);
+  if (const std::string ref = xanatoo::headless_ref(job.url); !ref.empty()) {
+    const xanatoo::NodeId p = item();
+    if (!xanatoo::find_headless_browser().empty()) {
+      link(p, "Load it with a headless browser", ref);
+      doc.append_text(p, " (Chromium in the background; gets past some checks)");
+    } else {
+      doc.append_text(p, "Install Chromium to try loading it with a headless "
+                      "browser (on NixOS: nixpkgs#chromium)");
+    }
+  }
+  if (xanatoo::parse_http_url(job.url))
+    link(item(), "Open it in your web browser", "external:" + job.url);
 }
 
 // A background tab's page arrived: fill its stand-in buffer, unless the tab
@@ -1410,6 +1473,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return true;
 #else
     return no("wayback: needs build with -DXANATOO_WEB=ON");
+#endif
+  }
+  if (xanatoo::is_headless_ref(url)) {
+#if defined(XANATOO_WEB) && XANATOO_WEB
+    return true;
+#else
+    return no("headless: needs build with -DXANATOO_WEB=ON");
 #endif
   }
   if (xanatoo::is_web_url(url)) {

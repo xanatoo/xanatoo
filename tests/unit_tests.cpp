@@ -103,6 +103,7 @@ void test_http_cookies(int& passed, int& failed);
 #endif
 void test_history_trail(int& passed, int& failed);
 void test_snapshots(int& passed, int& failed);
+void test_bot_wall(int& passed, int& failed);
 void test_audio(int& passed, int& failed);
 void test_time_stretch(int& passed, int& failed);
 void test_media(int& passed, int& failed);
@@ -11066,6 +11067,7 @@ int main() {
 #endif
   test_history_trail(g_passed, g_failed);
   test_snapshots(g_passed, g_failed);
+  test_bot_wall(g_passed, g_failed);
   test_audio(g_passed, g_failed);
   test_media(g_passed, g_failed);
   test_time_stretch(g_passed, g_failed);

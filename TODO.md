@@ -2,6 +2,20 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-02) — 403s and bot walls
+
+- Web page User-Agent drops its `+https://…` contact URL: MDPI (and
+  similar filters) answered 403 because of it; now 200.
+- Challenge answers (Cloudflare, DataDome, PerimeterX, Imperva, AWS WAF,
+  Akamai) are recognised (`bot_wall.hpp`); the error banner offers an
+  open-access copy (OpenAlex, by DOI in the URL), Wayback, `headless:` and
+  the system browser.
+- `headless:URL` loads through an installed Chromium (`--dump-dom`),
+  optional, Linux/macOS. Checked under Xvfb: Stack Overflow renders, T&F
+  banner finds the PhilPapers PDF. Plain headless Chromium passes only 2 of
+  11 walled sites; no evasion by design. docs/BOT_WALLS.md.
+- Later: DOI from `citation_doi` meta tags, per-site "load headless" hint.
+
 ## Status (2026-12-02) — New since last time
 
 - A fetched page is compared with its previous snapshot: collection items
