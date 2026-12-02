@@ -42,6 +42,7 @@ ports, the SDL3 transition and Android.
   link), that drops XInput `BadDevice` errors. SDL 3.4 queries a device after
   its hierarchy event; when it is already gone (USB hub power cycling) Xlib's
   default handler would exit. All other errors chain to the previous handler.
+  Upstream report: `docs/bugreports/sdl3-x11-xi-baddevice.md`.
 
 ## Android
 

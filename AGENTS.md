@@ -46,6 +46,9 @@ Read the matching notes before working in an area:
 | TLS / HTTPS helpers, service refs, HN, feeds, Wikipedia, Reddit, Lemmy, Matrix, Nostr, Gemini, YouTube, video sites, Internet Archive, MEGA, Wayback, bot walls / `headless:`, similar websites (Related Sites), ebooks, link directory | `docs/dev/SERVICES.md` |
 | Versioning, Windows / Emscripten ports, SDL3 transition, Android, website (`website/`) and CI downloads | `docs/dev/PLATFORM.md` |
 
+Bugs found in upstream libraries (with the workaround xanatoo carries)
+are written up in `docs/bugreports/`, one file per report.
+
 Feature design docs live next to them in `docs/` (`PASSAGES.md`, `UI.md`,
 `TILING.md`, `REVISIONS.md`, `PAGED.md`, `MATH.md`, `TLS.md`, …).
 When you add or change a subsystem, update its `docs/dev/` notes; keep this
