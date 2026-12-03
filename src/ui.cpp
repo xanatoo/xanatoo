@@ -1231,11 +1231,11 @@ static ImVec4 tint_rgb(theme::Rgb a, uint32_t b, float t) {
 }
 
 // Re-shade the tab fill TabItemEx just drew (vertices from `vtx_begin` in
-// the colour `bottom`, label and overline differ) as a vertical gradient
+// the colour `fill`; label and overline differ) as a vertical gradient
 // from `top` at `y0` to `bottom` at `y1`, keeping each vertex's alpha.
 static void shade_tab_fade(ImDrawList* draw, int vtx_begin, float y0, float y1,
-                           ImU32 top, ImU32 bottom) {
-  const ImU32 rgb = bottom & ~IM_COL32_A_MASK;
+                           ImU32 fill, ImU32 top, ImU32 bottom) {
+  const ImU32 rgb = fill & ~IM_COL32_A_MASK;
   const float h = std::max(1.f, y1 - y0);
   auto ch = [](ImU32 a, ImU32 b, int shift, float t) {
     const float x = static_cast<float>(a >> shift & 0xff) * (1.f - t) +
@@ -1250,6 +1250,13 @@ static void shade_tab_fade(ImDrawList* draw, int vtx_begin, float y0, float y1,
             ch(top, bottom, IM_COL32_G_SHIFT, t) |
             ch(top, bottom, IM_COL32_B_SHIFT, t) | (v.col & IM_COL32_A_MASK);
   }
+}
+
+// `c` darkened towards `shade` by `t` (an inactive tab's lower edge).
+static ImU32 tab_shade(ImVec4 c, theme::Rgb shade, float t) {
+  return ImGui::GetColorU32(ImVec4(c.x + (shade.r / 255.f - c.x) * t,
+                                   c.y + (shade.g / 255.f - c.y) * t,
+                                   c.z + (shade.b / 255.f - c.z) * t, c.w));
 }
 
 // The service strip on top of each view showing a native service's page
@@ -3790,10 +3797,24 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           const int tab_vtx = tab_draw->VtxBuffer.Size;
           ImGui::TabItemEx(bar, id.c_str(), &open, flags, nullptr,
                            active ? -tab_lift : tab_lift, tab_offset);
-          if (active && ImGui::IsItemVisible())
-            shade_tab_fade(tab_draw, tab_vtx, ImGui::GetItemRectMin().y,
-                           ImGui::GetItemRectMax().y,
-                           ImGui::GetColorU32(col(pal.highlight)), fade_bottom);
+          if (ImGui::IsItemVisible()) {
+            const float y0 = ImGui::GetItemRectMin().y;
+            const float y1 = ImGui::GetItemRectMax().y;
+            if (active) {
+              shade_tab_fade(tab_draw, tab_vtx, y0, y1, fade_bottom,
+                             ImGui::GetColorU32(col(pal.highlight)), fade_bottom);
+            } else {
+              // Inactive tabs fade the other way, from their face down to
+              // a darker foot: the active tab's shadow falling on them.
+              for (ImGuiCol c : {ImGuiCol_Tab, ImGuiCol_TabDimmed,
+                                 ImGuiCol_TabHovered}) {
+                const ImVec4 face = ImGui::GetStyleColorVec4(c);
+                const ImU32 u = ImGui::GetColorU32(face);
+                shade_tab_fade(tab_draw, tab_vtx, y0, y1, u, u,
+                               tab_shade(face, pal.shadow, 0.45f));
+              }
+            }
+          }
           // TabItemEx reports its label before ItemAdd: the hook misses it.
           note_hover_help("tab", nullptr);
           ImGui::PopStyleColor(tab_colors);

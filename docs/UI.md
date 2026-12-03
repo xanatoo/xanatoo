@@ -130,7 +130,9 @@ navigation rows any more.
   the green editable tab wins). The active tab fades from a white
   highlight at its top into the strip's tint at its bottom, so it runs
   into the strip without a seam; other active tabs fade into their usual
-  selected face (`shade_tab_fade`, ui.cpp).
+  selected face (`shade_tab_fade`, ui.cpp). Inactive tabs fade the
+  other way, from their face down to a darker foot (towards
+  `Palette::shadow`), like the active tab's shadow falling on them.
 - Layers as for edit strips: centre tiles draw `##edit_bar/svc<view>`
   (EditBar), a focused document window `##find_bar/service_strip`; an
   unfocused window paints a tinted band. A link or search on another view's
