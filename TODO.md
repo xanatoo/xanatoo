@@ -23,9 +23,11 @@
   to it. `download_response` now reads `application/xml`, `*+xml` and
   octet-stream `.xml` instead of offering a download. Checked under Xvfb
   with `pmc:PMC3257301`.
+- Search: `pmc co2 sensing` (engine `europepmc`) lists Europe PMC hits;
+  those in PMC open as `pmc:`, the rest by DOI / PubMed. Checked under Xvfb.
 - Open: long scientific figure captions run tall in the image-wide figure
-  column (14 em minimum); search (Europe PMC REST `search`), PMID / DOI
-  → PMCID lookup.
+  column (14 em minimum); PMID / DOI → PMCID lookup (`pmc:` taking a PMID
+  or DOI).
 
 ## Status (2026-12-03) — JATS journal articles
 

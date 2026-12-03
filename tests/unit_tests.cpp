@@ -7404,6 +7404,25 @@ void test_search_results() {
       plan("crossref", "https://api.crossref.org/works", "test"),
       R"({"message":{"items":[{"DOI":"10.1000/xyz123","title":["A study"]}]}})"),
       "[A study](https://doi.org/10.1000/xyz123)"));
+  {  // Europe PMC: PMC articles open as pmc:, others by DOI, then PubMed
+    const std::string md = search_results_markdown(
+        plan("europepmc", "https://www.ebi.ac.uk/europepmc/webservices/rest/search", "co2"),
+        R"({"hitCount":3,"resultList":{"result":[
+          {"pmid":"1","pmcid":"PMC13469977","doi":"10.3389/x",
+           "title":"&lt;i&gt;Candida auris&lt;/i&gt; skin","authorString":"Wei M, Xue Y.",
+           "journalTitle":"Front Cell","pubYear":"2026","isOpenAccess":"Y"},
+          {"pmid":"2","doi":"10.1000/abc","title":"By DOI"},
+          {"pmid":"3","title":"By PubMed"},
+          {"pmcid":"PMC1/../x","title":"Bad id"}]}})");
+    EXPECT(has(md, "[Candida auris skin](pmc:PMC13469977)"));
+    EXPECT(has(md, "Wei M, Xue Y. · Front Cell 2026 · open access"));
+    EXPECT(has(md, "[By DOI](https://doi.org/10.1000/abc)"));
+    EXPECT(has(md, "[By PubMed](https://pubmed.ncbi.nlm.nih.gov/3/)"));
+    EXPECT(!has(md, "Bad id"));
+    EXPECT(has(search_results_markdown(
+        plan("europepmc", "https://www.ebi.ac.uk/x", "zzz"),
+        R"({"hitCount":0,"resultList":{"result":[]}})"), "No results."));
+  }
   EXPECT(is_media_ref("media:tvmaze:5"));
   EXPECT(media_plan("media:tvmaze:5").has_value());
   EXPECT(media_plan("media:openlibrary:OL893415W").has_value());

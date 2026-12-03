@@ -180,6 +180,10 @@ std::vector<SearchEngine> builtin_table() {
       {"crossref", "Crossref", "cr", "CR",
        "https://api.crossref.org/works?query=%s&rows=25", "crossref", "+",
        {"crossref.org", "doi.org"}},
+      {"europepmc", "Europe PMC", "pmc", "PMC",
+       "https://www.ebi.ac.uk/europepmc/webservices/rest/search?query=%s"
+       "&format=json&pageSize=25&resultType=lite", "europepmc", "+",
+       {"pmc:", "europepmc.org", "pmc.ncbi.nlm.nih.gov"}},
       // More published-media sources: native JSON catalogs, no scraping.
       {"steam", "Steam games", "st", "St",
        "https://store.steampowered.com/api/storesearch/?term=%s&l=english&cc=us",
@@ -338,7 +342,7 @@ uint32_t engine_color(const SearchEngine& e) {
       {"archive", 0x4a4a4a},    {"openlibrary", 0x0376b8},
       {"tvmaze", 0x3c948b},     {"musicbrainz", 0xba478f},
       {"wikidata", 0x006699},   {"openalex", 0x4f46e5},
-      {"crossref", 0xd8323c},   {"steam", 0x1b2838},
+      {"crossref", 0xd8323c},   {"europepmc", 0x20558a},   {"steam", 0x1b2838},
       {"igdb", 0x9147ff},       {"anilist-anime", 0x02a9ff},
       {"anilist-manga", 0x0b84c6}, {"rawg", 0x262626},
       {"tmdb-movie", 0x0d253f}, {"tmdb-tv", 0x0d253f},
@@ -407,7 +411,8 @@ bool is_json_search_kind(std::string_view kind) {
          kind == "lemmy" || kind == "gutendex" ||
          kind == "openlibrary" || kind == "tvmaze" ||
          kind == "musicbrainz" || kind == "wikidata" ||
-         kind == "openalex" || kind == "crossref" || kind == "steam" ||
+         kind == "openalex" || kind == "crossref" || kind == "europepmc" ||
+         kind == "steam" ||
          kind == "igdb" || kind == "rawg" || kind == "tmdb" ||
          kind == "anilist-anime" || kind == "anilist-manga" ||
          kind == "googlebooks" || kind == "loc" || kind == "zdb" ||

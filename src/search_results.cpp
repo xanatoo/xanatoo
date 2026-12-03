@@ -397,6 +397,44 @@ std::string map_crossref(const SearchPlan& plan, std::string_view json) {
   return md;
 }
 
+// Europe PMC: articles in PMC open as pmc: (with figures), the rest
+// through their DOI or PubMed page. Titles carry escaped HTML markup.
+std::string map_europepmc(const SearchPlan& plan, std::string_view json) {
+  std::string md = header("Europe PMC", plan);
+  const std::string list = std::string(json_object_after_key(json, "resultList"));
+  size_t count = 0;
+  for (const auto& hit : json_object_array_after_key(list, "result")) {
+    const std::string top = json_top_level(hit);
+    const std::string title = html_to_plain(html_decode_entities(json_str_field(top, "title")));
+    const std::string pmcid = json_str_field(top, "pmcid");
+    const std::string doi = json_str_field(top, "doi");
+    const std::string pmid = json_str_field(top, "pmid");
+    if (title.empty()) continue;
+    std::string url;
+    if (!pmcid.empty() && pmcid.starts_with("PMC") && pmcid.size() > 3 &&
+        pmcid.find_first_not_of("0123456789", 3) == std::string::npos)
+      url = "pmc:" + pmcid;
+    else if (!doi.empty())
+      url = "https://doi.org/" + doi;
+    else if (!pmid.empty() && pmid.find_first_not_of("0123456789") == std::string::npos)
+      url = "https://pubmed.ncbi.nlm.nih.gov/" + pmid + "/";
+    else
+      continue;
+    md += "- " + link(one_line(title), url);
+    std::string meta = one_line(json_str_field(top, "authorString"), 120);
+    std::string journal = json_str_field(top, "journalTitle");
+    const std::string year = json_str_field(top, "pubYear");
+    if (!year.empty()) journal += (journal.empty() ? "" : " ") + year;
+    if (!journal.empty()) meta += (meta.empty() ? "" : " · ") + journal;
+    if (json_str_field(top, "isOpenAccess") == "Y")
+      meta += (meta.empty() ? "" : " · ") + std::string("open access");
+    md += metadata(meta) + "\n";
+    ++count;
+  }
+  if (!count) md += "No results.\n";
+  return md;
+}
+
 // More catalog formats: the helpers deliberately produce native record refs,
 // never provider-supplied fetch URLs (which may be untrusted).
 std::string numeric_media_link(std::string_view title, std::string_view source,
@@ -902,6 +940,7 @@ std::string search_results_markdown(const SearchPlan& plan, std::string_view jso
   if (plan.kind == "wikidata") return map_wikidata(plan, json);
   if (plan.kind == "openalex") return map_openalex(plan, json);
   if (plan.kind == "crossref") return map_crossref(plan, json);
+  if (plan.kind == "europepmc") return map_europepmc(plan, json);
   if (plan.kind == "steam") return map_steam(plan, json);
   if (plan.kind == "igdb") return map_igdb(plan, json);
   if (plan.kind == "anilist-anime" || plan.kind == "anilist-manga") return map_anilist(plan, json);

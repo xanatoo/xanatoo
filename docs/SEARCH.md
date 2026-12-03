@@ -123,6 +123,7 @@ The built-in search-engine menu now includes public JSON catalogs:
 | `search:wikidata:xanadu` | `wdt` | Cross-media entities | `media:wikidata:Q<number>` |
 | `search:openalex:hypertext` | `oa` | Academic works | `media:openalex:W<number>` |
 | `search:crossref:hypertext` | `cr` | DOI publications | `https://doi.org/…` |
+| `search:europepmc:co2+sensing` | `pmc` | Life-science articles | `pmc:PMC…` (in PMC), else `https://doi.org/…` / PubMed |
 
 `media:<source>:<identifier>` is a native, bookmarkable document address.
 The fetcher only expands known sources and strictly validated identifiers into

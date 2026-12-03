@@ -653,6 +653,10 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   readable for this (S3 sends `binary/octet-stream`).
 - PMC IDs inside JATS articles link to `pmc:`; PMC and Europe PMC article
   pages map to it through `native_url_for` ("Open as native view").
+- Search: the `europepmc` engine (keyword `pmc`, `docs/SEARCH.md`) asks
+  Europe PMC's REST `search` (JSON, `resultType=lite`); `map_europepmc`
+  links hits with a PMCID to `pmc:`, else to their DOI, else to PubMed.
+  www.ebi.ac.uk is slow at times (7–13 s, the odd timeout).
 
 ## MEGA (`mega.hpp`)
 
