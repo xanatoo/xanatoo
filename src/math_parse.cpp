@@ -760,6 +760,7 @@ private:
           break;
         case 0x00B1: case 0x2213: case 0x2227: case 0x2228: case 0x2229:
         case 0x222A: case 0x2216: case 0x2218: case 0x2219: case 0x22C5:
+        case 0x2212: case 0x2217:
           cls = C::Bin;
           break;
         default: cls = C::Rel;

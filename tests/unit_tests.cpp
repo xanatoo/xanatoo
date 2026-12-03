@@ -5,6 +5,7 @@
 
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/mathml.hpp"
 #include "xanatoo/doc_codec.hpp"
 #include "xanatoo/about.hpp"
 #include "xanatoo/ebooks.hpp"
@@ -3372,6 +3373,36 @@ void test_layout_figure_rows() {
     }
     EXPECT(g1 > g0);
     EXPECT(std::fabs((g0 - bc->x) - (bc->x + bc->width - g1)) < 12.f);
+  }
+
+  // A long caption widens its figure's column up to the image-width cap
+  // (default 60%); a short one keeps the narrow column.
+  {
+    Document ldoc;
+    const NodeId lroot = ldoc.create(NodeKind::Document);
+    auto lfig = [&](const std::string& caption) {
+      const NodeId f = ldoc.create(NodeKind::Figure, lroot);
+      ldoc.get(ldoc.create(NodeKind::Image, f)).src = "missing.png";
+      const NodeId cap = ldoc.create(NodeKind::Caption, f);
+      ldoc.append_text(ldoc.create(NodeKind::Paragraph, cap), caption);
+      ldoc.append_text(ldoc.create(NodeKind::Paragraph, lroot), "Between.");
+      return f;
+    };
+    std::string legend;
+    for (int i = 0; i < 40; ++i) legend += "Cells grown in medium with dextrose. ";
+    const NodeId shortf = lfig("Short");
+    const NodeId longf = lfig(legend);
+    LayoutResult ll = engine.layout(ldoc, width);
+    const LayoutBox *bs = nullptr, *bl = nullptr;
+    for (const LayoutBox& bx : ll.boxes) {
+      if (bx.node == shortf) bs = &bx;
+      if (bx.node == longf) bl = &bx;
+    }
+    EXPECT(bs && bl);
+    if (bs && bl) {
+      EXPECT(bl->width > bs->width * 1.5f);
+      EXPECT(bl->width < width * 0.65f);
+    }
   }
 
   // A floating image stays at its float's edge: the text beside it wraps
@@ -10176,6 +10207,58 @@ void test_math() {
     EXPECT_EQ(tex, std::string("{\\displaystyle x^{2}}|a < b|z^2|"));
     EXPECT_EQ(others, 0);
     EXPECT(plain_text(d, d.root).find("a<b") == std::string::npos);
+  }
+
+  // Presentation MathML without TeX: converted (JATS, MathML pages).
+  {
+    auto conv = [](const char* xml) {
+      const std::string tex = mathml_to_tex(xml);
+      const MathParse p = parse_math(tex);
+      if (!p.error.empty()) std::fprintf(stderr, "  %s: %s\n", tex.c_str(), p.error.c_str());
+      EXPECT(p.error.empty());
+      return tex;
+    };
+    EXPECT_EQ(conv("<math><msup><mi>x</mi><mn>2</mn></msup><mo>&#x2212;</mo><mn>1</mn></math>"),
+              "{x}^{2}-1");
+    EXPECT_EQ(conv("<mml:math xmlns:mml=\"http://www.w3.org/1998/Math/MathML\">"
+                   "<mml:mfrac><mml:mrow><mml:mi>a</mml:mi><mml:mo>+</mml:mo><mml:mi>b</mml:mi>"
+                   "</mml:mrow><mml:mi>c</mml:mi></mml:mfrac></mml:math>"),
+              "\\frac{{a+b}}{c}");
+    EXPECT_EQ(conv("<math><munderover><mo>&#x2211;</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow>"
+                   "<mi>n</mi></munderover><msub><mi>x</mi><mi>i</mi></msub></math>"),
+              "\\sum _{{i=1}}^{n}{x}_{i}");
+    EXPECT_EQ(conv("<math><msubsup><mo>&#x2211;</mo><mi>i</mi><mi>N</mi></msubsup></math>"),
+              "\\sum _{i}^{N}");
+    EXPECT_EQ(conv("<math><mrow><mo>(</mo><mfrac><mn>1</mn><mn>2</mn></mfrac><mo>)</mo></mrow></math>"),
+              "\\left( \\frac{1}{2}\\right)");
+    EXPECT_EQ(conv("<math><mover><mi>v</mi><mo>&#x2192;</mo></mover><mo>&#x2062;</mo>"
+                   "<mi mathvariant=\"normal\">d</mi><mi>sin</mi><mo>&#x2061;</mo><mi>&#x3B8;</mi></math>"),
+              "\\vec{v}\\mathrm{d}\\sin \xCE\xB8");
+    EXPECT_EQ(conv("<math><msqrt><mi>x</mi></msqrt><mroot><mi>y</mi><mn>3</mn></mroot>"
+                   "<mtext>if&#xA0;</mtext><mi>k</mi><mo>&lt;</mo><mn>5</mn></math>"),
+              "\\sqrt{x}\\sqrt[3]{y}\\text{if\xC2\xA0}k<5");
+    EXPECT_EQ(conv("<math><mfenced open=\"[\" close=\"]\"><mtable><mtr><mtd><mn>1</mn></mtd>"
+                   "<mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd>"
+                   "</mtr></mtable></mfenced></math>"),
+              "\\left[ \\begin{matrix}1 & 0 \\\\ 0 & 1\\end{matrix}\\right]");
+    EXPECT_EQ(conv("<math><mi mathvariant=\"double-struck\">R</mi><mtext>a_b{c}</mtext>"
+                   "<mi>max</mi><mi>rate</mi></math>"),
+              "\\mathbb{R}\\text{a\\_b\\{c\\}}\\max \\mathrm{rate}");
+    EXPECT_EQ(mathml_to_tex("<math><semantics><mi>x</mi><annotation-xml>junk</annotation-xml>"
+                            "</semantics></math>"), "x");
+    EXPECT_EQ(mathml_to_tex("<math></math>"), "");
+    EXPECT_EQ(mathml_to_tex("<math><mi>x</mi"), "x");  // cut off: what was read
+    // Through the HTML reader: a <math> without any TeX becomes a formula.
+    Document d;
+    d.root = d.create(NodeKind::Document);
+    html_append_blocks(d, d.root,
+                       "<p>Rate <math><msub><mi>k</mi><mn>1</mn></msub></math>.</p>",
+                       HtmlOptions{});
+    std::string tex;
+    for (const Node& n : d.nodes)
+      for (const InlineSpan& sp : n.spans)
+        if (sp.kind == InlineKind::Math) tex += sp.src;
+    EXPECT_EQ(tex, "{k}_{1}");
   }
 
   // Alphabets.

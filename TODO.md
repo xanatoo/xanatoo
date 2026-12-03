@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — MathML formulas, wider long captions
+
+- `<math>` without TeX (JATS articles, MathML pages) is converted from
+  presentation MathML to TeX (`src/mathml.cpp`) and typeset like any
+  formula; `−` and `∗` are binary operators in the TeX parser.
+- A figure's column widens to about four lines of its caption (within the
+  image-width cap), so long scientific captions no longer run tall.
+- Checked under Xvfb with `pmc:PMC4221854` (17 MathML formulas, long
+  captions in two-up rows).
+
 ## Status (2026-12-03) — Speech reads on past reloads
 
 - Text to Speech no longer stops when its page reloads, navigates away or
@@ -29,8 +39,6 @@
   converter and show as `pmc:PMC…`; not in PMC: a note linking PubMed /
   doi.org. Checked under Xvfb (PMID 22253874, DOI 10.1038/nature12373,
   PMID 1).
-- Open: long scientific figure captions run tall in the image-wide figure
-  column (14 em minimum).
 
 ## Status (2026-12-03) — JATS journal articles
 
@@ -41,7 +49,6 @@
   Local `.nxml` / `.jats` / sniffed `.xml` (read-only) and fetched pages,
   including `.xml` addresses that went to the feed reader. Checked under
   Xvfb with Europe PMC PMC3257301.
-- Open: MathML-only formulas (figures: see `pmc:` above).
 
 ## Status (2026-12-03) — Subscribe to anything that renders
 

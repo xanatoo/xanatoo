@@ -10,7 +10,7 @@ tools do, and set by xanatoo itself (no TeX, no JavaScript, no new library).
 | Markdown | `$x^2$` inline, `$$ … $$` display (on one line, or over several lines as a block) |
 | Org | `\(x^2\)`, `\[ … \]`, `$x^2$`, `$$ … $$` |
 | S-expression | `(math "x^2")`, `(math "x^2" :display t)` |
-| HTML / web pages | `<math>` (the `x-tex` annotation, else `alttext`), Wikipedia's `mwe-math-element` spans (the TeX comes from the annotation), KaTeX `.katex`, MathJax `<script type="math/tex">` |
+| HTML / web pages | `<math>` (the `x-tex` annotation, else `alttext`, else its presentation MathML converted to TeX), Wikipedia's `mwe-math-element` spans (the TeX comes from the annotation), KaTeX `.katex`, MathJax `<script type="math/tex">` |
 | pandoc imports | pandoc writes `$…$` / `$$…$$` into the cached Markdown |
 
 The dollar rules are pandoc's `tex_math_dollars`: the opening `$` is followed
@@ -45,6 +45,11 @@ kerning of script corners (MathKernInfo), line breaking inside a formula.
 - `math.hpp`: the tree (`MathNode`), `MathFace` (what layout needs of a
   font: glyph ids, metrics, MATH constants, size variants, assemblies) and the
   result `MathBox` (glyphs by id and rules, em units, y up). All pure.
+- `mathml.cpp`: presentation MathML → TeX (tokens with `mathvariant`,
+  scripts, fractions, roots, under/over with big-operator limits and
+  accents, fences → `\left…\right`, `mtable` → `matrix`; annotations
+  skipped, unknown elements give their children), so MathML-only formulas
+  (JATS, MathML pages) use the one TeX pipeline.
 - `math_parse.cpp`: TeX → tree; atom classes for spacing; alphabets map letters
   into the Unicode Mathematical Alphanumeric Symbols.
 - `math_layout.cpp`: TeXbook Appendix G: inter-atom spacing table, fractions,

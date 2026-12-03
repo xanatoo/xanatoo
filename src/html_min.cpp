@@ -10,6 +10,7 @@
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/json_min.hpp"
+#include "xanatoo/mathml.hpp"
 #include "xanatoo/table_grid.hpp"
 #include "xanatoo/util.hpp"
 
@@ -1365,6 +1366,8 @@ std::string math_tex_source(std::string_view attrs, std::string_view inner) {
     trim_ascii(u);
     return std::string(u);
   }
+  // Presentation MathML alone (JATS articles, MathML pages): converted.
+  if (find_ci(inner, "<m", 0) != std::string_view::npos) return mathml_to_tex(inner);
   return {};
 }
 

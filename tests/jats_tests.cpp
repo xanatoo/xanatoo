@@ -146,8 +146,11 @@ void test_pmc_refs() {
   EXPECT(!parse_pmc_ref("pmc:PMCabc"));
   EXPECT(!parse_pmc_ref("pmc:PMC1.0"));
   EXPECT(!parse_pmc_ref("PMC123"));
-  EXPECT_EQ(pmc_ref_string({"PMC5", 3}), "pmc:PMC5.3");
-  EXPECT_EQ(pmc_web_url({"PMC5", 0}), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/");
+  PmcRef p5;
+  p5.id = "PMC5";
+  EXPECT_EQ(pmc_web_url(p5), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/");
+  p5.version = 3;
+  EXPECT_EQ(pmc_ref_string(p5), "pmc:PMC5.3");
 
   // By PubMed ID or DOI, through NCBI's ID converter.
   r = parse_pmc_ref("pmc:pmid:22253874");

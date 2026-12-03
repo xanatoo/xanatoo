@@ -631,12 +631,31 @@ std::vector<LayoutEngine::FigureSlot> LayoutEngine::figure_row(
     figure_image_size(doc, doc.get(f), limit, n.w, n.h);
     return n;
   };
+  // Code points of a figure's caption text (all but its images).
+  auto caption_chars = [&](NodeId f) {
+    size_t count = 0;
+    std::vector<NodeId> todo(doc.get(f).children);
+    while (!todo.empty()) {
+      const Node& n = doc.get(todo.back());
+      todo.pop_back();
+      if (n.kind == NodeKind::Image) continue;
+      for (const InlineSpan& sp : n.spans)
+        for (char ch : sp.text)
+          if ((static_cast<unsigned char>(ch) & 0xC0) != 0x80) ++count;
+      todo.insert(todo.end(), n.children.begin(), n.children.end());
+    }
+    return count;
+  };
   // Column of a figure on its own: its image, a caption measure at least
-  // (just that when the image is missing or failed).
+  // (just that when the image is missing or failed). A long caption widens
+  // it (within the cap) to about kCaptionLines lines of ~0.5 em glyphs, so
+  // a scientific legend under a small image does not run on for a page.
+  constexpr float kCaptionLines = 4.f;
   auto column = [&](NodeId f, const Natural& n) {
     if (doc.get(f).kind == NodeKind::Image)  // no caption to keep readable
       return n.w > 0.f ? std::min(n.w, limit) : min_col;
-    return std::clamp(n.w, min_col, limit);
+    const float caption_w = static_cast<float>(caption_chars(f)) * 0.5f * em / kCaptionLines;
+    return std::clamp(std::max(n.w, caption_w), min_col, limit);
   };
   // The run of consecutive row figures around `id`.
   std::vector<NodeId> run{id};

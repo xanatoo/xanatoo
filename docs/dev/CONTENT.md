@@ -501,7 +501,9 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   to wrap text beside them.
 - A non-floating Figure with an image child is a column as wide as its
   image, centred. Its caption gets up to 14 em of minimum width within
-  the configured cap.
+  the configured cap; a long caption widens the column to about four
+  lines' worth of its text (half an em per character), so scientific
+  captions do not run tall beside a small image.
   The figure role's `align` (default `center`) places the image and the
   caption lines in that column (`figure_centered`, `center_lines_` in
   `layout_paragraph`); `(align start)` puts both flush left. Floating
@@ -645,8 +647,7 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   articles have their figures through `pmc:` (docs/dev/SERVICES.md "PubMed
   Central"); Europe PMC's and PMC's web pages keep them under hashes the
   XML does not name. PMC IDs link to `pmc:`.
-- Open: MathML without TeX is shown as text; long captions wrap to the
-  figure column (image width, 14 em minimum) and run tall.
+- MathML without TeX is converted to TeX (`src/mathml.cpp`, docs/MATH.md).
 
 ## Remote images
 
