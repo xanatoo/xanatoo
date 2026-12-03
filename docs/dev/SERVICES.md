@@ -653,6 +653,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   readable for this (S3 sends `binary/octet-stream`).
 - PMC IDs inside JATS articles link to `pmc:`; PMC and Europe PMC article
   pages map to it through `native_url_for` ("Open as native view").
+- `pmc:pmid:N`, `pmc:doi:10.…` (and a bare `pmc:10.…/…`) look the PMCID
+  up with NCBI's ID converter (`pmc_idconv_url`, `tool=xanatoo`, no
+  e-mail) and then show as `pmc:PMC…`. Not in PMC: a short native note
+  linking the PubMed / doi.org page (PubMed answers non-browsers with an
+  HTTP 203 challenge, so it is not fetched); no reply: an error.
 - Search: the `europepmc` engine (keyword `pmc`, `docs/SEARCH.md`) asks
   Europe PMC's REST `search` (JSON, `resultType=lite`); `map_europepmc`
   links hits with a PMCID to `pmc:`, else to their DOI, else to PubMed.

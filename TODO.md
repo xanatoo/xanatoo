@@ -25,9 +25,12 @@
   with `pmc:PMC3257301`.
 - Search: `pmc co2 sensing` (engine `europepmc`) lists Europe PMC hits;
   those in PMC open as `pmc:`, the rest by DOI / PubMed. Checked under Xvfb.
+- `pmc:pmid:N` / `pmc:doi:10.…` look the PMCID up with NCBI's ID
+  converter and show as `pmc:PMC…`; not in PMC: a note linking PubMed /
+  doi.org. Checked under Xvfb (PMID 22253874, DOI 10.1038/nature12373,
+  PMID 1).
 - Open: long scientific figure captions run tall in the image-wide figure
-  column (14 em minimum); PMID / DOI → PMCID lookup (`pmc:` taking a PMID
-  or DOI).
+  column (14 em minimum).
 
 ## Status (2026-12-03) — JATS journal articles
 

@@ -149,6 +149,34 @@ void test_pmc_refs() {
   EXPECT_EQ(pmc_ref_string({"PMC5", 3}), "pmc:PMC5.3");
   EXPECT_EQ(pmc_web_url({"PMC5", 0}), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/");
 
+  // By PubMed ID or DOI, through NCBI's ID converter.
+  r = parse_pmc_ref("pmc:pmid:22253874");
+  EXPECT(r && r->id.empty() && r->pmid == "22253874");
+  EXPECT_EQ(pmc_ref_string(*r), "pmc:pmid:22253874");
+  EXPECT_EQ(pmc_web_url(*r), "https://pubmed.ncbi.nlm.nih.gov/22253874/");
+  EXPECT_EQ(pmc_idconv_url(*r), "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
+                                "?tool=xanatoo&format=json&ids=22253874");
+  r = parse_pmc_ref("pmc:doi:10.1371/journal.pone.0029262");
+  EXPECT(r && r->id.empty() && r->doi == "10.1371/journal.pone.0029262");
+  r = parse_pmc_ref("pmc:10.1002/(SICI)1097-4636(199706)35:4<x;2-#");
+  EXPECT(!r);  // '<' is no DOI character here
+  r = parse_pmc_ref("pmc:10.1002/(SICI)1097-4636;2-X#y");
+  EXPECT(r && r->doi == "10.1002/(SICI)1097-4636;2-X#y");
+  EXPECT_EQ(pmc_ref_string(*r), "pmc:doi:10.1002/(SICI)1097-4636;2-X#y");
+  EXPECT_EQ(pmc_web_url(*r), "https://doi.org/10.1002/(SICI)1097-4636;2-X#y");
+  EXPECT(has(pmc_idconv_url(*r), "&ids=10.1002/%28SICI%291097-4636%3B2-X%23y"));
+  EXPECT(!parse_pmc_ref("pmc:pmid:"));
+  EXPECT(!parse_pmc_ref("pmc:pmid:0"));
+  EXPECT(!parse_pmc_ref("pmc:pmid:12a"));
+  EXPECT(!parse_pmc_ref("pmc:doi:11.1/x"));
+  EXPECT(!parse_pmc_ref("pmc:doi:10.1/"));
+  EXPECT(!parse_pmc_ref("pmc:doi:10.1/a b"));
+  EXPECT_EQ(pmc_idconv_pmcid(R"({"status":"ok","records":[{"doi":"10.1371/journal.pone.0030053",
+      "pmcid":"PMC3253814","pmid":22253874,"requested-id":"22253874"}]})"), "PMC3253814");
+  EXPECT_EQ(pmc_idconv_pmcid(R"({"status":"ok","records":[{"pmid":1,"requested-id":"1",
+      "status":"error","errmsg":"Identifier not found in PMC"}]})"), "");
+  EXPECT_EQ(pmc_idconv_pmcid(R"({"records":[{"pmcid": "PMC1/../x"}]})"), "");
+
   EXPECT_EQ(pmc_ref_from_web_url("https://pmc.ncbi.nlm.nih.gov/articles/PMC3257301/"), "pmc:PMC3257301");
   EXPECT_EQ(pmc_ref_from_web_url("https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3257301"), "pmc:PMC3257301");
   EXPECT_EQ(pmc_ref_from_web_url("https://europepmc.org/article/PMC/PMC3257301"), "pmc:PMC3257301");

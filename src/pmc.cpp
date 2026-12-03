@@ -64,12 +64,57 @@ std::string_view id_in(std::string_view path, std::string_view prefix,
   return rest.empty() || rest == "/" ? id : std::string_view{};
 }
 
+// A DOI: "10." registrant "/" suffix, printable ASCII without blanks.
+bool plausible_doi(std::string_view s) {
+  if (!starts_with(s, "10.") || s.size() > 300) return false;
+  const auto slash = s.find('/');
+  if (slash == std::string_view::npos || slash < 4 || slash + 1 == s.size()) return false;
+  return std::all_of(s.begin(), s.end(), [](char c) {
+    const auto u = static_cast<unsigned char>(c);
+    return u > 0x20 && u < 0x7f && c != '"' && c != '<' && c != '>' && c != '\\';
+  });
+}
+
+std::string query_escape(std::string_view s) {
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  std::string out;
+  for (char ch : s) {
+    const auto c = static_cast<unsigned char>(ch);
+    if (std::isalnum(c) || c == '-' || c == '.' || c == '_' || c == '~' || c == '/') {
+      out += ch;
+    } else {
+      out += '%';
+      out += kHex[c >> 4];
+      out += kHex[c & 15];
+    }
+  }
+  return out;
+}
+
 }  // namespace
 
 std::optional<PmcRef> parse_pmc_ref(std::string_view ref) {
   trim_ascii(ref);
   if (!starts_with_ci(ref, "pmc:")) return std::nullopt;
   ref.remove_prefix(4);
+  // A DOI may hold '/', '?' and '#': taken whole (the address layer has
+  // already cut any //selector or #fragment).
+  if (starts_with_ci(ref, "doi:") || starts_with(ref, "10.")) {
+    if (starts_with_ci(ref, "doi:")) ref.remove_prefix(4);
+    if (!plausible_doi(ref)) return std::nullopt;
+    PmcRef r;
+    r.doi = std::string(ref);
+    return r;
+  }
+  if (starts_with_ci(ref, "pmid:")) {
+    ref.remove_prefix(5);
+    if (ends_with(ref, "/")) ref.remove_suffix(1);
+    if (!all_digits(ref) || ref.find_first_not_of('0') == std::string_view::npos)
+      return std::nullopt;
+    PmcRef r;
+    r.pmid = std::string(ref);
+    return r;
+  }
   if (auto end = ref.find_first_of("/?#"); end != std::string_view::npos)
     ref = ref.substr(0, end);
   return parse_id(ref);
@@ -78,12 +123,17 @@ std::optional<PmcRef> parse_pmc_ref(std::string_view ref) {
 bool is_pmc_ref(std::string_view ref) { return parse_pmc_ref(ref).has_value(); }
 
 std::string pmc_ref_string(const PmcRef& r) {
+  if (r.id.empty() && !r.pmid.empty()) return "pmc:pmid:" + r.pmid;
+  if (r.id.empty() && !r.doi.empty()) return "pmc:doi:" + r.doi;
   std::string s = "pmc:" + r.id;
   if (r.version > 0) s += "." + std::to_string(r.version);
   return s;
 }
 
 std::string pmc_web_url(const PmcRef& r) {
+  if (r.id.empty() && !r.pmid.empty())
+    return "https://pubmed.ncbi.nlm.nih.gov/" + r.pmid + "/";
+  if (r.id.empty() && !r.doi.empty()) return "https://doi.org/" + r.doi;
   return "https://pmc.ncbi.nlm.nih.gov/articles/" + r.id + "/";
 }
 
@@ -127,6 +177,27 @@ int pmc_latest_version(std::string_view xml) {
     best = std::max(best, std::stoi(std::string(p.substr(dot + 1))));
   }
   return best;
+}
+
+std::string pmc_idconv_url(const PmcRef& r) {
+  const std::string& id = r.pmid.empty() ? r.doi : r.pmid;
+  if (id.empty()) return {};
+  // A generic tool name; NCBI also asks for an e-mail, which stays out.
+  return "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
+         "?tool=xanatoo&format=json&ids=" + query_escape(id);
+}
+
+std::string pmc_idconv_pmcid(std::string_view json) {
+  static constexpr std::string_view kKey = "\"pmcid\"";
+  auto at = json.find(kKey);
+  if (at == std::string_view::npos) return {};
+  at = json.find('"', json.find(':', at + kKey.size()));
+  if (at == std::string_view::npos) return {};
+  const auto end = json.find('"', at + 1);
+  if (end == std::string_view::npos) return {};
+  auto r = parse_id(json.substr(at + 1, end - at - 1));
+  if (!r || r->version) return {};
+  return r->id;
 }
 
 std::string pmc_xml_url(std::string_view id, int version) {

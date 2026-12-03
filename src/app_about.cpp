@@ -94,8 +94,9 @@ AboutSection services() {
                      "ia:prelinger", "a build with a network feature"});
   s.items.push_back({"PubMed Central", XANATOO_WEB,
                      "`pmc:PMCID` open-access journal articles (JATS XML) with "
-                     "figures from the PMC Open Access bucket; local `.nxml` / "
-                     "JATS `.xml` files read too",
+                     "figures from the PMC Open Access bucket, also by "
+                     "`pmc:pmid:N` / `pmc:doi:10.…`; search with `pmc words`; "
+                     "local `.nxml` / JATS `.xml` files read too",
                      "pmc:PMC3257301", "`-DXANATOO_WEB=ON`"});
   s.items.push_back({"Hacker News", XANATOO_HN,
                      "`hn:` lists and threads (Firebase + Algolia APIs)",

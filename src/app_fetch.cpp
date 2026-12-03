@@ -751,6 +751,31 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
     // Europe PMC's full text without figures. The address stays the ref.
     out->service = "PubMed Central";
     std::string body, ignored;
+    bool in_pmc = true;
+    if (pmc->id.empty()) {
+      // pmc:pmid: / pmc:doi: → the PMCID (then shown as pmc:PMC…). Not in
+      // PMC: a note with the PubMed / DOI page (PubMed walls off non-browsers).
+      (void)xanatoo::web_fetch(xanatoo::pmc_idconv_url(*pmc), &ignored, nullptr,
+                               nullptr, &body);
+      pmc->id = xanatoo::pmc_idconv_pmcid(body);
+      in_pmc = !pmc->id.empty();
+      if (!in_pmc && body.find("\"records\"") == std::string::npos) {
+        out->error = "NCBI's ID converter did not answer" +
+                     (ignored.empty() ? std::string{} : " (" + ignored + ")");
+      } else if (!in_pmc) {
+        const std::string page = xanatoo::percent_encode_path(xanatoo::pmc_web_url(*pmc));
+        const std::string what = pmc->pmid.empty() ? "DOI " + pmc->doi : "PMID " + pmc->pmid;
+        std::string md = "# " + xanatoo::search_md_escape(what) +
+                         " is not in PubMed Central\n\nThere is no free full text "
+                         "to read here.\n\n- [Open in browser](" +
+                         std::string(xanatoo::kExternalPrefix) + page + ")\n";
+        if (!pmc->doi.empty()) md += "- [Follow the DOI](" + page + ")\n";
+        out->doc = xanatoo::parse_document(md, "pmc.md");
+      } else {
+        out->final_url = xanatoo::pmc_ref_string(*pmc);
+      }
+    }
+    if (in_pmc) {
     int version = pmc->version;
     if (!version) {
       // The bare listing reads as an empty page; only its source matters.
@@ -774,6 +799,7 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
     if (!out->doc && !version)
       out->error = pmc->id + " is not in the PMC Open Access set" +
                    (out->error.empty() ? std::string{} : " (" + out->error + ")");
+    }
 #endif
   } else if (xanatoo::is_wayback_ref(url)) {
 #if defined(XANATOO_WEB) && XANATOO_WEB
