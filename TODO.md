@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — aarch64 cross build without qemu
+
+- `nix build .#xanatoo-aarch64-linux` (x86_64 host) builds the same package
+  as `.#packages.aarch64-linux.default` with an x86-hosted cross GCC
+  against the native aarch64 libraries from the cache. It took 6.5 min;
+  the closure is native aarch64 only, and `--version` runs under binfmt.
+  Details: `docs/dev/PLATFORM.md`.
+
 ## Status (2026-12-03) — MathML formulas, wider long captions
 
 - `<math>` without TeX (JATS articles, MathML pages) is converted from

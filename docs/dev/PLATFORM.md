@@ -33,6 +33,17 @@ ports, the SDL3 transition and Android.
   flake's separate `xanatoo-sdl3-native` package. The default R36S
   PortMaster package ships SDL3 with KMS/DRM. The `xanatoo-r36s-sdl2*`
   packages retain the device's SDL2 ABI as a fallback.
+- `packages.x86_64-linux.xanatoo-aarch64-linux` (and `-unwrapped`) is
+  `packages.aarch64-linux.default` cross-compiled, so it skips qemu:
+  `nix build .#xanatoo-aarch64-linux`. `mkXanatoo` / `mkWrapped` in
+  `flake.nix` are shared with the native build (its derivations stay
+  byte-identical). Only the compiler is cross — pkgsCross GCC re-wrapped
+  around the native aarch64 glibc — while every library, libstdc++ and the
+  wrapper's bash / font / pandoc come from the native aarch64 package set.
+  The closure is the native one from the binary cache; plain `pkgsCross`
+  would rebuild ~400 dependencies. Uncached aarch64 inputs (the pinned
+  MuPDF) still build natively, once. No tests (cross); left out of
+  `nix flake check`.
 - Both R36S app variants use `arkos-cross-gcc` from `nix/r36s.nix`. GCC
   and its target runtimes are built against the arm64 eoan sysroot so the
   app can use current C++ headers while keeping glibc 2.30 as the dynamic

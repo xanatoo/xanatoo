@@ -33,6 +33,122 @@
       thumtooBuildInputs = pkgs:
         thumtooLib.mkBuildInputs (pkgs // { mupdf = thumtooLib.pinMupdf pkgs; });
 
+      # The xanatoo build. buildPkgs provides the tools that run during the
+      # build, hostPkgs the libraries the binary links; both are pkgs for a
+      # native build and differ only for xanatooAarch64Cross below.
+      mkXanatoo = { pkgs, stdenv ? pkgs.stdenv, buildPkgs ? pkgs
+                  , hostPkgs ? pkgs, extraBuildInputs ? [ ] }:
+      stdenv.mkDerivation {
+          pname = "xanatoo";
+          inherit version;
+          src = ./.;
+
+          nativeBuildInputs = with buildPkgs; [
+            cmake
+            pkg-config
+            # CMake custom command runs scripts/rasterize_icons.py (SVG→PNG).
+            python3
+            librsvg # rsvg-convert; without it the icons are crude fallbacks
+          ];
+
+          buildInputs = with hostPkgs; [
+            sdl3
+            freetype
+            fontconfig
+            expat # fontconfig.pc Requires: expat
+            openssl
+            mbedtls # optional TLS backend: -DXANATOO_TLS=mbedtls
+            secp256k1 # Nostr signing with -DXANATOO_TLS=mbedtls (as on Android)
+            sqlite
+            # Video / other audio formats in the Media panel (optional,
+            # -DXANATOO_FFMPEG); headless: no X11 / SDL of its own.
+            ffmpeg-headless
+            # Prefer top-level libx11; xorg.* package set is deprecated.
+            libx11
+            libGL
+          ] ++ thumtooBuildInputs hostPkgs ++ extraBuildInputs;
+
+          cmakeFlags = [
+            "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+            "-DPROJECT_VERSION_FULL=${version}"
+            "-DXANATOO_SDL3=ON"
+          ];
+          # CTest unit tests (FLAKE-7); skipped automatically when cross.
+          doCheck = true;
+
+          meta = with hostPkgs.lib; {
+            description = "Interactive document composition engine";
+            license = licenses.gpl3Plus;
+            platforms = platforms.linux ++ platforms.darwin;
+            mainProgram = "xanatoo";
+          };
+        };
+
+      # The binary wrapped with a font and pandoc; data is found next
+      # to the binary (<exe>/../share/xanatoo). runtimePkgs supplies what
+      # the wrapper refers to at run time (the font, pandoc, the shell).
+      mkWrapped = { pkgs, xanatoo, runtimePkgs ? pkgs
+                  , makeWrapper ? pkgs.makeWrapper }:
+        pkgs.symlinkJoin {
+          name = "xanatoo-${version}";
+          paths = [ xanatoo ];
+          nativeBuildInputs = [ makeWrapper ];
+          postBuild = ''
+            wrapProgram $out/bin/xanatoo \
+              --set-default XANATOO_FONT \
+                "${runtimePkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
+              --prefix PATH : "${runtimePkgs.pandoc}/bin"
+          '';
+          meta = xanatoo.meta;
+        };
+
+      # packages.aarch64-linux.default cross-compiled on x86_64-linux, so it
+      # does not have to run under qemu. Only the compiler is cross: it is
+      # GCC from pkgsCross wrapped around the *native* aarch64 glibc, and every
+      # library (and libstdc++) comes from the native aarch64 package set, so
+      # the result links the same store paths as the native build and those
+      # come from the binary cache instead of ~400 cross rebuilds. Anything
+      # the cache lacks for aarch64 (the pinned MuPDF) is still built
+      # natively, once. Tests are skipped (cross).
+      xanatooAarch64Cross = pkgs:
+        let
+          native = import nixpkgs { system = "aarch64-linux"; };
+          cross = pkgs.pkgsCross.aarch64-multiplatform;
+          bp = cross.buildPackages;
+          libc = native.glibc;
+          cc = bp.wrapCCWith {
+            cc = bp.gcc.cc;
+            inherit libc;
+            bintools = bp.wrapBintoolsWith {
+              bintools = bp.binutils-unwrapped;
+              inherit libc;
+            };
+          };
+          unwrapped = mkXanatoo {
+            pkgs = native;
+            stdenv = cross.overrideCC cross.stdenv cc;
+            buildPkgs = bp;
+            hostPkgs = native;
+            # Listed first in the link path, so libstdc++ / libgcc_s are the
+            # native GCC's, not the cross compiler's own target libraries.
+            extraBuildInputs = [ native.stdenv.cc.cc.lib ];
+          };
+          # pkgs.makeWrapper would put the x86_64 bash into the wrapper's
+          # shebang; this one uses the aarch64 one.
+          makeWrapper = pkgs.makeSetupHook {
+            name = "make-shell-wrapper-hook";
+            propagatedBuildInputs = [ pkgs.dieHook ];
+            substitutions.shell = native.runtimeShell;
+          } "${nixpkgs}/pkgs/build-support/setup-hooks/make-wrapper.sh";
+        in {
+          inherit unwrapped;
+          wrapped = mkWrapped {
+            inherit pkgs makeWrapper;
+            xanatoo = unwrapped;
+            runtimePkgs = native;
+          };
+        };
+
       # Android (Linux hosts): the SDK and NDK are unfree. API 22 is the
       # minimum supported by the SDL3 Android port; Java compiles against 33.
       androidFor = system:
@@ -76,51 +192,7 @@
       packages = forAllSystems (system:
         let
           pkgs = import nixpkgs { inherit system; };
-          xanatoo = pkgs.stdenv.mkDerivation {
-            pname = "xanatoo";
-            inherit version;
-            src = ./.;
-
-            nativeBuildInputs = with pkgs; [
-              cmake
-              pkg-config
-              # CMake custom command runs scripts/rasterize_icons.py (SVG→PNG).
-              python3
-              librsvg # rsvg-convert; without it the icons are crude fallbacks
-            ];
-
-            buildInputs = with pkgs; [
-              sdl3
-              freetype
-              fontconfig
-              expat # fontconfig.pc Requires: expat
-              openssl
-              mbedtls # optional TLS backend: -DXANATOO_TLS=mbedtls
-              secp256k1 # Nostr signing with -DXANATOO_TLS=mbedtls (as on Android)
-              sqlite
-              # Video / other audio formats in the Media panel (optional,
-              # -DXANATOO_FFMPEG); headless: no X11 / SDL of its own.
-              ffmpeg-headless
-              # Prefer top-level libx11; xorg.* package set is deprecated.
-              libx11
-              libGL
-            ] ++ thumtooBuildInputs pkgs;
-
-            cmakeFlags = [
-              "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
-              "-DPROJECT_VERSION_FULL=${version}"
-              "-DXANATOO_SDL3=ON"
-            ];
-            # CTest unit tests (FLAKE-7); skipped automatically when cross.
-            doCheck = true;
-
-            meta = with pkgs.lib; {
-              description = "Interactive document composition engine";
-              license = licenses.gpl3Plus;
-              platforms = platforms.linux ++ platforms.darwin;
-              mainProgram = "xanatoo";
-            };
-          };
+          xanatoo = mkXanatoo { inherit pkgs; };
 
           # Minimal native SDL3 package for backend checks.
           xanatooSDL3 = pkgs.stdenv.mkDerivation {
@@ -141,18 +213,7 @@
 
           # The binary wrapped with a font and pandoc; data is found next
           # to the binary (<exe>/../share/xanatoo).
-          wrapped = pkgs.symlinkJoin {
-            name = "xanatoo-${version}";
-            paths = [ xanatoo ];
-            nativeBuildInputs = [ pkgs.makeWrapper ];
-            postBuild = ''
-              wrapProgram $out/bin/xanatoo \
-                --set-default XANATOO_FONT \
-                  "${pkgs.dejavu_fonts}/share/fonts/truetype/DejaVuSans.ttf" \
-                --prefix PATH : "${pkgs.pandoc}/bin"
-            '';
-            meta = xanatoo.meta;
-          };
+          wrapped = mkWrapped { inherit pkgs xanatoo; };
         in
         {
           # FLAKE-1: default and xanatoo are the same native build.
@@ -199,7 +260,11 @@
               wasm = import ./nix/wasm.nix {
                 inherit pkgs version;
               };
+              aarch64 = xanatooAarch64Cross pkgs;
             in {
+              # Same build as packages.aarch64-linux.default, without qemu.
+              xanatoo-aarch64-linux = aarch64.wrapped;
+              xanatoo-aarch64-linux-unwrapped = aarch64.unwrapped;
               xanatoo-win32 = windows.win32;
               xanatoo-win32-zip = windows.win32Zip;
               xanatoo-win64 = windows.win64;
@@ -227,7 +292,13 @@
                 test -x ${app.program}
                 touch $out
               '')) self.apps.${system};
-        in self.packages.${system} // appChecks // {
+          # The aarch64 cross packages still need an aarch64 builder for the
+          # one uncached library (pinned MuPDF), so `nix flake check` on x86
+          # leaves them out.
+          packages = removeAttrs self.packages.${system} [
+            "xanatoo-aarch64-linux" "xanatoo-aarch64-linux-unwrapped"
+          ];
+        in packages // appChecks // {
           # Compile the SDL-facing drawing, window, event, gamepad and input
           # bridge against SDL3 headers independently of the application build.
           sdl3-api = pkgs.runCommand "xanatoo-check-sdl3-api" {
