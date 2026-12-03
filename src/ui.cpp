@@ -1230,6 +1230,28 @@ static ImVec4 tint_rgb(theme::Rgb a, uint32_t b, float t) {
   return ImVec4(ch(a.r, b >> 16), ch(a.g, b >> 8), ch(a.b, b), 1.f);
 }
 
+// Re-shade the tab fill TabItemEx just drew (vertices from `vtx_begin` in
+// the colour `bottom`, label and overline differ) as a vertical gradient
+// from `top` at `y0` to `bottom` at `y1`, keeping each vertex's alpha.
+static void shade_tab_fade(ImDrawList* draw, int vtx_begin, float y0, float y1,
+                           ImU32 top, ImU32 bottom) {
+  const ImU32 rgb = bottom & ~IM_COL32_A_MASK;
+  const float h = std::max(1.f, y1 - y0);
+  auto ch = [](ImU32 a, ImU32 b, int shift, float t) {
+    const float x = static_cast<float>(a >> shift & 0xff) * (1.f - t) +
+                    static_cast<float>(b >> shift & 0xff) * t;
+    return static_cast<ImU32>(std::lround(x)) << shift;
+  };
+  for (int i = vtx_begin; i < draw->VtxBuffer.Size; ++i) {
+    ImDrawVert& v = draw->VtxBuffer[i];
+    if ((v.col & ~IM_COL32_A_MASK) != rgb) continue;
+    const float t = std::clamp((v.pos.y - y0) / h, 0.f, 1.f);
+    v.col = ch(top, bottom, IM_COL32_R_SHIFT, t) |
+            ch(top, bottom, IM_COL32_G_SHIFT, t) |
+            ch(top, bottom, IM_COL32_B_SHIFT, t) | (v.col & IM_COL32_A_MASK);
+  }
+}
+
 // The service strip on top of each view showing a native service's page
 // (docs/UI.md "Service strips"): favicon and name (the service's front
 // page), its sections with the page's own marked, further rows ("Sort",
@@ -3742,8 +3764,36 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline, line);
             tab_colors += 7;
           }
+          // The active tab fades from a white highlight at its top into
+          // the colour beneath it: the service strip's tint on a service
+          // page, else its usual selected face. Its fill is drawn in that
+          // bottom colour (also while hovered) and re-shaded below.
+          ImU32 fade_bottom = 0;
+          if (active) {
+            const bool service =
+                i < static_cast<int>(state.tab_service_color.size()) &&
+                state.tab_service_color[static_cast<size_t>(i)] &&
+                !(i < static_cast<int>(state.tab_editable.size()) &&
+                  state.tab_editable[static_cast<size_t>(i)]);
+            const ImVec4 bottom =
+                service ? tint_rgb(pal.face,
+                                   state.tab_service_color[static_cast<size_t>(i)],
+                                   0.14f)
+                        : ImGui::GetStyleColorVec4(ImGuiCol_TabSelected);
+            ImGui::PushStyleColor(ImGuiCol_TabSelected, bottom);
+            ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected, bottom);
+            ImGui::PushStyleColor(ImGuiCol_TabHovered, bottom);
+            tab_colors += 3;
+            fade_bottom = ImGui::GetColorU32(bottom);
+          }
+          ImDrawList* tab_draw = ImGui::GetWindowDrawList();
+          const int tab_vtx = tab_draw->VtxBuffer.Size;
           ImGui::TabItemEx(bar, id.c_str(), &open, flags, nullptr,
                            active ? -tab_lift : tab_lift, tab_offset);
+          if (active && ImGui::IsItemVisible())
+            shade_tab_fade(tab_draw, tab_vtx, ImGui::GetItemRectMin().y,
+                           ImGui::GetItemRectMax().y,
+                           ImGui::GetColorU32(col(pal.highlight)), fade_bottom);
           // TabItemEx reports its label before ItemAdd: the hook misses it.
           note_hover_help("tab", nullptr);
           ImGui::PopStyleColor(tab_colors);

@@ -127,7 +127,10 @@ navigation rows any more.
 - Colour: `ServiceBar::color` (a service's own accent, else
   `service_color_for(id)`, a hue from the id) tints the strip, draws its
   bottom line and tints the service's tabs (`UiState::tab_service_color`;
-  the green editable tab wins).
+  the green editable tab wins). The active tab fades from a white
+  highlight at its top into the strip's tint at its bottom, so it runs
+  into the strip without a seam; other active tabs fade into their usual
+  selected face (`shade_tab_fade`, ui.cpp).
 - Layers as for edit strips: centre tiles draw `##edit_bar/svc<view>`
   (EditBar), a focused document window `##find_bar/service_strip`; an
   unfocused window paints a tinted band. A link or search on another view's
