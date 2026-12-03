@@ -822,8 +822,10 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
     if (FloatWindow* w = float_at(app, rx, ry);
         w && w->role == WindowRole::Media && right_click_media_panel(app, rx, ry))
       return;
-    if (const FloatWindow* w = float_at(app, rx, ry); w && w->role == WindowRole::Speech)
+    if (const FloatWindow* w = float_at(app, rx, ry); w && w->role == WindowRole::Speech) {
+      right_click_speech_panel(app, rx, ry);
       return;
+    }
     // The document panels: their own text zoom.
     if (const FloatWindow* w = float_at(app, rx, ry);
         w && (w->role == WindowRole::Context || w->role == WindowRole::Help ||

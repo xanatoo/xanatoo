@@ -46,4 +46,29 @@ std::string cast_voice(int speaker, const std::string& chosen,
   return cast[static_cast<size_t>(speaker - 1) % cast.size()];
 }
 
+namespace {
+// Index of `text` in `texts` nearest to `near` (the lower one on a tie).
+std::optional<size_t> nearest(const std::vector<std::string>& texts, size_t near,
+                              const std::string& text) {
+  for (size_t d = 0; d < texts.size(); ++d) {
+    if (d <= near && texts[near - d] == text) return near - d;
+    if (near + d < texts.size() && texts[near + d] == text) return near + d;
+    if (d > near && near + d >= texts.size()) break;
+  }
+  return std::nullopt;
+}
+}  // namespace
+
+std::optional<SpeechResume> resume_speech(const std::vector<std::string>& old_texts,
+                                          size_t current,
+                                          const std::vector<std::string>& texts,
+                                          size_t lookahead) {
+  if (current >= old_texts.size() || texts.empty()) return std::nullopt;
+  const size_t near = std::min(current, texts.size() - 1);
+  for (size_t k = 0; k <= lookahead && current + k < old_texts.size(); ++k)
+    if (const auto at = nearest(texts, near, old_texts[current + k]))
+      return SpeechResume{*at, k == 0};
+  return std::nullopt;
+}
+
 }  // namespace xanatoo

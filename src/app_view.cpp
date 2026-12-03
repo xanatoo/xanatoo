@@ -957,8 +957,7 @@ float pane_max_scroll(App& app, const Pane& p) {
   // sit on the bottom edge. Other scrolling keeps the usual small pad.
   float tail = 40.f;
   const auto& speech = app.speech;
-  if (app.view_settings.speech_follow && !speech.sentences.empty() &&
-      speech.view >= 0 && speech.view < kMaxViews && &app.panes[speech.view] == &p)
+  if (speech_following(app) && speech.view >= 0 && speech.view < kMaxViews && &app.panes[speech.view] == &p)
     tail = std::max(tail, view_h * 0.5f);
   return std::max(0.f, p.layout.content_height - view_h + tail);
 }

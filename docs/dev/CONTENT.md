@@ -953,8 +953,20 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   can sit there too. Turning it off keeps highlighting active and leaves
   scrolling to the user. Setting the cursor or seeking still centres the
   destination. The preference is saved in `view.conf`.
-  Playback stops if the view closes, changes passage, or its document is
-  edited or replaced.
+  Playback stops if the view changes passage or reader mode, or folds the
+  sentence being read away.
+- When the page goes away under the reading (reload, edit, its tab or view
+  closed), speech goes on from the sentences' own text (`SpeechReader::
+  detached`): no highlight, **Follow** shows off (the saved preference
+  stays), and the status row says "page not shown". Pressing **Follow**
+  then finds the page again: a view showing it, else a tab with it (shown
+  in the reading's view), else the stored `SpeechReader::address` opens in a
+  new tab and the reading attaches once that has loaded (`reopening`).
+  `resume_speech` (`speech_cast.hpp`) finds the sentence being read nearest
+  its old index, so its clip plays on; when it is gone, the next old
+  sentence still there starts afresh. The panel's title bar names the
+  page (document title, else its address), and its right-click menu shows
+  the page again, or copies the address or title.
 - Speech has its own panel, geometry, and volume. It shares the audio
   engine with Media, so starting one replaces the other's playback. Stop
   returns to the start of the current sentence and keeps the panel and

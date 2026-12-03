@@ -2227,7 +2227,7 @@ void Ui::close_popups() {
   // A menu requested this frame is not open yet: drop the request too.
   context_open_ = window_menu_open_ = tile_menu_open_ = false;
   zoom_menu_open_ = false;
-  bookmark_menu_open_ = download_menu_open_ = false;
+  bookmark_menu_open_ = download_menu_open_ = speech_menu_open_ = false;
   media_menu_open_ = history_menu_open_ = revision_menu_open_ = false;
 }
 
@@ -2264,6 +2264,12 @@ void Ui::open_bookmark_menu(float x, float y) {
 
 void Ui::open_download_menu(float x, float y) {
   download_menu_open_ = true;
+  context_x_ = x;
+  context_y_ = y;
+}
+
+void Ui::open_speech_menu(float x, float y) {
+  speech_menu_open_ = true;
   context_x_ = x;
   context_y_ = y;
 }
@@ -4927,6 +4933,36 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::Separator();
         item("Remove from List", "forget", true);
       }
+    }
+    ImGui::EndPopup();
+  }
+
+  // ---- Menu of the Text to Speech panel ----
+  if (speech_menu_open_) {
+    ImGui::SetNextWindowPos(ImVec2(context_x_, context_y_), ImGuiCond_Appearing);
+    ImGui::OpenPopup("##speech_menu");
+    speech_menu_open_ = false;
+  }
+  if (ImGui::BeginPopup("##speech_menu")) {
+    const auto& sm = state.speech_menu;
+    if (sm.address.empty() && sm.title.empty()) {
+      ImGui::CloseCurrentPopup();
+    } else {
+      std::string label = sm.title.empty() ? sm.address : sm.title;
+      if (label.size() > 64) label = elide_middle(label, 28);
+      ImGui::TextDisabled("%s", label.c_str());
+      ImGui::Separator();
+      auto item = [&](const char* text, const char* action, bool enabled) {
+        if (ImGui::MenuItem(text, nullptr, false, enabled)) {
+          cmd = UiCommand::SpeechAction;
+          result.arg = action;
+        }
+      };
+      item(sm.shown ? "Show the Spoken Text" : "Show Page and Follow", "show",
+           !sm.address.empty());
+      ImGui::Separator();
+      item("Copy Address", "copy-url", !sm.address.empty());
+      item("Copy Title", "copy-title", !sm.title.empty());
     }
     ImGui::EndPopup();
   }

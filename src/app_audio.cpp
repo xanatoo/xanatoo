@@ -1470,6 +1470,10 @@ void load_speech_clip(App& app) {
   }
 }
 
+void cancel_speech_load(const std::shared_ptr<AudioLoad>& load) {
+  if (load) load->cancel.store(true);
+}
+
 void prefetch_speech_clip(App& app) {
   auto& s = app.speech;
   if (s.prefetched || s.current + 1 >= s.sentences.size()) return;
@@ -2077,8 +2081,12 @@ std::string media_panel_hover(App& app, int mx, int my) {
   switch (media_part_at(app, L, mx, my)) {
     case MediaPart::None: return {};
     case MediaPart::SpeechFollow:
-      return app.view_settings.speech_follow ? "Stop centering the spoken text"
-                                             : "Keep the spoken text in the center";
+      if (app.speech.reopening) return "Waiting for the page (click: stop waiting)";
+      if (app.speech.detached)
+        return "Show the page again (reopened if closed) and keep the spoken text "
+               "in the center";
+      return speech_following(app) ? "Stop centering the spoken text"
+                                   : "Keep the spoken text in the center";
     case MediaPart::SpeechRate: return "Change speech speed";
     case MediaPart::SpeechVoice: return "Choose a speech voice";
     case MediaPart::Back: return "Back 10 seconds";
@@ -2203,6 +2211,10 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     else if (a.state != AudioState::Failed)
       info = "Sentence " + std::to_string(speech.current + 1) + " of " +
              std::to_string(speech.sentences.size());
+    if (a.state != AudioState::Failed && speech.reopening)
+      info += " \xE2\x80\x94 opening the page\xE2\x80\xA6";
+    else if (a.state != AudioState::Failed && speech.detached)
+      info += " \xE2\x80\x94 page not shown";
   }
   // Fullscreen has no status line: what the pointer is on shows here.
   if (app.media_full.on) {
@@ -2342,7 +2354,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   if (L.speech) {
     const auto& settings = app.view_settings;
     draw_speech_button(app, L.speech_follow, "Follow", hot == MediaPart::SpeechFollow,
-                       settings.speech_follow);
+                       speech_following(app) || speech.reopening);
     const std::string rate = std::to_string(settings.speech_rate) + "%";
     const std::string speed = "Speed " + rate;
     draw_speech_button(app, L.speech_rate,
@@ -2398,7 +2410,14 @@ void draw_media_panel(App& app) {
 void draw_speech_panel(App& app) {
   if (!app.speech_panel_open) return;
   auto& w = app.speech_win;
-  if (!draw_floating_frame(app, w, "Text to Speech", float_active(app, w))) return;
+  // The page read, once there is one: its title, else its address.
+  const auto& s = app.speech;
+  std::string title = "Text to Speech";
+  if (!s.sentences.empty()) {
+    const std::string& page = s.title.empty() ? s.address : s.title;
+    if (!page.empty()) title += " \xE2\x80\x94 " + page;
+  }
+  if (!draw_floating_frame(app, w, title, float_active(app, w))) return;
   const auto L = media_layout(app, true);
   xanatoo::sdl::set_clip_rect(app.sdl, &L.client);
   draw_media_controls(app, L);

@@ -1045,6 +1045,13 @@ struct SpeechReader {
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;
   bool reader = false;
   bool away = false;  // the view shows another tab; reading goes on unseen
+  // The page changed or went away (reload, edit, tab or view closed): the
+  // sentences read on from their own text, without highlight or Follow,
+  // until Follow finds them on the page again (docs/dev/CONTENT.md).
+  bool detached = false;
+  bool reopening = false;  // Follow opened the page again; attach once it shows
+  std::string address;     // pane_address of the page read
+  std::string title;       // its title, for the panel's title bar
   std::vector<SpeechSentence> sentences;
   // Author keys (agent_key) in order of first appearance in the view:
   // speaker 0 reads with the chosen voice, the others with the cast.
@@ -3194,6 +3201,12 @@ void audio_toggle_loop(App& app);
 void place_speech_cursor(App& app, std::optional<xanatoo::Caret> at, bool play = true);
 void speech_toggle(App& app);
 void toggle_speech_follow(App& app);
+// Follow is on and the reading still shows on its page (not detached).
+bool speech_following(const App& app);
+// Right-click on the Text to Speech panel: its menu (copy address / title,
+// show the page); `speech_action` runs one of its items.
+bool right_click_speech_panel(App& app, int mx, int my);
+void speech_action(App& app, const std::string& action);
 void stop_speech(App& app);
 void toggle_speech_panel(App& app);
 void close_speech_panel(App& app);
@@ -3211,6 +3224,8 @@ xanatoo::Selection speech_highlight(App& app, int view);
 // Spoken prefix of the current sentence in `view` (empty at the start).
 xanatoo::Selection speech_spoken(App& app, int view);
 void load_speech_clip(App& app);
+// Stop synthesizing a clip ahead of time (SpeechReader::prefetched).
+void cancel_speech_load(const std::shared_ptr<AudioLoad>& load);
 void prefetch_speech_clip(App& app);
 // Start listing the engine's voices when the reader has several authors.
 void preload_speech_cast(App& app);

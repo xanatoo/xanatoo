@@ -164,7 +164,9 @@ Caret caret_after(const xanatoo::Node& node, const Caret& from, const Caret& to,
 
 void show_cursor(App& app) {
   auto& speech = app.speech;
-  if (speech.view < 0 || speech.view >= kMaxViews || speech.sentences.empty()) return;
+  if (speech.detached || speech.view < 0 || speech.view >= kMaxViews ||
+      speech.sentences.empty())
+    return;
   Pane& pane = app.panes[speech.view];
   if (pane.buf != speech.buffer) return;
   const Selection read = speech_spoken(app, speech.view);
@@ -173,30 +175,33 @@ void show_cursor(App& app) {
   scroll_caret_to_center(app, pane, caret);
 }
 
-}  // namespace
-
-void place_speech_cursor(App& app, std::optional<Caret> at, bool play) {
-  Pane& pane = focused_pane(app);
-  const auto* buffer = find_buf(app, pane.buf);
-  if (!buffer) return;
+// The sentences view `pi` reads, from `origin` on: `start` is the first
+// sentence ending past it (the last one when `origin` is past the end).
+SpeechReader read_view(App& app, int pi, const Caret& origin, size_t& start) {
+  Pane& pane = app.panes[pi];
+  const auto& buffer = buf(app, pane.buf);
   const auto& doc = doc_of(app, pane);
   SpeechReader next;
   next.buffer = pane.buf;
-  next.view = app.focus;
-  next.doc_gen = buffer->doc_gen;
+  next.view = pi;
+  next.doc_gen = buffer.doc_gen;
   next.cut = pane_cut(app, pane);
   next.reader = pane_reader(app, pane);
   next.lang = doc.meta.lang;
+  next.address = pane_address(app, pane);
+  std::string_view title = doc.meta.title;
+  xanatoo::trim_ascii(title);
+  next.title = title.empty() ? buffer_tab_label(app, pane.buf) : std::string(title);
+  if (next.title.starts_with("*")) next.title.erase(0, 1);
   std::vector<NodeId> nodes;
   collect_text_nodes(doc, next.cut == INVALID_NODE ? doc.root : next.cut, nodes);
   const auto& links = view_quote_links(app, pane);
-  const Caret origin = at.value_or(pane.sel.focus);
-  std::optional<size_t> start;
+  std::optional<size_t> found;
   bool at_origin = false;
   for (NodeId id : nodes) {
     const bool origin_node = id == origin.node;
     at_origin |= origin_node;
-    if (!speech_node_visible(app, doc, *buffer, next, id)) continue;
+    if (!speech_node_visible(app, doc, buffer, next, id)) continue;
     const size_t first = next.sentences.size();
     append_sentences(next, doc.get(id));
     // Linked quotes read in the quoted author's voice, unknown quotes in
@@ -207,21 +212,136 @@ void place_speech_cursor(App& app, std::optional<Caret> at, bool play) {
       next.sentences[i].speaker = by.known()
           ? xanatoo::speaker_index(next.speakers, xanatoo::agent_key(by.authors[0])) : -1;
     }
-    if (!at_origin || start) continue;
+    if (!at_origin || found) continue;
     for (size_t i = first; i < next.sentences.size(); ++i) {
       const auto& end = next.sentences[i].range.focus;
       if (!origin_node || std::tie(end.span_index, end.char_index) >
                               std::tie(origin.span_index, origin.char_index)) {
-        start = i;
+        found = i;
         break;
       }
     }
   }
+  start = next.sentences.empty()
+      ? 0 : found.value_or(at_origin ? next.sentences.size() - 1 : 0);
+  return next;
+}
+
+// The page changed or went away: read on from the sentences' own text.
+void detach_speech(App& app) {
+  auto& s = app.speech;
+  if (s.detached) return;
+  s.detached = true;
+  s.away = false;
+  flash_status(app, "Reading on without the page; Follow shows it again");
+}
+
+std::vector<std::string> sentence_texts(const SpeechReader& reader) {
+  std::vector<std::string> out;
+  out.reserve(reader.sentences.size());
+  for (const auto& sentence : reader.sentences) out.push_back(sentence.text);
+  return out;
+}
+
+// Read view `pi` (showing the page again) on from where the detached reading
+// is. False when its sentences are no longer on the page.
+bool attach_speech(App& app, int pi) {
+  auto& old = app.speech;
+  size_t unused = 0;
+  SpeechReader next = read_view(app, pi, app.panes[pi].sel.focus, unused);
+  const auto at = xanatoo::resume_speech(sentence_texts(old), old.current,
+                                         sentence_texts(next));
+  if (!at) return false;
+  next.current = at->index;
+  next.playing = old.playing;
+  next.finished = old.finished && at->same;
+  next.fraction = at->same ? old.fraction : 0;
+  // A clip synthesized ahead still fits when the next sentence is the same.
+  if (old.prefetched && at->same && old.prefetched_index == old.current + 1 &&
+      next.current + 1 < next.sentences.size() &&
+      next.sentences[next.current + 1].text == old.sentences[old.prefetched_index].text) {
+    next.prefetched = std::move(old.prefetched);
+    next.prefetched_index = next.current + 1;
+  } else {
+    cancel_speech_load(old.prefetched);
+  }
+  app.speech = std::move(next);
+  // The same sentence plays on; another one starts over.
+  if (!at->same) {
+    if (app.speech.playing) load_speech_clip(app);
+    else clear_audio_clip(app);
+  }
+  return true;
+}
+
+// The page of `address` (its base: a reopened tab may show the whole page
+// where the reading had a passage).
+std::string page_of(const std::string& address) {
+  return xanatoo::parse_locator(address).base;
+}
+
+bool buffer_shows(const DocBuffer* b, const std::string& page) {
+  return b && !b->placeholder && !b->blank_tab && page_address(b->path) == page;
+}
+
+// A live view showing the page read (the reading's own view first).
+int view_showing(App& app, const std::string& address) {
+  const std::string page = page_of(address);
+  auto views = live_views(app);
+  std::stable_partition(views.begin(), views.end(),
+                        [&](int pi) { return pi == app.speech.view; });
+  for (int pi : views)
+    if (buffer_shows(find_buf(app, app.panes[pi].buf), page)) return pi;
+  return -1;
+}
+
+// Follow on a detached reading: find its text on the page again, in a view
+// or tab that shows the page, else open the page in a new tab and attach
+// once it has loaded (update_speech).
+void reattach_speech(App& app) {
+  auto& s = app.speech;
+  const std::string address = s.address;
+  if (address.empty()) {
+    flash_status(app, "This reading has no page to show");
+    return;
+  }
+  int pi = view_showing(app, address);
+  if (pi < 0) {
+    // A tab with the page: show it in the reading's view (else the focused
+    // one). None: open the page again in a new tab there.
+    pi = view_live(app, s.view) ? s.view : app.focus;
+    const std::string page = page_of(address);
+    const auto tab = std::find_if(app.tab_order.begin(), app.tab_order.end(),
+        [&](BufferId id) { return buffer_shows(find_buf(app, id), page); });
+    if (tab == app.tab_order.end()) {
+      const BufferId id = open_link_in_tab(app, pi, address, /*inherit_history=*/false);
+      if (id == kNoBuffer) return;
+      select_view_tab(app, pi, id);
+      s.reopening = true;
+      flash_status(app, "Opening " + address);
+      return;
+    }
+    select_view_tab(app, pi, *tab);
+  }
+  if (!attach_speech(app, pi)) {
+    flash_status(app, "The spoken text is no longer on the page");
+    return;
+  }
+  show_cursor(app);
+}
+
+}  // namespace
+
+void place_speech_cursor(App& app, std::optional<Caret> at, bool play) {
+  Pane& pane = focused_pane(app);
+  if (!find_buf(app, pane.buf)) return;
+  size_t start = 0;
+  SpeechReader next = read_view(app, app.focus, at.value_or(pane.sel.focus), start);
   if (next.sentences.empty()) {
     flash_status(app, "No text to read in this view");
     return;
   }
-  next.current = start.value_or(at_origin ? next.sentences.size() - 1 : 0);
+  next.current = start;
 
   const bool keep_playing = play || app.speech.playing;
   audio_stop(app);
@@ -302,11 +422,29 @@ void speech_toggle(App& app) {
   else if (app.audio.play) audio_pause(app, !s.playing);
 }
 
+bool speech_following(const App& app) {
+  return app.view_settings.speech_follow && !app.speech.sentences.empty() &&
+         !app.speech.detached;
+}
+
 void toggle_speech_follow(App& app) {
   auto& settings = app.view_settings;
+  auto& speech = app.speech;
+  if (speech.reopening) {  // stop waiting for the page
+    speech.reopening = false;
+    return;
+  }
+  if (!speech.sentences.empty() && speech.detached) {
+    // Off while the reading is away from its page: on brings it back.
+    if (!settings.speech_follow) {
+      settings.speech_follow = true;
+      xanatoo::save_view_settings(settings);
+    }
+    reattach_speech(app);
+    return;
+  }
   settings.speech_follow = !settings.speech_follow;
   xanatoo::save_view_settings(settings);
-  const auto& speech = app.speech;
   if (settings.speech_follow && speech.view >= 0 && view_live(app, speech.view) &&
       !speech_highlight(app, speech.view).empty())
     show_cursor(app);
@@ -315,32 +453,50 @@ void toggle_speech_follow(App& app) {
 void update_speech(App& app, bool visible) {
   auto& s = app.speech;
   if (s.sentences.empty()) return;
-  const auto* buffer = find_buf(app, s.buffer);
-  const auto views = live_views(app);
-  if (!buffer || buffer->doc_gen != s.doc_gen ||
-      std::find(views.begin(), views.end(), s.view) == views.end()) {
-    audio_stop(app);
-    return;
+  bool shown = false;
+  if (!s.detached) {
+    // A reload, an edit or a closed tab / view leaves the reading without its
+    // page: it reads on from its own text (detach_speech).
+    const auto* buffer = find_buf(app, s.buffer);
+    const auto views = live_views(app);
+    if (!buffer || buffer->doc_gen != s.doc_gen ||
+        std::find(views.begin(), views.end(), s.view) == views.end()) {
+      detach_speech(app);
+    } else {
+      // Another tab in the view: keep reading the text in the background,
+      // without highlight or Follow. Coming back takes the passage and reader
+      // mode the tab returns with; changing them while it shows ends the
+      // reading.
+      Pane& pane = app.panes[s.view];
+      shown = pane.buf == s.buffer;
+      if (!shown) {
+        s.away = true;
+      } else if (s.away) {
+        s.away = false;
+        s.cut = pane_cut(app, pane);
+        s.reader = pane_reader(app, pane);
+      } else if (pane_cut(app, pane) != s.cut || pane_reader(app, pane) != s.reader) {
+        audio_stop(app);
+        return;
+      }
+      if (shown && !speech_node_visible(app, doc_of(app, pane), *buffer, s,
+                                        s.sentences[s.current].range.anchor.node)) {
+        audio_stop(app);
+        return;
+      }
+    }
   }
-  // Another tab in the view: keep reading the text in the background, without
-  // highlight or Follow. Coming back takes the passage and reader mode the
-  // tab returns with; changing them while it shows ends the reading.
-  Pane& pane = app.panes[s.view];
-  const bool shown = pane.buf == s.buffer;
-  if (!shown) {
-    s.away = true;
-  } else if (s.away) {
-    s.away = false;
-    s.cut = pane_cut(app, pane);
-    s.reader = pane_reader(app, pane);
-  } else if (pane_cut(app, pane) != s.cut || pane_reader(app, pane) != s.reader) {
-    audio_stop(app);
-    return;
-  }
-  if (shown && !speech_node_visible(app, doc_of(app, pane), *buffer, s,
-                                    s.sentences[s.current].range.anchor.node)) {
-    audio_stop(app);
-    return;
+  // Follow reopened the page: attach once it has loaded and shows.
+  if (s.detached && s.reopening) {
+    if (const int pi = view_showing(app, s.address); pi >= 0) {
+      if (attach_speech(app, pi)) {
+        show_cursor(app);
+        shown = app.panes[s.view].buf == s.buffer;
+      } else {
+        s.reopening = false;
+        flash_status(app, "The spoken text is no longer on the page");
+      }
+    }
   }
   if (app.audio.state == AudioState::Failed) s.playing = false;
   if (app.audio.state == AudioState::Playing) prefetch_speech_clip(app);
@@ -357,13 +513,38 @@ void update_speech(App& app, bool visible) {
   // Follow keeps the spoken line in the middle while playback runs, including
   // within a sentence as the clip advances. Paused, the view stays where the
   // user scrolls it; seeking and turning Follow on still centre once.
-  if (visible && shown && s.playing && app.view_settings.speech_follow) show_cursor(app);
+  if (visible && shown && s.playing && speech_following(app)) show_cursor(app);
+}
+
+bool right_click_speech_panel(App& app, int mx, int my) {
+  if (!app.speech_panel_open || app.speech.sentences.empty()) return false;
+  app.ui.open_speech_menu(static_cast<float>(mx), static_cast<float>(my));
+  return true;
+}
+
+void speech_action(App& app, const std::string& action) {
+  auto& s = app.speech;
+  if (s.sentences.empty()) return;
+  if (action == "show") {
+    if (s.detached) {
+      if (!s.reopening) toggle_speech_follow(app);
+    } else if (view_live(app, s.view)) {
+      if (app.panes[s.view].buf != s.buffer) select_view_tab(app, s.view, s.buffer);
+      s.away = false;
+      show_cursor(app);
+    }
+  } else if (action == "copy-url" || action == "copy-title") {
+    const std::string& text = action == "copy-url" ? s.address : s.title;
+    if (text.empty()) return;
+    SDL_SetClipboardText(text.c_str());
+    flash_status(app, "Copied " + text);
+  }
 }
 
 xanatoo::Selection speech_highlight(App& app, int view) {
   const auto& s = app.speech;
-  if (s.view != view || s.sentences.empty() || app.panes[view].buf != s.buffer ||
-      s.finished) return {};
+  if (s.detached || s.view != view || s.sentences.empty() ||
+      app.panes[view].buf != s.buffer || s.finished) return {};
   const auto* buffer = find_buf(app, s.buffer);
   if (!buffer || buffer->doc_gen != s.doc_gen) return {};
   return s.sentences[s.current].range;

@@ -2,6 +2,19 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — Speech reads on past reloads
+
+- Text to Speech no longer stops when its page reloads, navigates away or
+  its tab closes: the reader detaches (no highlight, Follow unlatched,
+  "page not shown") and keeps reading the sentences it has. Follow
+  reattaches to a view or tab showing the page (`resume_speech` re-finds
+  the current sentence in the reloaded text) or reopens it in a new tab.
+  The panel title shows the document title (else the tab label); a
+  right-click menu offers Show Page / Copy Address / Copy Title. Checked
+  under Xvfb with a fake Piper socket (local file and HTTP page).
+- Open: an edit that folds the current sentence or changes the cut still
+  stops reading.
+
 ## Status (2026-12-03) — JATS journal articles
 
 - JATS (`<!DOCTYPE article PUBLIC "-//NLM//DTD JATS …">`, PMC / Europe

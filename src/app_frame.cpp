@@ -802,6 +802,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
                                 xanatoo::media_range_address("", app.audio.ab_a, app.audio.ab_b);
     }
   }
+  ui_state.speech_menu = {app.speech.title, app.speech.address,
+                          !app.speech.sentences.empty() && !app.speech.detached};
   ui_state.download_menu = {};
   if (const auto& d = app.download_menu) {
     const auto phase = d->phase.load(std::memory_order_acquire);
@@ -2559,6 +2561,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       break;
     case C::DownloadAction:
       download_action(app, arg);
+      break;
+    case C::SpeechAction:
+      speech_action(app, arg);
       break;
     case C::HistoryAction:
       history_action(app, arg);

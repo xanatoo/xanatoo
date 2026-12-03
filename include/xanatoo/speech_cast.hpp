@@ -6,6 +6,7 @@
 // voices"). Pure functions: no SDL, no speech engine.
 
 #include <cstddef>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,5 +34,19 @@ int speaker_index(std::vector<std::string>& speakers, const std::string& key);
 // voice when the cast is empty.
 std::string cast_voice(int speaker, const std::string& chosen,
                        const std::vector<std::string>& cast);
+
+// Where reading goes on when the page it came from is read again
+// (reloaded, edited, reopened): `old_texts` are the sentences being read,
+// `current` the one being spoken, `texts` the page's sentences now. The same
+// sentence nearest to index `current` wins (`same`: its clip can play on);
+// else the first of the next `lookahead` old sentences that is still there.
+struct SpeechResume {
+  size_t index = 0;
+  bool same = false;
+};
+std::optional<SpeechResume> resume_speech(const std::vector<std::string>& old_texts,
+                                          size_t current,
+                                          const std::vector<std::string>& texts,
+                                          size_t lookahead = 16);
 
 }  // namespace xanatoo

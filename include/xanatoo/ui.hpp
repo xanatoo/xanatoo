@@ -165,6 +165,8 @@ enum class UiCommand {
   HistoryAction,   // arg = action on the right-clicked History row
                    // (HistoryPanel::menu_id): open / open-tab / open-other /
                    // copy / remove
+  SpeechAction,    // arg = action of the Text to Speech panel's menu:
+                   // show / copy-url / copy-title
   MediaAction,     // arg = action of the Media panel's seek bar menu
                    // (App::media_menu): bookmark-time / unbookmark-time /
                    // bookmark-file / unbookmark-file / seek / copy-time
@@ -809,6 +811,12 @@ struct UiState {
     bool active = false;    // still transferring: only Cancel applies
     bool complete = false;  // finished and the file still exists
   } download_menu;
+  // The page Text to Speech reads, for its panel's right-click menu
+  // (empty address and title: nothing is read).
+  struct SpeechMenu {
+    std::string title, address;
+    bool shown = false;  // the reading shows on its page (not detached)
+  } speech_menu;
   // The History row of an open right-click menu (empty address: none).
   struct HistoryMenu {
     std::string label, address;
@@ -1017,6 +1025,8 @@ public:
   void open_bookmark_menu(float x, float y);
   // The menu of a Downloads panel row (UiState::download_menu).
   void open_download_menu(float x, float y);
+  // The Text to Speech panel's menu (UiState::speech_menu).
+  void open_speech_menu(float x, float y);
   // The menu of a History panel row (UiState::history_menu).
   void open_history_menu(float x, float y);
   void open_revision_menu(float x, float y);
@@ -1099,6 +1109,7 @@ private:
   bool tile_menu_open_ = false;
   bool bookmark_menu_open_ = false;
   bool download_menu_open_ = false;
+  bool speech_menu_open_ = false;
   bool history_menu_open_ = false;
   bool revision_menu_open_ = false;
   bool media_menu_open_ = false;

@@ -64,6 +64,20 @@ void test_speech_cast(int& passed, int& failed) {
   EXPECT_EQ(cast_voice(4, chosen, cast), "en_GB-alba-medium");
   EXPECT_EQ(cast_voice(5, chosen, {}), chosen);
 
+  // Reading on after the page is read again.
+  const std::vector<std::string> before{"A.", "B.", "C.", "D."};
+  auto r = resume_speech(before, 2, {"New.", "A.", "B.", "C.", "D."});
+  EXPECT(r && r->index == 3 && r->same);
+  // The nearest copy of a repeated sentence.
+  r = resume_speech({"X.", "Y.", "X.", "Z."}, 2, {"X.", "Y.", "X.", "Z."});
+  EXPECT(r && r->index == 2 && r->same);
+  // The sentence went away: the next one still there, not the same clip.
+  r = resume_speech(before, 1, {"A.", "B!", "C.", "D."});
+  EXPECT(r && r->index == 2 && !r->same);
+  EXPECT(!resume_speech(before, 1, {"Other."}));
+  EXPECT(!resume_speech(before, 1, {}));
+  EXPECT(!resume_speech(before, 9, before));
+
   passed += g_passed;
   failed += g_failed;
 }
