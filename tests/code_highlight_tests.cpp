@@ -513,8 +513,12 @@ void test_lsp() {
   EXPECT_EQ(lsp::project_root((root / "proj" / "src" / "sub" / "a.rs").string()),
             (root / "proj").string());
   fs::remove(root / "proj" / "Cargo.toml", ec);
+  // Without a marker the file's own directory is the root — unless some
+  // ancestor of the temp dir is marked (a stray /tmp/.git), which wins.
+  bool above_marked = false;
+  const std::string above = lsp::project_root((root / "a.rs").string(), &above_marked);
   EXPECT_EQ(lsp::project_root((root / "proj" / "src" / "sub" / "a.rs").string()),
-            (root / "proj" / "src" / "sub").string());
+            above_marked ? above : (root / "proj" / "src" / "sub").string());
   fs::remove_all(root, ec);
 }
 

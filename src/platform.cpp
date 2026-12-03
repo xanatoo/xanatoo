@@ -259,7 +259,7 @@ void platform_release_keyboard(SDL_Window* window) {
 
 bool platform_text_input_at_start() { return false; }
 
-float platform_default_ui_scale() {
+float platform_default_ui_scale(SDL_Window*) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
   return scale > 0.f ? scale : 1.f;
@@ -294,10 +294,17 @@ void platform_check_for_update() {}
 void platform_request_keyboard(SDL_Window*) {}
 void platform_release_keyboard(SDL_Window*) {}
 bool platform_text_input_at_start() { return true; }
-float platform_default_ui_scale() {
+float platform_default_ui_scale(SDL_Window* window) {
 #if defined(XANATOO_R36S) && XANATOO_R36S
+  (void)window;
   return 0.75f;  // 24 px toolbar icons on the 640×480 screen
+#elif defined(XANATOO_SDL3) && XANATOO_SDL3
+  // Pixel density × the desktop's content scale: 1.5 on a sway output at
+  // scale 1.5, 2 on a Retina display, the Windows / Xft.dpi scale on X11.
+  const float scale = window ? SDL_GetWindowDisplayScale(window) : 0.f;
+  return scale > 0.f ? scale : 1.f;
 #else
+  (void)window;
   return 1.f;
 #endif
 }

@@ -65,7 +65,7 @@ void apply_window_size(App& app, int nw, int nh) {
 
 void sync_window_size(App& app) {
   int nw = 0, nh = 0;
-  SDL_GetWindowSize(app.window, &nw, &nh);
+  xanatoo::sdl::window_pixel_size(app.window, &nw, &nh);
   apply_window_size(app, nw, nh);
   // A docked window opened, closed or moved: the pane area changed.
   const Pane& last = app.split ? app.panes[1] : app.panes[0];
@@ -6376,6 +6376,7 @@ void run_frame(App& app) {
     if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) app.android_background = true;
     if (ev.type == SDL_EVENT_DID_ENTER_FOREGROUND) app.android_background = false;
 #endif
+    xanatoo::sdl::event_to_pixels(app.window, ev);
     handle_event(app, ev);
   }
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3

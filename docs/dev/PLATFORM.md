@@ -54,6 +54,15 @@ ports, the SDL3 transition and Android.
   its hierarchy event; when it is already gone (USB hub power cycling) Xlib's
   default handler would exit. All other errors chain to the previous handler.
   Upstream report: `docs/bugreports/sdl3-x11-xi-baddevice.md`.
+- HiDPI (SDL3, not Emscripten): the window has `SDL_WINDOW_HIGH_PIXEL_DENSITY`
+  and the app works in drawable pixels. `win_w` / `win_h` come from
+  `sdl::window_pixel_size`, `run_frame` scales mouse / wheel / drop events
+  with `sdl::event_to_pixels` (fingers stay normalized), `mouse_position`
+  scales too, and ImGui gets the pixel size with framebuffer scale 1. The
+  desktop default `ui_scale` is `SDL_GetWindowDisplayScale`. Without this a
+  Wayland output at a fractional scale (sway `scale 1.5` on the iRULU
+  tablet) got a buffer at the logical size, stretched by the compositor.
+  Not followed yet: moving the window to a display with another scale.
 
 ## Android
 

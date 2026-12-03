@@ -2,6 +2,15 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — Sharp rendering on scaled Wayland outputs
+
+- SDL3 windows ask for full pixel density and the app draws in pixels with
+  `ui_scale` from the display scale, so sway at `scale 1.5` (iRULU X18)
+  gets 800-px-wide buffers instead of 533-px ones it stretched. Checked on
+  the tablet with `WAYLAND_DEBUG` (fractional scale 180/120, 800×1188
+  buffer, ui scale 1.50). Details: `docs/dev/PLATFORM.md`.
+- Open: follow a display-scale change (window moved to another output).
+
 ## Status (2026-12-03) — aarch64 cross build without qemu
 
 - `nix build .#xanatoo-aarch64-linux` (x86_64 host) builds the same package

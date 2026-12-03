@@ -232,12 +232,13 @@ void process_event(const SDL_Event& event) {
 void new_frame() {
   if (!window) return;
   ImGuiIO& io = ImGui::GetIO();
-  int w = 0, h = 0, pw = 0, ph = 0;
-  SDL_GetWindowSize(window, &w, &h);
+  // ImGui shares the app's pixel space: run_frame converts the mouse
+  // events to pixels before they reach process_event, and ui_scale sizes
+  // the widgets for the display.
+  int pw = 0, ph = 0;
   SDL_GetWindowSizeInPixels(window, &pw, &ph);
-  io.DisplaySize = ImVec2(static_cast<float>(w), static_cast<float>(h));
-  io.DisplayFramebufferScale = ImVec2(w > 0 ? static_cast<float>(pw) / w : 1.f,
-                                       h > 0 ? static_cast<float>(ph) / h : 1.f);
+  io.DisplaySize = ImVec2(static_cast<float>(pw), static_cast<float>(ph));
+  io.DisplayFramebufferScale = ImVec2(1.f, 1.f);
   const Uint64 now = SDL_GetPerformanceCounter();
   const Uint64 freq = SDL_GetPerformanceFrequency();
   io.DeltaTime = last_counter && freq ? static_cast<float>(now - last_counter) / freq

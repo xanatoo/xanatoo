@@ -589,6 +589,13 @@ inline SDL_Window* create_window(const char* title, int w, int h,
                                  bool fullscreen) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+#ifndef __EMSCRIPTEN__
+  // Draw at the output's real resolution: without it a scaled Wayland
+  // output (sway at 1.5) gets a buffer at the logical size that the
+  // compositor stretches, blurring all text. The app then works in pixels
+  // (window_pixel_size, events_to_pixels) and takes the scale as ui_scale.
+  flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
+#endif
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
   SDL_Window* window = SDL_CreateWindow(title, w, h, flags);
   if (window && !fullscreen)
@@ -599,6 +606,65 @@ inline SDL_Window* create_window(const char* title, int w, int h,
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
   return SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED,
                           SDL_WINDOWPOS_CENTERED, w, h, flags);
+#endif
+}
+
+// The window's drawable size in pixels: the app's coordinate space.
+inline void window_pixel_size(SDL_Window* window, int* w, int* h) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  SDL_GetWindowSizeInPixels(window, w, h);
+#else
+  SDL_GetWindowSize(window, w, h);  // no ALLOW_HIGHDPI: points are pixels
+#endif
+}
+
+// Pixels per window coordinate (1 unless the window has a high pixel
+// density backbuffer on a scaled output).
+inline float window_pixel_density(SDL_Window* window) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  const float d = window ? SDL_GetWindowPixelDensity(window) : 1.f;
+  return d > 0.f ? d : 1.f;
+#else
+  (void)window;
+  return 1.f;
+#endif
+}
+
+// Mouse, wheel and drop positions arrive in window coordinates; convert
+// them to pixels in place. Finger positions stay normalized (0..1).
+inline void event_to_pixels(SDL_Window* window, SDL_Event& ev) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  const float d = window_pixel_density(window);
+  if (d == 1.f) return;
+  switch (ev.type) {
+    case SDL_EVENT_MOUSE_MOTION:
+      ev.motion.x *= d;
+      ev.motion.y *= d;
+      ev.motion.xrel *= d;
+      ev.motion.yrel *= d;
+      break;
+    case SDL_EVENT_MOUSE_BUTTON_DOWN:
+    case SDL_EVENT_MOUSE_BUTTON_UP:
+      ev.button.x *= d;
+      ev.button.y *= d;
+      break;
+    case SDL_EVENT_MOUSE_WHEEL:
+      ev.wheel.mouse_x *= d;
+      ev.wheel.mouse_y *= d;
+      break;
+    case SDL_EVENT_DROP_BEGIN:
+    case SDL_EVENT_DROP_FILE:
+    case SDL_EVENT_DROP_TEXT:
+    case SDL_EVENT_DROP_COMPLETE:
+    case SDL_EVENT_DROP_POSITION:
+      ev.drop.x *= d;
+      ev.drop.y *= d;
+      break;
+    default: break;
+  }
+#else
+  (void)window;
+  (void)ev;
 #endif
 }
 
@@ -756,8 +822,9 @@ inline void mouse_position(int* x, int* y) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   float fx = 0.f, fy = 0.f;
   SDL_GetMouseState(&fx, &fy);
-  if (x) *x = static_cast<int>(fx);
-  if (y) *y = static_cast<int>(fy);
+  const float d = window_pixel_density(SDL_GetMouseFocus());
+  if (x) *x = static_cast<int>(fx * d);
+  if (y) *y = static_cast<int>(fy * d);
 #else
   SDL_GetMouseState(x, y);
 #endif

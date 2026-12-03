@@ -64,7 +64,7 @@ bool app_init(App& app) {
   // Chrome metrics, UI font and the default document size follow the
   // display scale (--ui-scale, else density on Android).
   app.ui_scale_base = app.opt.ui_scale > 0.f ? app.opt.ui_scale
-                                              : xanatoo::platform_default_ui_scale();
+                                              : xanatoo::platform_default_ui_scale(app.window);
   app.ui_scale = app.ui_scale_base * app.view_settings.ui_scale;
   set_chrome_scale(app.ui_scale);
   print_startup_report(app);
@@ -259,7 +259,7 @@ bool app_init(App& app) {
   }
   {
     int nw = 0, nh = 0;
-    SDL_GetWindowSize(app.window, &nw, &nh);
+    xanatoo::sdl::window_pixel_size(app.window, &nw, &nh);
     if (nw >= 64 && nh >= 64) {
       app.win_w = nw;
       app.win_h = nh;
