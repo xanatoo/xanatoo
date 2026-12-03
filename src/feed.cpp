@@ -15,6 +15,7 @@
 
 #include "xanatoo/html_min.hpp"
 #include "xanatoo/https.hpp"
+#include "xanatoo/jats.hpp"
 #include "xanatoo/version.hpp"
 
 #include <algorithm>
@@ -1041,6 +1042,8 @@ std::optional<Document> feed_fetch(std::string_view url_in, std::string* err) {
     const std::string charset = detect_charset(resp->content_type, resp->body);
     resp->body = to_utf8(std::move(resp->body), charset);
     if (looks_like_feed(resp->body)) return parse_feed(resp->body, final_url, err);
+    // A `.xml` address that holds a journal article (Europe PMC, PMC OAI).
+    if (looks_like_jats(resp->body)) return jats_document(resp->body, final_url);
     // An HTML page: follow its <link rel="alternate"> feed once.
     std::string alt = attempt == 0 ? feed_autodiscover(resp->body, final_url)
                                    : std::string{};

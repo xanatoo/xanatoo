@@ -13,6 +13,7 @@
 #include <iostream>
 #include <optional>
 
+#include "xanatoo/jats.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
@@ -117,6 +118,7 @@ static void on_dropfile(App& app, SDL_Event& ev, bool imgui_mouse,
       low.size() >= 3 &&
       (xanatoo::ends_with(low, ".md") || xanatoo::ends_with(low, ".markdown") ||
        xanatoo::ends_with(low, ".sexp") || xanatoo::ends_with(low, ".xml") ||
+       xanatoo::path_uses_jats(low) ||
        xanatoo::ends_with(low, ".txt") ||
        xanatoo::ends_with(low, ".org") || xanatoo::ends_with(low, ".gmi") ||
        xanatoo::ends_with(low, ".gemini") || xanatoo::path_uses_html(low) ||

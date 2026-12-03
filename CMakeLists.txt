@@ -307,6 +307,7 @@ add_executable(xanatoo
   src/inflate.cpp
   src/html_min.cpp
   src/html_page.cpp
+  src/jats.cpp
   src/site_hints.cpp
   src/html_footnotes.cpp
   src/download.cpp
@@ -816,6 +817,7 @@ add_executable(xanatoo_tests
   tests/code_highlight_tests.cpp
   tests/zoom_tests.cpp
   tests/sheets_tests.cpp
+  tests/jats_tests.cpp
   src/ui_help.cpp
   src/fixed_layout.cpp
   src/paginate.cpp
@@ -885,6 +887,7 @@ add_executable(xanatoo_tests
   src/inflate.cpp
   src/html_min.cpp
   src/html_page.cpp
+  src/jats.cpp
   src/site_hints.cpp
   src/html_footnotes.cpp
   src/download.cpp

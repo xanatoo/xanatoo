@@ -1518,6 +1518,9 @@ struct App {
   std::unordered_set<std::string> invalid_xml_paths;
   // Files shown as a "binary data" notice instead of their bytes: read-only.
   std::unordered_set<std::string> binary_paths;
+  // .xml files that are JATS articles (jats.hpp), read through the HTML
+  // importer: read-only, never written back in the native format.
+  std::unordered_set<std::string> jats_paths;
   BufferId next_buffer_id = 1;
   std::vector<BufferId> tab_order;
   std::vector<ClosedTab> closed_tabs;

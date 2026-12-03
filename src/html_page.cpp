@@ -25,6 +25,7 @@
 #include "xanatoo/version.hpp"
 #include "xanatoo/transfer_meter.hpp"
 #include "xanatoo/paths.hpp"
+#include "xanatoo/jats.hpp"
 #endif
 
 #include <algorithm>
@@ -1091,6 +1092,7 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
   if (raw_source) *raw_source = body;  // decoded text, before semantic parsing
 
   if (!failed && looks_like_feed(body)) return parse_feed(body, fin, err);
+  if (!failed && looks_like_jats(body)) return jats_document(body, fin);
   if (type.empty() || type == "text/html" || type == "application/xhtml+xml") {
     Document doc = parse_html_page(body, fin, html_change_key == nullptr);
     if (!failed && html_change_key)

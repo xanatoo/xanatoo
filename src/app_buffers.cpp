@@ -28,6 +28,7 @@
 #include "xanatoo/forums.hpp"
 #include "xanatoo/nntp.hpp"
 #include "xanatoo/html_page.hpp"
+#include "xanatoo/jats.hpp"
 #include "xanatoo/sitemap.hpp"
 #include "xanatoo/transfer_meter.hpp"
 #include "xanatoo/wikipedia.hpp"
@@ -200,6 +201,12 @@ xanatoo::Document load_doc(App& app, std::string path) {
   source.append(std::istreambuf_iterator<char>(in),
                 std::istreambuf_iterator<char>());
   std::cout << "Opened: " << path << "\n";
+  if (xanatoo::path_uses_xml(path) && xanatoo::looks_like_jats(source)) {
+    app.jats_paths.insert(path);
+    app.invalid_xml_paths.erase(path);
+    return xanatoo::jats_document(source);
+  }
+  app.jats_paths.erase(path);
   if (xanatoo::path_uses_xml(path)) {
     try {
       auto doc = xanatoo::parse_xml(source);
@@ -281,7 +288,7 @@ bool is_foreign_path(std::string_view path) {
       xanatoo::starts_with(path, "http://") || xanatoo::starts_with(path, "https://"))
     return true;
   if (xanatoo::path_uses_html(path) || xanatoo::is_pandoc_path(path) ||
-      xanatoo::is_fixed_layout_path(path))
+      xanatoo::path_uses_jats(path) || xanatoo::is_fixed_layout_path(path))
     return true;
   if (path == kDraftsPage || path == kDocumentsPage || path == kAboutPage ||
       is_stored_original_ref(path) || is_stored_revision_ref(path))
@@ -298,7 +305,7 @@ bool is_foreign_path(std::string_view path) {
 namespace {
 bool buffer_read_only(const App& app, const DocBuffer& b) {
   return b.blank_tab || is_foreign_path(b.path) || app.invalid_xml_paths.contains(b.path) ||
-         app.binary_paths.contains(b.path);
+         app.binary_paths.contains(b.path) || app.jats_paths.contains(b.path);
 }
 bool buffer_locked(const DocBuffer& b) {
   return b.lock_set && b.lock_path == b.path ? b.lock_choice

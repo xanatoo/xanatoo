@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — JATS journal articles
+
+- JATS (`<!DOCTYPE article PUBLIC "-//NLM//DTD JATS …">`, PMC / Europe
+  PMC / MDPI / PLOS / eLife …) reads natively (`src/jats.cpp`,
+  `docs/dev/CONTENT.md` "JATS articles"): front matter, sections, linked
+  citations, figures, tables, TeX / MathML formulas, formatted references.
+  Local `.nxml` / `.jats` / sniffed `.xml` (read-only) and fetched pages,
+  including `.xml` addresses that went to the feed reader. Checked under
+  Xvfb with Europe PMC PMC3257301.
+- Open: PMC figure images (hashed URLs not in the XML), a `pmc:` /
+  Europe PMC service (search, PMCID → full text), MathML-only formulas.
+
 ## Status (2026-12-03) — Subscribe to anything that renders
 
 - `subscribable_source` was a per-service allow-list (and

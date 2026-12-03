@@ -6,6 +6,7 @@
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/fold.hpp"
 #include "xanatoo/html_page.hpp"
+#include "xanatoo/jats.hpp"
 #include "xanatoo/org.hpp"
 #include "xanatoo/sexpr.hpp"
 #include "xanatoo/table_grid.hpp"
@@ -3996,6 +3997,8 @@ bool path_holds_lines(std::string_view path, const Document& doc) {
 }
 
 Document parse_document(std::string_view source, std::string_view path) {
+  if (path_uses_jats(path) || (path_uses_xml(path) && looks_like_jats(source)))
+    return jats_document(source);
   if (path_uses_xml(path)) return parse_xml(source);
   // Before the S-expression sniff: a text file may well start with '('.
   if (const std::string lang = source_language(path, source); !lang.empty())

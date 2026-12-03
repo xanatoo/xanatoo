@@ -109,6 +109,7 @@ void test_time_stretch(int& passed, int& failed);
 void test_code_highlight(int& passed, int& failed);
 void test_zoom(int& passed, int& failed);
 void test_sheets(int& passed, int& failed);
+void test_jats(int& passed, int& failed);
 void test_media(int& passed, int& failed);
 void test_attribution(int& passed, int& failed);
 void test_speech_cast(int& passed, int& failed);
@@ -11273,6 +11274,7 @@ int main() {
   test_code_highlight(g_passed, g_failed);
   test_zoom(g_passed, g_failed);
   test_sheets(g_passed, g_failed);
+  test_jats(g_passed, g_failed);
   test_attribution(g_passed, g_failed);
   test_speech_cast(g_passed, g_failed);
 

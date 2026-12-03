@@ -608,6 +608,44 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - Pandoc misbehaviour and our workarounds (Lua filter, post-passes) are
   collected in `docs/PANDOC.md`; add new findings there.
 
+## JATS articles (`jats.hpp`)
+
+- JATS (NISO Z39.96, the NLM journal article XML) is what PubMed Central,
+  Europe PMC, PLOS, eLife, Frontiers, MDPI, bioRxiv, OJS and SciELO publish;
+  BITS (books) and STS (standards) share its tags. `jats_to_html` rewrites
+  an article into HTML in one streaming pass and `parse_html_page` reads it,
+  so math, figures, tables and anchors use the web-page path.
+- Native, not pandoc: pandoc's JATS reader drops most of `<front>`
+  (authors, affiliations, journal line) and the citation targets, needs a
+  local file, and is absent on Android / WASM.
+- Detection: `.nxml` / `.jats` by name (`path_uses_jats`); otherwise
+  `looks_like_jats` on the body: a root `<article>` with `<front>` /
+  `<article-meta>`, a JATS / NLM DOCTYPE or `dtd-version` (native `.xml`
+  has root `<doc>`). Checked for local `.xml` (`app.jats_paths`, read-only,
+  Save refuses), in `parse_document`, after the feed check in `web_fetch`
+  and in `feed_fetch` (`.xml` addresses go to the feed reader first).
+- Mapping: `<front>` → `<h1>` title, author line (contrib-type author),
+  affiliations, journal / year / volume(issue): pages plus PMC / PubMed /
+  DOI links, abstracts (`Abstract`, `Author Summary`, …; toc / teaser /
+  graphical skipped), first keyword group. `sec` → `<section id>` with
+  `label` + `title` as `h2`…`h6`; `xref rid` → `#rid`; `fig` / `table-wrap`
+  → figure with "Figure 1." caption (tables: caption above);
+  `disp-formula` / `inline-formula` prefer `tex-math` (a full LaTeX
+  document is cut to its body) over MathML over a graphic;
+  `element-citation` is formatted (authors, year, title, source,
+  volume(issue): pages, IDs), `mixed-citation` kept as written. Back
+  matter without a title gets a default heading unless it sits inside a
+  section (Europe PMC nests the reference list in "References").
+- Europe PMC appends empty `ext-link`s (DOI, PMC, PubMed, Google Scholar)
+  to each reference: Scholar is dropped; the others get a short "DOI" /
+  "PMC" / "PubMed" label when the ID is already in the reference text.
+- Full text without a browser:
+  `https://www.ebi.ac.uk/europepmc/webservices/rest/PMCxxxxxxx/fullTextXML`.
+- Open: `graphic` hrefs stay relative; PMC figures live under content
+  hashes the XML does not name, so their images do not load (and the
+  caption shrinks to the missing image's width). MathML without TeX is
+  shown as text.
+
 ## Remote images
 
 - An Image whose `src` has `has_image_fetch_scheme` (http(s), gemini,
