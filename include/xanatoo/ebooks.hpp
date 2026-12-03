@@ -28,6 +28,12 @@ inline bool is_ebook_url(std::string_view s) {
 // Where to download the EPUB for a book URL; empty for catalogue pages.
 std::string ebook_download_url(std::string_view s);
 
+// Target of a `<meta http-equiv="refresh" content="0; url=…">` in `html`,
+// resolved against `base`; empty when there is none. Standard Ebooks serves
+// a "Your download has started" page whose refresh carries the one-time
+// download token for the EPUB itself.
+std::string html_refresh_url(std::string_view html, std::string_view base);
+
 // Standard Ebooks catalogue HTML (<li typeof="schema:Book"> entries) →
 // Document with a book list and a "Next page" link. `page_url` is the URL
 // the HTML came from (title / paging).

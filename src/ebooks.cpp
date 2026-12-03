@@ -7,6 +7,7 @@
 // any direct .epub link take the download path as well.
 
 #include "xanatoo/ebooks.hpp"
+#include "xanatoo/html_min.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/util.hpp"
@@ -138,9 +139,9 @@ std::string ebook_download_url(std::string_view s) {
       path += "/" + b;
       slug += (slug.empty() ? "" : "_") + b;
     }
-    // ?source=feed gets the file itself instead of the "thank you" page.
+    // This answers with a "thank you" page; fetch_book follows its refresh.
     return std::string(kSeOrigin) + "/ebooks" + path + "/downloads/" + slug +
-           ".epub?source=feed";
+           ".epub";
   }
   if (u->host == "gutenberg.org") {
     // /ebooks/1342, /ebooks/1342.epub3.images, /cache/epub/1342/….epub
@@ -154,6 +155,39 @@ std::string ebook_download_url(std::string_view s) {
   }
   if (path_ends_with_ci(u->path, ".epub"))
     return "https://" + std::string(s.substr(s.find("://") + 3));
+  return {};
+}
+
+std::string html_refresh_url(std::string_view html, std::string_view base) {
+  const std::string lower = ascii_lower(html);
+  for (size_t p = lower.find("<meta"); p != std::string::npos;
+       p = lower.find("<meta", p + 5)) {
+    const size_t end = lower.find('>', p);
+    if (end == std::string::npos) break;
+    const std::string_view tag = std::string_view(lower).substr(p, end - p);
+    if (tag.find("http-equiv=\"refresh\"") == std::string_view::npos &&
+        tag.find("http-equiv='refresh'") == std::string_view::npos)
+      continue;
+    size_t c = tag.find("content=");
+    if (c == std::string_view::npos || c + 9 > tag.size()) continue;
+    const char q = tag[c + 8];
+    if (q != '"' && q != '\'') continue;
+    const size_t vb = p + c + 9;
+    const size_t ve = lower.find(q, vb);
+    if (ve == std::string::npos || ve > end) continue;
+    // "<delay>; url=<target>" (case-insensitive "url", optional quotes).
+    const std::string_view lv = std::string_view(lower).substr(vb, ve - vb);
+    size_t u = lv.find("url=");
+    if (u == std::string_view::npos) continue;
+    std::string_view target = html.substr(vb + u + 4, ve - vb - u - 4);
+    trim_ascii(target);
+    if (!target.empty() && (target.front() == '\'' || target.front() == '"'))
+      target.remove_prefix(1);
+    if (!target.empty() && (target.back() == '\'' || target.back() == '"'))
+      target.remove_suffix(1);
+    if (target.empty()) continue;
+    return resolve_url(base, html_decode_entities(target));
+  }
   return {};
 }
 
@@ -283,6 +317,15 @@ std::optional<Document> fetch_book(const std::string& epub_url,
     std::cerr << "Ebooks: GET " << epub_url << "\n";
     auto resp = https_get_follow(epub_url, kUserAgent, err);
     if (!resp) return std::nullopt;
+    // A "your download has started" page: follow its meta refresh once.
+    if (resp->status == 200 && !starts_with(resp->body, "PK")) {
+      const std::string next = html_refresh_url(resp->body, epub_url);
+      if (!next.empty() && next != epub_url) {
+        std::cerr << "Ebooks: GET " << next << "\n";
+        resp = https_get_follow(next, kUserAgent, err);
+        if (!resp) return std::nullopt;
+      }
+    }
     if (resp->status != 200) {
       if (err) *err = http_status_error(resp->status);
       return std::nullopt;

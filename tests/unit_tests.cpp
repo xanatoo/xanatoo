@@ -6008,13 +6008,26 @@ void test_ebook_urls() {
              .empty());
   EXPECT_EQ(ebook_download_url("https://standardebooks.org/ebooks/jane-austen/emma"),
             "https://standardebooks.org/ebooks/jane-austen/emma/downloads/"
-            "jane-austen_emma.epub?source=feed");
+            "jane-austen_emma.epub");
   EXPECT_EQ(ebook_download_url(
                 "https://standardebooks.org/ebooks/leo-tolstoy/anna-karenina/"
                 "constance-garnett/text/single-page"),
             "https://standardebooks.org/ebooks/leo-tolstoy/anna-karenina/"
             "constance-garnett/downloads/"
-            "leo-tolstoy_anna-karenina_constance-garnett.epub?source=feed");
+            "leo-tolstoy_anna-karenina_constance-garnett.epub");
+  EXPECT_EQ(html_refresh_url(
+                "<html><head><meta charset=\"utf-8\"/>"
+                "<meta http-equiv=\"refresh\" content=\"0; url=/ebooks/a/b/"
+                "downloads/a_b.epub?download-token=1.ab&amp;x=1\" /></head>",
+                "https://standardebooks.org/ebooks/a/b/downloads/a_b.epub"),
+            "https://standardebooks.org/ebooks/a/b/downloads/"
+            "a_b.epub?download-token=1.ab&x=1");
+  EXPECT_EQ(html_refresh_url("<META HTTP-EQUIV='Refresh' CONTENT='5;URL=\"x.epub\"'>",
+                             "https://e.org/d/y.html"),
+            "https://e.org/d/x.epub");
+  EXPECT(html_refresh_url("<meta http-equiv=\"refresh\" content=\"30\">",
+                          "https://e.org/").empty());
+  EXPECT(html_refresh_url("<p>no meta</p>", "https://e.org/").empty());
   EXPECT_EQ(ebook_download_url("https://www.gutenberg.org/ebooks/1342"),
             "https://www.gutenberg.org/ebooks/1342.epub3.images");
   EXPECT(is_remote_epub_url("https://www.gutenberg.org/ebooks/84.epub.noimages"));

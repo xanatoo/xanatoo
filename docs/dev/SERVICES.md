@@ -752,6 +752,11 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   link) download into `~/.cache/xanatoo/downloads/` and open through the
   pandoc EPUB import; the buffer keeps the book URL as its address and the
   derived `content.md` as `DocBuffer::content_path`. Never previewed on hover.
+- Standard Ebooks answers every `/downloads/….epub` request (the old
+  `?source=feed` bypass included) with a "Your download has started" page;
+  `fetch_book` follows its `<meta http-equiv="refresh">` once
+  (`html_refresh_url`), whose `?download-token=` URL serves the EPUB
+  without cookies.
 - `examples/books.md` is the curated entry page.
 
 ## Directory (`examples/directory.md`)
