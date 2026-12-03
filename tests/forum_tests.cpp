@@ -100,28 +100,6 @@ size_t count_kind(const Document& d, NodeKind k) {
   return n;
 }
 
-void test_subscription_listings() {
-  for (const auto* address : {
-           "bsky:", "bsky:alice.example", "bsky:alice.example/replies",
-           "bsky:alice.example/media", "bsky:alice.example/feed/news",
-           "bsky:hashtag/news", "bsky:search?query=news",
-           "lobsters:", "lobsters:newest", "lobsters:t/tech",
-           "lobsters:~alice/stories", "discourse:forum.example/latest",
-           "fourchan:g/", "stackexchange:stackoverflow.com/questions/tagged/c++",
-           "flarum:forum.example", "lesswrong:quicktakes", "lesswrong:users/alice",
-           "digg:tech", "digg:search?query=news"}) {
-    EXPECT(forum_has_post_listing(ref(address)));
-  }
-  for (const auto* address : {
-           "bsky:alice.example/post/abc", "bsky:alice.example/feeds", "bsky:search",
-           "lobsters:s/abc", "discourse:forum.example/t/topic/1",
-           "discourse:forum.example/categories", "fourchan:", "fourchan:g/thread/1",
-           "stackexchange:stackoverflow.com/questions/1", "flarum:forum.example/d/1",
-           "lesswrong:posts/abc", "digg:tech/abc123"}) {
-    EXPECT(!forum_has_post_listing(ref(address)));
-  }
-}
-
 void test_refs() {
   EXPECT(is_forum_ref("lobsters:"));
   EXPECT(is_forum_ref("fourchan:"));
@@ -197,8 +175,6 @@ void test_refs() {
             "stackexchange:serverfault.com/questions/5");
   EXPECT_EQ(forum_ref_from_web_url("https://meta.superuser.com/"),
             "stackexchange:meta.superuser.com");
-  EXPECT(forum_has_post_listing(ref("stackexchange:serverfault.com/users/42502")));
-  EXPECT(!forum_has_post_listing(ref("stackexchange:serverfault.com/users/x")));
   EXPECT_EQ(forum_web_url(ref("stackexchange:serverfault.com/users/42502?page=2")),
             "https://serverfault.com/users/42502?page=2");
   EXPECT_EQ(forum_ref_from_web_url("https://bsky.app/profile/bsky.app/post/3n2"),
@@ -958,7 +934,6 @@ void test_x() {
   EXPECT_EQ(forum_web_url(ref("twitter:jack/status/20")), "https://x.com/jack/status/20");
   EXPECT_EQ(forum_up_ref(ref("twitter:jack/status/20")), "twitter:jack");
   EXPECT_EQ(forum_up_ref(ref("twitter:jack")), "");
-  EXPECT(!forum_has_post_listing(ref("twitter:jack")));
 
   // Embed timeline: escaped text, a reply mention outside the shown range,
   // a mention, a link and a photo link inside; "é" makes code points and
@@ -1297,7 +1272,6 @@ static void test_forge_refs() {
 
 void test_forums(int& passed, int& failed) {
   test_refs();
-  test_subscription_listings();
   test_discourse();
   test_lobsters();
   test_fourchan();

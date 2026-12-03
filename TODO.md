@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-03) — Subscribe to anything that renders
+
+- `subscribable_source` was a per-service allow-list (and
+  `forum_has_post_listing`, now gone, refused `twitter:`, single posts,
+  threads, …). Now any address `remote_fetch_supported` accepts can be
+  watched, except an immutable `snapshot:`. Documents with items still
+  compare item IDs (new replies / posts count), HTML still uses the
+  chrome-free fingerprint, and everything else falls back to a `doc:`
+  fingerprint of the whole native XML (`docs/SUBSCRIPTIONS.md`).
+- Open: volatile text (view counts, "3h ago") in whole-document
+  fingerprints reports spurious changes; strip it if it shows up.
+
 ## Status (2026-12-03) — X (Twitter) as `twitter:`
 
 - x.com is a JS shell, so a style sheet cannot help; a forum site does
@@ -13,8 +25,7 @@
   entities share `add_linked_text`. Checked under Xvfb with
   `twitter:ID_AA_Carmack` and one of its posts.
 - Open: an account's latest posts (X gives none without login), search,
-  quote-post lists, subscriptions (not a listing: `forum_has_post_listing`
-  is false).
+  quote-post lists.
 
 ## Status (2026-12-02) — Page viewer for PDF / DjVu / comics
 

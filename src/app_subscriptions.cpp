@@ -10,15 +10,10 @@
 #include <string_view>
 
 #include "xanatoo/app.hpp"
-#include "xanatoo/feed.hpp"
-#include "xanatoo/forums.hpp"
-#include "xanatoo/hackernews.hpp"
-#include "xanatoo/html_page.hpp"
-#include "xanatoo/lemmy.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/native.hpp"
-#include "xanatoo/nostr.hpp"
-#include "xanatoo/reddit.hpp"
+#include "xanatoo/parse.hpp"
+#include "xanatoo/snapshot.hpp"
 #include "xanatoo/util.hpp"
 
 namespace xanatoo::app {
@@ -48,29 +43,11 @@ bool subscribable_source(std::string_view address) {
   if (address.empty() || address.size() > 1024 ||
       address.find_first_of("\r\n\t") != std::string_view::npos)
     return false;
-  std::string url = normalize(address);
-  if (xanatoo::is_feed_url(url)) return true;
-  if (xanatoo::is_lemmy_ref(url)) {
-    // A single post has no changing collection to watch. Community, person
-    // and instance front page do.
-    return url.find("/post/") == std::string::npos &&
-           url.find("/comment/") == std::string::npos;
-  }
-  if (xanatoo::is_nostr_ref(url)) {
-    const std::string low = ascii_lower(url);
-    return starts_with(low, "nostr:npub1") ||
-           starts_with(low, "nostr:nprofile1") ||
-           low == "nostr:recent" || low == "nostr:groups" ||
-           starts_with(low, "nostr:group@") || starts_with(low, "nostr:groups@");
-  }
-  if (auto forum = parse_forum_ref(url)) return forum_has_post_listing(*forum);
-  // Group/list pages on the other built-in read-only services.
-  if (xanatoo::is_reddit_ref(url))
-    return url.find("/comments/") == std::string::npos &&
-           url.find("/gallery/") == std::string::npos;
-  if (xanatoo::is_hn_ref(url))
-    return url.find("item?id=") == std::string::npos;
-  return xanatoo::is_web_url(url);
+  // Anything the fetch worker can render can be compared with its last
+  // check (collections by item ID, everything else by a content
+  // fingerprint); remote_fetch_supported decides what can be fetched. Only
+  // a snapshot never changes.
+  return !xanatoo::is_snapshot_ref(normalize(address));
 }
 
 std::string subscription_source_address(std::string_view address) {
@@ -80,7 +57,7 @@ std::string subscription_source_address(std::string_view address) {
 void add_subscription(App& app, std::string address) {
   address = normalize(address);
   if (!subscribable_source(address)) {
-    flash_status(app, "Subscribe to a web page, feed, community, or profile");
+    flash_status(app, "Cannot subscribe to this address");
     return;
   }
   std::string why;
@@ -192,16 +169,22 @@ void finish_subscription_fetch(App& app, const FetchJob& job) {
     s->error = job.shared->error.empty() ? "Fetch failed" : job.shared->error;
   } else {
     const auto& html_key = job.shared->html_change_key;
-    auto ids = html_key.empty() ? subscription_item_keys(*job.shared->doc)
-                                : std::vector<std::string>{html_key};
+    // HTML pages: the worker's chrome-free fingerprint. Collections: their
+    // items' stable IDs. Any other document: a fingerprint of the whole
+    // rendered content, so a change anywhere counts as one update.
+    auto ids = !html_key.empty() ? std::vector<std::string>{html_key}
+                                 : subscription_item_keys(*job.shared->doc);
+    const bool whole = ids.empty();
+    if (whole && !job.shared->doc->nodes.empty())
+      ids.push_back("doc:" + sha256_hex(serialize_stored_document(*job.shared->doc)));
     if (ids.empty()) {
-      s->error = "No HTML content or identifiable feed items";
+      s->error = "Empty document";
     } else {
       const uint32_t new_count = subscription_update(*s, std::move(ids), s->checked_at);
       if (s->title == s->address && !job.shared->doc->meta.title.empty())
         s->title = job.shared->doc->meta.title.substr(0, 180);
       if (new_count) {
-        flash_status(app, html_key.empty()
+        flash_status(app, html_key.empty() && !whole
             ? std::to_string(new_count) + " new item(s) in " + s->title
             : "Page changed: " + s->title);
       }

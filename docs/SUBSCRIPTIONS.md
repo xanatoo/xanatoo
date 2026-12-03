@@ -1,14 +1,15 @@
 # Subscriptions
 
-Subscriptions watch changing web pages and collections. **Bookmarks** mark a
+Subscriptions watch anything xanatoo can fetch and render: web pages,
+collections and single documents alike. **Bookmarks** mark a
 specific page, passage or reading position. Subscriptions are read-only: no account,
 follow API, notification server or posting rights are required.
 
 ## Using the panel
 
 - **Panels → Subscriptions** opens a native, dockable and resizable panel.
-- **Subscribe to current page** watches the currently open web page, feed,
-  community or user profile; alternatively paste a source address and choose **Add
+- **Subscribe to current page** watches the currently open page (any
+  address the build can fetch, except an immutable `snapshot:`); alternatively paste a source address and choose **Add
   subscription**. The Bookmarks menu offers the current-source action too.
 - **Open** navigates to the watched source and clears its unread count.
 - Middle-click a source in the **Subscriptions** menu to open it in a new
@@ -21,7 +22,7 @@ follow API, notification server or posting rights are required.
   confirmation. New subscriptions check every six hours by default. Choose an
   interval of 5 minutes to 24 hours per source.
 
-Supported sources, when the corresponding build feature is available:
+Examples, when the corresponding build feature is available:
 
 | Source | Example |
 |---|---|
@@ -37,8 +38,9 @@ Supported sources, when the corresponding build feature is available:
 | Other native forum listings | `discourse:forum.example/latest`, `fourchan:g/`, `stackexchange:stackoverflow.com`, `flarum:forum.example`, `lesswrong:new`, `digg:tech` |
 
 Ordinary Lemmy web URLs for communities/users are converted to native Lemmy
-addresses on addition. Single posts or individual Nostr notes are not changing
-collections and cannot be subscribed to. Unsupported sources show an error.
+addresses on addition. A single post, thread, article or profile works the
+same way: its replies or posts are items, so new ones count as new. An
+address the build cannot fetch shows an error.
 
 ## Change detection and scheduling
 
@@ -57,6 +59,14 @@ with the previous successful check. Changes to the converted content add
 one to the unread count and show a “Page changed” status message. Changes
 confined to discarded material, such as scripts and navigation, leave the
 count alone.
+
+Every other document (no items, not HTML: a Wikipedia article, a Gemini
+page, a repository page, …) is fingerprinted whole from its native XML;
+any change in the rendered content adds one update. Volatile text such as
+view counts or relative times makes such a page report changes more often.
+
+`twitter:HANDLE` shows X's selection of about 100 popular posts, not the
+latest, so a new post counts only once it shows up in that selection.
 
 Automatic checks are due from the time of the previous check, with at most
 two workers checking subscriptions concurrently and an automatic start
