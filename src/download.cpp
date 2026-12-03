@@ -121,6 +121,15 @@ bool download_response(std::string_view url, std::string_view content_type,
       type == "application/atom+xml")
     return false;
   if (type.starts_with("text/")) return false;
+  // XML is read (feeds, JATS articles, …), also when an object store such
+  // as S3 labels a .xml file as plain bytes.
+  if (type == "application/xml" ||
+      (type.starts_with("application/") && type.ends_with("+xml")))
+    return false;
+  if (type == "application/octet-stream" || type == "binary/octet-stream") {
+    const std::string path(url.substr(0, url.find_first_of("?#")));
+    if (path_ends_with_ci(path, ".xml") || path_ends_with_ci(path, ".nxml")) return false;
+  }
   return true;
 }
 

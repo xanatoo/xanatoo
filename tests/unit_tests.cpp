@@ -4839,6 +4839,10 @@ void test_download_mime_and_filenames() {
   EXPECT(!download_response("https://example.org/file.txt", "text/plain", ""));
   EXPECT(download_response("https://example.org/file.pdf", "application/pdf", ""));
   EXPECT(download_response("https://example.org/get?id=1", "application/octet-stream", ""));
+  EXPECT(!download_response("https://example.org/a", "application/xml", ""));
+  EXPECT(!download_response("https://example.org/a", "application/jats+xml", ""));
+  EXPECT(!download_response("https://s3.example.org/PMC1.1/PMC1.1.xml", "binary/octet-stream", ""));
+  EXPECT(download_response("https://example.org/a.bin", "binary/octet-stream", ""));
   EXPECT(download_response("https://example.org/file.zip", "", ""));
   EXPECT(download_response("https://example.org/file.txt", "text/plain",
                            "attachment; filename=readme.txt"));

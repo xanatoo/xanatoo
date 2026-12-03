@@ -308,6 +308,7 @@ add_executable(xanatoo
   src/html_min.cpp
   src/html_page.cpp
   src/jats.cpp
+  src/pmc.cpp
   src/site_hints.cpp
   src/html_footnotes.cpp
   src/download.cpp
@@ -888,6 +889,7 @@ add_executable(xanatoo_tests
   src/html_min.cpp
   src/html_page.cpp
   src/jats.cpp
+  src/pmc.cpp
   src/site_hints.cpp
   src/html_footnotes.cpp
   src/download.cpp

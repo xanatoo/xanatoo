@@ -280,7 +280,7 @@ std::string id_url(std::string_view type, std::string_view id) {
   if (type == "pmcid" || type == "pmc") {
     std::string n(id);
     if (!starts_with_ci(n, "PMC")) n = "PMC" + n;
-    return "https://pmc.ncbi.nlm.nih.gov/articles/" + n + "/";
+    return "pmc:" + n;  // read here, with figures (pmc.hpp)
   }
   if (type == "uri" || type == "url" || type.empty()) return std::string(id);
   return {};

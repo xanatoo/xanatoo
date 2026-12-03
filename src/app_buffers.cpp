@@ -42,6 +42,7 @@
 #include "xanatoo/mastodon.hpp"
 #include "xanatoo/federated.hpp"
 #include "xanatoo/native.hpp"
+#include "xanatoo/pmc.hpp"
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/bot_wall.hpp"
 #include "xanatoo/video_sites.hpp"
@@ -256,6 +257,7 @@ bool is_in_app_remote_url(std::string_view s) {
          xanatoo::is_mega_ref(s) ||
          xanatoo::is_forge_ref(s) || xanatoo::is_git_ref(s) ||
          xanatoo::is_ebook_url(s) || xanatoo::is_wayback_ref(s) ||
+         xanatoo::is_pmc_ref(s) ||
          xanatoo::is_headless_ref(s) ||
          xanatoo::is_feed_url(s) || xanatoo::is_wikipedia_ref(s) ||
          xanatoo::is_sitemap_ref(s) || xanatoo::is_search_ref(s) ||

@@ -15,6 +15,18 @@
 - Open: an edit that folds the current sentence or changes the cut still
   stops reading.
 
+## Status (2026-12-03) — `pmc:` PubMed Central articles
+
+- `pmc:PMCID` reads open-access articles from the PMC Open Access bucket
+  on S3 (latest version from its listing; Europe PMC's full text as a
+  fallback), so figures load next to the XML; PMC / Europe PMC links map
+  to it. `download_response` now reads `application/xml`, `*+xml` and
+  octet-stream `.xml` instead of offering a download. Checked under Xvfb
+  with `pmc:PMC3257301`.
+- Open: long scientific figure captions run tall in the image-wide figure
+  column (14 em minimum); search (Europe PMC REST `search`), PMID / DOI
+  → PMCID lookup.
+
 ## Status (2026-12-03) — JATS journal articles
 
 - JATS (`<!DOCTYPE article PUBLIC "-//NLM//DTD JATS …">`, PMC / Europe
@@ -24,8 +36,7 @@
   Local `.nxml` / `.jats` / sniffed `.xml` (read-only) and fetched pages,
   including `.xml` addresses that went to the feed reader. Checked under
   Xvfb with Europe PMC PMC3257301.
-- Open: PMC figure images (hashed URLs not in the XML), a `pmc:` /
-  Europe PMC service (search, PMCID → full text), MathML-only formulas.
+- Open: MathML-only formulas (figures: see `pmc:` above).
 
 ## Status (2026-12-03) — Subscribe to anything that renders
 

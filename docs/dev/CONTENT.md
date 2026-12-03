@@ -641,10 +641,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   "PMC" / "PubMed" label when the ID is already in the reference text.
 - Full text without a browser:
   `https://www.ebi.ac.uk/europepmc/webservices/rest/PMCxxxxxxx/fullTextXML`.
-- Open: `graphic` hrefs stay relative; PMC figures live under content
-  hashes the XML does not name, so their images do not load (and the
-  caption shrinks to the missing image's width). MathML without TeX is
-  shown as text.
+- `graphic` hrefs stay relative and resolve against the XML's URL; PMC
+  articles have their figures through `pmc:` (docs/dev/SERVICES.md "PubMed
+  Central"); Europe PMC's and PMC's web pages keep them under hashes the
+  XML does not name. PMC IDs link to `pmc:`.
+- Open: MathML without TeX is shown as text; long captions wrap to the
+  figure column (image width, 14 em minimum) and run tall.
 
 ## Remote images
 

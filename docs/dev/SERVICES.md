@@ -637,6 +637,23 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   (`ia_insert_description`). The `ia` search engine links to `ia:`. See
   `docs/ARCHIVE.md`.
 
+## PubMed Central (`pmc.hpp`)
+
+- `pmc:PMCID[.VERSION]` reads an article's JATS XML (`jats.hpp`,
+  docs/dev/CONTENT.md "JATS articles") from the PMC Open Access bucket
+  (`pmc-oa-opendata.s3.amazonaws.com`, public, no account): an S3 listing
+  (`?list-type=2&delimiter=/&prefix=PMCID.`) gives the latest version, and
+  `PMCID.V/PMCID.V.xml` sits next to its figures, so relative `graphic`
+  hrefs resolve. Outside the Open Access set it falls back to Europe PMC's
+  `rest/PMCID/fullTextXML` (text only). The address stays the ref.
+- `pmc.cpp` is pure (refs, web-URL mapping, listing parser; tested in
+  `jats_tests.cpp`); the fetch branch in `app_fetch.cpp` goes through
+  `web_fetch`, which reads JATS by content. `download_response` keeps
+  `application/xml`, `application/*+xml` and octet-stream `.xml` / `.nxml`
+  readable for this (S3 sends `binary/octet-stream`).
+- PMC IDs inside JATS articles link to `pmc:`; PMC and Europe PMC article
+  pages map to it through `native_url_for` ("Open as native view").
+
 ## MEGA (`mega.hpp`)
 
 - `src/mega.cpp` holds the pure parts: refs, the conversion from web

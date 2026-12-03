@@ -26,6 +26,7 @@
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/native.hpp"
+#include "xanatoo/pmc.hpp"
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
@@ -558,6 +559,8 @@ StatusLine compute_status(App& app) {
       label = "YouTube: ";
     else if (xanatoo::is_ia_ref(app.hover.href))
       label = "Internet Archive: ";
+    else if (xanatoo::is_pmc_ref(app.hover.href))
+      label = "PubMed Central: ";
     else if (xanatoo::is_mega_ref(app.hover.href))
       label = "MEGA: ";
     else if (xanatoo::is_wayback_ref(app.hover.href))

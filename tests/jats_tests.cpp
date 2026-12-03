@@ -7,6 +7,7 @@
 
 #include "xanatoo/jats.hpp"
 #include "xanatoo/parse.hpp"
+#include "xanatoo/pmc.hpp"
 
 #include <cstdio>
 #include <cstdlib>
@@ -134,6 +135,48 @@ void test_jats_document() {
   EXPECT(has(serialize_markup(parse_document(kArticle, "a.xml")), "Introduction"));
 }
 
+void test_pmc_refs() {
+  auto r = parse_pmc_ref("pmc:PMC3257301");
+  EXPECT(r && r->id == "PMC3257301" && r->version == 0);
+  r = parse_pmc_ref("pmc:3257301");
+  EXPECT(r && r->id == "PMC3257301");
+  r = parse_pmc_ref("PMC:pmc3257301.2");
+  EXPECT(r && r->id == "PMC3257301" && r->version == 2);
+  EXPECT(!parse_pmc_ref("pmc:"));
+  EXPECT(!parse_pmc_ref("pmc:PMCabc"));
+  EXPECT(!parse_pmc_ref("pmc:PMC1.0"));
+  EXPECT(!parse_pmc_ref("PMC123"));
+  EXPECT_EQ(pmc_ref_string({"PMC5", 3}), "pmc:PMC5.3");
+  EXPECT_EQ(pmc_web_url({"PMC5", 0}), "https://pmc.ncbi.nlm.nih.gov/articles/PMC5/");
+
+  EXPECT_EQ(pmc_ref_from_web_url("https://pmc.ncbi.nlm.nih.gov/articles/PMC3257301/"), "pmc:PMC3257301");
+  EXPECT_EQ(pmc_ref_from_web_url("https://www.ncbi.nlm.nih.gov/pmc/articles/PMC3257301"), "pmc:PMC3257301");
+  EXPECT_EQ(pmc_ref_from_web_url("https://europepmc.org/article/PMC/PMC3257301"), "pmc:PMC3257301");
+  EXPECT_EQ(pmc_ref_from_web_url("https://europepmc.org/article/PMC/3257301#x"), "pmc:PMC3257301");
+  EXPECT_EQ(pmc_ref_from_web_url("https://www.ebi.ac.uk/europepmc/webservices/rest/PMC3257301/fullTextXML"), "pmc:PMC3257301");
+  EXPECT_EQ(pmc_ref_from_web_url("https://pmc.ncbi.nlm.nih.gov/articles/PMC3257301/pdf/x.pdf"), "");
+  EXPECT_EQ(pmc_ref_from_web_url("https://www.ebi.ac.uk/europepmc/webservices/rest/PMC3257301/references"), "");
+  EXPECT_EQ(pmc_ref_from_web_url("https://europepmc.org/article/MED/22253597"), "");
+  EXPECT_EQ(pmc_ref_from_web_url("https://example.org/articles/PMC1/"), "");
+
+  EXPECT_EQ(pmc_latest_version(
+                "<ListBucketResult><Prefix>PMC1.</Prefix><CommonPrefixes><Prefix>PMC1.1/</Prefix>"
+                "</CommonPrefixes><CommonPrefixes><Prefix>PMC1.3/</Prefix></CommonPrefixes>"
+                "<CommonPrefixes><Prefix>PMC1.2/</Prefix></CommonPrefixes></ListBucketResult>"),
+            3);
+  EXPECT_EQ(pmc_latest_version("<ListBucketResult><Prefix>PMC1.</Prefix><KeyCount>0</KeyCount></ListBucketResult>"), 0);
+  EXPECT_EQ(pmc_xml_url("PMC1", 2), "https://pmc-oa-opendata.s3.amazonaws.com/PMC1.2/PMC1.2.xml");
+  EXPECT_EQ(europepmc_xml_url("PMC1"), "https://www.ebi.ac.uk/europepmc/webservices/rest/PMC1/fullTextXML");
+
+  // Figures resolve next to the article; PMC IDs open natively.
+  const std::string md = serialize_markup(
+      jats_document(kArticle, "https://pmc-oa-opendata.s3.amazonaws.com/PMC1.1/PMC1.1.xml"));
+  EXPECT(has(md, "https://pmc-oa-opendata.s3.amazonaws.com/PMC1.1/fig1.png"));
+  EXPECT(has(jats_to_html("<article><front><article-meta><article-id pub-id-type=\"pmcid\">PMC9</article-id>"
+                          "<title-group><article-title>T</article-title></title-group></article-meta></front></article>"),
+             "href=\"pmc:PMC9\""));
+}
+
 void test_jats_dump() {
   const char* f = std::getenv("XANATOO_JATS_DUMP");
   if (!f) return;
@@ -151,6 +194,7 @@ void test_jats(int& passed, int& failed) {
   test_jats_detection();
   test_jats_html();
   test_jats_document();
+  test_pmc_refs();
   test_jats_dump();
   passed += g_passed;
   failed += g_failed;

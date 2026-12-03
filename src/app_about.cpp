@@ -92,6 +92,11 @@ AboutSection services() {
                      "and collections with their members, from the public JSON "
                      "APIs; archive.org itself needs JavaScript",
                      "ia:prelinger", "a build with a network feature"});
+  s.items.push_back({"PubMed Central", XANATOO_WEB,
+                     "`pmc:PMCID` open-access journal articles (JATS XML) with "
+                     "figures from the PMC Open Access bucket; local `.nxml` / "
+                     "JATS `.xml` files read too",
+                     "pmc:PMC3257301", "`-DXANATOO_WEB=ON`"});
   s.items.push_back({"Hacker News", XANATOO_HN,
                      "`hn:` lists and threads (Firebase + Algolia APIs)",
                      "hn:", "`-DXANATOO_HN=ON`"});

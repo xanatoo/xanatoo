@@ -42,6 +42,8 @@
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/archive.hpp"
+#include "xanatoo/jats.hpp"
+#include "xanatoo/pmc.hpp"
 #include "xanatoo/mega.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/youtube.hpp"
@@ -742,6 +744,36 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
 #if defined(XANATOO_WIKIPEDIA) && XANATOO_WIKIPEDIA
     out->service = "Wikipedia";
     out->doc = xanatoo::wikipedia_fetch(url, &out->error, &out->final_url);
+#endif
+  } else if (auto pmc = xanatoo::parse_pmc_ref(url)) {
+#if defined(XANATOO_WEB) && XANATOO_WEB
+    // The Open Access bucket's copy (its figures lie next to it), else
+    // Europe PMC's full text without figures. The address stays the ref.
+    out->service = "PubMed Central";
+    std::string body, ignored;
+    int version = pmc->version;
+    if (!version) {
+      // The bare listing reads as an empty page; only its source matters.
+      (void)xanatoo::web_fetch(xanatoo::pmc_versions_url(*pmc), &ignored, nullptr,
+                               nullptr, &body);
+      version = xanatoo::pmc_latest_version(body);
+    }
+    std::vector<std::string> sources;
+    if (version) sources.push_back(xanatoo::pmc_xml_url(pmc->id, version));
+    if (!pmc->version) sources.push_back(xanatoo::europepmc_xml_url(pmc->id));
+    for (const std::string& src : sources) {
+      body.clear();
+      out->error.clear();
+      out->doc = xanatoo::web_fetch(src, &out->error, nullptr, &out->http_status, &body);
+      if (out->doc && xanatoo::looks_like_jats(body)) {
+        out->raw_source = std::move(body);
+        break;
+      }
+      out->doc.reset();
+    }
+    if (!out->doc && !version)
+      out->error = pmc->id + " is not in the PMC Open Access set" +
+                   (out->error.empty() ? std::string{} : " (" + out->error + ")");
 #endif
   } else if (xanatoo::is_wayback_ref(url)) {
 #if defined(XANATOO_WEB) && XANATOO_WEB
@@ -1466,6 +1498,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return true;
 #else
     return no("wikipedia: needs build with -DXANATOO_WIKIPEDIA=ON");
+#endif
+  }
+  if (xanatoo::is_pmc_ref(url)) {
+#if defined(XANATOO_WEB) && XANATOO_WEB
+    return true;
+#else
+    return no("pmc: needs build with -DXANATOO_WEB=ON");
 #endif
   }
   if (xanatoo::is_wayback_ref(url)) {

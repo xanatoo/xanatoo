@@ -23,6 +23,7 @@
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/util.hpp"
 #include "xanatoo/video_sites.hpp"
+#include "xanatoo/pmc.hpp"
 #include "xanatoo/wayback.hpp"
 #include "xanatoo/wikipedia.hpp"
 #include "xanatoo/youtube.hpp"
@@ -289,6 +290,13 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     bar.id = "ia";
     bar.name = "Internet Archive";
     bar.color = 0x3b6ea5;
+    return bar;
+  }
+  if (parse_pmc_ref(a)) {
+    ServiceBar bar;
+    bar.id = "pmc";
+    bar.name = "PubMed Central";
+    bar.color = 0x20558a;
     return bar;
   }
   if (auto r = parse_mega_ref(a)) {
