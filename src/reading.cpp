@@ -299,6 +299,92 @@ float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
   return spent;
 }
 
+uint64_t reading_bucket_key(int bucket) {
+  return reading_hash("t:" + std::to_string(static_cast<int64_t>(bucket) *
+                                            static_cast<int64_t>(kReadingBucket)));
+}
+
+int reading_bucket_count(double duration) {
+  if (!(duration > 0.0)) return 0;
+  return static_cast<int>(std::ceil(duration / kReadingBucket));
+}
+
+namespace {
+float bucket_cost(int bucket, double duration) {
+  const double start = bucket * kReadingBucket;
+  const double len = duration > 0.0 ? std::min(kReadingBucket, duration - start)
+                                    : kReadingBucket;
+  return static_cast<float>(std::max(len, 0.0));
+}
+}  // namespace
+
+float reading_play(ReadingTrail& trail, double from, double to, double dt,
+                   double speed, double duration, int64_t now_ms) {
+  if (speed < 0.5 || speed > 2.5 || !(to > from) || !(dt > 0.0) || from < 0.0)
+    return 0.f;
+  // Play advances by about dt × speed; allow for clock jitter and the audio
+  // buffer catching up, nothing like a seek.
+  if (to - from > dt * speed * 1.5 + 0.25) return 0.f;
+  if (duration > 0.0) to = std::min(to, duration);
+  float spent = 0.f;
+  const int first = static_cast<int>(std::floor(from / kReadingBucket));
+  const int last = static_cast<int>(std::floor(std::nextafter(to, from) / kReadingBucket));
+  for (int b = first; b <= last; ++b) {
+    const float cost = bucket_cost(b, duration);
+    if (cost <= 0.f) continue;
+    const double b0 = b * kReadingBucket;
+    const double v0 = std::max(from, b0), v1 = std::min(to, b0 + cost);
+    if (v1 <= v0) continue;
+    ReadingEntry& e = trail[reading_bucket_key(b)];
+    e.cost = cost;
+    if (e.first_time == 0) e.first_time = now_ms;
+    const float a = static_cast<float>((v0 - b0) / cost);
+    const float z = static_cast<float>((v1 - b0) / cost);
+    uint16_t bits = 0;
+    for (int s = 0; s < kReadingSlices; ++s) {
+      const float s0 = static_cast<float>(s) / kReadingSlices;
+      const float s1 = static_cast<float>(s + 1) / kReadingSlices;
+      if (s1 > a && s0 < z) bits |= static_cast<uint16_t>(1u << s);
+    }
+    e.pending_seen |= static_cast<uint16_t>(bits & ~e.seen);
+    e.seen |= bits;
+    e.flags |= kReadPlayed;
+    e.last_time = now_ms;
+    // Played again: up to twice the cost, like re-reading.
+    const float share = std::min(static_cast<float>(v1 - v0),
+                                 std::max(0.f, reading_cap(e) - e.credit));
+    if (share <= 0.f) continue;
+    e.credit += share;
+    e.pending_credit += share;
+    if (e.done_time == 0 && reading_fraction(e) >= kReadingDone) e.done_time = now_ms;
+    spent += share;
+  }
+  return spent;
+}
+
+std::vector<float> reading_media_fractions(const ReadingTrail& trail, double duration) {
+  std::vector<float> out(static_cast<size_t>(reading_bucket_count(duration)), 0.f);
+  for (size_t b = 0; b < out.size(); ++b)
+    if (auto it = trail.find(reading_bucket_key(static_cast<int>(b))); it != trail.end())
+      out[b] = reading_fraction(it->second);
+  return out;
+}
+
+float reading_media_read(const ReadingTrail& trail, double duration) {
+  float read = 0.f;
+  const int n = reading_bucket_count(duration);
+  for (int b = 0; b < n; ++b)
+    if (auto it = trail.find(reading_bucket_key(b)); it != trail.end())
+      read += bucket_cost(b, duration) * reading_fraction(it->second);
+  return read;
+}
+
+std::optional<double> reading_media_resume(double pos, double duration) {
+  if (!(pos >= 5.0)) return std::nullopt;
+  if (duration > 0.0 && pos > duration - 15.0) return std::nullopt;
+  return pos;
+}
+
 float reading_read_cost(const ReadingUnits& u, const ReadingTrail& trail,
                         size_t first, size_t last) {
   float read = 0.f;

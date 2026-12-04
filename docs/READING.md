@@ -112,6 +112,20 @@ go into the state store, not `view.conf`.
   normal or near-normal speed (0.5–2.5×); seeking credits nothing. The
   media player's timeline shows the trail like the scrollbar does, and it
   is what makes "resume where I stopped" work across sessions.
+  Implementation: `reading_play` takes the playhead step between two
+  samples (250 ms) and credits it only when it is no larger than the wall
+  time × speed allows (×1.5 + 0.25 s), so a seek or a jump back gets
+  nothing; buckets are keyed `t:<n×10>`, cost their length (the last one
+  shorter), are flagged `played` and may reach twice their cost on
+  replay. The trail key is `canonical_media_address` (the History
+  address), so History shows "% played" like "% read". The play position
+  goes to `reading_docs.media_ms` (written when it moved, even without
+  credit; 0 once the file ended). Opening a file without `#t=` resumes
+  there (`reading_resume_at`, not within the first 5 s or the last 15 s),
+  with a "Resuming … at m:ss" flash. The seek bar gets an amber line per
+  bucket along its bottom (`draw_media_trail`). Speech clips (the Text to
+  Speech panel) are left out: they have `heard`. Sampled even while the
+  window is in the background, as listening goes on there.
 - **Images**: the single image view of `//gallery` credits the picture to
   its page's trail (the page's `image:` unit when it has one, else a key of
   its own at the image cost); inline images are a fixed extra in their
@@ -279,7 +293,8 @@ paragraphs); the page itself stays as authored.
 4. *(done)* Text to speech credits (`heard`), paged views with the page
    bar trail, the page viewer (already covered by its page boxes), the
    gallery's single image.
-5. Audio / video buckets on the media timeline, resume from the trail.
+5. *(done)* Audio / video buckets on the media timeline, resume from the
+   trail.
 6. Adaptive rate, attention hints (caret, pointer, Follow), margin bars,
    Mark Section Read / Unread.
 

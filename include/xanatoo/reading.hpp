@@ -135,12 +135,45 @@ float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
 float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
                      float dt, int64_t now_ms, float* fresh = nullptr);
 
+// ---- Audio and video: media time in buckets ----
+
+// Media time is cut into buckets of this many seconds; bucket n is keyed
+// `t:<n × 10>`.
+inline constexpr double kReadingBucket = 10.0;
+
+uint64_t reading_bucket_key(int bucket);
+
+// Bucket count of a file `duration` seconds long (0 when not known).
+int reading_bucket_count(double duration);
+
+// The player went from media time `from` to `to` in `dt` wall seconds at
+// `speed` (1 = as recorded). Only playing counts: nothing at a speed
+// outside 0.5…2.5, and nothing for a step that is not play (backwards, or
+// further than the speed allows: a seek). The buckets the step covers get
+// its media seconds as credit (cost: the bucket's length) and the slices
+// it touches as seen, flagged played. Returns the seconds credited.
+float reading_play(ReadingTrail& trail, double from, double to, double dt,
+                   double speed, double duration, int64_t now_ms);
+
+// Read fraction of each bucket of a `duration` long file, for the seek bar.
+std::vector<float> reading_media_fractions(const ReadingTrail& trail, double duration);
+
+// Σ cost × fraction over the buckets: seconds played.
+float reading_media_read(const ReadingTrail& trail, double duration);
+
+// Where to resume a file from its stored position `pos` (seconds): none
+// near the start (nothing to skip) or near the end (it was finished).
+std::optional<double> reading_media_resume(double pos, double duration);
+
 // What is kept per document besides its units.
 struct ReadingDocInfo {
   std::string title;
   float read_cost = -1.f;   // Σ cost × fraction over the current units
   float total_cost = -1.f;  // -1: not known (no view credited it yet)
   uint64_t position = 0;    // unit at the top of the last resting view
+  // Audio / video: the play position in seconds (< 0: keep the stored one;
+  // 0: from the start).
+  double media_pos = -1.0;
 };
 
 // The view rested this long on text not read before (fresh credit, not

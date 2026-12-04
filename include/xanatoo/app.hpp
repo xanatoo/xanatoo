@@ -1516,6 +1516,7 @@ struct ReadingDoc {
   xanatoo::ReadingDocInfo info;  // title, progress, reading position
   uint64_t version = 1;
   uint64_t costs_gen = 0;  // ReadingState::costs_gen its entry costs match
+  double media_saved = -1;  // info.media_pos as last written
 };
 // Reading units of a buffer's document; rebuilt a second after the
 // document stopped changing (typing is not reading).
@@ -1545,6 +1546,16 @@ struct ReadingState {
   // Bumped when the reading speed changes: units are rebuilt and entry
   // costs follow (sync_costs).
   uint64_t costs_gen = 1;
+  // The file in the Media panel: its trail key and the play position at the
+  // last sample (< 0: not playing then).
+  std::string media_key;
+  double media_last = -1;
+  // Its seek bar strip: read fraction per bucket.
+  std::vector<float> media_strip;
+  std::string media_strip_key;
+  double media_strip_duration = 0;
+  uint64_t media_strip_version = 0;
+  Uint32 media_strip_built = 0;
 };
 
 struct App {
@@ -3299,6 +3310,11 @@ float reading_progress(App& app, std::string_view address);
 const std::vector<float>& reading_outline(App& app);
 // Go → Continue Reading: scrolls view `pi` to where reading stopped.
 void continue_reading(App& app, int pi);
+// Audio / video: where to resume `url` (Media panel, as opened) from its
+// reading trail; none when it was not played or was finished.
+std::optional<double> reading_resume_at(App& app, const std::string& url);
+// The played buckets of the Media panel's file along its seek bar.
+void draw_media_trail(App& app, const SDL_Rect& bar);
 // Reading speed (words per minute) or seconds per page without text
 // changed: costs are recomputed.
 void reading_costs_changed(App& app);

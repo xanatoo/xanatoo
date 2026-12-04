@@ -59,6 +59,7 @@ ReadingDoc& trail_doc(App& app, const std::string& key) {
   if (fresh) {
     it->second.trail = xanatoo::load_reading_trail(key);
     if (auto info = xanatoo::load_reading_doc(key)) it->second.info = *info;
+    it->second.media_saved = it->second.info.media_pos;
   }
   return it->second;
 }
@@ -211,6 +212,48 @@ void credit_views(App& app, const std::vector<int>& views, float dt,
 
 // Opening a page that was read before, at its top: say where reading
 // stopped (once per page and view).
+// The file in the Media panel (not speech, which plays its own clips):
+// its trail key, else "".
+std::string media_key(const App& app) {
+  const AudioPlayer& a = app.audio;
+  if (a.url.empty() || !app.speech.sentences.empty()) return {};
+  return canonical_media_address(a.url);
+}
+
+// Audio / video: the buckets played since the last sample, and the play
+// position to resume at. Not gated on the window: listening goes on behind
+// other windows.
+void credit_media(App& app, float dt) {
+  ReadingState& rs = app.reading;
+  const AudioPlayer& a = app.audio;
+  const std::string key = a.duration > 0 ? media_key(app) : std::string{};
+  if (key != rs.media_key) {
+    rs.media_key = key;
+    rs.media_last = -1;
+  }
+  if (key.empty()) return;
+  const bool playing = a.state == AudioState::Playing;
+  if (!playing && a.state != AudioState::Paused && a.state != AudioState::Ended) {
+    rs.media_last = -1;
+    return;
+  }
+  ReadingDoc& d = trail_doc(app, key);
+  const double pos = audio_position(app);
+  const int64_t wall = wall_ms();
+  if (playing && rs.media_last >= 0 &&
+      xanatoo::reading_play(d.trail, rs.media_last, pos, dt, a.speed / 100.0,
+                            a.duration, wall) > 0.f) {
+    ++d.version;
+    d.info.read_cost = xanatoo::reading_media_read(d.trail, a.duration);
+    d.info.total_cost = static_cast<float>(a.duration);
+    rs.progress[key] = std::min(1.f, d.info.read_cost / d.info.total_cost);
+  }
+  rs.media_last = playing ? pos : -1;
+  // Played to the end: the next time starts from the beginning.
+  d.info.media_pos = a.state == AudioState::Ended ? 0.0 : pos;
+  if (!a.title.empty()) d.info.title = a.title;
+}
+
 void offer_continue(App& app, int pi, Uint32 now) {
   Pane& p = app.panes[pi];
   if (pi != app.focus || p.layout_buf != p.buf) return;
@@ -341,6 +384,7 @@ void update_reading(App& app) {
     if (app.view_settings.track_reading && window_active(app) &&
         !media_fullscreen(app))
       credit_views(app, views, dt, now);
+    if (app.view_settings.track_reading) credit_media(app, dt);
     offer_continue(app, app.focus, now);
   }
   if (rs.save_due == 0) rs.save_due = now + kSaveMs;
@@ -355,8 +399,13 @@ void update_reading(App& app) {
 
 void save_reading(App& app) {
   const int64_t wall = wall_ms();
-  for (auto& [key, d] : app.reading.docs)
-    xanatoo::save_reading_trail(key, d.info, d.trail, wall);
+  for (auto& [key, d] : app.reading.docs) {
+    // The play position only when it moved.
+    xanatoo::ReadingDocInfo info = d.info;
+    if (info.media_pos == d.media_saved) info.media_pos = -1.0;
+    if (xanatoo::save_reading_trail(key, info, d.trail, wall) && info.media_pos >= 0.0)
+      d.media_saved = info.media_pos;
+  }
 }
 
 float reading_progress(App& app, std::string_view address) {
@@ -514,6 +563,7 @@ void clear_reading(App& app, int pi, bool all) {
     for (auto& [key, d] : app.reading.docs) {
       d.trail.clear();
       d.info = {};
+      d.media_saved = 0;
       ++d.version;
     }
     return;
@@ -525,6 +575,7 @@ void clear_reading(App& app, int pi, bool all) {
   app.reading.progress.erase(key);
   ReadingDoc& d = trail_doc(app, key);
   d.info = {};
+  d.media_saved = 0;
   d.trail.clear();
   ++d.version;
 }
@@ -709,6 +760,54 @@ void draw_reading_pages(App& app, int pi, const SDL_Rect& trough) {
     const int alpha = 60 + (180 * shade) / kShades;
     SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, static_cast<Uint8>(alpha));
     SDL_Rect r{x0, trough.y + trough.h + 1, std::max(1, x1 - x0), 3};
+    xanatoo::sdl::fill_rect(app.sdl, &r);
+  }
+  SDL_SetRenderDrawBlendMode(app.sdl, old);
+}
+
+std::optional<double> reading_resume_at(App& app, const std::string& url) {
+  if (!app.view_settings.track_reading || url.empty()) return std::nullopt;
+  const std::string key = canonical_media_address(url);
+  if (key.empty()) return std::nullopt;
+  const ReadingDoc& d = trail_doc(app, key);
+  return xanatoo::reading_media_resume(d.info.media_pos, 0.0);
+}
+
+void draw_media_trail(App& app, const SDL_Rect& bar) {
+  if (!app.view_settings.reading_trail || bar.w <= 2) return;
+  const AudioPlayer& a = app.audio;
+  const std::string key = a.duration > 0 ? media_key(app) : std::string{};
+  if (key.empty()) return;
+  ReadingDoc& d = trail_doc(app, key);
+  if (d.trail.empty()) return;
+  ReadingState& rs = app.reading;
+  const Uint32 now = SDL_GetTicks();
+  if (rs.media_strip_key != key || rs.media_strip_duration != a.duration ||
+      (rs.media_strip_version != d.version && now - rs.media_strip_built >= kStripMs)) {
+    rs.media_strip_key = key;
+    rs.media_strip_duration = a.duration;
+    rs.media_strip_version = d.version;
+    rs.media_strip_built = now;
+    rs.media_strip = xanatoo::reading_media_fractions(d.trail, a.duration);
+  }
+  if (rs.media_strip.empty()) return;
+  SDL_BlendMode old = SDL_BLENDMODE_NONE;
+  SDL_GetRenderDrawBlendMode(app.sdl, &old);
+  SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
+  const xanatoo::theme::Rgb c = xanatoo::theme::palette().scroll_read;
+  // Along the bottom of the bar, inside its bevel; a bucket is
+  // kReadingBucket seconds, the last one shorter.
+  const int y = bar.y + bar.h - 4;
+  for (size_t b = 0; b < rs.media_strip.size(); ++b) {
+    const float f = rs.media_strip[b];
+    if (f <= 0.f) continue;
+    const double t0 = static_cast<double>(b) * xanatoo::kReadingBucket;
+    const double t1 = std::min(a.duration, t0 + xanatoo::kReadingBucket);
+    const int x0 = bar.x + 1 + static_cast<int>((bar.w - 2) * t0 / a.duration);
+    const int x1 = bar.x + 1 + static_cast<int>((bar.w - 2) * t1 / a.duration);
+    const int alpha = 80 + static_cast<int>(170.f * std::min(f, 1.f));
+    SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, static_cast<Uint8>(alpha));
+    SDL_Rect r{x0, y, std::max(1, x1 - x0), 3};
     xanatoo::sdl::fill_rect(app.sdl, &r);
   }
   SDL_SetRenderDrawBlendMode(app.sdl, old);

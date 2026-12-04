@@ -56,6 +56,8 @@ sqlite3* open_db(bool write) {
       "  WHERE credit_ms * 5 >= cost_ms * 4 AND cost_ms > 0;"
       // The unit at the top of the last resting view (Continue Reading).
       "ALTER TABLE reading_docs ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
+      // Audio / video: the play position to resume at.
+      "ALTER TABLE reading_docs ADD COLUMN media_ms INTEGER NOT NULL DEFAULT 0;",
   };
   sqlite::OpenOptions opt;
   opt.mode = write ? sqlite::OpenMode::Create
@@ -193,7 +195,9 @@ ReadingTrail load_reading_trail(std::string_view doc_key) {
 bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
                         ReadingTrail& trail, int64_t now_ms) {
   if (doc_key.empty() || no_save()) return false;
-  bool any = false;
+  // A new play position is written even without new credit (a seek while
+  // paused).
+  bool any = info.media_pos >= 0.0;
   for (const auto& [unit, e] : trail)
     if (e.pending_credit > 0.f || e.pending_seen) any = true;
   if (!any) return true;
@@ -232,21 +236,25 @@ bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
   const bool progress = info.total_cost >= 0.f;
   sqlite::Stmt doc(db,
       "INSERT INTO reading_docs(doc_key, title, last_time, read_ms, total_ms, "
-      "position) VALUES(?,?,?,?,?,?) "
+      "position, media_ms) VALUES(?,?,?,?,?,?,?) "
       "ON CONFLICT(doc_key) DO UPDATE SET last_time = excluded.last_time, "
       "title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END, "
       "read_ms = CASE WHEN ? THEN excluded.read_ms ELSE read_ms END, "
       "total_ms = CASE WHEN ? THEN excluded.total_ms ELSE total_ms END, "
       "position = CASE WHEN excluded.position = 0 THEN position "
-      "  ELSE excluded.position END;");
+      "  ELSE excluded.position END, "
+      "media_ms = CASE WHEN ? THEN excluded.media_ms ELSE media_ms END;");
   doc.bind(1, doc_key)
       .bind(2, info.title)
       .bind(3, now_ms)
       .bind(4, progress ? to_ms(info.read_cost) : int64_t{0})
       .bind(5, progress ? to_ms(info.total_cost) : int64_t{0})
       .bind(6, static_cast<int64_t>(info.position))
-      .bind(7, int64_t{progress ? 1 : 0})
-      .bind(8, int64_t{progress ? 1 : 0});
+      .bind(7, info.media_pos >= 0.0 ? static_cast<int64_t>(std::llround(info.media_pos * 1000.0))
+                                     : int64_t{0})
+      .bind(8, int64_t{progress ? 1 : 0})
+      .bind(9, int64_t{progress ? 1 : 0})
+      .bind(10, int64_t{info.media_pos >= 0.0 ? 1 : 0});
   if (!doc.run() || !tx.commit()) return false;
   for (auto& [unit, e] : trail) {
     e.pending_credit = 0.f;
@@ -259,7 +267,7 @@ std::optional<ReadingDocInfo> load_reading_doc(std::string_view doc_key) {
   if (doc_key.empty()) return std::nullopt;
   sqlite::Db db(open_db(false));
   if (!db) return std::nullopt;
-  sqlite::Stmt st(db, "SELECT title, read_ms, total_ms, position "
+  sqlite::Stmt st(db, "SELECT title, read_ms, total_ms, position, media_ms "
                       "FROM reading_docs WHERE doc_key = ?;",
                   {doc_key});
   if (!st.row()) return std::nullopt;
@@ -270,6 +278,7 @@ std::optional<ReadingDocInfo> load_reading_doc(std::string_view doc_key) {
     info.total_cost = static_cast<float>(st.int64(2)) / 1000.f;
   }
   info.position = static_cast<uint64_t>(st.int64(3));
+  info.media_pos = static_cast<double>(st.int64(4)) / 1000.0;
   return info;
 }
 

@@ -38,7 +38,8 @@ void save_annotation_layer_visibility(std::string_view layer_id, bool visible);
 // (other processes may have added too) and clears them; false when nothing
 // could be written (no store, no_save()); `info` replaces the stored title,
 // progress and position where it knows them (non-empty, total ≥ 0,
-// position ≠ 0). Clear: one document, or all with an empty key.
+// position ≠ 0, media_pos ≥ 0, which is written even without new credit).
+// Clear: one document, or all with an empty key.
 ReadingTrail load_reading_trail(std::string_view doc_key);
 bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
                         ReadingTrail& trail, int64_t now_ms);

@@ -2,6 +2,22 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail, slice 5
+
+- Audio / video: `reading_play` credits 10 s buckets (`t:<s>`) for
+  playhead steps that are play at 0.5–2.5× (seeks get nothing);
+  `credit_media` samples the Media panel every 250 ms (not speech clips).
+  The seek bar shows an amber line per played bucket; History "% read"
+  covers media. The play position is stored (`reading_docs.media_ms`) and
+  a file opened without `#t=` resumes there. Tests in
+  `tests/reading_tests.cpp`; checked under Xvfb with the dummy audio
+  driver (gap after a seek, resume after restart).
+- Open: a "Clear Played Trail" entry in the Media panel menu; the resume
+  flash is overwritten when a page's Continue Reading hint shows at the
+  same moment.
+- Next: slice 6 (adaptive rate, attention hints, margin bars, Mark
+  Section Read / Unread).
+
 ## Status (2026-12-04) — Reading trail: colour and scrollbar menu
 
 - The after-image is amber now (the blue blended into the thumb).
@@ -10,7 +26,6 @@
   minute) and Time per Picture Page presets (view.conf `reading_wpm`,
   `reading_page_s`), Clear this page / all. A speed change re-costs loaded
   trails (`sync_costs`). Checked under Xvfb.
-- Next: slice 5, audio / video buckets on the media timeline.
 
 ## Status (2026-12-04) — Reading trail, slice 4
 

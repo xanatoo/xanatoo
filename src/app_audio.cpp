@@ -1257,6 +1257,12 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
   // `#t=a,b`: a section, played from A to B (Media Fragments).
   if (split.end) set_section(a, *split.start, *split.end);
   a.title = name.empty() ? xanatoo::audio_name_of(url) : std::string(name);
+  // No start given: where the reading trail says it stopped last time.
+  if (!split.start && app.speech.sentences.empty())
+    if (const std::optional<double> at = reading_resume_at(app, url)) {
+      a.start_at = *at;
+      flash_status(app, "Resuming " + a.title + " at " + xanatoo::format_audio_time(*at));
+    }
   a.state = AudioState::Loading;
   const bool backend = xanatoo::media_backend_available();
   if (backend && (xanatoo::is_hls_url(url) ||
@@ -2276,6 +2282,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     fillc = th::rgb(mark.r, mark.g, mark.b);
   }
   draw_bar(app, L.seek, frac, fillc, false, loaded);
+  if (!reading && seekable(a)) draw_media_trail(app, L.seek);
   // Sentence boundaries on the estimated timeline. The current one sticks up.
   if (reading && speech.sentences.size() > 1 && speech.sentences.size() <= 48 && duration > 0) {
     SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);

@@ -191,6 +191,46 @@ void test_reading_hear() {
   EXPECT(near(reading_hear(t, u, 9, 0.f, 1.f, 400), 0.f));  // no units
 }
 
+void test_reading_media() {
+  EXPECT(reading_bucket_key(0) == reading_hash("t:0"));
+  EXPECT(reading_bucket_key(3) == reading_hash("t:30"));
+  EXPECT(reading_bucket_count(0) == 0 && reading_bucket_count(25) == 3);
+  ReadingTrail t;
+  // 0.25 s of play at 1×: a quarter-slice of bucket 0 (4 slices of 0.625 s
+  // touched would allow more; credit is the time played).
+  EXPECT(near(reading_play(t, 0.0, 0.25, 0.25, 1.0, 25.0, 100), 0.25f));
+  const uint64_t b0 = reading_bucket_key(0), b1 = reading_bucket_key(1),
+                 b2 = reading_bucket_key(2);
+  EXPECT((t[b0].flags & kReadPlayed) && t[b0].seen == 1u && near(t[b0].cost, 10.f));
+  // Across a bucket border at 2×.
+  EXPECT(near(reading_play(t, 9.5, 10.5, 0.5, 2.0, 25.0, 200), 1.f));
+  EXPECT(t.contains(b1) && near(t[b1].credit, 0.5f));
+  // A seek forward, a jump back, too fast or too slow: nothing.
+  EXPECT(reading_play(t, 10.5, 18.0, 0.25, 1.0, 25.0, 300) == 0.f);
+  EXPECT(reading_play(t, 18.0, 2.0, 0.25, 1.0, 25.0, 300) == 0.f);
+  EXPECT(reading_play(t, 2.0, 2.75, 0.25, 3.0, 25.0, 300) == 0.f);
+  EXPECT(reading_play(t, 2.0, 2.1, 0.25, 0.4, 25.0, 300) == 0.f);
+  // The last bucket is 5 s long; play past the end is cut.
+  for (double s = 20.0; s < 25.0; s += 0.25)
+    reading_play(t, s, s + 0.25, 0.25, 1.0, 25.0, 400);
+  EXPECT(near(t[b2].cost, 5.f) && near(t[b2].credit, 5.f, 0.01f));
+  EXPECT(t[b2].done_time == 400 && t[b2].seen == kReadingAllSeen);
+  EXPECT(!t.contains(reading_bucket_key(3)));
+  const std::vector<float> f = reading_media_fractions(t, 25.0);
+  EXPECT(f.size() == 3 && near(f[2], 1.f) && near(f[1], 0.05f));
+  EXPECT(near(reading_media_read(t, 25.0), 0.75f + 0.5f + 5.f, 0.01f));
+  // Played again: up to twice the bucket, like re-reading.
+  for (int i = 0; i < 3; ++i)
+    for (double s = 20.0; s < 25.0; s += 0.25)
+      reading_play(t, s, s + 0.25, 0.25, 1.0, 25.0, 500);
+  EXPECT(near(t[b2].credit, 10.f, 0.01f) && t[b2].done_time == 400);
+  // Resume: not at the very start, not at the end.
+  EXPECT(!reading_media_resume(0.0, 600.0) && !reading_media_resume(3.0, 600.0));
+  EXPECT(reading_media_resume(42.0, 600.0) == std::optional<double>(42.0));
+  EXPECT(!reading_media_resume(590.0, 600.0));
+  EXPECT(reading_media_resume(590.0, 0.0) == std::optional<double>(590.0));
+}
+
 void test_reading_continue() {
   ReadingUnits u;
   for (uint64_t k = 1; k <= 5; ++k) u.units.push_back(unit(k, 2.f));
@@ -304,6 +344,21 @@ void test_reading_store() {
     reading_credit(q, vis, 1.f, 7000);  // 1.5 + 0.1 + 1 ≥ 80 % of 2 s
     EXPECT(save_reading_trail("file:/book.md", {}, q, 7000));
     EXPECT(load_reading_trail("file:/book.md")[11].done_time == 0);  // q alone: 50 %
+    // A play position is written even without credit, kept when not given.
+    ReadingDocInfo m;
+    m.media_pos = 61.5;
+    ReadingTrail none;
+    EXPECT(save_reading_trail("file:/song.ogg", m, none, 7000));
+    EXPECT(near(static_cast<float>(
+                    load_reading_doc("file:/song.ogg").value_or(ReadingDocInfo{}).media_pos),
+                61.5f));
+    EXPECT(save_reading_trail("file:/song.ogg", {}, none, 7100));
+    EXPECT(near(static_cast<float>(
+                    load_reading_doc("file:/song.ogg").value_or(ReadingDocInfo{}).media_pos),
+                61.5f));
+    m.media_pos = 0.0;  // finished: from the start next time
+    EXPECT(save_reading_trail("file:/song.ogg", m, none, 7200));
+    EXPECT(load_reading_doc("file:/song.ogg").value_or(ReadingDocInfo{}).media_pos == 0.0);
     ReadingTrail o;
     reading_credit(o, vis, 1.f, 1);
     save_reading_trail("file:/other.md", {}, o, 1);
@@ -335,6 +390,7 @@ void test_reading(int& passed, int& failed) {
   test_reading_continue();
   test_reading_visible();
   test_reading_hear();
+  test_reading_media();
   test_reading_gates();
   test_reading_store();
   passed += g_passed;
