@@ -35,8 +35,9 @@ struct Palette {
   Rgb scroll_thumb_edge = rgb(0x5B, 0x73, 0x85);
   // Pointer feedback: a hovered trough / thumb, and a held thumb.
   Rgb scroll_trough_hot = rgb(0xD6, 0xE3, 0xEE);
-  // Reading trail after-image on the track (drawn translucent).
-  Rgb scroll_read = rgb(0x3E, 0x5C, 0x7A);
+  // Reading trail after-image on the track (drawn translucent): warm amber
+  // so it stands apart from the cool blue-grey thumb.
+  Rgb scroll_read = rgb(0xC8, 0x7A, 0x1E);
   Rgb scroll_thumb_hot_top = rgb(0xD6, 0xE5, 0xF0);
   Rgb scroll_thumb_hot_bottom = rgb(0x9C, 0xBA, 0xD0);
   // Gutters (tile divider, dock gutters) under the pointer / being dragged.

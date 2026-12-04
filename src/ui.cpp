@@ -2228,6 +2228,7 @@ void Ui::close_popups() {
   context_open_ = window_menu_open_ = tile_menu_open_ = false;
   zoom_menu_open_ = false;
   bookmark_menu_open_ = download_menu_open_ = speech_menu_open_ = false;
+  scrollbar_menu_open_ = false;
   media_menu_open_ = history_menu_open_ = revision_menu_open_ = false;
 }
 
@@ -2264,6 +2265,12 @@ void Ui::open_bookmark_menu(float x, float y) {
 
 void Ui::open_download_menu(float x, float y) {
   download_menu_open_ = true;
+  context_x_ = x;
+  context_y_ = y;
+}
+
+void Ui::open_scrollbar_menu(float x, float y) {
+  scrollbar_menu_open_ = true;
   context_x_ = x;
   context_y_ = y;
 }
@@ -4949,6 +4956,53 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::Separator();
         item("Remove from List", "forget", true);
       }
+    }
+    ImGui::EndPopup();
+  }
+
+  // ---- Menu of a document scrollbar / page bar: the reading trail ----
+  if (scrollbar_menu_open_) {
+    ImGui::SetNextWindowPos(ImVec2(context_x_, context_y_), ImGuiCond_Appearing);
+    ImGui::OpenPopup("##scrollbar_menu");
+    scrollbar_menu_open_ = false;
+  }
+  if (ImGui::BeginPopup("##scrollbar_menu")) {
+    ImGui::TextDisabled("Reading Trail");
+    ImGui::Separator();
+    if (ImGui::MenuItem("Show on the Scrollbar", nullptr, state.reading_trail))
+      cmd = UiCommand::ToggleReadingTrail;
+    if (ImGui::MenuItem("Record Reading", nullptr, state.track_reading))
+      cmd = UiCommand::ToggleTrackReading;
+    menu_item_cmd("Continue Reading", UiCommand::ContinueReading, cmd,
+                  state.has_reading_trail);
+    ImGui::Separator();
+    if (ImGui::BeginMenu("Reading Speed")) {
+      for (int wpm : {150, 200, 250, 300, 400, 600}) {
+        const std::string label = std::to_string(wpm) + " words per minute";
+        if (ImGui::MenuItem(label.c_str(), nullptr, state.reading_wpm == wpm)) {
+          cmd = UiCommand::SetReadingSpeed;
+          result.arg = std::to_string(wpm);
+        }
+      }
+      ImGui::EndMenu();
+    }
+    if (ImGui::BeginMenu("Time per Picture Page")) {
+      for (int s : {3, 5, 8, 15, 30}) {
+        const std::string label = std::to_string(s) + " seconds";
+        if (ImGui::MenuItem(label.c_str(), nullptr, state.reading_page_s == s)) {
+          cmd = UiCommand::SetReadingPageTime;
+          result.arg = std::to_string(s);
+        }
+      }
+      ImGui::EndMenu();
+    }
+    ImGui::Separator();
+    menu_item_cmd("Clear Reading Trail of This Page",
+                  UiCommand::ClearReadingTrail, cmd, state.has_reading_trail);
+    if (ImGui::BeginMenu("Clear All Reading Trails")) {
+      menu_item_cmd("Forget What Was Read on Every Page",
+                    UiCommand::ClearAllReadingTrails, cmd);
+      ImGui::EndMenu();
     }
     ImGui::EndPopup();
   }

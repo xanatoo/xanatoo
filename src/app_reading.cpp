@@ -66,6 +66,26 @@ ReadingDoc& trail_doc(App& app, const std::string& key) {
 // The reading units of a buffer; null while its document is still being
 // edited (rebuilt once it rested kSettleMs, or at once with `force`). A
 // first document is built at once.
+// Unit costs from the reading speed settings.
+xanatoo::ReadingCosts reading_costs(const App& app) {
+  xanatoo::ReadingCosts c;
+  c.chars_per_second =
+      static_cast<float>(std::clamp(app.view_settings.reading_wpm, 50, 2000)) / 10.f;
+  c.page = static_cast<float>(std::clamp(app.view_settings.reading_page_s, 1, 600));
+  return c;
+}
+
+// After a reading speed change the entries still hold the old costs: give
+// them the units' (credit stays seconds spent, so the read share follows).
+void sync_costs(App& app, ReadingDoc& d, const xanatoo::ReadingUnits& u) {
+  if (d.costs_gen == app.reading.costs_gen) return;
+  d.costs_gen = app.reading.costs_gen;
+  for (const xanatoo::ReadingUnit& unit : u.units)
+    if (auto it = d.trail.find(unit.key); it != d.trail.end())
+      it->second.cost = unit.cost;
+  ++d.version;
+}
+
 const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now,
                                       bool force = false) {
   const DocBuffer* b = find_buf(app, id);
@@ -77,7 +97,7 @@ const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now,
     c.seen_at = now ? now : 1;
   }
   if (c.valid && !force && now - c.seen_at < kSettleMs) return nullptr;
-  c.units = xanatoo::reading_units(b->doc);
+  c.units = xanatoo::reading_units(b->doc, reading_costs(app));
   c.doc_gen = b->doc_gen;
   c.valid = true;
   return &c.units;
@@ -167,6 +187,7 @@ void credit_views(App& app, const std::vector<int>& views, float dt,
     if (xanatoo::reading_idle(t, app.reading.last_input / 1000.0, screen_cost))
       continue;
     ReadingDoc& d = trail_doc(app, key);
+    sync_costs(app, d, *u);
     const float w = pi == app.focus ? 1.f : kOtherViewWeight;
     float fresh = 0.f;
     if (xanatoo::reading_credit(d.trail, vis, dt * w, wall, &fresh) > 0.f) {
@@ -200,7 +221,9 @@ void offer_continue(App& app, int pi, Uint32 now) {
   ReadingDoc& d = trail_doc(app, key);
   if (d.trail.empty()) return;
   const xanatoo::ReadingUnits* u = units_of(app, p.buf, now);
-  if (!u || !xanatoo::reading_continue(*u, d.trail, d.info.position)) return;
+  if (!u) return;
+  sync_costs(app, d, *u);
+  if (!xanatoo::reading_continue(*u, d.trail, d.info.position)) return;
   const float read = xanatoo::reading_read_cost(*u, d.trail, 0, u->units.size());
   const int pct = u->total_cost > 0.f
                       ? static_cast<int>(std::lround(100.f * std::min(1.f, read / u->total_cost)))
@@ -245,6 +268,7 @@ void note_speech_heard(App& app, size_t sentence) {
                                 to.char_index < from.char_index)))
     std::swap(from, to);
   ReadingDoc& d = trail_doc(app, key);
+  sync_costs(app, d, *u);
   const int64_t wall = wall_ms();
   float got = 0.f;
   if (from.node == to.node) {
@@ -355,7 +379,7 @@ const std::vector<float>& reading_outline(App& app) {
     rs.outline.assign(app.outline.size(), -1.f);
     return rs.outline;
   }
-  const ReadingDoc& d = trail_doc(app, key);
+  ReadingDoc& d = trail_doc(app, key);
   const bool same = rs.outline_buf == p.buf && rs.outline_gen == b->doc_gen &&
                     rs.outline_rows == app.outline.size() &&
                     rs.outline.size() == app.outline.size();
@@ -367,6 +391,7 @@ const std::vector<float>& reading_outline(App& app) {
       rs.outline.assign(app.outline.size(), -1.f);
     return rs.outline;
   }
+  sync_costs(app, d, *u);
   rs.outline_buf = p.buf;
   rs.outline_gen = b->doc_gen;
   rs.outline_rows = app.outline.size();
@@ -410,6 +435,22 @@ const std::vector<float>& reading_outline(App& app) {
   return rs.outline;
 }
 
+void reading_costs_changed(App& app) {
+  ++app.reading.costs_gen;
+  app.reading.units.clear();
+  app.reading.progress.clear();
+}
+
+bool reading_menu_at(App& app, int pi, int x, int y) {
+  if (pi < 0 || pi >= kMaxViews) return false;
+  const Pane& p = app.panes[pi];
+  if (sb_reserve(p) > 0 && x >= sb_x(p) && x < sb_x(p) + kSbW && y >= p.y &&
+      y < p.y + p.h)
+    return true;
+  const char* k = page_help_key(app, pi, x, y);
+  return k && std::string_view(k) == "@page-bar";
+}
+
 void continue_reading(App& app, int pi) {
   if (pi < 0 || pi >= kMaxViews) return;
   Pane& p = app.panes[pi];
@@ -420,6 +461,7 @@ void continue_reading(App& app, int pi) {
   }
   ReadingDoc& d = trail_doc(app, key);
   const xanatoo::ReadingUnits* u = units_of(app, p.buf, SDL_GetTicks(), true);
+  if (u) sync_costs(app, d, *u);
   const auto at =
       u ? xanatoo::reading_continue(*u, d.trail, d.info.position) : std::nullopt;
   if (!at) {
@@ -496,7 +538,7 @@ void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
   if (pane_paged(app, p) || p.layout_buf != p.buf) return;
   const std::string key = trail_key(app, p);
   if (key.empty()) return;
-  const ReadingDoc& d = trail_doc(app, key);
+  ReadingDoc& d = trail_doc(app, key);
   ReadingView& rv = p.reading;
   if (d.trail.empty()) {
     rv.strip.clear();
@@ -511,6 +553,7 @@ void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
   if (moved || grew) {
     // While the document is being edited the old strip stays.
     if (const xanatoo::ReadingUnits* u = units_of(app, p.buf, now)) {
+      sync_costs(app, d, *u);
       rv.strip_layout = p.layout.generation;
       rv.strip_track_h = h;
       rv.strip_content_h = content_h;
@@ -603,7 +646,7 @@ void draw_reading_pages(App& app, int pi, const SDL_Rect& trough) {
   if (!pane_paged(app, p) || p.layout_buf != p.buf) return;
   const std::string key = trail_key(app, p);
   if (key.empty()) return;
-  const ReadingDoc& d = trail_doc(app, key);
+  ReadingDoc& d = trail_doc(app, key);
   ReadingView& rv = p.reading;
   const float stride = std::max(1.f, p.pages.stride);
   const size_t spreads = std::max<size_t>(1, p.pages.map.spread_count());
@@ -614,6 +657,7 @@ void draw_reading_pages(App& app, int pi, const SDL_Rect& trough) {
                     now - rv.pages_built >= kStripMs;
   if (moved || grew) {
     if (const xanatoo::ReadingUnits* u = units_of(app, p.buf, now)) {
+      sync_costs(app, d, *u);
       rv.pages_layout = p.layout.generation;
       rv.pages_version = d.version;
       rv.pages_built = now;

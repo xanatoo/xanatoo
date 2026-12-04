@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail: colour and scrollbar menu
+
+- The after-image is amber now (the blue blended into the thumb).
+- Right-click on a scrollbar or page bar opens the reading trail menu:
+  show / record toggles, Continue Reading, Reading Speed (words per
+  minute) and Time per Picture Page presets (view.conf `reading_wpm`,
+  `reading_page_s`), Clear this page / all. A speed change re-costs loaded
+  trails (`sync_costs`). Checked under Xvfb.
+- Next: slice 5, audio / video buckets on the media timeline.
+
 ## Status (2026-12-04) — Reading trail, slice 4
 
 - Text to speech: each finished sentence credits its range as heard

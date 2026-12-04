@@ -854,6 +854,15 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
         return;
       }
     }
+    // A scrollbar or page bar: the reading trail menu.
+    if (!over_soft && !imgui_mouse) {
+      for (int pi : live_views(app)) {
+        if (!reading_menu_at(app, pi, rx, ry)) continue;
+        focus_view(app, pi);
+        app.ui.open_scrollbar_menu(static_cast<float>(rx), static_cast<float>(ry));
+        return;
+      }
+    }
     // Document context menu (ImGui popup).
     if (!over_soft && !imgui_mouse) {
       float mx = static_cast<float>(rx);

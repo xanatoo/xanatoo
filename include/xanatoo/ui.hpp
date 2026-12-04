@@ -358,6 +358,8 @@ enum class UiCommand {
   ClearReadingTrail,        // history: forget what was read on this page
   ClearAllReadingTrails,    // history: forget all reading trails
   ContinueReading,          // go: where reading stopped (docs/READING.md)
+  SetReadingSpeed,          // arg: words per minute the reading trail assumes
+  SetReadingPageTime,       // arg: seconds per page without text
   CheckForUpdate,
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links
@@ -495,6 +497,8 @@ struct UiState {
   bool reading_trail = true;
   bool track_reading = true;
   bool has_reading_trail = false;  // the focused page has a trail to clear
+  int reading_wpm = 250;
+  int reading_page_s = 8;
   bool annotations_panel_open = false;
   int annotation_x = 0, annotation_y = 0, annotation_w = 0, annotation_h = 0;
   bool revisions_panel_open = false;
@@ -1038,6 +1042,8 @@ public:
   // The menu of a History panel row (UiState::history_menu).
   void open_history_menu(float x, float y);
   void open_revision_menu(float x, float y);
+  // Right-click on a document scrollbar or page bar: the reading trail.
+  void open_scrollbar_menu(float x, float y);
   // The Media panel's seek bar menu (UiState::media_menu).
   void open_media_menu(float x, float y);
   // A touch long press fired while the finger is still down. ImGui's left
@@ -1118,6 +1124,7 @@ private:
   bool bookmark_menu_open_ = false;
   bool download_menu_open_ = false;
   bool speech_menu_open_ = false;
+  bool scrollbar_menu_open_ = false;
   bool history_menu_open_ = false;
   bool revision_menu_open_ = false;
   bool media_menu_open_ = false;

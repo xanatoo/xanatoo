@@ -232,7 +232,18 @@ paragraphs); the page itself stays as authored.
 - Outline right-click: **Mark Section Read / Unread** (flag `manual`;
   credit set to cost or removed). Handy after reading the same book
   elsewhere.
-- Preferences: reading rate, track reading, show in margin.
+- **Right-click on the scrollbar** (or a paged view's page bar): the
+  reading trail menu — Show on the Scrollbar, Record Reading, Continue
+  Reading, **Reading Speed ▸** (150…600 words per minute,
+  `ViewSettings::reading_wpm`, default 250, i.e. 25 chars/s) and **Time per
+  Picture Page ▸** (`reading_page_s`, default 8 s), and the two Clear
+  entries. A speed change rebuilds the units and bumps
+  `ReadingState::costs_gen`; each loaded trail then takes the units' new
+  costs (`sync_costs`), so credit (seconds spent) keeps its meaning and the
+  read share follows the new speed.
+- The after-image is warm amber (`theme::scroll_read`), apart from the
+  cool blue-grey thumb.
+- Preferences: track reading and show on the scrollbar (Reading section).
 - Commands go through `execute_command`; the toggle needs `checks.help`
   only if it gets a CLI option (none planned).
 

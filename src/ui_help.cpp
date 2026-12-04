@@ -666,7 +666,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "Where the two compared documents differ. Click or drag to scroll both "
      "tiles there."},
     {"@scrollbar", "Scrollbar",
-     "Drag the thumb to scroll; click the track to page or jump."},
+     "Drag the thumb to scroll; click the track to page or jump. The amber "
+     "shade is what was read; right-click for the reading trail menu."},
     {"@document", "Page",
      "The document of this view. Click links to follow them, middle-click "
      "to open them in a new tab, right-click for actions. **F2** switches "
@@ -725,7 +726,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "page."},
     {"@gallery-grid", "Grid button", "Shows all images of the page as a grid."},
     {"@page-bar", "Page bar",
-     "Paged reading: ◀ / ▶ turn the page, drag the slider to go anywhere."},
+     "Paged reading: ◀ / ▶ turn the page, drag the slider to go anywhere. "
+     "Right-click for the reading trail menu."},
     {"@page-edge", "Page edge", "Click to turn the page (paged reading)."},
 };
 

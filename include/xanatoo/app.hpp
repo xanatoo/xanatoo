@@ -1515,6 +1515,7 @@ struct ReadingDoc {
   xanatoo::ReadingTrail trail;
   xanatoo::ReadingDocInfo info;  // title, progress, reading position
   uint64_t version = 1;
+  uint64_t costs_gen = 0;  // ReadingState::costs_gen its entry costs match
 };
 // Reading units of a buffer's document; rebuilt a second after the
 // document stopped changing (typing is not reading).
@@ -1541,6 +1542,9 @@ struct ReadingState {
   Uint32 last_input = 0;   // SDL ticks of the last key / pointer / touch
   Uint32 last_sample = 0;  // SDL ticks of the last crediting sample
   Uint32 save_due = 0;     // when the trails are next written
+  // Bumped when the reading speed changes: units are rebuilt and entry
+  // costs follow (sync_costs).
+  uint64_t costs_gen = 1;
 };
 
 struct App {
@@ -3295,6 +3299,12 @@ float reading_progress(App& app, std::string_view address);
 const std::vector<float>& reading_outline(App& app);
 // Go → Continue Reading: scrolls view `pi` to where reading stopped.
 void continue_reading(App& app, int pi);
+// Reading speed (words per minute) or seconds per page without text
+// changed: costs are recomputed.
+void reading_costs_changed(App& app);
+// The scrollbar or the page bar of view `pi` is at window point (x, y):
+// right-click there opens the reading trail menu.
+bool reading_menu_at(App& app, int pi, int x, int y);
 // Forget what was read: the page view `pi` shows, or every page.
 void clear_reading(App& app, int pi, bool all);
 // The scrollbar after-image of view `pi` over the track (x, top, w, h).

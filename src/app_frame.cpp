@@ -256,6 +256,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.reading_trail = app.view_settings.reading_trail;
   ui_state.track_reading = app.view_settings.track_reading;
   ui_state.has_reading_trail = reading_trail_shown(app, app.focus);
+  ui_state.reading_wpm = app.view_settings.reading_wpm;
+  ui_state.reading_page_s = app.view_settings.reading_page_s;
   ui_state.hover_preview = app.view_settings.hover_preview;
   ui_state.history_rewinds = app.view_settings.history_rewinds;
   ui_state.auto_links = app.view_settings.auto_links;
@@ -3584,6 +3586,23 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       clear_reading(app, app.focus, false);
       flash_status(app, "Reading trail of this page cleared");
       break;
+    case C::SetReadingSpeed:
+    case C::SetReadingPageTime: {
+      const int v = std::atoi(arg.c_str());
+      if (v <= 0) break;
+      if (cmd == C::SetReadingSpeed)
+        app.view_settings.reading_wpm = std::clamp(v, 50, 2000);
+      else
+        app.view_settings.reading_page_s = std::clamp(v, 1, 600);
+      xanatoo::save_view_settings(app.view_settings);
+      reading_costs_changed(app);
+      flash_status(app, cmd == C::SetReadingSpeed
+                            ? "Reading trail assumes " + std::to_string(v) +
+                                  " words per minute"
+                            : "Reading trail gives a picture page " +
+                                  std::to_string(v) + " seconds");
+      break;
+    }
     case C::ContinueReading:
       continue_reading(app, app.focus);
       break;

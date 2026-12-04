@@ -37,6 +37,10 @@ struct ViewSettings {
   // the scrollbar, and whether reading is recorded at all.
   bool reading_trail = true;
   bool track_reading = true;
+  // Reading speed the trail assumes, and the seconds a page without text
+  // (comic, scan) takes.
+  int reading_wpm = 250;
+  int reading_page_s = 8;
   // Split view: hovering a link in the left pane previews it on the right.
   // Off by default: the right pane changing without a click confuses.
   bool hover_preview = false;
