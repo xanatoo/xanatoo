@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail design
+
+- Design for automatic read tracking in `docs/READING.md`: content-keyed
+  reading units (text blocks, fixed layout pages, media buckets) with a
+  cost in seconds; dwell credited proportionally to what is on screen,
+  gated on focus, scroll speed and idle time; speech credits sentences as
+  heard. Scrollbar after-image, Continue Reading, outline percentages;
+  stored as deltas in `sidestore.sqlite`. Six slices listed there.
+- Next: slice 1 (units, crediting, scrollbar strip, View → Reading Trail).
+
 ## Status (2026-12-03) — Sharp rendering on scaled Wayland outputs
 
 - SDL3 windows ask for full pixel density and the app draws in pixels with

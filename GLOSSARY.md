@@ -378,6 +378,11 @@ scrolling, one *spread* (1–3 columns side by side) at a time, with a page bar
 **Reader mode** — Hiding the page chrome of a web page to show only its
 content (F9). View state, not a selector.
 
+**Reading trail** — An automatic record of what the user has read: dwell
+time on screen (and speech, page turns, playback) credited to content-keyed
+units, shown as a darkening after-image on the scrollbar and used by
+Continue Reading (`docs/READING.md`; planned).
+
 **Section Focus** — Showing only one section or article in a view while the
 outline stays complete; today expressed as a cut.
 
