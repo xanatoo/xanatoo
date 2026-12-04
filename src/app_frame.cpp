@@ -6374,7 +6374,14 @@ void run_frame(App& app) {
   while (SDL_PollEvent(&ev)) {
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
     if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) app.android_background = true;
-    if (ev.type == SDL_EVENT_DID_ENTER_FOREGROUND) app.android_background = false;
+    // SDL restores the same EGL context on resume (no RENDER_DEVICE_RESET),
+    // but the pane rasters' render-target contents do not survive the
+    // surface loss on every driver: the cached page then shows (flickering)
+    // foreign GPU memory until a scroll redraws it. Recreate them.
+    if (ev.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
+      app.android_background = false;
+      release_pane_rasters(app);
+    }
 #endif
     xanatoo::sdl::event_to_pixels(app.window, ev);
     handle_event(app, ev);

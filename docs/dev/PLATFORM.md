@@ -110,6 +110,10 @@ ports, the SDL3 transition and Android.
   The activity requests a media playback foreground service while an item
   loads or plays. It stops the service on pause, completion, error or Stop.
   The Android task owns the player and its service.
+- Resume: SDL keeps the EGL context across pause (no
+  `RENDER_DEVICE_RESET`), but render-target contents may not survive the
+  surface loss, so `run_frame` drops the pane rasters on
+  `DID_ENTER_FOREGROUND` and the next frame redraws them in new textures.
   Paused, ended or stopped sound closes the SDL audio device (an open
   AAudio stream plays silence and keeps the device awake), and the screen
   stays on only during video, so the phone can sleep after playback.

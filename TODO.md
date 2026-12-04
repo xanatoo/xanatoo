@@ -196,6 +196,14 @@
   block).
   docs/SOURCE_CODE.md.
 
+## Status (2026-12-04) — Redraw the page after Android resume
+
+- After restoring the app, the visible page showed flickering garbage until
+  a scroll. SDL3 keeps the GL context (no reset event), so the cached pane
+  raster stayed `valid` although its render-target contents were gone.
+  `run_frame` now releases the pane rasters on `DID_ENTER_FOREGROUND`.
+  Not yet confirmed on the affected device.
+
 ## Status (2026-12-02) — Let Android sleep after playback
 
 - Text to speech and media playback kept the device awake for good: the
