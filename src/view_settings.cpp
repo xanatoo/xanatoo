@@ -118,6 +118,10 @@ bool load_view_settings(ViewSettings& out) {
         out.bookmark_marks = (val == "1" || val == "true" || val == "yes");
       else if (key == "heading_ticks")
         out.heading_ticks = (val == "1" || val == "true" || val == "yes");
+      else if (key == "reading_trail")
+        out.reading_trail = (val == "1" || val == "true" || val == "yes");
+      else if (key == "track_reading")
+        out.track_reading = (val == "1" || val == "true" || val == "yes");
       else if (key == "hover_preview")
         out.hover_preview = (val == "1" || val == "true" || val == "yes");
       else if (key == "history_rewinds")
@@ -195,6 +199,8 @@ bool save_view_settings(const ViewSettings& in) {
   out << "help_zoom=" << v.help_zoom << "\n";
   out << "bookmark_marks=" << (v.bookmark_marks ? "1" : "0") << "\n";
   out << "heading_ticks=" << (v.heading_ticks ? "1" : "0") << "\n";
+  out << "reading_trail=" << (v.reading_trail ? "1" : "0") << "\n";
+  out << "track_reading=" << (v.track_reading ? "1" : "0") << "\n";
   out << "hover_preview=" << (v.hover_preview ? "1" : "0") << "\n";
   out << "history_rewinds=" << (v.history_rewinds ? "1" : "0") << "\n";
   out << "auto_links=" << (v.auto_links ? "1" : "0") << "\n";

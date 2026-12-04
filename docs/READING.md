@@ -1,6 +1,7 @@
 # Reading trail
 
-Status: design, nothing implemented yet (2026-12-04).
+Status: slices 1 and 2 implemented (2026-12-04): `reading.hpp` (pure
+units / credit / gates), `app_reading.cpp` (sampling, store, strip).
 
 A **reading trail** records what the user has actually taken in, without
 the user placing anything: an automatic bookmark that copes with skipped
@@ -134,15 +135,21 @@ a new migration step:
 ```sql
 CREATE TABLE reading (
   doc_key TEXT NOT NULL, unit INTEGER NOT NULL,   -- unit: 64-bit key
-  cost REAL NOT NULL, credit REAL NOT NULL,
+  cost_ms INTEGER NOT NULL, credit_ms INTEGER NOT NULL,
+  seen INTEGER NOT NULL DEFAULT 0,                -- 16 slice bits
   flags INTEGER NOT NULL DEFAULT 0,
   first_time INTEGER NOT NULL, last_time INTEGER NOT NULL,
   PRIMARY KEY (doc_key, unit)) WITHOUT ROWID;
 CREATE TABLE reading_docs (
   doc_key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',
-  frontier INTEGER, read_cost REAL NOT NULL DEFAULT 0,
-  total_cost REAL NOT NULL DEFAULT 0, last_time INTEGER NOT NULL);
+  last_time INTEGER NOT NULL);
 ```
+
+Times are integer milliseconds. **Seen slices**: each unit has 16 bits, one
+per sixteenth of its height that was on screen while credited; credit is
+capped at the seen share of the cost (2× once all was seen), so a block
+only half scrolled into view never becomes fully read. The frontier and
+totals of `reading_docs` come with slice 3.
 
 - A buffer loads its rows once into a `NodeId`-free map (`unit → entry`)
   when it shows a document; nothing is read per frame.
@@ -185,15 +192,17 @@ paragraphs); the page itself stays as authored.
 
 ## Menus and settings
 
-- **View → Reading Trail** — show / hide the after-image (and margin bars
-  if enabled). `ViewSettings::reading_trail`, default on. Hiding does not
-  stop tracking.
-- **History → Track Reading** — pause / resume recording (state store, so
-  it holds across restarts). Paused shows a small mark in the status line.
+- **View → Reading trail on the scrollbar** — show / hide the after-image
+  (and margin bars if enabled). `ViewSettings::reading_trail` in
+  view.conf, default on. Hiding does not stop tracking.
+- **History → Record Reading** — pause / resume recording
+  (`ViewSettings::track_reading`, view.conf, so it holds across restarts).
+  A status-line mark while paused is still to do.
 - **History → Clear Reading Trail of This Page** — drops the document's
   rows.
-- **History → Clear All Reading Trails…** — with confirmation. Clearing
-  browsing history offers to include reading trails.
+- **History → Clear All Reading Trails ▸ Forget What Was Read on Every
+  Page** — the submenu is the confirmation. Clearing browsing history
+  offering to include reading trails is still to do.
 - Outline right-click: **Mark Section Read / Unread** (flag `manual`;
   credit set to cost or removed). Handy after reading the same book
   elsewhere.
@@ -222,12 +231,13 @@ paragraphs); the page itself stays as authored.
 
 ## Slices
 
-1. Units + keys for text blocks, crediting with the three gates, in-memory
-   map, scrollbar after-image, View → Reading Trail. Pure parts (unit
-   keys, cost, credit split, gates as a function of samples) get unit
-   tests without SDL.
-2. Sidestore persistence with delta writes, Clear This Page / Clear All,
-   Track Reading pause, `no_save`.
+1. *(done)* Units + keys for text blocks (also block images and fixed
+   layout pages at a fixed cost), crediting with the three gates,
+   in-memory map, scrollbar after-image, View toggle. Tests in
+   `tests/reading_tests.cpp`. Paged views are not credited yet (no
+   scrollbar to show it on).
+2. *(done)* Sidestore persistence with delta writes, Clear This Page /
+   Clear All, Record Reading pause, `no_save`.
 3. Continue Reading + frontier, outline percentages, history "% read".
 4. Text to speech credits (`heard`), fixed layout pages, galleries.
 5. Audio / video buckets on the media timeline, resume from the trail.

@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+#pragma once
+
+// Reading trail (docs/READING.md): what the user has read, kept per
+// content-keyed reading unit. Pure data and functions; the app samples the
+// screen (app_reading.cpp) and the side store keeps the entries.
+
+#include "xanatoo/types.hpp"
+
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace xanatoo {
+
+// One reading unit of a document: a text block, a chunk of a long one, a
+// block image or a fixed-layout page. `begin` / `end` are the chunk's
+// fraction of the block's height (0 / 1 for a whole block).
+struct ReadingUnit {
+  NodeId node = INVALID_NODE;
+  float begin = 0.f;
+  float end = 1.f;
+  uint64_t key = 0;
+  float cost = 0.f;  // seconds at the reading rate
+};
+
+struct ReadingUnits {
+  std::vector<ReadingUnit> units;  // document order
+  // Node → [first, last) index into `units`.
+  std::unordered_map<NodeId, std::pair<uint32_t, uint32_t>> by_node;
+  float total_cost = 0.f;
+};
+
+struct ReadingCosts {
+  float chars_per_second = 25.f;  // ≈ 250 words per minute
+  float image = 1.5f;             // block or inline image, formula
+  float page = 8.f;               // fixed-layout page without text
+  size_t chunk_bytes = 2000;      // longer blocks split into chunks
+};
+
+// Text collapsed to single spaces, trimmed: what a unit key hashes.
+std::string reading_normalize(std::string_view text);
+
+// 64-bit FNV-1a of `text`; never 0.
+uint64_t reading_hash(std::string_view text);
+
+// The reading units of `doc` in document order. Repeated text gets the
+// occurrence number mixed into its key, so each copy keeps its own state.
+ReadingUnits reading_units(const Document& doc, const ReadingCosts& costs = {});
+
+// Read state of one unit. `seen` has a bit for each sixteenth of the unit
+// that was on screen while attention was credited; credit can only cover
+// what was seen (and up to twice the cost once all of it was).
+inline constexpr int kReadingSlices = 16;
+inline constexpr uint16_t kReadingAllSeen = 0xFFFF;
+
+struct ReadingEntry {
+  float cost = 0.f;
+  float credit = 0.f;
+  uint16_t seen = 0;
+  uint8_t flags = 0;
+  int64_t first_time = 0;  // ms since epoch
+  int64_t last_time = 0;
+  // Not yet stored: credit gained and slices seen since the last write.
+  float pending_credit = 0.f;
+  uint16_t pending_seen = 0;
+};
+
+enum ReadingFlag : uint8_t {
+  kReadSeen = 1,    // read on screen
+  kReadHeard = 2,   // spoken by text to speech
+  kReadPlayed = 4,  // media played
+  kReadManual = 8,  // marked by hand
+};
+
+using ReadingTrail = std::unordered_map<uint64_t, ReadingEntry>;
+
+// Share of the unit the seen bits cover, 0…1.
+float reading_coverage(uint16_t seen);
+
+// What is drawn: min(credit / cost, 1).
+float reading_fraction(const ReadingEntry& e);
+
+// The most credit `e` may hold: the seen part of its cost, or twice the
+// cost once it was all seen (re-reading).
+float reading_cap(const ReadingEntry& e);
+
+// The seen bits for the visible part [top, bottom] (fractions of the unit):
+// the slices whose centre lies inside.
+uint16_t reading_slices(float top, float bottom);
+
+// A unit on screen: its visible part as fractions of its height.
+struct ReadingVisible {
+  uint64_t key = 0;
+  float cost = 0.f;
+  float top = 0.f;
+  float bottom = 1.f;
+};
+
+// Spends `dt` seconds of attention on the visible units in proportion to
+// the cost of their visible parts. Units still unread come first; only when
+// none is left does the time go to re-reading. Returns the seconds spent.
+float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
+                     float dt, int64_t now_ms);
+
+// One scroll position sample of a view.
+struct ReadingScrollSample {
+  double t = 0.0;  // seconds
+  float y = 0.f;
+};
+
+// The view moved more than a third of its height within the last
+// `window` seconds (counted from the last sample before it): flinging,
+// jumping, paging through — not reading.
+bool reading_moving_fast(std::span<const ReadingScrollSample> samples,
+                         double now, float view_h, double window = 0.5);
+
+// No input for longer than the screen's text needs twice over (at least
+// 30 s): the reader went away.
+bool reading_idle(double now, double last_input, float screen_cost);
+
+}  // namespace xanatoo

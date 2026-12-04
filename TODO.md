@@ -2,6 +2,22 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail, slices 1 and 2
+
+- `reading.hpp` / `reading.cpp`: units (text blocks, 2000-byte chunks,
+  block images, fixed layout pages), FNV keys with occurrence numbers,
+  costs, the credit split with a 16-slice seen mask (credit only for what
+  was on screen), fast-movement and idle gates. `app_reading.cpp` samples
+  every 250 ms (focused view full, others ¼), keeps trails per page address
+  and writes deltas to `sidestore.sqlite` every 15 s and on quit.
+- Scrollbar after-image (View → Reading trail on the scrollbar), History →
+  Record Reading / Clear Reading Trail of This Page / Clear All Reading
+  Trails; `reading_trail` / `track_reading` in view.conf. Tests in
+  `tests/reading_tests.cpp`; checked under Xvfb (strip shows, survives a
+  restart).
+- Not yet: paged views (no scrollbar), speech crediting (slice 4).
+- Next: slice 3 (Continue Reading + frontier, outline percentages).
+
 ## Status (2026-12-04) — Reading trail design
 
 - Design for automatic read tracking in `docs/READING.md`: content-keyed
@@ -10,7 +26,7 @@
   gated on focus, scroll speed and idle time; speech credits sentences as
   heard. Scrollbar after-image, Continue Reading, outline percentages;
   stored as deltas in `sidestore.sqlite`. Six slices listed there.
-- Next: slice 1 (units, crediting, scrollbar strip, View → Reading Trail).
+- Slices 1 and 2 done (above).
 
 ## Status (2026-12-03) — Sharp rendering on scaled Wayland outputs
 

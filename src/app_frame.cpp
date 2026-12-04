@@ -253,6 +253,9 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
       xanatoo::zoom_key_label(zoom_site_key(app, focused_pane(app)));
   ui_state.bookmark_marks = app.view_settings.bookmark_marks;
   ui_state.heading_ticks = app.view_settings.heading_ticks;
+  ui_state.reading_trail = app.view_settings.reading_trail;
+  ui_state.track_reading = app.view_settings.track_reading;
+  ui_state.has_reading_trail = reading_trail_shown(app, app.focus);
   ui_state.hover_preview = app.view_settings.hover_preview;
   ui_state.history_rewinds = app.view_settings.history_rewinds;
   ui_state.auto_links = app.view_settings.auto_links;
@@ -3563,6 +3566,28 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
                             ? "Headings marked on the scrollbar"
                             : "Headings not marked on the scrollbar");
       break;
+    case C::ToggleReadingTrail:
+      app.view_settings.reading_trail = !app.view_settings.reading_trail;
+      xanatoo::save_view_settings(app.view_settings);
+      flash_status(app, app.view_settings.reading_trail
+                            ? "Reading trail shown on the scrollbar"
+                            : "Reading trail hidden (still recorded)");
+      break;
+    case C::ToggleTrackReading:
+      app.view_settings.track_reading = !app.view_settings.track_reading;
+      xanatoo::save_view_settings(app.view_settings);
+      flash_status(app, app.view_settings.track_reading
+                            ? "Recording what is read"
+                            : "Not recording what is read");
+      break;
+    case C::ClearReadingTrail:
+      clear_reading(app, app.focus, false);
+      flash_status(app, "Reading trail of this page cleared");
+      break;
+    case C::ClearAllReadingTrails:
+      clear_reading(app, app.focus, true);
+      flash_status(app, "All reading trails cleared");
+      break;
     case C::CheckForUpdate:
       xanatoo::platform_check_for_update();
       break;
@@ -4981,6 +5006,11 @@ static const ScrollMarks& section_marks(App& app, Pane& pane,
   return sm;
 }
 
+const std::unordered_map<xanatoo::NodeId, float>& scroll_block_y(App& app,
+                                                                  Pane& pane) {
+  return section_marks(app, pane, true).block_y;
+}
+
 // Classic scrollbar in the strip excluded from the content clip.
 bool canvas_hover(App& app, const FloatWindow* owner) {
   if (app.pointer_away) return false;
@@ -5027,6 +5057,8 @@ static void draw_pane_scrollbar(App& app, int i) {
     th::fill(app.sdl, track_r,
              hover || pressed ? pal.scroll_trough_hot : pal.scroll_trough);
     th::bevel(app.sdl, track_r, th::Bevel::Sunken);
+    // What was read, under every mark (docs/READING.md).
+    draw_reading_strip(app, i, sx + 1, top, kSbW - 2, vh, content_h);
 
     // Metadata marks on the track (doc Y → track fraction).
     auto mark_at = [&](float doc_y, int r, int g, int b) {
@@ -6384,6 +6416,7 @@ void run_frame(App& app) {
     }
 #endif
     xanatoo::sdl::event_to_pixels(app.window, ev);
+    note_reading_input(app, ev);
     handle_event(app, ev);
   }
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
@@ -6437,6 +6470,7 @@ void run_frame(App& app) {
   poll_gamepad_axes(app);
   relayout_if_needed(app);
   apply_pending_scroll(app);
+  update_reading(app);  // what is on screen now, after the scroll
   publish_primary_selection(app);  // after menu / toolbar commands
   pump_page_tiles(app);
   if (!media_fullscreen(app)) {  // all under the picture

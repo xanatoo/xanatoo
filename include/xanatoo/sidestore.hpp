@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
+#include "xanatoo/reading.hpp"
 #include "xanatoo/types.hpp"
 
 #include <string>
@@ -29,6 +30,17 @@ void save_section_fold(std::string_view doc_key, std::string_view section_key,
 // Per-user visibility is not part of the versioned, potentially shared layer.
 void load_hidden_annotation_layers(std::unordered_set<std::string>& hidden);
 void save_annotation_layer_visibility(std::string_view layer_id, bool visible);
+
+// Reading trail of a document (docs/READING.md); `doc_key` is the page
+// address. Load: the stored entries (no pending deltas). Save: writes the
+// entries' pending credit and seen bits as deltas added to what is stored
+// (other processes may have added too) and clears them; false when nothing
+// could be written (no store, no_save()). Clear: one document, or all with
+// an empty key.
+ReadingTrail load_reading_trail(std::string_view doc_key);
+bool save_reading_trail(std::string_view doc_key, std::string_view title,
+                        ReadingTrail& trail, int64_t now_ms);
+void clear_reading_trail(std::string_view doc_key);
 
 // Map stable keys ↔ current NodeIds after a document load/layout.
 void folds_keys_to_ids(const Document& doc,

@@ -12,6 +12,8 @@
 #include "xanatoo/sqlite_db.hpp"
 #endif
 
+#include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 
@@ -34,6 +36,17 @@ sqlite3* open_db(bool write) {
       ");"
       "CREATE TABLE IF NOT EXISTS annotation_layer_visibility ("
       "  layer_id TEXT PRIMARY KEY, hidden INTEGER NOT NULL);",
+      // Reading trail (reading.hpp, docs/READING.md): per document (the
+      // page address) and content-keyed unit; seconds kept as milliseconds.
+      "CREATE TABLE reading ("
+      "  doc_key TEXT NOT NULL, unit INTEGER NOT NULL,"
+      "  cost_ms INTEGER NOT NULL, credit_ms INTEGER NOT NULL,"
+      "  seen INTEGER NOT NULL DEFAULT 0, flags INTEGER NOT NULL DEFAULT 0,"
+      "  first_time INTEGER NOT NULL, last_time INTEGER NOT NULL,"
+      "  PRIMARY KEY (doc_key, unit)) WITHOUT ROWID;"
+      "CREATE TABLE reading_docs ("
+      "  doc_key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',"
+      "  last_time INTEGER NOT NULL);",
   };
   sqlite::OpenOptions opt;
   opt.mode = write ? sqlite::OpenMode::Create
@@ -139,8 +152,104 @@ void save_annotation_layer_visibility(std::string_view layer_id, bool visible) {
   st.run();
 }
 
+namespace {
+int64_t to_ms(float seconds) {
+  return static_cast<int64_t>(std::lround(std::max(0.f, seconds) * 1000.f));
+}
+}  // namespace
+
+ReadingTrail load_reading_trail(std::string_view doc_key) {
+  ReadingTrail trail;
+  if (doc_key.empty()) return trail;
+  sqlite::Db db(open_db(false));
+  if (!db) return trail;
+  sqlite::Stmt st(db, "SELECT unit, cost_ms, credit_ms, seen, flags, "
+                      "first_time, last_time FROM reading WHERE doc_key = ?;",
+                  {doc_key});
+  while (st.row()) {
+    ReadingEntry e;
+    e.cost = static_cast<float>(st.int64(1)) / 1000.f;
+    e.credit = static_cast<float>(st.int64(2)) / 1000.f;
+    e.seen = static_cast<uint16_t>(st.int64(3));
+    e.flags = static_cast<uint8_t>(st.int64(4));
+    e.first_time = st.int64(5);
+    e.last_time = st.int64(6);
+    trail.emplace(static_cast<uint64_t>(st.int64(0)), e);
+  }
+  return trail;
+}
+
+bool save_reading_trail(std::string_view doc_key, std::string_view title,
+                        ReadingTrail& trail, int64_t now_ms) {
+  if (doc_key.empty() || no_save()) return false;
+  bool any = false;
+  for (const auto& [unit, e] : trail)
+    if (e.pending_credit > 0.f || e.pending_seen) any = true;
+  if (!any) return true;
+  sqlite::Db db(open_db(true));
+  if (!db) return false;
+  sqlite::Tx tx(db);
+  if (!tx.ok()) return false;
+  // Deltas: several processes reading the same document add up.
+  sqlite::Stmt st(db,
+      "INSERT INTO reading(doc_key, unit, cost_ms, credit_ms, seen, flags, "
+      "first_time, last_time) VALUES(?,?,?,?,?,?,?,?) "
+      "ON CONFLICT(doc_key, unit) DO UPDATE SET "
+      "cost_ms = excluded.cost_ms, "
+      "credit_ms = min(credit_ms + excluded.credit_ms, 2 * excluded.cost_ms), "
+      "seen = seen | excluded.seen, flags = flags | excluded.flags, "
+      "last_time = max(last_time, excluded.last_time);");
+  for (auto& [unit, e] : trail) {
+    if (e.pending_credit <= 0.f && !e.pending_seen) continue;
+    st.reset();
+    st.bind(1, doc_key)
+        .bind(2, static_cast<int64_t>(unit))
+        .bind(3, to_ms(e.cost))
+        .bind(4, to_ms(e.pending_credit))
+        .bind(5, static_cast<int64_t>(e.seen))
+        .bind(6, static_cast<int64_t>(e.flags))
+        .bind(7, e.first_time ? e.first_time : now_ms)
+        .bind(8, e.last_time ? e.last_time : now_ms);
+    if (!st.run()) return false;
+  }
+  sqlite::Stmt doc(db,
+      "INSERT INTO reading_docs(doc_key, title, last_time) VALUES(?,?,?) "
+      "ON CONFLICT(doc_key) DO UPDATE SET last_time = excluded.last_time, "
+      "title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END;");
+  doc.bind(1, doc_key).bind(2, title).bind(3, now_ms);
+  if (!doc.run() || !tx.commit()) return false;
+  for (auto& [unit, e] : trail) {
+    e.pending_credit = 0.f;
+    e.pending_seen = 0;
+  }
+  return true;
+}
+
+void clear_reading_trail(std::string_view doc_key) {
+  if (no_save()) return;
+  sqlite::Db db(open_db(false));
+  if (!db) return;
+  sqlite::Tx tx(db);
+  if (!tx.ok()) return;
+  if (doc_key.empty()) {
+    sqlite::Stmt(db, "DELETE FROM reading;").run();
+    sqlite::Stmt(db, "DELETE FROM reading_docs;").run();
+  } else {
+    sqlite::Stmt(db, "DELETE FROM reading WHERE doc_key = ?;", {doc_key}).run();
+    sqlite::Stmt(db, "DELETE FROM reading_docs WHERE doc_key = ?;", {doc_key})
+        .run();
+  }
+  tx.commit();
+}
+
 #else
 // Built without SQLite (e.g. Android first port): folds are not persisted.
+ReadingTrail load_reading_trail(std::string_view) { return {}; }
+bool save_reading_trail(std::string_view, std::string_view, ReadingTrail&,
+                        int64_t) {
+  return false;
+}
+void clear_reading_trail(std::string_view) {}
 void load_section_folds(std::string_view, std::unordered_set<std::string>& folded_keys) {
   folded_keys.clear();
 }

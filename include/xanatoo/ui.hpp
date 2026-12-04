@@ -353,6 +353,10 @@ enum class UiCommand {
   ToggleFootnoteOverlay,    // view: notes of on-screen footnote marks
   ToggleBookmarkMarks,      // view: wash over bookmarks inside the page
   ToggleHeadingTicks,       // view: heading ticks on the scrollbar
+  ToggleReadingTrail,       // view: what was read, on the scrollbar
+  ToggleTrackReading,       // history: record reading (docs/READING.md)
+  ClearReadingTrail,        // history: forget what was read on this page
+  ClearAllReadingTrails,    // history: forget all reading trails
   CheckForUpdate,
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links
@@ -487,6 +491,9 @@ struct UiState {
   std::string zoom_site;
   bool bookmark_marks = true;
   bool heading_ticks = true;
+  bool reading_trail = true;
+  bool track_reading = true;
+  bool has_reading_trail = false;  // the focused page has a trail to clear
   bool annotations_panel_open = false;
   int annotation_x = 0, annotation_y = 0, annotation_w = 0, annotation_h = 0;
   bool revisions_panel_open = false;

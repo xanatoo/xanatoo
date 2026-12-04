@@ -335,6 +335,7 @@ void app_shutdown(App& app) {
   // unsaved edits as drafts.
   for (const DocBuffer& b : app.buffers) stash_draft(app, b.id);
   save_session(app);
+  save_reading(app);
   flush_sheet_memories(app, true);
   shutdown_audio(app);
   xanatoo::sdl::stop_text_input(app.window);

@@ -33,6 +33,10 @@ struct ViewSettings {
   bool bookmark_marks = true;
   // Ticks for the headings of the page on the scrollbar track.
   bool heading_ticks = true;
+  // Reading trail (docs/READING.md): the after-image of what was read on
+  // the scrollbar, and whether reading is recorded at all.
+  bool reading_trail = true;
+  bool track_reading = true;
   // Split view: hovering a link in the left pane previews it on the right.
   // Off by default: the right pane changing without a click confuses.
   bool hover_preview = false;

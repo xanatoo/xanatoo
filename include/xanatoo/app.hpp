@@ -44,6 +44,7 @@
 #include "xanatoo/nostr_store.hpp"
 #include "xanatoo/paginate.hpp"
 #include "xanatoo/quote_links.hpp"
+#include "xanatoo/reading.hpp"
 #include "xanatoo/sheets.hpp"
 #include "xanatoo/render.hpp"
 #include "xanatoo/revstore.hpp"
@@ -288,6 +289,26 @@ struct FreshMarks {
   uint64_t layout_gen = 0;  // 0 = not built
   BufferId buf = kNoBuffer;
   std::vector<xanatoo::LayoutBox> bars;
+};
+
+// Reading trail of a view (app_reading.cpp, docs/READING.md): recent scroll
+// positions for the fast-movement gate, and the scrollbar after-image as
+// runs of track rows (y, height, shade 1…kShades), rebuilt for a new layout
+// and at most once a second while the trail grows.
+struct ReadingStrip {
+  int y = 0;
+  int h = 0;
+  uint8_t shade = 0;
+};
+struct ReadingView {
+  BufferId buf = kNoBuffer;
+  std::deque<xanatoo::ReadingScrollSample> samples;
+  uint64_t strip_layout = 0;
+  uint64_t strip_version = 0;
+  int strip_track_h = 0;
+  float strip_content_h = 0.f;
+  Uint32 strip_built = 0;
+  std::vector<ReadingStrip> strip;
 };
 
 // The hits of the find query, kept while the query and the document stay the
@@ -553,6 +574,7 @@ struct Pane {
   SearchTicks search_ticks;
   AuthorMarks author_marks;
   FreshMarks fresh_marks;
+  ReadingView reading;
 };
 
 // Placement of a floating window. Left / Right dock it into a side column
@@ -1479,6 +1501,30 @@ struct RevisionPanelRow {
   std::string label;
 };
 
+// Reading trails of the documents shown this session, by page address
+// (app_reading.cpp). `version` grows with every change, for the strips.
+struct ReadingDoc {
+  xanatoo::ReadingTrail trail;
+  std::string title;
+  uint64_t version = 1;
+};
+// Reading units of a buffer's document; rebuilt a second after the
+// document stopped changing (typing is not reading).
+struct ReadingUnitsCache {
+  uint64_t doc_gen = 0;          // the generation `units` belong to
+  uint64_t seen_gen = 0;         // the newest generation seen
+  Uint32 seen_at = 0;            // when it was first seen
+  bool valid = false;
+  xanatoo::ReadingUnits units;
+};
+struct ReadingState {
+  std::unordered_map<std::string, ReadingDoc> docs;
+  std::unordered_map<BufferId, ReadingUnitsCache> units;
+  Uint32 last_input = 0;   // SDL ticks of the last key / pointer / touch
+  Uint32 last_sample = 0;  // SDL ticks of the last crediting sample
+  Uint32 save_due = 0;     // when the trails are next written
+};
+
 struct App {
   App(SDL_Window* w, SDL_Renderer* r)
       : window(w),
@@ -1890,6 +1936,7 @@ struct App {
   SearchBar search;
   AudioPlayer audio;
   SpeechReader speech;
+  ReadingState reading;
   // The engine's voices for per-author voices (loaded once when needed).
   std::shared_ptr<SpeechVoiceLoad> speech_cast_voices;
   std::optional<xanatoo::Caret> context_speech_caret;
@@ -2668,6 +2715,8 @@ std::string pane_browser_url(App& app, Pane& p);
 // The address spelling of a page: a local path (relative to the cwd) as its
 // file: URL, everything else unchanged.
 std::string page_address(std::string_view page);
+// The page a view shows, without its selectors (the base of pane_address).
+std::string pane_page(App& app, Pane& p);
 // `address` with its base spelled by page_address (old plain-path bookmarks
 // and history compare equal to file: URLs).
 std::string canonical_address(std::string_view address);
@@ -3213,6 +3262,22 @@ void close_speech_panel(App& app);
 void draw_speech_panel(App& app);
 void speech_seek(App& app, double seconds);
 void update_speech(App& app, bool visible);
+// Reading trail (app_reading.cpp, docs/READING.md).
+void note_reading_input(App& app, const SDL_Event& ev);
+void update_reading(App& app);
+void save_reading(App& app);
+// The trail of the document view `pi` shows (null when it is not tracked).
+const ReadingDoc* reading_doc_of(App& app, int pi);
+bool reading_trail_shown(App& app, int pi);
+// Forget what was read: the page view `pi` shows, or every page.
+void clear_reading(App& app, int pi, bool all);
+// The scrollbar after-image of view `pi` over the track (x, top, w, h).
+void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
+                        float content_h);
+// The (estimated) top of every block of view `pi`'s document, as the
+// scrollbar ticks place them (app_frame.cpp, kept per layout).
+const std::unordered_map<xanatoo::NodeId, float>& scroll_block_y(App& app,
+                                                                  Pane& pane);
 double speech_position(const App& app);
 double speech_duration(const App& app);
 // 0..1 through the current sentence, from the playing clip when it has a

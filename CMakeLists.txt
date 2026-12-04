@@ -232,6 +232,7 @@ add_executable(xanatoo
   src/subscriptions.cpp
   src/minibuffer.cpp
   src/sidestore.cpp
+  src/reading.cpp
   src/revstore.cpp
   src/sqlite_db.cpp
   src/statedb.cpp
@@ -325,6 +326,7 @@ add_executable(xanatoo
   src/audio_codecs.cpp
   src/app_audio.cpp
   src/app_speech.cpp
+  src/app_reading.cpp
   src/speech_synthesis.cpp
   src/media.cpp
   src/audio_stream.cpp
@@ -820,6 +822,7 @@ add_executable(xanatoo_tests
   tests/zoom_tests.cpp
   tests/sheets_tests.cpp
   tests/jats_tests.cpp
+  tests/reading_tests.cpp
   src/ui_help.cpp
   src/fixed_layout.cpp
   src/paginate.cpp
@@ -834,6 +837,7 @@ add_executable(xanatoo_tests
   src/visits.cpp
   src/history_trail.cpp
   src/sidestore.cpp
+  src/reading.cpp
   src/annotations.cpp
   src/minibuffer.cpp
   src/document.cpp

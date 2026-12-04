@@ -1,0 +1,236 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+
+#include "xanatoo/reading.hpp"
+
+#include <algorithm>
+#include <bit>
+#include <cmath>
+#include <functional>
+
+namespace xanatoo {
+
+std::string reading_normalize(std::string_view text) {
+  std::string out;
+  out.reserve(text.size());
+  bool space = false;
+  for (char c : text) {
+    const bool ws = c == ' ' || c == '\t' || c == '\n' || c == '\r' ||
+                    c == '\f' || c == '\v';
+    if (ws) {
+      space = !out.empty();
+      continue;
+    }
+    if (space) out += ' ';
+    space = false;
+    out += c;
+  }
+  return out;
+}
+
+uint64_t reading_hash(std::string_view text) {
+  uint64_t h = 0xcbf29ce484222325ull;
+  for (unsigned char c : text) {
+    h ^= c;
+    h *= 0x100000001b3ull;
+  }
+  return h ? h : 1;
+}
+
+namespace {
+
+// Code points of UTF-8 text (continuation bytes not counted).
+size_t utf8_chars(std::string_view s) {
+  size_t n = 0;
+  for (unsigned char c : s)
+    if ((c & 0xC0) != 0x80) ++n;
+  return n;
+}
+
+float kind_factor(NodeKind k) {
+  switch (k) {
+    case NodeKind::CodeBlock:
+    case NodeKind::TableCell: return 2.f;
+    case NodeKind::Header:
+    case NodeKind::Heading: return 0.5f;
+    default: return 1.f;
+  }
+}
+
+// Nodes whose spans are page text (a Message's spans are its header links,
+// already part of its blocks' look; no unit of their own).
+bool text_block(const Node& n) {
+  return !n.spans.empty() && n.kind != NodeKind::Message &&
+         n.kind != NodeKind::Thread;
+}
+
+}  // namespace
+
+ReadingUnits reading_units(const Document& doc, const ReadingCosts& costs) {
+  ReadingUnits out;
+  if (doc.root == INVALID_NODE || doc.root >= doc.next_id) return out;
+  std::unordered_map<uint64_t, uint32_t> occurrences;
+  const float rate = std::max(1.f, costs.chars_per_second);
+  auto add = [&](NodeId node, float begin, float end, std::string_view keytext,
+                 float cost) {
+    uint64_t key = reading_hash(keytext);
+    if (const uint32_t n = occurrences[key]++; n > 0)
+      key = reading_hash(std::string(keytext) + "\x1f#" + std::to_string(n));
+    out.units.push_back(ReadingUnit{node, begin, end, key, cost});
+    out.total_cost += cost;
+  };
+  std::function<void(NodeId)> visit = [&](NodeId id) {
+    if (id == INVALID_NODE || id >= doc.next_id) return;
+    const Node& n = doc.get(id);
+    if (n.id != id) return;
+    const uint32_t first = static_cast<uint32_t>(out.units.size());
+    if (n.kind == NodeKind::Image && !n.src.empty()) {
+      add(id, 0.f, 1.f, "image:" + n.src, costs.image);
+    } else if (n.kind == NodeKind::Page) {
+      add(id, 0.f, 1.f, "page:" + n.src, costs.page);
+    } else if (text_block(n)) {
+      std::string raw;
+      float extra = 0.f;
+      for (const InlineSpan& s : n.spans) {
+        if (s.kind == InlineKind::Image) {
+          extra += costs.image;
+          raw += " [image:" + s.src + "] ";
+        } else if (s.kind == InlineKind::Math) {
+          extra += costs.image;
+          raw += " [math:" + s.src + "] ";
+        } else {
+          raw += s.text;
+        }
+      }
+      const std::string text = reading_normalize(raw);
+      const float factor = kind_factor(n.kind);
+      if (!text.empty()) {
+        if (text.size() <= costs.chunk_bytes || costs.chunk_bytes == 0) {
+          add(id, 0.f, 1.f, text,
+              static_cast<float>(utf8_chars(text)) / rate * factor + extra);
+        } else {
+          // Chunks end at the first space after chunk_bytes; their height
+          // share is their byte share of the block.
+          const float total = static_cast<float>(text.size());
+          size_t at = 0;
+          while (at < text.size()) {
+            size_t end = std::min(text.size(), at + costs.chunk_bytes);
+            if (end < text.size()) {
+              const size_t sp = text.find(' ', end);
+              end = sp == std::string::npos ? text.size() : sp;
+            }
+            // A short tail joins the chunk before it.
+            if (text.size() - end < costs.chunk_bytes / 4) end = text.size();
+            const std::string_view part(text.data() + at, end - at);
+            add(id, static_cast<float>(at) / total,
+                static_cast<float>(end) / total, part,
+                static_cast<float>(utf8_chars(part)) / rate * factor +
+                    extra * static_cast<float>(part.size()) / total);
+            at = end;
+          }
+        }
+      }
+    }
+    const uint32_t last = static_cast<uint32_t>(out.units.size());
+    if (last > first) out.by_node.emplace(id, std::make_pair(first, last));
+    for (NodeId c : n.children) visit(c);
+  };
+  visit(doc.root);
+  return out;
+}
+
+float reading_coverage(uint16_t seen) {
+  return static_cast<float>(std::popcount(seen)) / kReadingSlices;
+}
+
+float reading_fraction(const ReadingEntry& e) {
+  if (e.cost <= 0.f) return 0.f;
+  return std::clamp(e.credit / e.cost, 0.f, 1.f);
+}
+
+float reading_cap(const ReadingEntry& e) {
+  if (e.seen == kReadingAllSeen) return 2.f * e.cost;
+  return e.cost * reading_coverage(e.seen);
+}
+
+uint16_t reading_slices(float top, float bottom) {
+  uint16_t bits = 0;
+  for (int i = 0; i < kReadingSlices; ++i) {
+    const float centre = (static_cast<float>(i) + 0.5f) / kReadingSlices;
+    if (centre >= top && centre <= bottom) bits |= static_cast<uint16_t>(1u << i);
+  }
+  return bits;
+}
+
+float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
+                     float dt, int64_t now_ms) {
+  if (dt <= 0.f || vis.empty()) return 0.f;
+  struct Item {
+    ReadingEntry* e;
+    float vcost;
+  };
+  std::vector<Item> items;
+  items.reserve(vis.size());
+  for (const ReadingVisible& v : vis) {
+    if (v.cost <= 0.f || v.bottom <= v.top) continue;
+    ReadingEntry& e = trail[v.key];
+    e.cost = v.cost;
+    if (e.first_time == 0) e.first_time = now_ms;
+    const uint16_t bits = reading_slices(v.top, v.bottom);
+    e.pending_seen |= static_cast<uint16_t>(bits & ~e.seen);
+    e.seen |= bits;
+    items.push_back({&e, v.cost * (std::min(v.bottom, 1.f) - std::max(v.top, 0.f))});
+  }
+  // First pass: what is not read yet; else re-reading up to the cap.
+  for (const bool reread : {false, true}) {
+    float total = 0.f;
+    for (const Item& it : items) {
+      const float limit = reread ? reading_cap(*it.e)
+                                 : std::min(it.e->cost, reading_cap(*it.e));
+      if (it.e->credit < limit - 1e-4f) total += it.vcost;
+    }
+    if (total <= 0.f) continue;
+    float spent = 0.f;
+    for (const Item& it : items) {
+      const float limit = reread ? reading_cap(*it.e)
+                                 : std::min(it.e->cost, reading_cap(*it.e));
+      const float need = limit - it.e->credit;
+      if (need <= 1e-4f) continue;
+      const float share = std::min(need, dt * it.vcost / total);
+      it.e->credit += share;
+      it.e->pending_credit += share;
+      it.e->last_time = now_ms;
+      it.e->flags |= kReadSeen;
+      spent += share;
+    }
+    return spent;
+  }
+  return 0.f;
+}
+
+bool reading_moving_fast(std::span<const ReadingScrollSample> samples,
+                         double now, float view_h, double window) {
+  // The window's samples and the last one before it: a jump right after a
+  // pause (no samples for a while) still counts as one.
+  const ReadingScrollSample* before = nullptr;
+  for (const ReadingScrollSample& s : samples)
+    if (s.t < now - window && (!before || s.t >= before->t)) before = &s;
+  float lo = before ? before->y : 0.f, hi = lo;
+  bool any = before != nullptr;
+  for (const ReadingScrollSample& s : samples) {
+    if (s.t < now - window) continue;
+    if (!any) {
+      lo = hi = s.y;
+      any = true;
+    }
+    lo = std::min(lo, s.y);
+    hi = std::max(hi, s.y);
+  }
+  return any && hi - lo > view_h / 3.f;
+}
+
+bool reading_idle(double now, double last_input, float screen_cost) {
+  return now - last_input > std::max(30.0, 2.0 * screen_cost);
+}
+
+}  // namespace xanatoo

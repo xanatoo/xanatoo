@@ -4408,6 +4408,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Headings on the scrollbar", nullptr,
                           state.heading_ticks))
         cmd = UiCommand::ToggleHeadingTicks;
+      if (ImGui::MenuItem("Reading trail on the scrollbar", nullptr,
+                          state.reading_trail))
+        cmd = UiCommand::ToggleReadingTrail;
       if (ImGui::MenuItem("Make web addresses clickable", nullptr,
                           state.auto_links))
         cmd = UiCommand::ToggleAutoLinks;
@@ -4653,6 +4656,17 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                           !state.snapshot_address.empty())) {
         cmd = UiCommand::CopyText;
         result.arg = state.snapshot_address;
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Record Reading", nullptr, state.track_reading))
+        cmd = UiCommand::ToggleTrackReading;
+      menu_item_cmd("Clear Reading Trail of This Page",
+                    UiCommand::ClearReadingTrail, cmd, state.has_reading_trail);
+      // A submenu as the confirmation: it takes a second, deliberate click.
+      if (ImGui::BeginMenu("Clear All Reading Trails")) {
+        menu_item_cmd("Forget What Was Read on Every Page",
+                      UiCommand::ClearAllReadingTrails, cmd);
+        ImGui::EndMenu();
       }
       if (!state.recent_visited.empty()) {
         ImGui::Separator();
@@ -5695,6 +5709,12 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       toggle("Headings on the scrollbar", state.heading_ticks,
              UiCommand::ToggleHeadingTicks,
              "A tick on the scrollbar track for each heading of the page");
+      toggle("Reading trail on the scrollbar", state.reading_trail,
+             UiCommand::ToggleReadingTrail,
+             "The scrollbar darkens where the page was read");
+      toggle("Record reading", state.track_reading,
+             UiCommand::ToggleTrackReading,
+             "Remember what was on screen long enough to be read");
       toggle("Justify text", state.justify, UiCommand::ToggleJustify,
              "Wrapped body lines fill the column");
 #ifdef __ANDROID__
