@@ -106,6 +106,28 @@ struct ReadingVisible {
   float bottom = 1.f;
 };
 
+// A laid out block: its content y and height.
+struct ReadingBox {
+  NodeId node = INVALID_NODE;
+  float y = 0.f;
+  float height = 0.f;
+};
+
+// The units on screen between content y `top` and `bottom`, with their
+// visible parts; `screen_cost` gets the cost of what is visible. With
+// `pieces` a block's boxes, in order, are consecutive slices of it (a paged
+// view cuts blocks at page breaks); without, its first box is the block.
+std::vector<ReadingVisible> reading_visible(const ReadingUnits& u,
+                                            std::span<const ReadingBox> boxes,
+                                            float top, float bottom,
+                                            bool pieces, float& screen_cost);
+
+// Text that was heard (text to speech): the part [begin, end) of `node`
+// (fractions of its text) counts as read in full for every unit it covers,
+// which are marked seen there and heard. Returns the seconds credited.
+float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
+                   float begin, float end, int64_t now_ms);
+
 // Spends `dt` seconds of attention on the visible units in proportion to
 // the cost of their visible parts. Units still unread come first; only when
 // none is left does the time go to re-reading. Returns the seconds spent;

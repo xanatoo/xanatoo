@@ -1,6 +1,6 @@
 # Reading trail
 
-Status: slices 1–3 implemented (2026-12-04): `reading.hpp` (pure
+Status: slices 1–4 implemented (2026-12-04): `reading.hpp` (pure
 units / credit / gates / Continue Reading), `app_reading.cpp` (sampling,
 store, strip, outline bars, history percentages).
 
@@ -92,19 +92,30 @@ go into the state store, not `view.conf`.
 
 - **Text to speech** is the clearest signal there is: a sentence that was
   spoken was taken in, whether or not it was on screen (the reader may be
-  `away` or `detached`). Each finished `SpeechSentence` credits its
-  character range in full to the units it covers, flagged **heard**. While
-  speech plays, visual crediting of that view pauses so the two do not
-  double up.
+  `away`). Each finished `SpeechSentence` credits its character range in
+  full to the units it covers (`reading_hear`: up to the unit's cost, the
+  touched slices marked seen), flagged **heard**, and moves the reading
+  position there. While speech plays, visual crediting of that view pauses
+  so the two do not double up. A `detached` reader (the page changed under
+  it) credits nothing: its node ids no longer hold.
 - **Comics, scanned books** have no text to count; the page is the unit
-  and its cost is time-based (above). Partial pages are credited by
-  visible area. Two-up spreads are two units.
+  and its cost is time-based (above). The page viewer lays each page out
+  as one box, so partial pages are credited by visible area and two-up
+  spreads are two units without special code.
+- **Paged reading** (`docs/PAGED.md`) cuts blocks at page breaks; a
+  block's boxes, in order, are put together again (`reading_visible` with
+  `pieces`), so a paragraph split over two pages is credited by the part
+  on the spread. A page turn is fast movement (0.5 s without credit). The
+  trail shows as a line under the page bar's slider, one segment per
+  spread (`draw_reading_pages`).
 - **Audio and video** credit the buckets the playhead actually played at
   normal or near-normal speed (0.5–2.5×); seeking credits nothing. The
   media player's timeline shows the trail like the scrollbar does, and it
   is what makes "resume where I stopped" work across sessions.
-- **Images** in a gallery are units of their own; inline images are a
-  fixed extra in their block.
+- **Images**: the single image view of `//gallery` credits the picture to
+  its page's trail (the page's `image:` unit when it has one, else a key of
+  its own at the image cost); inline images are a fixed extra in their
+  block.
 
 Each stored unit carries flags: `seen`, `heard`, `played`, `manual`
 (marked by hand). The scrollbar can tint heard spans differently from seen
@@ -249,13 +260,14 @@ paragraphs); the page itself stays as authored.
 1. *(done)* Units + keys for text blocks (also block images and fixed
    layout pages at a fixed cost), crediting with the three gates,
    in-memory map, scrollbar after-image, View toggle. Tests in
-   `tests/reading_tests.cpp`. Paged views are not credited yet (no
-   scrollbar to show it on).
+   `tests/reading_tests.cpp`.
 2. *(done)* Sidestore persistence with delta writes, Clear This Page /
    Clear All, Record Reading pause, `no_save`.
 3. *(done)* Continue Reading + reading position, outline bars, history
    "% read".
-4. Text to speech credits (`heard`), fixed layout pages, galleries.
+4. *(done)* Text to speech credits (`heard`), paged views with the page
+   bar trail, the page viewer (already covered by its page boxes), the
+   gallery's single image.
 5. Audio / video buckets on the media timeline, resume from the trail.
 6. Adaptive rate, attention hints (caret, pointer, Follow), margin bars,
    Mark Section Read / Unread.

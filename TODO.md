@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail, slice 4
+
+- Text to speech: each finished sentence credits its range as heard
+  (`reading_hear`) and moves the reading position; visual crediting of the
+  speaking view pauses meanwhile. Not checked end to end (no Piper daemon
+  in the test setup); unit tests cover `reading_hear`.
+- Paged views are credited (`reading_visible` joins a block's page
+  pieces) and show the trail under the page bar slider. Checked under Xvfb.
+- Page viewer (CBZ / PDF) pages were already credited per page box;
+  checked under Xvfb with a CBZ. Gallery single image credits its picture.
+- Next: slice 5 (media buckets) or 6 (adaptive rate, Mark Read / Unread).
+
 ## Status (2026-12-04) — Reading trail, slice 3
 
 - Go → Continue Reading (`continue_reading`): the first unread unit from
@@ -16,7 +28,7 @@
 - Store: `reading_docs` gains `read_ms`, `total_ms`, `position`; `reading`
   gains `done_time`. Tests in `tests/reading_tests.cpp`; checked under
   Xvfb (restart, Continue Reading lands where the last session rested).
-- Next: slice 4 (speech credits, paged views, galleries).
+- Slice 4 done (above).
 
 ## Status (2026-12-04) — Reading trail, slices 1 and 2
 

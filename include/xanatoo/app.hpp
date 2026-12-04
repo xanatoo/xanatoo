@@ -311,6 +311,12 @@ struct ReadingView {
   float strip_content_h = 0.f;
   Uint32 strip_built = 0;
   std::vector<ReadingStrip> strip;
+  // Paged views: the read share of each spread (0…kShades), for the page
+  // bar; rebuilt like the strip.
+  uint64_t pages_layout = 0;
+  uint64_t pages_version = 0;
+  Uint32 pages_built = 0;
+  std::vector<uint8_t> pages;
 };
 
 // The hits of the find query, kept while the query and the document stay the
@@ -3278,6 +3284,8 @@ void update_speech(App& app, bool visible);
 void note_reading_input(App& app, const SDL_Event& ev);
 void update_reading(App& app);
 void save_reading(App& app);
+// Text to speech finished sentence `sentence` of app.speech: credit it.
+void note_speech_heard(App& app, size_t sentence);
 // The trail of the document view `pi` shows (null when it is not tracked).
 const ReadingDoc* reading_doc_of(App& app, int pi);
 bool reading_trail_shown(App& app, int pi);
@@ -3292,6 +3300,9 @@ void clear_reading(App& app, int pi, bool all);
 // The scrollbar after-image of view `pi` over the track (x, top, w, h).
 void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
                         float content_h);
+// The trail of paged view `pi` as a line under its page bar's slider
+// (`trough`: the slider's trough; the spreads spread evenly over it).
+void draw_reading_pages(App& app, int pi, const SDL_Rect& trough);
 // The (estimated) top of every block of view `pi`'s document, as the
 // scrollbar ticks place them (app_frame.cpp, kept per layout).
 const std::unordered_map<xanatoo::NodeId, float>& scroll_block_y(App& app,

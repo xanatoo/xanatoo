@@ -338,6 +338,7 @@ void draw_page_chrome(App& app, int pi) {
   const int tx = g.slider.x + static_cast<int>(frac * (g.slider.w - tw));
   SDL_Rect fillr{trough.x + 1, trough.y + 1, std::max(0, tx - trough.x), 4};
   th::fill(r, fillr, pal.accent);
+  draw_reading_pages(app, pi, trough);
   SDL_Rect thumb{tx, g.slider.y, tw, g.slider.h};
   th::draw_button_face(r, thumb, app.page_slider_pane == pi, false);
 }

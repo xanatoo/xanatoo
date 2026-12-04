@@ -501,6 +501,7 @@ void update_speech(App& app, bool visible) {
   if (app.audio.state == AudioState::Failed) s.playing = false;
   if (app.audio.state == AudioState::Playing) prefetch_speech_clip(app);
   if (app.audio.state == AudioState::Ended && s.playing) {
+    note_speech_heard(app, s.current);
     if (s.current + 1 == s.sentences.size()) {
       s.finished = true;
       s.playing = false;

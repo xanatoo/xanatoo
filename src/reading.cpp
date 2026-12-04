@@ -212,6 +212,93 @@ float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
   return 0.f;
 }
 
+std::vector<ReadingVisible> reading_visible(const ReadingUnits& u,
+                                            std::span<const ReadingBox> boxes,
+                                            float top, float bottom,
+                                            bool pieces, float& screen_cost) {
+  std::vector<ReadingVisible> vis;
+  screen_cost = 0.f;
+  // Per block in order of first appearance: its height so far and the
+  // visible part as a fraction range of the whole (min / max over pieces).
+  struct Block {
+    float total = 0.f;
+    float lo = 0.f, hi = 0.f;  // visible y range in block coordinates
+    bool shown = false;
+  };
+  std::vector<NodeId> order;
+  std::unordered_map<NodeId, Block> blocks;
+  for (const ReadingBox& b : boxes) {
+    if (b.height <= 0.f || !u.by_node.contains(b.node)) continue;
+    auto [it, fresh] = blocks.try_emplace(b.node);
+    if (fresh) order.push_back(b.node);
+    else if (!pieces) continue;
+    Block& k = it->second;
+    const float v0 = std::max(b.y, top), v1 = std::min(b.y + b.height, bottom);
+    if (v1 > v0) {
+      const float lo = k.total + (v0 - b.y), hi = k.total + (v1 - b.y);
+      k.lo = k.shown ? std::min(k.lo, lo) : lo;
+      k.hi = k.shown ? std::max(k.hi, hi) : hi;
+      k.shown = true;
+    }
+    k.total += b.height;
+  }
+  for (NodeId node : order) {
+    const Block& k = blocks[node];
+    if (!k.shown || k.total <= 0.f) continue;
+    const float f0 = k.lo / k.total, f1 = k.hi / k.total;
+    const auto [first, last] = u.by_node.at(node);
+    for (uint32_t i = first; i < last; ++i) {
+      const ReadingUnit& unit = u.units[i];
+      const float h = unit.end - unit.begin;
+      const float v0 = std::max(unit.begin, f0), v1 = std::min(unit.end, f1);
+      if (h <= 0.f || v1 <= v0) continue;
+      const float a = (v0 - unit.begin) / h, z = (v1 - unit.begin) / h;
+      vis.push_back({unit.key, unit.cost, a, z});
+      screen_cost += unit.cost * (z - a);
+    }
+  }
+  return vis;
+}
+
+float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
+                   float begin, float end, int64_t now_ms) {
+  auto it = u.by_node.find(node);
+  if (it == u.by_node.end() || end <= begin) return 0.f;
+  float spent = 0.f;
+  for (uint32_t i = it->second.first; i < it->second.second; ++i) {
+    const ReadingUnit& unit = u.units[i];
+    const float h = unit.end - unit.begin;
+    const float v0 = std::max(unit.begin, begin), v1 = std::min(unit.end, end);
+    if (h <= 0.f || unit.cost <= 0.f || v1 <= v0) continue;
+    const float a = (v0 - unit.begin) / h, z = (v1 - unit.begin) / h;
+    ReadingEntry& e = trail[unit.key];
+    e.cost = unit.cost;
+    if (e.first_time == 0) e.first_time = now_ms;
+    // Every slice the heard part touches (a short sentence may not reach a
+    // slice centre).
+    uint16_t bits = 0;
+    for (int s = 0; s < kReadingSlices; ++s) {
+      const float s0 = static_cast<float>(s) / kReadingSlices;
+      const float s1 = static_cast<float>(s + 1) / kReadingSlices;
+      if (s1 > a && s0 < z) bits |= static_cast<uint16_t>(1u << s);
+    }
+    e.pending_seen |= static_cast<uint16_t>(bits & ~e.seen);
+    e.seen |= bits;
+    // Up to the unit's cost; heard text read before gets nothing more.
+    const float share =
+        std::min(unit.cost * (z - a), std::max(0.f, unit.cost - e.credit));
+    e.flags |= kReadHeard;
+    e.last_time = now_ms;
+    if (share <= 0.f) continue;
+    e.credit += share;
+    e.pending_credit += share;
+    if (e.done_time == 0 && reading_fraction(e) >= kReadingDone)
+      e.done_time = now_ms;
+    spent += share;
+  }
+  return spent;
+}
+
 float reading_read_cost(const ReadingUnits& u, const ReadingTrail& trail,
                         size_t first, size_t last) {
   float read = 0.f;

@@ -131,6 +131,66 @@ ReadingUnit unit(uint64_t key, float cost) {
   return u;
 }
 
+// Node 1: one unit; node 2: two chunks, [0, 0.5) and [0.5, 1).
+ReadingUnits two_blocks() {
+  ReadingUnits u;
+  u.units.push_back({1, 0.f, 1.f, 11, 4.f});
+  u.units.push_back({2, 0.f, 0.5f, 21, 2.f});
+  u.units.push_back({2, 0.5f, 1.f, 22, 2.f});
+  u.by_node[1] = {0, 1};
+  u.by_node[2] = {1, 3};
+  u.total_cost = 8.f;
+  return u;
+}
+
+void test_reading_visible() {
+  const ReadingUnits u = two_blocks();
+  float cost = 0.f;
+  // Scrolling: block 1 at 0–100, block 2 at 100–300; view 50–200.
+  const std::vector<ReadingBox> flow = {{1, 0.f, 100.f}, {2, 100.f, 200.f}};
+  auto vis = reading_visible(u, flow, 50.f, 200.f, false, cost);
+  EXPECT(vis.size() == 2);
+  EXPECT(vis[0].key == 11 && near(vis[0].top, 0.5f) && near(vis[0].bottom, 1.f));
+  EXPECT(vis[1].key == 21 && near(vis[1].top, 0.f) && near(vis[1].bottom, 1.f));
+  EXPECT(near(cost, 2.f + 2.f));
+  // Not paged, a second box of a block is ignored.
+  const std::vector<ReadingBox> twice = {{1, 0.f, 100.f}, {1, 500.f, 100.f}};
+  EXPECT(reading_visible(u, twice, 500.f, 600.f, false, cost).empty());
+  // Paged: block 2 cut in two pieces of 100, the second on the next page
+  // (y 1000). Only that page is on screen: the second chunk.
+  const std::vector<ReadingBox> paged = {
+      {1, 0.f, 100.f}, {2, 100.f, 100.f}, {2, 1000.f, 100.f}};
+  vis = reading_visible(u, paged, 1000.f, 1500.f, true, cost);
+  EXPECT(vis.size() == 1 && vis[0].key == 22);
+  EXPECT(near(vis[0].top, 0.f) && near(vis[0].bottom, 1.f));
+  EXPECT(near(cost, 2.f));
+  // Both pages side by side (a two-column spread): the whole block.
+  const std::vector<ReadingBox> spread = {
+      {1, 0.f, 100.f}, {2, 100.f, 100.f}, {2, 0.f, 100.f}};
+  vis = reading_visible(u, spread, 0.f, 500.f, true, cost);
+  EXPECT(vis.size() == 3 && near(cost, 8.f));
+}
+
+void test_reading_hear() {
+  const ReadingUnits u = two_blocks();
+  ReadingTrail t;
+  // The first quarter of block 2: half of chunk 21, all of it heard.
+  EXPECT(near(reading_hear(t, u, 2, 0.f, 0.25f, 100), 1.f));
+  EXPECT(near(t[21].credit, 1.f) && (t[21].flags & kReadHeard));
+  EXPECT(t[21].seen == 0x00FF && t[21].done_time == 0);
+  EXPECT(!t.contains(22));
+  // The rest of the block: chunk 21 full, chunk 22 full.
+  EXPECT(near(reading_hear(t, u, 2, 0.25f, 1.f, 200), 3.f));
+  EXPECT(near(reading_fraction(t[21]), 1.f) && t[21].done_time == 200);
+  EXPECT(t[22].seen == kReadingAllSeen && near(t[22].pending_credit, 2.f));
+  // Heard again: nothing more (re-reading is for the eyes).
+  EXPECT(near(reading_hear(t, u, 2, 0.f, 1.f, 300), 0.f));
+  // A short sentence still marks the slice it touches.
+  EXPECT(near(reading_hear(t, u, 1, 0.5f, 0.51f, 400), 0.04f));
+  EXPECT(t[11].seen == (1u << 8));
+  EXPECT(near(reading_hear(t, u, 9, 0.f, 1.f, 400), 0.f));  // no units
+}
+
 void test_reading_continue() {
   ReadingUnits u;
   for (uint64_t k = 1; k <= 5; ++k) u.units.push_back(unit(k, 2.f));
@@ -273,6 +333,8 @@ void test_reading(int& passed, int& failed) {
   test_reading_units();
   test_reading_credit();
   test_reading_continue();
+  test_reading_visible();
+  test_reading_hear();
   test_reading_gates();
   test_reading_store();
   passed += g_passed;

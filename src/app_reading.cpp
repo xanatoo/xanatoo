@@ -9,6 +9,7 @@
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/editor.hpp"
+#include "xanatoo/gallery.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/reading.hpp"
 #include "xanatoo/sidestore.hpp"
@@ -83,31 +84,40 @@ const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now,
 }
 
 // The units on screen in view `p` with their visible parts; `screen_cost`
-// gets the cost of what is visible.
+// gets the cost of what is visible. A paged view cuts blocks at page
+// breaks: their pieces are put together again.
 std::vector<xanatoo::ReadingVisible> visible_units(
-    const Pane& p, const xanatoo::ReadingUnits& u, float& screen_cost) {
-  std::vector<xanatoo::ReadingVisible> vis;
-  screen_cost = 0.f;
-  const float top = p.scroll_y;
-  const float bottom = p.scroll_y + static_cast<float>(p.h);
-  std::unordered_set<xanatoo::NodeId> done;
-  for (const xanatoo::LayoutBox& b : p.layout.boxes) {
-    if (b.height <= 0.f || b.y >= bottom || b.y + b.height <= top) continue;
-    auto it = u.by_node.find(b.node);
-    if (it == u.by_node.end() || !done.insert(b.node).second) continue;
-    for (uint32_t i = it->second.first; i < it->second.second; ++i) {
-      const xanatoo::ReadingUnit& unit = u.units[i];
-      const float y0 = b.y + b.height * unit.begin;
-      const float y1 = b.y + b.height * unit.end;
-      const float h = y1 - y0;
-      const float v0 = std::max(y0, top), v1 = std::min(y1, bottom);
-      if (h <= 0.f || v1 <= v0) continue;
-      const float a = (v0 - y0) / h, z = (v1 - y0) / h;
-      vis.push_back({unit.key, unit.cost, a, z});
-      screen_cost += unit.cost * (z - a);
-    }
-  }
-  return vis;
+    App& app, const Pane& p, const xanatoo::ReadingUnits& u,
+    float& screen_cost) {
+  std::vector<xanatoo::ReadingBox> boxes;
+  boxes.reserve(p.layout.boxes.size());
+  for (const xanatoo::LayoutBox& b : p.layout.boxes)
+    boxes.push_back({b.node, b.y, b.height});
+  return xanatoo::reading_visible(u, boxes, p.scroll_y,
+                                  p.scroll_y + static_cast<float>(p.h),
+                                  pane_paged(app, p), screen_cost);
+}
+
+// The single image of a `//gallery//item:N` view, as a visible unit: the
+// page's unit for that picture when it has one, else its own key.
+std::optional<xanatoo::ReadingVisible> gallery_unit(
+    const Pane& p, const xanatoo::ReadingUnits& u) {
+  const xanatoo::GalleryItem& item =
+      p.gallery.items[static_cast<size_t>(p.gallery.index)];
+  const std::string& src = item.thumb.empty() ? item.src : item.thumb;
+  if (src.empty()) return std::nullopt;
+  const uint64_t key = xanatoo::reading_hash("image:" + src);
+  for (const xanatoo::ReadingUnit& unit : u.units)
+    if (unit.key == key) return xanatoo::ReadingVisible{key, unit.cost, 0.f, 1.f};
+  return xanatoo::ReadingVisible{key, xanatoo::ReadingCosts{}.image, 0.f, 1.f};
+}
+
+// Text to speech is reading view `pi` aloud right now (not away, not
+// detached, playing).
+bool speech_reading_view(const App& app, int pi) {
+  const SpeechReader& s = app.speech;
+  return s.playing && !s.away && !s.detached && s.view == pi &&
+         app.panes[pi].buf == s.buffer;
 }
 
 // Views that are on screen: the centre panes and unshaded windows.
@@ -124,15 +134,28 @@ void credit_views(App& app, const std::vector<int>& views, float dt,
   const int64_t wall = wall_ms();
   for (int pi : views) {
     Pane& p = app.panes[pi];
-    if (p.h <= 0 || !view_shown(app, pi) || pane_paged(app, p) ||
-        p.layout_buf != p.buf)
+    if (p.h <= 0 || !view_shown(app, pi) || p.layout_buf != p.buf) continue;
+    // Speech credits what it reads itself (note_speech_heard).
+    if (speech_reading_view(app, pi)) {
+      p.reading.dwell = 0.f;
       continue;
-    const std::string key = trail_key(app, p);
+    }
+    // A gallery's single image is credited to its page.
+    const std::string key =
+        pane_image_view(p) ? page_address(pane_page(app, p)) : trail_key(app, p);
     if (key.empty()) continue;
     const xanatoo::ReadingUnits* u = units_of(app, p.buf, now);
     if (!u) continue;
     float screen_cost = 0.f;
-    const auto vis = visible_units(p, *u, screen_cost);
+    std::vector<xanatoo::ReadingVisible> vis;
+    if (pane_image_view(p)) {
+      if (auto g = gallery_unit(p, *u)) {
+        vis.push_back(*g);
+        screen_cost = g->cost;
+      }
+    } else {
+      vis = visible_units(app, p, *u, screen_cost);
+    }
     if (vis.empty()) continue;
     if (xanatoo::reading_moving_fast(
             std::vector<xanatoo::ReadingScrollSample>(p.reading.samples.begin(),
@@ -186,7 +209,67 @@ void offer_continue(App& app, int pi, Uint32 now) {
                         " %) \xE2\x80\x94 Go \xE2\x86\x92 Continue Reading");
 }
 
+// Codepoint offset of `c` in its node's text as a fraction of it.
+float caret_fraction(const xanatoo::Document& doc, const xanatoo::Caret& c) {
+  if (c.node == xanatoo::INVALID_NODE || c.node >= doc.next_id) return 0.f;
+  const xanatoo::Node& n = doc.get(c.node);
+  size_t before = 0, total = 0;
+  for (size_t i = 0; i < n.spans.size(); ++i) {
+    size_t chars = 0;
+    for (unsigned char ch : n.spans[i].text)
+      if ((ch & 0xC0) != 0x80) ++chars;
+    if (i < c.span_index) before += chars;
+    else if (i == c.span_index) before += std::min(c.char_index, chars);
+    total += chars;
+  }
+  return total ? std::clamp(static_cast<float>(before) / total, 0.f, 1.f) : 1.f;
+}
+
 }  // namespace
+
+void note_speech_heard(App& app, size_t sentence) {
+  const SpeechReader& s = app.speech;
+  if (!app.view_settings.track_reading || s.detached ||
+      sentence >= s.sentences.size())
+    return;
+  const DocBuffer* b = find_buf(app, s.buffer);
+  if (!b || b->doc_gen != s.doc_gen) return;  // node ids no longer hold
+  const std::string key = page_address(xanatoo::parse_locator(s.address).base);
+  if (key.empty()) return;
+  const xanatoo::ReadingUnits* u = units_of(app, s.buffer, SDL_GetTicks(), true);
+  if (!u) return;
+  const xanatoo::Selection& r = s.sentences[sentence].range;
+  xanatoo::Caret from = r.anchor, to = r.focus;
+  if (to.node == from.node && (to.span_index < from.span_index ||
+                               (to.span_index == from.span_index &&
+                                to.char_index < from.char_index)))
+    std::swap(from, to);
+  ReadingDoc& d = trail_doc(app, key);
+  const int64_t wall = wall_ms();
+  float got = 0.f;
+  if (from.node == to.node) {
+    got += xanatoo::reading_hear(d.trail, *u, from.node,
+                                 caret_fraction(b->doc, from),
+                                 caret_fraction(b->doc, to), wall);
+  } else {
+    got += xanatoo::reading_hear(d.trail, *u, from.node,
+                                 caret_fraction(b->doc, from), 1.f, wall);
+    got += xanatoo::reading_hear(d.trail, *u, to.node, 0.f,
+                                 caret_fraction(b->doc, to), wall);
+  }
+  // Listening on: where speech is is where reading continues.
+  if (auto it = u->by_node.find(from.node); it != u->by_node.end())
+    d.info.position = u->units[it->second.first].key;
+  if (got > 0.f) {
+    ++d.version;
+    d.info.read_cost = xanatoo::reading_read_cost(*u, d.trail, 0, u->units.size());
+    d.info.total_cost = u->total_cost;
+    if (d.info.total_cost > 0.f)
+      app.reading.progress[key] =
+          std::min(1.f, d.info.read_cost / d.info.total_cost);
+  }
+  if (d.info.title.empty()) d.info.title = s.title;
+}
 
 void note_reading_input(App& app, const SDL_Event& ev) {
   using K = xanatoo::sdl::EventKind;
@@ -509,6 +592,79 @@ void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
     const int alpha = 40 + (150 * s.shade) / kShades;
     SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, static_cast<Uint8>(alpha));
     SDL_Rect r{x, top + s.y, w, s.h};
+    xanatoo::sdl::fill_rect(app.sdl, &r);
+  }
+  SDL_SetRenderDrawBlendMode(app.sdl, old);
+}
+
+void draw_reading_pages(App& app, int pi, const SDL_Rect& trough) {
+  if (!app.view_settings.reading_trail || trough.w <= 2) return;
+  Pane& p = app.panes[pi];
+  if (!pane_paged(app, p) || p.layout_buf != p.buf) return;
+  const std::string key = trail_key(app, p);
+  if (key.empty()) return;
+  const ReadingDoc& d = trail_doc(app, key);
+  ReadingView& rv = p.reading;
+  const float stride = std::max(1.f, p.pages.stride);
+  const size_t spreads = std::max<size_t>(1, p.pages.map.spread_count());
+  const Uint32 now = SDL_GetTicks();
+  const bool moved = rv.pages_layout != p.layout.generation ||
+                     rv.pages.size() != spreads;
+  const bool grew = rv.pages_version != d.version &&
+                    now - rv.pages_built >= kStripMs;
+  if (moved || grew) {
+    if (const xanatoo::ReadingUnits* u = units_of(app, p.buf, now)) {
+      rv.pages_layout = p.layout.generation;
+      rv.pages_version = d.version;
+      rv.pages_built = now;
+      // Each block's pieces in order are consecutive slices of it: the
+      // part of every unit on each spread.
+      std::unordered_map<xanatoo::NodeId, float> total;
+      for (const xanatoo::LayoutBox& b : p.layout.boxes)
+        if (b.height > 0.f && u->by_node.count(b.node)) total[b.node] += b.height;
+      std::unordered_map<xanatoo::NodeId, float> done;
+      std::vector<float> read(spreads, 0.f), all(spreads, 0.f);
+      for (const xanatoo::LayoutBox& b : p.layout.boxes) {
+        auto t = total.find(b.node);
+        if (b.height <= 0.f || t == total.end() || t->second <= 0.f) continue;
+        float& at = done[b.node];
+        const float f0 = at / t->second, f1 = (at + b.height) / t->second;
+        at += b.height;
+        const size_t s = std::min(
+            spreads - 1, static_cast<size_t>(std::max(0.f, b.y) / stride));
+        const auto [first, last] = u->by_node.at(b.node);
+        for (uint32_t i = first; i < last; ++i) {
+          const xanatoo::ReadingUnit& unit = u->units[i];
+          const float h = unit.end - unit.begin;
+          const float o = std::min(unit.end, f1) - std::max(unit.begin, f0);
+          if (h <= 0.f || o <= 0.f) continue;
+          const float c = unit.cost * o / h;
+          all[s] += c;
+          if (auto e = d.trail.find(unit.key); e != d.trail.end())
+            read[s] += c * xanatoo::reading_fraction(e->second);
+        }
+      }
+      rv.pages.assign(spreads, 0);
+      for (size_t s = 0; s < spreads; ++s)
+        if (all[s] > 0.f)
+          rv.pages[s] = static_cast<uint8_t>(
+              std::lround(read[s] / all[s] * kShades));
+    }
+  }
+  if (rv.pages.empty()) return;
+  SDL_BlendMode old = SDL_BLENDMODE_NONE;
+  SDL_GetRenderDrawBlendMode(app.sdl, &old);
+  SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
+  const xanatoo::theme::Rgb c = xanatoo::theme::palette().scroll_read;
+  const size_t n = rv.pages.size();
+  for (size_t s = 0; s < n; ++s) {
+    const int shade = rv.pages[s];
+    if (shade <= 0) continue;
+    const int x0 = trough.x + static_cast<int>(s * trough.w / n);
+    const int x1 = trough.x + static_cast<int>((s + 1) * trough.w / n);
+    const int alpha = 60 + (180 * shade) / kShades;
+    SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, static_cast<Uint8>(alpha));
+    SDL_Rect r{x0, trough.y + trough.h + 1, std::max(1, x1 - x0), 3};
     xanatoo::sdl::fill_rect(app.sdl, &r);
   }
   SDL_SetRenderDrawBlendMode(app.sdl, old);
