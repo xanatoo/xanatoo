@@ -302,6 +302,8 @@ struct ReadingStrip {
 };
 struct ReadingView {
   BufferId buf = kNoBuffer;
+  std::string offered;  // page the "read before" hint was given for
+  float dwell = 0.f;    // fresh credit since the view last moved fast
   std::deque<xanatoo::ReadingScrollSample> samples;
   uint64_t strip_layout = 0;
   uint64_t strip_version = 0;
@@ -1505,7 +1507,7 @@ struct RevisionPanelRow {
 // (app_reading.cpp). `version` grows with every change, for the strips.
 struct ReadingDoc {
   xanatoo::ReadingTrail trail;
-  std::string title;
+  xanatoo::ReadingDocInfo info;  // title, progress, reading position
   uint64_t version = 1;
 };
 // Reading units of a buffer's document; rebuilt a second after the
@@ -1520,6 +1522,16 @@ struct ReadingUnitsCache {
 struct ReadingState {
   std::unordered_map<std::string, ReadingDoc> docs;
   std::unordered_map<BufferId, ReadingUnitsCache> units;
+  // read ÷ total by page address for the history panel (-1: none), from
+  // the store or from `docs`.
+  std::unordered_map<std::string, float> progress;
+  // Read fraction per outline row (-1: no units), for the focused view.
+  std::vector<float> outline;
+  BufferId outline_buf = kNoBuffer;
+  uint64_t outline_version = 0;
+  uint64_t outline_gen = 0;
+  size_t outline_rows = 0;
+  Uint32 outline_built = 0;
   Uint32 last_input = 0;   // SDL ticks of the last key / pointer / touch
   Uint32 last_sample = 0;  // SDL ticks of the last crediting sample
   Uint32 save_due = 0;     // when the trails are next written
@@ -3269,6 +3281,12 @@ void save_reading(App& app);
 // The trail of the document view `pi` shows (null when it is not tracked).
 const ReadingDoc* reading_doc_of(App& app, int pi);
 bool reading_trail_shown(App& app, int pi);
+// Read share of the page at `address` (any selectors ignored), -1 unknown.
+float reading_progress(App& app, std::string_view address);
+// The read fraction of each `app.outline` row (-1 where it has no units).
+const std::vector<float>& reading_outline(App& app);
+// Go → Continue Reading: scrolls view `pi` to where reading stopped.
+void continue_reading(App& app, int pi);
 // Forget what was read: the page view `pi` shows, or every page.
 void clear_reading(App& app, int pi, bool all);
 // The scrollbar after-image of view `pi` over the track (x, top, w, h).

@@ -163,7 +163,8 @@ uint16_t reading_slices(float top, float bottom) {
 }
 
 float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
-                     float dt, int64_t now_ms) {
+                     float dt, int64_t now_ms, float* fresh) {
+  if (fresh) *fresh = 0.f;
   if (dt <= 0.f || vis.empty()) return 0.f;
   struct Item {
     ReadingEntry* e;
@@ -201,11 +202,61 @@ float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
       it.e->pending_credit += share;
       it.e->last_time = now_ms;
       it.e->flags |= kReadSeen;
+      if (it.e->done_time == 0 && reading_fraction(*it.e) >= kReadingDone)
+        it.e->done_time = now_ms;
       spent += share;
     }
+    if (fresh && !reread) *fresh = spent;
     return spent;
   }
   return 0.f;
+}
+
+float reading_read_cost(const ReadingUnits& u, const ReadingTrail& trail,
+                        size_t first, size_t last) {
+  float read = 0.f;
+  last = std::min(last, u.units.size());
+  for (size_t i = first; i < last; ++i)
+    if (auto it = trail.find(u.units[i].key); it != trail.end())
+      read += u.units[i].cost * reading_fraction(it->second);
+  return read;
+}
+
+std::optional<size_t> reading_continue(const ReadingUnits& u,
+                                       const ReadingTrail& trail,
+                                       uint64_t position) {
+  auto entry = [&](size_t i) -> const ReadingEntry* {
+    auto it = trail.find(u.units[i].key);
+    return it == trail.end() ? nullptr : &it->second;
+  };
+  auto unread = [&](size_t i) {
+    const ReadingEntry* e = entry(i);
+    return u.units[i].cost > 0.f &&
+           (!e || reading_fraction(*e) < kReadingDone);
+  };
+  std::optional<size_t> frontier, credited, at;
+  int64_t newest_done = 0, newest = 0;
+  for (size_t i = 0; i < u.units.size(); ++i) {
+    if (position && u.units[i].key == position && !at) at = i;
+    const ReadingEntry* e = entry(i);
+    if (!e || e->credit <= 0.f) continue;
+    if (e->done_time > 0 && e->done_time >= newest_done) {
+      newest_done = e->done_time;
+      frontier = i;
+    }
+    if (e->last_time >= newest) {
+      newest = e->last_time;
+      credited = i;
+    }
+  }
+  if (at) frontier = at;
+  if (!frontier) frontier = credited;
+  if (!frontier) return std::nullopt;
+  for (size_t i = *frontier; i < u.units.size(); ++i)
+    if (unread(i)) return i;
+  for (size_t i = 0; i < *frontier; ++i)
+    if (unread(i)) return i;
+  return std::nullopt;
 }
 
 bool reading_moving_fast(std::span<const ReadingScrollSample> samples,

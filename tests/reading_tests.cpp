@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -100,12 +101,16 @@ void test_reading_credit() {
   EXPECT(near(t[1].credit, 0.5f) && near(t[2].credit, 1.5f));
   EXPECT(near(reading_fraction(t[1]), 0.5f));
   // Unit 1 fills first; the rest goes to unit 2 (unread before re-reading).
-  reading_credit(t, vis, 2.f, 200);
+  float fresh2 = 0.f;
+  reading_credit(t, vis, 2.f, 200, &fresh2);
+  EXPECT(near(fresh2, 2.f));
   EXPECT(near(t[1].credit, 1.f));
   EXPECT(near(t[2].credit, 3.f));
   EXPECT(near(t[1].pending_credit, 1.f));
-  // All read: re-reading, capped at twice the cost.
-  reading_credit(t, vis, 100.f, 300);
+  // All read: re-reading, capped at twice the cost; none of it is fresh.
+  float fresh = -1.f;
+  reading_credit(t, vis, 100.f, 300, &fresh);
+  EXPECT(near(fresh, 0.f));
   EXPECT(near(t[1].credit, 2.f) && near(t[2].credit, 6.f));
   EXPECT(near(reading_fraction(t[2]), 1.f));
   EXPECT(t[1].first_time == 100 && t[1].last_time == 300);
@@ -117,6 +122,52 @@ void test_reading_credit() {
   EXPECT(near(h[7].credit, 2.f));
   EXPECT(h[7].seen == 0x00FF);
   EXPECT(near(reading_cap(h[7]), 2.f));
+}
+
+ReadingUnit unit(uint64_t key, float cost) {
+  ReadingUnit u;
+  u.key = key;
+  u.cost = cost;
+  return u;
+}
+
+void test_reading_continue() {
+  ReadingUnits u;
+  for (uint64_t k = 1; k <= 5; ++k) u.units.push_back(unit(k, 2.f));
+  u.total_cost = 10.f;
+  ReadingTrail t;
+  EXPECT(!reading_continue(u, t));  // nothing read yet
+  auto read = [&](uint64_t k, float credit, int64_t when) {
+    ReadingEntry& e = t[k];
+    e.cost = 2.f;
+    e.credit = credit;
+    e.last_time = when;
+    if (e.done_time == 0 && credit >= 2.f * kReadingDone) e.done_time = when;
+  };
+  read(1, 2.f, 10);
+  read(2, 2.f, 20);
+  EXPECT(reading_continue(u, t) == std::optional<size_t>(2));
+  // Half read at the frontier: continue right there.
+  read(3, 1.f, 30);
+  EXPECT(reading_continue(u, t) == std::optional<size_t>(2));
+  // Rested further down (unit 5) without finishing anything there.
+  EXPECT(reading_continue(u, t, 5) == std::optional<size_t>(4));
+  EXPECT(near(reading_read_cost(u, t, 0, 5), 5.f));
+  EXPECT(near(reading_read_cost(u, t, 2, 5), 1.f));
+  // Skipped ahead and finished the end: back to the gap.
+  read(5, 2.f, 40);
+  read(3, 2.f, 35);
+  EXPECT(reading_continue(u, t) == std::optional<size_t>(3));
+  // Glancing at the top again (newer credit, read long ago): the frontier
+  // stays at what became read last.
+  read(1, 2.f, 60);
+  EXPECT(reading_continue(u, t) == std::optional<size_t>(3));
+  // A reading position wins over the frontier: from there on.
+  EXPECT(reading_continue(u, t, 1) == std::optional<size_t>(3));
+  EXPECT(reading_continue(u, t, 99) == std::optional<size_t>(3));  // gone
+  read(4, 2.f, 70);
+  EXPECT(!reading_continue(u, t));  // all read
+  EXPECT(!reading_continue(u, t, 2));
 }
 
 void test_reading_gates() {
@@ -137,6 +188,19 @@ void test_reading_gates() {
   EXPECT(reading_idle(41.0, 0.0, 20.f));
 }
 
+ReadingDocInfo titled(const char* title) {
+  ReadingDocInfo i;
+  i.title = title;
+  return i;
+}
+ReadingDocInfo progress(float read, float total, uint64_t position) {
+  ReadingDocInfo i;
+  i.read_cost = read;
+  i.total_cost = total;
+  i.position = position;
+  return i;
+}
+
 void test_reading_store() {
   namespace fs = std::filesystem;
   const fs::path state = fs::temp_directory_path() /
@@ -147,24 +211,42 @@ void test_reading_store() {
     ReadingTrail a;
     std::vector<ReadingVisible> vis{{11, 2.f, 0.f, 1.f}};
     reading_credit(a, vis, 1.f, 1000);
-    EXPECT(save_reading_trail("file:/book.md", "Book", a, 1000));
+    EXPECT(save_reading_trail("file:/book.md", titled("Book"), a, 1000));
     EXPECT(near(a[11].pending_credit, 0.f) && a[11].pending_seen == 0);
     // A second process adds its own delta.
     ReadingTrail b;
     reading_credit(b, vis, 0.5f, 2000);
-    EXPECT(save_reading_trail("file:/book.md", "Book", b, 2000));
+    EXPECT(save_reading_trail("file:/book.md", titled("Book"), b, 2000));
     ReadingTrail l = load_reading_trail("file:/book.md");
     EXPECT(l.size() == 1);
     EXPECT(near(l[11].credit, 1.5f, 0.01f));
     EXPECT(l[11].seen == kReadingAllSeen);
     EXPECT(near(l[11].cost, 2.f, 0.01f));
     EXPECT(l[11].first_time == 1000 && l[11].last_time == 2000);
+    EXPECT(l[11].done_time == 0);  // 1.5 of 2 s is not read yet
     // Nothing pending: nothing changes.
-    EXPECT(save_reading_trail("file:/book.md", "Book", l, 3000));
+    EXPECT(save_reading_trail("file:/book.md", titled("Book"), l, 3000));
     EXPECT(near(load_reading_trail("file:/book.md")[11].credit, 1.5f, 0.01f));
+    // Progress: replaced when given, kept when not.
+    EXPECT(!load_reading_doc("file:/none.md"));
+    EXPECT(load_reading_doc("file:/book.md").value_or(ReadingDocInfo{}).title == "Book");
+    ReadingTrail p;
+    reading_credit(p, vis, 1.f, 5000);
+    EXPECT(save_reading_trail("file:/book.md", progress(1.f, 4.f, 11), p, 5000));
+    auto info = load_reading_doc("file:/book.md").value_or(ReadingDocInfo{});
+    EXPECT(near(info.read_cost, 1.f) && near(info.total_cost, 4.f));
+    EXPECT(info.position == 11 && info.title == "Book");
+    reading_credit(p, vis, 0.1f, 6000);
+    EXPECT(save_reading_trail("file:/book.md", {}, p, 6000));
+    info = load_reading_doc("file:/book.md").value_or(ReadingDocInfo{});
+    EXPECT(near(info.total_cost, 4.f) && info.position == 11);
+    ReadingTrail q;
+    reading_credit(q, vis, 1.f, 7000);  // 1.5 + 0.1 + 1 ≥ 80 % of 2 s
+    EXPECT(save_reading_trail("file:/book.md", {}, q, 7000));
+    EXPECT(load_reading_trail("file:/book.md")[11].done_time == 0);  // q alone: 50 %
     ReadingTrail o;
     reading_credit(o, vis, 1.f, 1);
-    save_reading_trail("file:/other.md", "", o, 1);
+    save_reading_trail("file:/other.md", {}, o, 1);
     clear_reading_trail("file:/book.md");
     EXPECT(load_reading_trail("file:/book.md").empty());
     EXPECT(!load_reading_trail("file:/other.md").empty());
@@ -174,7 +256,7 @@ void test_reading_store() {
     set_no_save(true);
     ReadingTrail n;
     reading_credit(n, vis, 1.f, 1);
-    EXPECT(!save_reading_trail("file:/n.md", "", n, 1));
+    EXPECT(!save_reading_trail("file:/n.md", {}, n, 1));
     set_no_save(false);
     EXPECT(load_reading_trail("file:/n.md").empty());
   }
@@ -190,6 +272,7 @@ void test_reading(int& passed, int& failed) {
   test_reading_keys();
   test_reading_units();
   test_reading_credit();
+  test_reading_continue();
   test_reading_gates();
   test_reading_store();
   passed += g_passed;

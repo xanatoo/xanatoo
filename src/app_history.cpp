@@ -7,6 +7,7 @@
 // handles clicks, keys, the filter prompt and the tooltip.
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <ctime>
 #include <unordered_map>
@@ -468,6 +469,11 @@ void draw_history_panel(App& app) {
     if (e.count > 1)
       tag = (tag.empty() ? "" : tag + " ") + "\xC3\x97" +
             std::to_string(e.count);
+    // How much of the page was read (docs/READING.md).
+    if (const float rd = reading_progress(app, v.address); rd > 0.f)
+      tag = (tag.empty() ? "" : tag + " \xC2\xB7 ") +
+            std::to_string(static_cast<int>(std::lround(rd * 100.f))) +
+            " % read";
     const int tag_w = tag.empty() ? 0 : font.measure(tag) + 12;
     const int avail = cx + cw - text_x - 16;
     const bool show_tag = tag_w > 0 && avail - tag_w > 80;

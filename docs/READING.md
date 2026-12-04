@@ -1,7 +1,8 @@
 # Reading trail
 
-Status: slices 1 and 2 implemented (2026-12-04): `reading.hpp` (pure
-units / credit / gates), `app_reading.cpp` (sampling, store, strip).
+Status: slices 1–3 implemented (2026-12-04): `reading.hpp` (pure
+units / credit / gates / Continue Reading), `app_reading.cpp` (sampling,
+store, strip, outline bars, history percentages).
 
 A **reading trail** records what the user has actually taken in, without
 the user placing anything: an automatic bookmark that copes with skipped
@@ -139,17 +140,24 @@ CREATE TABLE reading (
   seen INTEGER NOT NULL DEFAULT 0,                -- 16 slice bits
   flags INTEGER NOT NULL DEFAULT 0,
   first_time INTEGER NOT NULL, last_time INTEGER NOT NULL,
+  done_time INTEGER NOT NULL DEFAULT 0,           -- first counted as read
   PRIMARY KEY (doc_key, unit)) WITHOUT ROWID;
 CREATE TABLE reading_docs (
   doc_key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',
-  last_time INTEGER NOT NULL);
+  last_time INTEGER NOT NULL,
+  read_ms INTEGER NOT NULL DEFAULT 0,             -- Σ cost × fraction
+  total_ms INTEGER NOT NULL DEFAULT 0,            -- Σ cost (0: unknown)
+  position INTEGER NOT NULL DEFAULT 0);           -- reading position unit
 ```
+
+(`done_time`, `read_ms`, `total_ms` and `position` came with slice 3 as
+their own migration step.)
 
 Times are integer milliseconds. **Seen slices**: each unit has 16 bits, one
 per sixteenth of its height that was on screen while credited; credit is
 capped at the seen share of the cost (2× once all was seen), so a block
-only half scrolled into view never becomes fully read. The frontier and
-totals of `reading_docs` come with slice 3.
+only half scrolled into view never becomes fully read. A unit counts as
+**read** from 80 % (`kReadingDone`); `done_time` records when it got there.
 
 - A buffer loads its rows once into a `NodeId`-free map (`unit → entry`)
   when it shows a document; nothing is read per frame.
@@ -158,9 +166,9 @@ totals of `reading_docs` come with slice 3.
   `ON CONFLICT DO UPDATE SET credit = min(credit + excluded.credit, 2*cost)`.
   Deltas, not totals, so several processes reading the same book add up
   instead of overwriting each other.
-- `reading_docs` keeps per-document totals and the **frontier** (the last
-  unit that became read), for Continue Reading and the history / tab
-  "62 % read" without loading every row.
+- `reading_docs` keeps per-document totals and the **reading position**,
+  for Continue Reading and the history "62 % read" without loading every
+  row.
 - Size: a long novel is ~5 000 units → ~5 000 short rows. Fine.
 - `no_save()`: tracking runs in memory only (the trail still shows for the
   session) and nothing is written.
@@ -175,17 +183,24 @@ totals of `reading_docs` come with slice 3.
   generation changes and at most once a second while credit grows; per
   frame it is a texture blit. Colour is chrome (`theme.hpp`), not the
   document style.
-- **Outline panel**: a thin bar or percentage per section (sum of its
-  units' read cost ÷ cost), so skipped chapters stand out.
-- **Continue Reading** (Go menu, and offered when a page with a trail is
-  opened at its top): scrolls to the first unread unit after the frontier;
-  if all after it is read, the first unread unit in the document. This is
-  the automatic bookmark.
+- **Outline panel**: a thin bar under each row (its range's read cost ÷
+  cost, a row's range running to the next row of the same or a higher
+  level), so skipped chapters stand out.
+- **Continue Reading** (Go menu, and offered on the status line — "Read
+  before (N %) — Go → Continue Reading" — when a page with a trail is
+  opened at its top): scrolls to the first unread unit from the
+  **frontier** on; if all after it is read, the first unread unit in the
+  document. The frontier is the reading position: the top unit of the
+  focused view once it collected 5 s of *fresh* credit (text not read
+  before) without moving fast. Lingering on text read already, or a
+  glance, does not move it. Without a stored position, the unit that
+  became read last (`done_time`), else the one credited last. This is the
+  automatic bookmark.
 - Optional, off by default: a faint bar in the left text margin per unit
   (as `FreshMarks` draws new items), for paged / fullscreen reading where
   no scrollbar is shown. Margin colour then is a style role `read` in
   `DocStyle`, since it sits on the page.
-- History panel and tab tooltip: "read 62 %".
+- History panel: "62 % read" in the row tag (tab tooltip still to do).
 
 Read state is never mixed into the text colour (no greying of read
 paragraphs); the page itself stays as authored.
@@ -238,7 +253,8 @@ paragraphs); the page itself stays as authored.
    scrollbar to show it on).
 2. *(done)* Sidestore persistence with delta writes, Clear This Page /
    Clear All, Record Reading pause, `no_save`.
-3. Continue Reading + frontier, outline percentages, history "% read".
+3. *(done)* Continue Reading + reading position, outline bars, history
+   "% read".
 4. Text to speech credits (`heard`), fixed layout pages, galleries.
 5. Audio / video buckets on the media timeline, resume from the trail.
 6. Adaptive rate, attention hints (caret, pointer, Follow), margin bars,

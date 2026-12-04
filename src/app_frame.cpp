@@ -3584,6 +3584,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       clear_reading(app, app.focus, false);
       flash_status(app, "Reading trail of this page cleared");
       break;
+    case C::ContinueReading:
+      continue_reading(app, app.focus);
+      break;
     case C::ClearAllReadingTrails:
       clear_reading(app, app.focus, true);
       flash_status(app, "All reading trails cleared");
@@ -5608,6 +5611,10 @@ void draw_outline_panel(App& app) {
         static_cast<float>(app.outline.size()) * step + 8.f >
         static_cast<float>(ch);
     const int text_right = cw - (scrolls ? 16 : 4);
+    // How much of each section was read: a thin bar under the row.
+    const std::vector<float>& read =
+        app.view_settings.reading_trail ? reading_outline(app)
+                                        : std::vector<float>{};
     // Row i spans [cy + i·step − scroll, +step) — click_outline relies on it.
     float row_y = static_cast<float>(cy) - app.ol.scroll;
     for (int i = 0; i < static_cast<int>(app.outline.size()); ++i, row_y += step) {
@@ -5650,6 +5657,12 @@ void draw_outline_panel(App& app) {
       app.renderer.draw_text(f, static_cast<float>(cx + g.text_x), baseline,
                              fit_text(f, e.text, text_w), tink.r, tink.g,
                              tink.b);
+      if (static_cast<size_t>(i) < read.size() && read[static_cast<size_t>(i)] > 0.f) {
+        const int bw = std::max(
+            1, static_cast<int>(static_cast<float>(text_w) * read[static_cast<size_t>(i)]));
+        th::fill(app.sdl, SDL_Rect{cx + g.text_x, ry + rh - 3, bw, 2},
+                 lit ? pal.highlight : pal.scroll_read);
+      }
     }
     if (app.outline.empty()) {
       app.renderer.draw_text(

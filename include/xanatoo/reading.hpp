@@ -9,6 +9,7 @@
 #include "xanatoo/types.hpp"
 
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -58,6 +59,9 @@ ReadingUnits reading_units(const Document& doc, const ReadingCosts& costs = {});
 inline constexpr int kReadingSlices = 16;
 inline constexpr uint16_t kReadingAllSeen = 0xFFFF;
 
+// A unit counts as read from this fraction on (Continue Reading skips it).
+inline constexpr float kReadingDone = 0.8f;
+
 struct ReadingEntry {
   float cost = 0.f;
   float credit = 0.f;
@@ -65,6 +69,7 @@ struct ReadingEntry {
   uint8_t flags = 0;
   int64_t first_time = 0;  // ms since epoch
   int64_t last_time = 0;
+  int64_t done_time = 0;   // when it first counted as read (kReadingDone)
   // Not yet stored: credit gained and slices seen since the last write.
   float pending_credit = 0.f;
   uint16_t pending_seen = 0;
@@ -103,9 +108,37 @@ struct ReadingVisible {
 
 // Spends `dt` seconds of attention on the visible units in proportion to
 // the cost of their visible parts. Units still unread come first; only when
-// none is left does the time go to re-reading. Returns the seconds spent.
+// none is left does the time go to re-reading. Returns the seconds spent;
+// `fresh` (optional) gets the part that went to text not read before.
 float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
-                     float dt, int64_t now_ms);
+                     float dt, int64_t now_ms, float* fresh = nullptr);
+
+// What is kept per document besides its units.
+struct ReadingDocInfo {
+  std::string title;
+  float read_cost = -1.f;   // Σ cost × fraction over the current units
+  float total_cost = -1.f;  // -1: not known (no view credited it yet)
+  uint64_t position = 0;    // unit at the top of the last resting view
+};
+
+// The view rested this long on text not read before (fresh credit, not
+// moving fast) before its top unit becomes the reading position: a glance,
+// or lingering over what was read already, does not move it.
+inline constexpr float kReadingPositionDwell = 5.f;
+
+// Read cost of units [first, last) of `u`: Σ cost × fraction.
+float reading_read_cost(const ReadingUnits& u, const ReadingTrail& trail,
+                        size_t first, size_t last);
+
+// The automatic bookmark: the index of the unit to continue at. The
+// frontier is `position` (the last resting place) when the units still have
+// it; else the unit that became read last (newest `done_time`), else the
+// unit credited last. The answer is the first unread unit from the frontier
+// on, else the first unread unit of the document; none when nothing was
+// credited yet or everything is read.
+std::optional<size_t> reading_continue(const ReadingUnits& u,
+                                       const ReadingTrail& trail,
+                                       uint64_t position = 0);
 
 // One scroll position sample of a view.
 struct ReadingScrollSample {

@@ -5,6 +5,7 @@
 #include "xanatoo/reading.hpp"
 #include "xanatoo/types.hpp"
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -35,11 +36,13 @@ void save_annotation_layer_visibility(std::string_view layer_id, bool visible);
 // address. Load: the stored entries (no pending deltas). Save: writes the
 // entries' pending credit and seen bits as deltas added to what is stored
 // (other processes may have added too) and clears them; false when nothing
-// could be written (no store, no_save()). Clear: one document, or all with
-// an empty key.
+// could be written (no store, no_save()); `info` replaces the stored title,
+// progress and position where it knows them (non-empty, total ≥ 0,
+// position ≠ 0). Clear: one document, or all with an empty key.
 ReadingTrail load_reading_trail(std::string_view doc_key);
-bool save_reading_trail(std::string_view doc_key, std::string_view title,
+bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
                         ReadingTrail& trail, int64_t now_ms);
+std::optional<ReadingDocInfo> load_reading_doc(std::string_view doc_key);
 void clear_reading_trail(std::string_view doc_key);
 
 // Map stable keys ↔ current NodeIds after a document load/layout.

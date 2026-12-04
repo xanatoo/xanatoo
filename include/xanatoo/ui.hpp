@@ -357,6 +357,7 @@ enum class UiCommand {
   ToggleTrackReading,       // history: record reading (docs/READING.md)
   ClearReadingTrail,        // history: forget what was read on this page
   ClearAllReadingTrails,    // history: forget all reading trails
+  ContinueReading,          // go: where reading stopped (docs/READING.md)
   CheckForUpdate,
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links

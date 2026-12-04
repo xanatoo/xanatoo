@@ -8,6 +8,8 @@
 // after-image.
 
 #include "xanatoo/app.hpp"
+#include "xanatoo/editor.hpp"
+#include "xanatoo/locator.hpp"
 #include "xanatoo/reading.hpp"
 #include "xanatoo/sidestore.hpp"
 #include "xanatoo/theme.hpp"
@@ -15,6 +17,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <string>
 #include <unordered_set>
 
 namespace xanatoo::app {
@@ -52,14 +55,18 @@ std::string trail_key(App& app, Pane& p) {
 
 ReadingDoc& trail_doc(App& app, const std::string& key) {
   auto [it, fresh] = app.reading.docs.try_emplace(key);
-  if (fresh) it->second.trail = xanatoo::load_reading_trail(key);
+  if (fresh) {
+    it->second.trail = xanatoo::load_reading_trail(key);
+    if (auto info = xanatoo::load_reading_doc(key)) it->second.info = *info;
+  }
   return it->second;
 }
 
 // The reading units of a buffer; null while its document is still being
-// edited (rebuilt once it rested kSettleMs). A first document is built at
-// once.
-const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now) {
+// edited (rebuilt once it rested kSettleMs, or at once with `force`). A
+// first document is built at once.
+const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now,
+                                      bool force = false) {
   const DocBuffer* b = find_buf(app, id);
   if (!b) return nullptr;
   ReadingUnitsCache& c = app.reading.units[id];
@@ -68,7 +75,7 @@ const xanatoo::ReadingUnits* units_of(App& app, BufferId id, Uint32 now) {
     c.seen_gen = b->doc_gen;
     c.seen_at = now ? now : 1;
   }
-  if (c.valid && now - c.seen_at < kSettleMs) return nullptr;
+  if (c.valid && !force && now - c.seen_at < kSettleMs) return nullptr;
   c.units = xanatoo::reading_units(b->doc);
   c.doc_gen = b->doc_gen;
   c.valid = true;
@@ -130,15 +137,53 @@ void credit_views(App& app, const std::vector<int>& views, float dt,
     if (xanatoo::reading_moving_fast(
             std::vector<xanatoo::ReadingScrollSample>(p.reading.samples.begin(),
                                                       p.reading.samples.end()),
-            t, static_cast<float>(p.h)))
+            t, static_cast<float>(p.h))) {
+      p.reading.dwell = 0.f;
       continue;
+    }
     if (xanatoo::reading_idle(t, app.reading.last_input / 1000.0, screen_cost))
       continue;
     ReadingDoc& d = trail_doc(app, key);
     const float w = pi == app.focus ? 1.f : kOtherViewWeight;
-    if (xanatoo::reading_credit(d.trail, vis, dt * w, wall) > 0.f) ++d.version;
-    if (d.title.empty()) d.title = buffer_tab_label(app, p.buf);
+    float fresh = 0.f;
+    if (xanatoo::reading_credit(d.trail, vis, dt * w, wall, &fresh) > 0.f) {
+      ++d.version;
+      d.info.read_cost =
+          xanatoo::reading_read_cost(*u, d.trail, 0, u->units.size());
+      d.info.total_cost = u->total_cost;
+      if (d.info.total_cost > 0.f)
+        app.reading.progress[key] =
+            std::min(1.f, d.info.read_cost / d.info.total_cost);
+    }
+    // Resting here: the top unit on screen is where reading continues.
+    if (pi == app.focus) {
+      p.reading.dwell += fresh;
+      if (p.reading.dwell >= xanatoo::kReadingPositionDwell)
+        d.info.position = vis.front().key;
+    }
+    if (d.info.title.empty()) d.info.title = buffer_tab_label(app, p.buf);
   }
+}
+
+// Opening a page that was read before, at its top: say where reading
+// stopped (once per page and view).
+void offer_continue(App& app, int pi, Uint32 now) {
+  Pane& p = app.panes[pi];
+  if (pi != app.focus || p.layout_buf != p.buf) return;
+  const std::string key = trail_key(app, p);
+  if (key.empty() || key == p.reading.offered) return;
+  p.reading.offered = key;
+  if (p.scroll_y > 1.f || pane_paged(app, p)) return;
+  ReadingDoc& d = trail_doc(app, key);
+  if (d.trail.empty()) return;
+  const xanatoo::ReadingUnits* u = units_of(app, p.buf, now);
+  if (!u || !xanatoo::reading_continue(*u, d.trail, d.info.position)) return;
+  const float read = xanatoo::reading_read_cost(*u, d.trail, 0, u->units.size());
+  const int pct = u->total_cost > 0.f
+                      ? static_cast<int>(std::lround(100.f * std::min(1.f, read / u->total_cost)))
+                      : 0;
+  flash_status(app, "Read before (" + std::to_string(pct) +
+                        " %) \xE2\x80\x94 Go \xE2\x86\x92 Continue Reading");
 }
 
 }  // namespace
@@ -174,6 +219,7 @@ void update_reading(App& app) {
     ReadingView& rv = app.panes[pi].reading;
     if (rv.buf != app.panes[pi].buf) {
       rv.samples.clear();
+      rv.dwell = 0.f;
       rv.buf = app.panes[pi].buf;
     }
     rv.samples.push_back({t, app.panes[pi].scroll_y});
@@ -188,6 +234,7 @@ void update_reading(App& app) {
     if (app.view_settings.track_reading && window_active(app) &&
         !media_fullscreen(app))
       credit_views(app, views, dt, now);
+    offer_continue(app, app.focus, now);
   }
   if (rs.save_due == 0) rs.save_due = now + kSaveMs;
   if (static_cast<int32_t>(now - rs.save_due) >= 0) {
@@ -202,7 +249,125 @@ void update_reading(App& app) {
 void save_reading(App& app) {
   const int64_t wall = wall_ms();
   for (auto& [key, d] : app.reading.docs)
-    xanatoo::save_reading_trail(key, d.title, d.trail, wall);
+    xanatoo::save_reading_trail(key, d.info, d.trail, wall);
+}
+
+float reading_progress(App& app, std::string_view address) {
+  const std::string key = xanatoo::parse_locator(address).base;
+  if (key.empty()) return -1.f;
+  auto [it, fresh] = app.reading.progress.try_emplace(key, -1.f);
+  if (fresh)
+    if (auto info = xanatoo::load_reading_doc(key); info && info->total_cost > 0.f)
+      it->second = std::min(1.f, info->read_cost / info->total_cost);
+  return it->second;
+}
+
+const std::vector<float>& reading_outline(App& app) {
+  ReadingState& rs = app.reading;
+  Pane& p = focused_pane(app);
+  const Uint32 now = SDL_GetTicks();
+  const std::string key = trail_key(app, p);
+  const DocBuffer* b = find_buf(app, p.buf);
+  if (key.empty() || !b) {
+    rs.outline.assign(app.outline.size(), -1.f);
+    return rs.outline;
+  }
+  const ReadingDoc& d = trail_doc(app, key);
+  const bool same = rs.outline_buf == p.buf && rs.outline_gen == b->doc_gen &&
+                    rs.outline_rows == app.outline.size() &&
+                    rs.outline.size() == app.outline.size();
+  if (same && (rs.outline_version == d.version || now - rs.outline_built < kStripMs))
+    return rs.outline;
+  const xanatoo::ReadingUnits* u = units_of(app, p.buf, now);
+  if (!u) {
+    if (rs.outline.size() != app.outline.size())
+      rs.outline.assign(app.outline.size(), -1.f);
+    return rs.outline;
+  }
+  rs.outline_buf = p.buf;
+  rs.outline_gen = b->doc_gen;
+  rs.outline_rows = app.outline.size();
+  rs.outline_version = d.version;
+  rs.outline_built = now;
+  // A row covers its heading's units up to the next row at its level or
+  // above (its whole section, nested rows included). The preamble row:
+  // everything before the first heading.
+  const size_t n = app.outline.size();
+  std::vector<size_t> start(n, SIZE_MAX);
+  for (size_t i = 0; i < n; ++i) {
+    const OutlineEntry& e = app.outline[i];
+    if (e.preamble) {
+      start[i] = 0;
+      continue;
+    }
+    for (xanatoo::NodeId id : {e.node, e.section})
+      if (auto it = u->by_node.find(id); it != u->by_node.end()) {
+        start[i] = it->second.first;
+        break;
+      }
+  }
+  rs.outline.assign(n, -1.f);
+  for (size_t i = 0; i < n; ++i) {
+    if (start[i] == SIZE_MAX) continue;
+    size_t end = u->units.size();
+    for (size_t j = i + 1; j < n; ++j) {
+      if (start[j] == SIZE_MAX) continue;
+      if (app.outline[i].preamble || app.outline[j].level <= app.outline[i].level) {
+        end = start[j];
+        break;
+      }
+    }
+    if (end <= start[i]) continue;
+    float total = 0.f;
+    for (size_t k = start[i]; k < end; ++k) total += u->units[k].cost;
+    if (total <= 0.f) continue;
+    rs.outline[i] = std::min(
+        1.f, xanatoo::reading_read_cost(*u, d.trail, start[i], end) / total);
+  }
+  return rs.outline;
+}
+
+void continue_reading(App& app, int pi) {
+  if (pi < 0 || pi >= kMaxViews) return;
+  Pane& p = app.panes[pi];
+  const std::string key = trail_key(app, p);
+  if (key.empty()) {
+    flash_status(app, "No reading trail here");
+    return;
+  }
+  ReadingDoc& d = trail_doc(app, key);
+  const xanatoo::ReadingUnits* u = units_of(app, p.buf, SDL_GetTicks(), true);
+  const auto at =
+      u ? xanatoo::reading_continue(*u, d.trail, d.info.position) : std::nullopt;
+  if (!at) {
+    flash_status(app, d.trail.empty() ? "Nothing read on this page yet"
+                                      : "Everything on this page is read");
+    return;
+  }
+  const xanatoo::ReadingUnit unit = u->units[*at];
+  xanatoo::Document& doc = doc_of(app, p);
+  if (p.section_focus) set_pane_cut(app, p, xanatoo::enclosing_section(doc, unit.node));
+  expand_ancestors_for_node(app, unit.node);
+  reveal_hit(app, p, unit.node);
+  if (app.needs_layout) layout_panes(app);
+  p.sel = {};
+  p.sel.focus = {unit.node, 0, 0};
+  if (xanatoo::is_text_node_kind(doc.get(unit.node).kind))
+    xanatoo::ensure_valid_caret(doc, p.sel.focus);
+  p.sel.anchor = p.sel.focus;
+  scroll_caret_to_top(app, p);
+  // A chunk deep in a long block: its own part of the block.
+  if (unit.begin > 0.f && !pane_paged(app, p))
+    for (const xanatoo::LayoutBox& b : p.layout.boxes)
+      if (b.node == unit.node) {
+        const float y = b.y + b.height * unit.begin - 24.f;
+        p.scroll_y = std::clamp(y, 0.f, std::max(0.f, pane_max_scroll(app, p)));
+        app.needs_layout = true;
+        ensure_virtual_layout(app, p);
+        break;
+      }
+  reset_blink(app);
+  flash_status(app, "Continue reading");
 }
 
 const ReadingDoc* reading_doc_of(App& app, int pi) {
@@ -220,8 +385,10 @@ bool reading_trail_shown(App& app, int pi) {
 void clear_reading(App& app, int pi, bool all) {
   if (all) {
     xanatoo::clear_reading_trail({});
+    app.reading.progress.clear();
     for (auto& [key, d] : app.reading.docs) {
       d.trail.clear();
+      d.info = {};
       ++d.version;
     }
     return;
@@ -230,7 +397,9 @@ void clear_reading(App& app, int pi, bool all) {
   const std::string key = trail_key(app, app.panes[pi]);
   if (key.empty()) return;
   xanatoo::clear_reading_trail(key);
+  app.reading.progress.erase(key);
   ReadingDoc& d = trail_doc(app, key);
+  d.info = {};
   d.trail.clear();
   ++d.version;
 }

@@ -2,6 +2,22 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail, slice 3
+
+- Go → Continue Reading (`continue_reading`): the first unread unit from
+  the reading position on. The position is the top unit of the focused view
+  once it collected 5 s of fresh credit (text not read before) without
+  moving fast; without one, the unit read last (`done_time`). Expands
+  folds, honours section focus, lands inside long chunked blocks.
+- A page with a trail opened at its top flashes "Read before (N %) — Go →
+  Continue Reading" once per view.
+- Outline rows get a thin read bar (`reading_outline`, rebuilt ≤ 1/s);
+  History rows show "N % read" (`reading_progress`, from `reading_docs`).
+- Store: `reading_docs` gains `read_ms`, `total_ms`, `position`; `reading`
+  gains `done_time`. Tests in `tests/reading_tests.cpp`; checked under
+  Xvfb (restart, Continue Reading lands where the last session rested).
+- Next: slice 4 (speech credits, paged views, galleries).
+
 ## Status (2026-12-04) — Reading trail, slices 1 and 2
 
 - `reading.hpp` / `reading.cpp`: units (text blocks, 2000-byte chunks,
@@ -16,7 +32,7 @@
   `tests/reading_tests.cpp`; checked under Xvfb (strip shows, survives a
   restart).
 - Not yet: paged views (no scrollbar), speech crediting (slice 4).
-- Next: slice 3 (Continue Reading + frontier, outline percentages).
+- Slice 3 done (above).
 
 ## Status (2026-12-04) — Reading trail design
 

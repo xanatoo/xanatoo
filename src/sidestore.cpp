@@ -47,6 +47,15 @@ sqlite3* open_db(bool write) {
       "CREATE TABLE reading_docs ("
       "  doc_key TEXT PRIMARY KEY, title TEXT NOT NULL DEFAULT '',"
       "  last_time INTEGER NOT NULL);",
+      // Read and total cost of the page as last seen, for "62 % read".
+      "ALTER TABLE reading_docs ADD COLUMN read_ms INTEGER NOT NULL DEFAULT 0;"
+      "ALTER TABLE reading_docs ADD COLUMN total_ms INTEGER NOT NULL DEFAULT 0;"
+      // When a unit first counted as read: the Continue Reading frontier.
+      "ALTER TABLE reading ADD COLUMN done_time INTEGER NOT NULL DEFAULT 0;"
+      "UPDATE reading SET done_time = last_time "
+      "  WHERE credit_ms * 5 >= cost_ms * 4 AND cost_ms > 0;"
+      // The unit at the top of the last resting view (Continue Reading).
+      "ALTER TABLE reading_docs ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
   };
   sqlite::OpenOptions opt;
   opt.mode = write ? sqlite::OpenMode::Create
@@ -164,7 +173,8 @@ ReadingTrail load_reading_trail(std::string_view doc_key) {
   sqlite::Db db(open_db(false));
   if (!db) return trail;
   sqlite::Stmt st(db, "SELECT unit, cost_ms, credit_ms, seen, flags, "
-                      "first_time, last_time FROM reading WHERE doc_key = ?;",
+                      "first_time, last_time, done_time FROM reading "
+                      "WHERE doc_key = ?;",
                   {doc_key});
   while (st.row()) {
     ReadingEntry e;
@@ -174,12 +184,13 @@ ReadingTrail load_reading_trail(std::string_view doc_key) {
     e.flags = static_cast<uint8_t>(st.int64(4));
     e.first_time = st.int64(5);
     e.last_time = st.int64(6);
+    e.done_time = st.int64(7);
     trail.emplace(static_cast<uint64_t>(st.int64(0)), e);
   }
   return trail;
 }
 
-bool save_reading_trail(std::string_view doc_key, std::string_view title,
+bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
                         ReadingTrail& trail, int64_t now_ms) {
   if (doc_key.empty() || no_save()) return false;
   bool any = false;
@@ -193,12 +204,15 @@ bool save_reading_trail(std::string_view doc_key, std::string_view title,
   // Deltas: several processes reading the same document add up.
   sqlite::Stmt st(db,
       "INSERT INTO reading(doc_key, unit, cost_ms, credit_ms, seen, flags, "
-      "first_time, last_time) VALUES(?,?,?,?,?,?,?,?) "
+      "first_time, last_time, done_time) VALUES(?,?,?,?,?,?,?,?,?) "
       "ON CONFLICT(doc_key, unit) DO UPDATE SET "
       "cost_ms = excluded.cost_ms, "
       "credit_ms = min(credit_ms + excluded.credit_ms, 2 * excluded.cost_ms), "
       "seen = seen | excluded.seen, flags = flags | excluded.flags, "
-      "last_time = max(last_time, excluded.last_time);");
+      "last_time = max(last_time, excluded.last_time), "
+      "done_time = CASE WHEN done_time = 0 THEN excluded.done_time "
+      "  WHEN excluded.done_time = 0 THEN done_time "
+      "  ELSE min(done_time, excluded.done_time) END;");
   for (auto& [unit, e] : trail) {
     if (e.pending_credit <= 0.f && !e.pending_seen) continue;
     st.reset();
@@ -209,20 +223,54 @@ bool save_reading_trail(std::string_view doc_key, std::string_view title,
         .bind(5, static_cast<int64_t>(e.seen))
         .bind(6, static_cast<int64_t>(e.flags))
         .bind(7, e.first_time ? e.first_time : now_ms)
-        .bind(8, e.last_time ? e.last_time : now_ms);
+        .bind(8, e.last_time ? e.last_time : now_ms)
+        .bind(9, e.done_time);
     if (!st.run()) return false;
   }
+  // A negative total keeps the stored progress (not known this time), a
+  // zero position the stored position.
+  const bool progress = info.total_cost >= 0.f;
   sqlite::Stmt doc(db,
-      "INSERT INTO reading_docs(doc_key, title, last_time) VALUES(?,?,?) "
+      "INSERT INTO reading_docs(doc_key, title, last_time, read_ms, total_ms, "
+      "position) VALUES(?,?,?,?,?,?) "
       "ON CONFLICT(doc_key) DO UPDATE SET last_time = excluded.last_time, "
-      "title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END;");
-  doc.bind(1, doc_key).bind(2, title).bind(3, now_ms);
+      "title = CASE WHEN excluded.title = '' THEN title ELSE excluded.title END, "
+      "read_ms = CASE WHEN ? THEN excluded.read_ms ELSE read_ms END, "
+      "total_ms = CASE WHEN ? THEN excluded.total_ms ELSE total_ms END, "
+      "position = CASE WHEN excluded.position = 0 THEN position "
+      "  ELSE excluded.position END;");
+  doc.bind(1, doc_key)
+      .bind(2, info.title)
+      .bind(3, now_ms)
+      .bind(4, progress ? to_ms(info.read_cost) : int64_t{0})
+      .bind(5, progress ? to_ms(info.total_cost) : int64_t{0})
+      .bind(6, static_cast<int64_t>(info.position))
+      .bind(7, int64_t{progress ? 1 : 0})
+      .bind(8, int64_t{progress ? 1 : 0});
   if (!doc.run() || !tx.commit()) return false;
   for (auto& [unit, e] : trail) {
     e.pending_credit = 0.f;
     e.pending_seen = 0;
   }
   return true;
+}
+
+std::optional<ReadingDocInfo> load_reading_doc(std::string_view doc_key) {
+  if (doc_key.empty()) return std::nullopt;
+  sqlite::Db db(open_db(false));
+  if (!db) return std::nullopt;
+  sqlite::Stmt st(db, "SELECT title, read_ms, total_ms, position "
+                      "FROM reading_docs WHERE doc_key = ?;",
+                  {doc_key});
+  if (!st.row()) return std::nullopt;
+  ReadingDocInfo info;
+  info.title = st.text(0);
+  if (st.int64(2) > 0) {
+    info.read_cost = static_cast<float>(st.int64(1)) / 1000.f;
+    info.total_cost = static_cast<float>(st.int64(2)) / 1000.f;
+  }
+  info.position = static_cast<uint64_t>(st.int64(3));
+  return info;
 }
 
 void clear_reading_trail(std::string_view doc_key) {
@@ -245,7 +293,10 @@ void clear_reading_trail(std::string_view doc_key) {
 #else
 // Built without SQLite (e.g. Android first port): folds are not persisted.
 ReadingTrail load_reading_trail(std::string_view) { return {}; }
-bool save_reading_trail(std::string_view, std::string_view, ReadingTrail&,
+std::optional<ReadingDocInfo> load_reading_doc(std::string_view) {
+  return std::nullopt;
+}
+bool save_reading_trail(std::string_view, const ReadingDocInfo&, ReadingTrail&,
                         int64_t) {
   return false;
 }
