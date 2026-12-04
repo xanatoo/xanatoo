@@ -360,6 +360,10 @@ enum class UiCommand {
   ContinueReading,          // go: where reading stopped (docs/READING.md)
   SetReadingSpeed,          // arg: words per minute the reading trail assumes
   SetReadingPageTime,       // arg: seconds per page without text
+  ToggleReadingLearn,       // reading speed and page time follow the reader
+  ToggleReadingMargin,      // view: bars in the page margin beside what was read
+  MarkSectionRead,          // outline menu: the row's section counts as read
+  MarkSectionUnread,        // outline menu: forget what was read in it
   CheckForUpdate,
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links
@@ -499,6 +503,12 @@ struct UiState {
   bool has_reading_trail = false;  // the focused page has a trail to clear
   int reading_wpm = 250;
   int reading_page_s = 8;
+  bool reading_learn = false;
+  bool reading_margin = false;
+  // The outline row a right-click opened the menu for: its heading, its
+  // read share (< 0: no units to mark).
+  std::string outline_menu_title;
+  float outline_menu_read = -1.f;
   bool annotations_panel_open = false;
   int annotation_x = 0, annotation_y = 0, annotation_w = 0, annotation_h = 0;
   bool revisions_panel_open = false;
@@ -1044,6 +1054,8 @@ public:
   void open_revision_menu(float x, float y);
   // Right-click on a document scrollbar or page bar: the reading trail.
   void open_scrollbar_menu(float x, float y);
+  // The menu of an Outline panel row (UiState::outline_menu_*).
+  void open_outline_menu(float x, float y);
   // The Media panel's seek bar menu (UiState::media_menu).
   void open_media_menu(float x, float y);
   // A touch long press fired while the finger is still down. ImGui's left
@@ -1125,6 +1137,7 @@ private:
   bool download_menu_open_ = false;
   bool speech_menu_open_ = false;
   bool scrollbar_menu_open_ = false;
+  bool outline_menu_open_ = false;
   bool history_menu_open_ = false;
   bool revision_menu_open_ = false;
   bool media_menu_open_ = false;

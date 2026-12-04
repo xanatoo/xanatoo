@@ -73,9 +73,13 @@ everything on screen is full, the remaining budget is dropped.
 Proportional rather than top-down: after half the time a screen needs,
 everything on it reads as half done. That is honest (we cannot know where
 the eyes are) and it keeps a reader who starts at the bottom of the screen
-from being misrecorded. A hint can bias it later: the caret, the
-selection, a pointer resting over text, or the line Follow centres for
-speech each get a larger share.
+from being misrecorded. A hint biases it: the unit under the caret (and
+the selection's other end) while it moved within the last 30 s, and the
+unit under a pointer that moved within 30 s and is over the view's text,
+get three times their share (`ReadingVisible::weight`,
+`kReadingHintWeight`). A caret left where the page put it is no hint. The
+line Follow centres for speech needs none: speech credits what it reads
+itself (`heard`).
 
 ### Rate
 
@@ -87,6 +91,26 @@ all costs. Fixed layout pages learn their per-page cost the same way from
 page turns, kept separately for pages with and without a text layer, so a
 comic reader's pace and a PDF reader's pace do not mix. The learned values
 go into the state store, not `view.conf`.
+
+As built (`sample_pace`, `reading_pace_*`): the focused view keeps the
+attention it got since a scroll position, and the fresh part of it. When
+it moved on by ½–1½ screens (back, a jump or another page starts over)
+after at least 2 s of which at least a third went to text not read before
+(a reader slower than assumed fills the screen early, so not more), the
+units that left the screen are the sample: text as characters at the
+current costs, pages without text as pages, the attention split between
+the two by cost. `ReadingPace` keeps decayed sums (each sample against
+0.9 of all before); a sample under a third or over three times the
+current rate is dropped. Words per minute come after a minute of samples
+(100–800), seconds per page after five pages (1–120). Units carry their
+`ReadingKind` for this. The sums are kept in the side store table
+`reading_pace` (`text`, `page`); pages with and without a text layer are
+not told apart yet (a page with a text layer gives text units as well,
+the per-page cost is learned from pictures only). They are always
+learned; **Learn from My Reading** (`ViewSettings::reading_learn`, the
+Reading Speed and Time per Picture Page submenus, Preferences, off by
+default) makes them the reading speed whenever they differ by over 5 %
+(`apply_reading_pace`); picking a preset turns it off.
 
 ## Content without regular text
 
@@ -221,10 +245,13 @@ only half scrolled into view never becomes fully read. A unit counts as
   glance, does not move it. Without a stored position, the unit that
   became read last (`done_time`), else the one credited last. This is the
   automatic bookmark.
-- Optional, off by default: a faint bar in the left text margin per unit
-  (as `FreshMarks` draws new items), for paged / fullscreen reading where
-  no scrollbar is shown. Margin colour then is a style role `read` in
-  `DocStyle`, since it sits on the page.
+- Optional, off by default (`ViewSettings::reading_margin`; View menu,
+  the scrollbar menu, Preferences): a faint bar in the left text margin
+  per unit, its opacity the read share, 12 px left of the block (the
+  `FreshMarks` bars sit at 7 px), for paged / fullscreen reading where no
+  scrollbar is shown. Hidden with the trail. Its colour is the page
+  property `read-mark` in `DocStyle` (style sheet `(page (read-mark …))`),
+  since it sits on the page.
 - History panel: "62 % read" in the row tag (tab tooltip still to do).
 
 Read state is never mixed into the text colour (no greying of read
@@ -245,7 +272,11 @@ paragraphs); the page itself stays as authored.
   offering to include reading trails is still to do.
 - Outline right-click: **Mark Section Read / Unread** (flag `manual`;
   credit set to cost or removed). Handy after reading the same book
-  elsewhere.
+  elsewhere. The menu's title shows the row's "N % read". A row covers
+  its section up to the next row at its level or above
+  (`outline_ranges`). Read: `reading_mark_read` and an immediate save.
+  Unread: the store only adds deltas, so `forget_reading_units` deletes
+  the rows and sets the stored read cost at once.
 - **Right-click on the scrollbar** (or a paged view's page bar): the
   reading trail menu — Show on the Scrollbar, Record Reading, Continue
   Reading, **Reading Speed ▸** (150…600 words per minute,
@@ -295,8 +326,8 @@ paragraphs); the page itself stays as authored.
    gallery's single image.
 5. *(done)* Audio / video buckets on the media timeline, resume from the
    trail.
-6. Adaptive rate, attention hints (caret, pointer, Follow), margin bars,
-   Mark Section Read / Unread.
+6. *(done)* Adaptive rate, attention hints (caret, pointer; Follow is
+   covered by `heard`), margin bars, Mark Section Read / Unread.
 
 ## Open questions
 

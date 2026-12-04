@@ -569,7 +569,8 @@ const std::vector<UiHelpTopic> kTopics = {
     {"@panel:outline", "Outline panel",
      "Headings of the page by depth; articles are bold, sections regular. "
      "Click a heading to jump there, click a triangle to fold the section; "
-     "↑/↓ and Enter while focused."},
+     "↑/↓ and Enter while focused. Right-click a heading to mark its "
+     "section read or unread in the reading trail."},
     {"@panel:backlinks", "Backlinks panel",
      "Passages of open documents that link to this one. Click one to go "
      "there."},

@@ -16,7 +16,8 @@
         (mark (rgba 230 160 30 70))
         (bookmark (rgba 90 180 110 60))
         (author-mark (rgba 150 110 220 55))
-        (fresh-mark (rgba 60 165 120 200)))
+        (fresh-mark (rgba 60 165 120 200))
+        (read-mark (rgba 200 122 30 150)))
   ;; Not set here (no separate margin): (page (margin-background "#4a5568")
   ;; (margin-image "tile.png") (image "paper.png")) and (role article
   ;; (space-before 20) (space-after 20)); see desk.xss.

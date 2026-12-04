@@ -21,12 +21,15 @@ namespace xanatoo {
 // One reading unit of a document: a text block, a chunk of a long one, a
 // block image or a fixed-layout page. `begin` / `end` are the chunk's
 // fraction of the block's height (0 / 1 for a whole block).
+enum class ReadingKind : uint8_t { Text, Image, Page };
+
 struct ReadingUnit {
   NodeId node = INVALID_NODE;
   float begin = 0.f;
   float end = 1.f;
   uint64_t key = 0;
   float cost = 0.f;  // seconds at the reading rate
+  ReadingKind kind = ReadingKind::Text;
 };
 
 struct ReadingUnits {
@@ -104,7 +107,14 @@ struct ReadingVisible {
   float cost = 0.f;
   float top = 0.f;
   float bottom = 1.f;
+  // Attention hint (caret, selection, resting pointer): a larger share of
+  // the time.
+  float weight = 1.f;
+  ReadingKind kind = ReadingKind::Text;
 };
+
+// The share a hinted unit gets over an unhinted one.
+inline constexpr float kReadingHintWeight = 3.f;
 
 // A laid out block: its content y and height.
 struct ReadingBox {
@@ -134,6 +144,46 @@ float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
 // `fresh` (optional) gets the part that went to text not read before.
 float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
                      float dt, int64_t now_ms, float* fresh = nullptr);
+
+// ---- Marked by hand (outline: Mark Section Read / Unread) ----
+
+// Units [first, last) of `u` count as read in full: credit their cost, all
+// seen, flagged manual. Returns the seconds added.
+float reading_mark_read(ReadingTrail& trail, const ReadingUnits& u, size_t first,
+                        size_t last, int64_t now_ms);
+
+// Units [first, last) of `u` are forgotten; returns the keys removed (the
+// store drops their rows).
+std::vector<uint64_t> reading_mark_unread(ReadingTrail& trail, const ReadingUnits& u,
+                                          size_t first, size_t last);
+
+// ---- Pace: the reader's own speed ----
+
+// Decayed sums of what was read and the attention it took: text in
+// characters, pages without text in pages. A sample is a dwell that ended
+// with the view moving on by at least half a screen: the text that left the
+// screen, and the attention spent since the last sample.
+struct ReadingPace {
+  double spent = 0.0;   // seconds
+  double amount = 0.0;  // characters, or pages
+};
+
+// Each new sample weighs this much against all before it (older ones fade).
+inline constexpr double kReadingPaceDecay = 0.9;
+
+// Adds a sample; one far off the current estimate (`rate`: amount per
+// second, 0 = none yet; outside a third to three times of it) is dropped.
+// Returns whether it counted.
+bool reading_pace_add(ReadingPace& pace, double spent, double amount, double rate);
+
+// Words per minute learned from text, counted as the settings count them
+// (10 characters per second = 100 words per minute); none before a minute
+// of samples. Clamped to 100…800.
+std::optional<int> reading_pace_wpm(const ReadingPace& pace);
+
+// Seconds per page without text learned from page turns; none before five
+// pages. Clamped to 1…120.
+std::optional<int> reading_pace_page_s(const ReadingPace& pace);
 
 // ---- Audio and video: media time in buckets ----
 

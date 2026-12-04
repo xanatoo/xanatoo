@@ -2,6 +2,22 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Reading trail, slice 6
+
+- Attention hints: the caret's unit (moved within 30 s) and the unit under
+  a moving pointer get 3× the share of attention.
+- Outline right-click: Mark Section Read / Unread (`reading_mark_read`,
+  `reading_mark_unread` + `forget_reading_units`, which deletes rows).
+- Margin bars (off by default, `reading_margin`; style `read-mark`).
+- Adaptive rate: `sample_pace` learns text and picture-page pace into the
+  side store (`reading_pace`); "Learn from My Reading" (`reading_learn`,
+  off by default) applies it when it differs by over 5 %.
+- Tests in `tests/reading_tests.cpp`; checked under Xvfb (outline menu,
+  mark read / unread with the store rows, margin bars, a pace sample).
+- Open: pages with and without a text layer share one page pace; the
+  gallery's single picture view does not sample pace; a status-line mark
+  while recording is paused; the slice 5 open items below.
+
 ## Status (2026-12-04) — Reading trail, slice 5
 
 - Audio / video: `reading_play` credits 10 s buckets (`t:<s>`) for
@@ -15,8 +31,6 @@
 - Open: a "Clear Played Trail" entry in the Media panel menu; the resume
   flash is overwritten when a page's Continue Reading hint shows at the
   same moment.
-- Next: slice 6 (adaptive rate, attention hints, margin bars, Mark
-  Section Read / Unread).
 
 ## Status (2026-12-04) — Reading trail: colour and scrollbar menu
 

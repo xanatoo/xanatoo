@@ -58,6 +58,11 @@ sqlite3* open_db(bool write) {
       "ALTER TABLE reading_docs ADD COLUMN position INTEGER NOT NULL DEFAULT 0;",
       // Audio / video: the play position to resume at.
       "ALTER TABLE reading_docs ADD COLUMN media_ms INTEGER NOT NULL DEFAULT 0;",
+      // The reader's learned pace: decayed sums of attention (ms) and what
+      // it read (characters or pages, × 1000).
+      "CREATE TABLE reading_pace ("
+      "  kind TEXT PRIMARY KEY, spent_ms INTEGER NOT NULL,"
+      "  amount_milli INTEGER NOT NULL);",
   };
   sqlite::OpenOptions opt;
   opt.mode = write ? sqlite::OpenMode::Create
@@ -299,6 +304,51 @@ void clear_reading_trail(std::string_view doc_key) {
   tx.commit();
 }
 
+void forget_reading_units(std::string_view doc_key, std::span<const uint64_t> units,
+                          float read_cost) {
+  if (no_save() || doc_key.empty() || units.empty()) return;
+  sqlite::Db db(open_db(false));
+  if (!db) return;
+  sqlite::Tx tx(db);
+  if (!tx.ok()) return;
+  sqlite::Stmt st(db, "DELETE FROM reading WHERE doc_key = ? AND unit = ?;");
+  for (uint64_t unit : units) {
+    st.reset();
+    st.bind(1, doc_key).bind(2, static_cast<int64_t>(unit));
+    if (!st.run()) return;
+  }
+  if (read_cost >= 0.f)
+    sqlite::Stmt(db, "UPDATE reading_docs SET read_ms = ? WHERE doc_key = ?;")
+        .bind(1, to_ms(read_cost))
+        .bind(2, doc_key)
+        .run();
+  tx.commit();
+}
+
+std::optional<ReadingPace> load_reading_pace(std::string_view kind) {
+  sqlite::Db db(open_db(false));
+  if (!db) return std::nullopt;
+  sqlite::Stmt st(db, "SELECT spent_ms, amount_milli FROM reading_pace WHERE kind = ?;",
+                  {kind});
+  if (!st.row()) return std::nullopt;
+  return ReadingPace{static_cast<double>(st.int64(0)) / 1000.0,
+                     static_cast<double>(st.int64(1)) / 1000.0};
+}
+
+void save_reading_pace(std::string_view kind, const ReadingPace& pace) {
+  if (no_save()) return;
+  sqlite::Db db(open_db(true));
+  if (!db) return;
+  sqlite::Stmt st(db,
+      "INSERT INTO reading_pace(kind, spent_ms, amount_milli) VALUES(?,?,?) "
+      "ON CONFLICT(kind) DO UPDATE SET spent_ms = excluded.spent_ms, "
+      "amount_milli = excluded.amount_milli;");
+  st.bind(1, kind)
+      .bind(2, static_cast<int64_t>(std::llround(pace.spent * 1000.0)))
+      .bind(3, static_cast<int64_t>(std::llround(pace.amount * 1000.0)));
+  st.run();
+}
+
 #else
 // Built without SQLite (e.g. Android first port): folds are not persisted.
 ReadingTrail load_reading_trail(std::string_view) { return {}; }
@@ -310,6 +360,9 @@ bool save_reading_trail(std::string_view, const ReadingDocInfo&, ReadingTrail&,
   return false;
 }
 void clear_reading_trail(std::string_view) {}
+void forget_reading_units(std::string_view, std::span<const uint64_t>, float) {}
+std::optional<ReadingPace> load_reading_pace(std::string_view) { return std::nullopt; }
+void save_reading_pace(std::string_view, const ReadingPace&) {}
 void load_section_folds(std::string_view, std::unordered_set<std::string>& folded_keys) {
   folded_keys.clear();
 }

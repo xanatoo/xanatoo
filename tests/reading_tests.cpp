@@ -231,6 +231,69 @@ void test_reading_media() {
   EXPECT(reading_media_resume(590.0, 0.0) == std::optional<double>(590.0));
 }
 
+void test_reading_slice6() {
+  // Hints: a weighted unit gets its weight's share of the time.
+  {
+    ReadingTrail t;
+    std::vector<ReadingVisible> vis{{11, 10.f, 0.f, 1.f}, {21, 10.f, 0.f, 1.f}};
+    vis[1].weight = kReadingHintWeight;
+    reading_credit(t, vis, 4.f, 1);
+    EXPECT(near(t[11].credit, 1.f) && near(t[21].credit, 3.f));
+  }
+  // Mark read / unread.
+  {
+    const ReadingUnits u = two_blocks();
+    ReadingTrail t;
+    std::vector<ReadingVisible> vis{{11, 4.f, 0.f, 1.f}};
+    reading_credit(t, vis, 1.f, 1);
+    EXPECT(near(reading_mark_read(t, u, 0, 2, 50), 3.f + 2.f));
+    EXPECT(near(t[11].credit, 4.f) && t[11].seen == kReadingAllSeen &&
+           (t[11].flags & kReadManual) && t[11].done_time == 50 &&
+           near(t[11].pending_credit, 4.f));
+    EXPECT(near(t[21].credit, 2.f) && t[21].first_time == 50);
+    EXPECT(!t.contains(22));
+    // Marking again adds nothing.
+    EXPECT(near(reading_mark_read(t, u, 0, 2, 60), 0.f) && t[11].done_time == 50);
+    const std::vector<uint64_t> gone = reading_mark_unread(t, u, 1, 3);
+    EXPECT(gone == std::vector<uint64_t>{21});
+    EXPECT(t.contains(11) && !t.contains(21));
+    EXPECT(reading_mark_unread(t, u, 0, 99).size() == 1 && t.empty());
+  }
+  // Units carry their kind.
+  {
+    const ReadingUnits u = reading_units(parse_markup("Some text.\n"));
+    EXPECT(!u.units.empty() && u.units[0].kind == ReadingKind::Text);
+  }
+  // Pace.
+  {
+    ReadingPace p;
+    EXPECT(!reading_pace_wpm(p) && !reading_pace_page_s(p));
+    EXPECT(!reading_pace_add(p, 0.0, 100.0, 0.0));
+    // 20 chars/s over two minutes: 200 words per minute.
+    for (int i = 0; i < 12; ++i) EXPECT(reading_pace_add(p, 10.0, 200.0, 25.0));
+    EXPECT(reading_pace_wpm(p) == std::optional<int>(200));
+    // Far off (ten times faster): dropped.
+    EXPECT(!reading_pace_add(p, 1.0, 200.0, 20.0));
+    EXPECT(reading_pace_wpm(p) == std::optional<int>(200));
+    // A slower stretch pulls it down, newer samples weigh more.
+    for (int i = 0; i < 5; ++i) reading_pace_add(p, 10.0, 100.0, 20.0);
+    const int slower = reading_pace_wpm(p).value_or(0);
+    EXPECT(slower > 100 && slower < 200);
+    // Clamped.
+    ReadingPace fast{100.0, 100.0 * 200.0};
+    EXPECT(reading_pace_wpm(fast) == std::optional<int>(800));
+    // Pages: none before five, then seconds per page.
+    ReadingPace pages;
+    reading_pace_add(pages, 12.0, 1.0, 0.0);
+    EXPECT(!reading_pace_page_s(pages));
+    // (Decayed: six samples are not quite five pages yet.)
+    for (int i = 0; i < 5; ++i) reading_pace_add(pages, 12.0, 1.0, 1.0 / 12.0);
+    EXPECT(!reading_pace_page_s(pages));
+    for (int i = 0; i < 3; ++i) reading_pace_add(pages, 12.0, 1.0, 1.0 / 12.0);
+    EXPECT(reading_pace_page_s(pages) == std::optional<int>(12));
+  }
+}
+
 void test_reading_continue() {
   ReadingUnits u;
   for (uint64_t k = 1; k <= 5; ++k) u.units.push_back(unit(k, 2.f));
@@ -362,6 +425,21 @@ void test_reading_store() {
     ReadingTrail o;
     reading_credit(o, vis, 1.f, 1);
     save_reading_trail("file:/other.md", {}, o, 1);
+    // Unread: the rows go, the read cost follows.
+    ReadingTrail f;
+    std::vector<ReadingVisible> two{{11, 2.f, 0.f, 1.f}, {12, 2.f, 0.f, 1.f}};
+    reading_credit(f, two, 4.f, 8000);
+    EXPECT(save_reading_trail("file:/forget.md", progress(4.f, 4.f, 0), f, 8000));
+    const std::vector<uint64_t> drop{12};
+    forget_reading_units("file:/forget.md", drop, 2.f);
+    const ReadingTrail fl = load_reading_trail("file:/forget.md");
+    EXPECT(fl.contains(11) && !fl.contains(12));
+    EXPECT(near(load_reading_doc("file:/forget.md").value_or(ReadingDocInfo{}).read_cost, 2.f));
+    // The learned pace.
+    EXPECT(!load_reading_pace("text"));
+    save_reading_pace("text", ReadingPace{120.5, 2410.25});
+    const ReadingPace lp = load_reading_pace("text").value_or(ReadingPace{});
+    EXPECT(std::fabs(lp.spent - 120.5) < 1e-3 && std::fabs(lp.amount - 2410.25) < 1e-3);
     clear_reading_trail("file:/book.md");
     EXPECT(load_reading_trail("file:/book.md").empty());
     EXPECT(!load_reading_trail("file:/other.md").empty());
@@ -391,6 +469,7 @@ void test_reading(int& passed, int& failed) {
   test_reading_visible();
   test_reading_hear();
   test_reading_media();
+  test_reading_slice6();
   test_reading_gates();
   test_reading_store();
   passed += g_passed;

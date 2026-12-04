@@ -818,6 +818,8 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
         w && w->role == WindowRole::Downloads &&
         right_click_downloads_panel(app, rx, ry))
       return;
+    // An Outline row: mark its section read / unread.
+    if (right_click_outline(app, rx, ry)) return;
     // The Media panel: bookmarks of the file and of a position.
     if (FloatWindow* w = float_at(app, rx, ry);
         w && w->role == WindowRole::Media && right_click_media_panel(app, rx, ry))

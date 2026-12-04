@@ -41,6 +41,12 @@ struct ViewSettings {
   // (comic, scan) takes.
   int reading_wpm = 250;
   int reading_page_s = 8;
+  // Learn both from how fast the reader moves on (state store: the pace);
+  // picking a speed turns it off.
+  bool reading_learn = false;
+  // A faint bar in the page margin beside what was read (style role
+  // `read-mark`); off by default, the scrollbar is enough mostly.
+  bool reading_margin = false;
   // Split view: hovering a link in the left pane previews it on the right.
   // Off by default: the right pane changing without a click confuses.
   bool hover_preview = false;

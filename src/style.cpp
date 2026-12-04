@@ -209,6 +209,7 @@ class SheetReader {
         else if (prop == "bookmark") color(v, style_.bookmark);
         else if (prop == "author-mark") color(v, style_.author_mark);
         else if (prop == "fresh-mark") color(v, style_.fresh_mark);
+        else if (prop == "read-mark") color(v, style_.read_mark);
         else warn("unknown page property " + prop);
       });
     } else if (head == "fonts") {
@@ -899,6 +900,7 @@ void copy_style_group(DocStyle& dst, const DocStyle& src, unsigned groups) {
     dst.bookmark = src.bookmark;
     dst.author_mark = src.author_mark;
     dst.fresh_mark = src.fresh_mark;
+    dst.read_mark = src.read_mark;
   }
   if (groups & kStyleFonts) {
     dst.fonts = src.fonts;

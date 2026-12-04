@@ -1428,4 +1428,18 @@ void draw_floats(App& app) {
   }
 }
 
+bool right_click_outline(App& app, int mx, int my) {
+  FloatWindow* w = float_at(app, mx, my);
+  if (!w || w->role != WindowRole::Outline) return false;
+  auto [cx, cy, cw, ch] = float_client_rect(app, *w);
+  if (mx < cx || mx >= cx + cw || my < cy || my >= cy + ch) return false;
+  const int row = static_cast<int>(
+      (static_cast<float>(my - cy) + w->scroll) / outline_row_step(app));
+  if (row < 0 || row >= static_cast<int>(app.outline.size())) return false;
+  app.outline_sel = row;
+  app.outline_menu_row = row;
+  app.ui.open_outline_menu(static_cast<float>(mx), static_cast<float>(my));
+  return true;
+}
+
 }  // namespace xanatoo::app

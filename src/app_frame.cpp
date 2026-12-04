@@ -258,6 +258,17 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.has_reading_trail = reading_trail_shown(app, app.focus);
   ui_state.reading_wpm = app.view_settings.reading_wpm;
   ui_state.reading_page_s = app.view_settings.reading_page_s;
+  ui_state.reading_learn = app.view_settings.reading_learn;
+  ui_state.reading_margin = app.view_settings.reading_margin;
+  ui_state.outline_menu_title.clear();
+  ui_state.outline_menu_read = -1.f;
+  if (app.outline_menu_row >= 0 &&
+      static_cast<size_t>(app.outline_menu_row) < app.outline.size()) {
+    ui_state.outline_menu_title = app.outline[static_cast<size_t>(app.outline_menu_row)].text;
+    const std::vector<float>& rows = reading_outline(app);
+    if (static_cast<size_t>(app.outline_menu_row) < rows.size())
+      ui_state.outline_menu_read = rows[static_cast<size_t>(app.outline_menu_row)];
+  }
   ui_state.hover_preview = app.view_settings.hover_preview;
   ui_state.history_rewinds = app.view_settings.history_rewinds;
   ui_state.auto_links = app.view_settings.auto_links;
@@ -3594,6 +3605,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         app.view_settings.reading_wpm = std::clamp(v, 50, 2000);
       else
         app.view_settings.reading_page_s = std::clamp(v, 1, 600);
+      app.view_settings.reading_learn = false;  // a chosen speed holds
       xanatoo::save_view_settings(app.view_settings);
       reading_costs_changed(app);
       flash_status(app, cmd == C::SetReadingSpeed
@@ -3606,6 +3618,34 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ContinueReading:
       continue_reading(app, app.focus);
       break;
+    case C::ToggleReadingLearn:
+      app.view_settings.reading_learn = !app.view_settings.reading_learn;
+      xanatoo::save_view_settings(app.view_settings);
+      if (app.view_settings.reading_learn) apply_reading_pace(app);
+      flash_status(app, app.view_settings.reading_learn
+                            ? "Reading speed follows your reading (now " +
+                                  std::to_string(app.view_settings.reading_wpm) +
+                                  " words per minute)"
+                            : "Reading speed stays at " +
+                                  std::to_string(app.view_settings.reading_wpm) +
+                                  " words per minute");
+      break;
+    case C::ToggleReadingMargin:
+      app.view_settings.reading_margin = !app.view_settings.reading_margin;
+      xanatoo::save_view_settings(app.view_settings);
+      flash_status(app, app.view_settings.reading_margin
+                            ? "Reading trail shown in the page margin"
+                            : "Reading trail not shown in the page margin");
+      break;
+    case C::MarkSectionRead:
+    case C::MarkSectionUnread: {
+      const int row = std::exchange(app.outline_menu_row, -1);
+      if (row < 0) break;
+      const bool read = cmd == C::MarkSectionRead;
+      if (mark_outline_section(app, static_cast<size_t>(row), read))
+        flash_status(app, read ? "Section marked read" : "Section marked unread");
+      break;
+    }
     case C::ClearAllReadingTrails:
       clear_reading(app, app.focus, true);
       flash_status(app, "All reading trails cleared");
@@ -3992,6 +4032,8 @@ static void draw_pane_overlays(App& app, int i) {
       xanatoo::sdl::draw_rect(app.sdl, &r);
     }
   }
+  // What was read: a faint bar further out in the margin.
+  draw_reading_margin(app, i);
   // New since last time: a thin bar in the gutter left of each item.
   if (const auto& bars = fresh_bars(app, pane); !bars.empty()) {
     const xanatoo::Rgba& c = app.style.fresh_mark;

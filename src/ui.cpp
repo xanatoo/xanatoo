@@ -2229,6 +2229,7 @@ void Ui::close_popups() {
   zoom_menu_open_ = false;
   bookmark_menu_open_ = download_menu_open_ = speech_menu_open_ = false;
   scrollbar_menu_open_ = false;
+  outline_menu_open_ = false;
   media_menu_open_ = history_menu_open_ = revision_menu_open_ = false;
 }
 
@@ -2271,6 +2272,12 @@ void Ui::open_download_menu(float x, float y) {
 
 void Ui::open_scrollbar_menu(float x, float y) {
   scrollbar_menu_open_ = true;
+  context_x_ = x;
+  context_y_ = y;
+}
+
+void Ui::open_outline_menu(float x, float y) {
+  outline_menu_open_ = true;
   context_x_ = x;
   context_y_ = y;
 }
@@ -4418,6 +4425,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Reading trail on the scrollbar", nullptr,
                           state.reading_trail))
         cmd = UiCommand::ToggleReadingTrail;
+      if (ImGui::MenuItem("Reading trail in the page margin", nullptr,
+                          state.reading_margin))
+        cmd = UiCommand::ToggleReadingMargin;
       if (ImGui::MenuItem("Make web addresses clickable", nullptr,
                           state.auto_links))
         cmd = UiCommand::ToggleAutoLinks;
@@ -4975,11 +4985,19 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       cmd = UiCommand::ToggleTrackReading;
     menu_item_cmd("Continue Reading", UiCommand::ContinueReading, cmd,
                   state.has_reading_trail);
+    if (ImGui::MenuItem("Bars in the Page Margin", nullptr, state.reading_margin))
+      cmd = UiCommand::ToggleReadingMargin;
     ImGui::Separator();
     if (ImGui::BeginMenu("Reading Speed")) {
+      const std::string learned =
+          "Learn from My Reading (now " + std::to_string(state.reading_wpm) + ")";
+      if (ImGui::MenuItem(learned.c_str(), nullptr, state.reading_learn))
+        cmd = UiCommand::ToggleReadingLearn;
+      ImGui::Separator();
       for (int wpm : {150, 200, 250, 300, 400, 600}) {
         const std::string label = std::to_string(wpm) + " words per minute";
-        if (ImGui::MenuItem(label.c_str(), nullptr, state.reading_wpm == wpm)) {
+        if (ImGui::MenuItem(label.c_str(), nullptr,
+                            !state.reading_learn && state.reading_wpm == wpm)) {
           cmd = UiCommand::SetReadingSpeed;
           result.arg = std::to_string(wpm);
         }
@@ -4987,9 +5005,15 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::EndMenu();
     }
     if (ImGui::BeginMenu("Time per Picture Page")) {
+      const std::string learned =
+          "Learn from My Reading (now " + std::to_string(state.reading_page_s) + " s)";
+      if (ImGui::MenuItem(learned.c_str(), nullptr, state.reading_learn))
+        cmd = UiCommand::ToggleReadingLearn;
+      ImGui::Separator();
       for (int s : {3, 5, 8, 15, 30}) {
         const std::string label = std::to_string(s) + " seconds";
-        if (ImGui::MenuItem(label.c_str(), nullptr, state.reading_page_s == s)) {
+        if (ImGui::MenuItem(label.c_str(), nullptr,
+                            !state.reading_learn && state.reading_page_s == s)) {
           cmd = UiCommand::SetReadingPageTime;
           result.arg = std::to_string(s);
         }
@@ -5004,6 +5028,30 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                     UiCommand::ClearAllReadingTrails, cmd);
       ImGui::EndMenu();
     }
+    ImGui::EndPopup();
+  }
+
+  // ---- Menu of an Outline panel row: its section's reading trail ----
+  if (outline_menu_open_) {
+    ImGui::SetNextWindowPos(ImVec2(context_x_, context_y_), ImGuiCond_Appearing);
+    ImGui::OpenPopup("##outline_menu");
+    outline_menu_open_ = false;
+  }
+  if (ImGui::BeginPopup("##outline_menu")) {
+    std::string label = state.outline_menu_title.empty() ? std::string("Section")
+                                                         : state.outline_menu_title;
+    if (label.size() > 64) label = elide_middle(label, 28);
+    if (state.outline_menu_read >= 0.f)
+      label += "  \xC2\xB7  " +
+               std::to_string(static_cast<int>(state.outline_menu_read * 100.f + 0.5f)) +
+               " % read";
+    ImGui::TextDisabled("%s", label.c_str());
+    ImGui::Separator();
+    const bool units = state.outline_menu_read >= 0.f;
+    menu_item_cmd("Mark Section Read", UiCommand::MarkSectionRead, cmd,
+                  units && state.outline_menu_read < 1.f);
+    menu_item_cmd("Mark Section Unread", UiCommand::MarkSectionUnread, cmd,
+                  units && state.outline_menu_read > 0.f);
     ImGui::EndPopup();
   }
 
@@ -5771,6 +5819,12 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       toggle("Record reading", state.track_reading,
              UiCommand::ToggleTrackReading,
              "Remember what was on screen long enough to be read");
+      toggle("Reading trail in the page margin", state.reading_margin,
+             UiCommand::ToggleReadingMargin,
+             "A faint bar beside the text that was read");
+      toggle("Learn my reading speed", state.reading_learn,
+             UiCommand::ToggleReadingLearn,
+             "The reading trail follows how fast you move on");
       toggle("Justify text", state.justify, UiCommand::ToggleJustify,
              "Wrapped body lines fill the column");
 #ifdef __ANDROID__

@@ -304,6 +304,15 @@ struct ReadingView {
   BufferId buf = kNoBuffer;
   std::string offered;  // page the "read before" hint was given for
   float dwell = 0.f;    // fresh credit since the view last moved fast
+  // Attention hint: the caret / selection as last seen and when it last
+  // moved (0: not since the page came; a caret left alone is no hint).
+  xanatoo::Selection hint_sel{};
+  Uint32 hint_sel_at = 0;
+  // Pace sample in progress (reading_pace_*): the scroll position it
+  // started at, the attention spent since and the part that was fresh.
+  float pace_y = -1.f;  // < 0: none
+  float pace_spent = 0.f;
+  float pace_fresh = 0.f;
   std::deque<xanatoo::ReadingScrollSample> samples;
   uint64_t strip_layout = 0;
   uint64_t strip_version = 0;
@@ -1541,6 +1550,11 @@ struct ReadingState {
   size_t outline_rows = 0;
   Uint32 outline_built = 0;
   Uint32 last_input = 0;   // SDL ticks of the last key / pointer / touch
+  Uint32 pointer_moved = 0;  // SDL ticks of the last pointer motion (hints)
+  // The reader's learned pace (state store), loaded on first use.
+  bool pace_loaded = false;
+  xanatoo::ReadingPace pace_text;
+  xanatoo::ReadingPace pace_page;
   Uint32 last_sample = 0;  // SDL ticks of the last crediting sample
   Uint32 save_due = 0;     // when the trails are next written
   // Bumped when the reading speed changes: units are rebuilt and entry
@@ -1876,6 +1890,7 @@ struct App {
   bool outline_mode = false;
   std::vector<xanatoo::OutlineEntry> outline;
   int outline_sel = 0;
+  int outline_menu_row = -1;  // the row the outline menu was opened for
   bool backlinks_mode = false;
   std::vector<xanatoo::BacklinkEntry> backlinks;
   int backlinks_sel = 0;
@@ -3308,6 +3323,14 @@ bool reading_trail_shown(App& app, int pi);
 float reading_progress(App& app, std::string_view address);
 // The read fraction of each `app.outline` row (-1 where it has no units).
 const std::vector<float>& reading_outline(App& app);
+// Outline right-click: the row's section counts as read in full (flagged
+// manual), or is forgotten. False when the row has no units.
+bool mark_outline_section(App& app, size_t row, bool read);
+// Reading speed learning (ViewSettings::reading_learn): the stored pace
+// becomes the reading speed and page time when it differs by over 5 %.
+void apply_reading_pace(App& app);
+// Outline right-click on a row: its reading menu. False off the rows.
+bool right_click_outline(App& app, int mx, int my);
 // Go → Continue Reading: scrolls view `pi` to where reading stopped.
 void continue_reading(App& app, int pi);
 // Audio / video: where to resume `url` (Media panel, as opened) from its
@@ -3315,6 +3338,9 @@ void continue_reading(App& app, int pi);
 std::optional<double> reading_resume_at(App& app, const std::string& url);
 // The played buckets of the Media panel's file along its seek bar.
 void draw_media_trail(App& app, const SDL_Rect& bar);
+// Margin bars (ViewSettings::reading_margin): a bar left of each read unit
+// in view `pi`, its opacity the read share; inside the pane clip.
+void draw_reading_margin(App& app, int pi);
 // Reading speed (words per minute) or seconds per page without text
 // changed: costs are recomputed.
 void reading_costs_changed(App& app);

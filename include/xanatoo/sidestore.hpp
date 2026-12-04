@@ -6,6 +6,7 @@
 #include "xanatoo/types.hpp"
 
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -45,6 +46,15 @@ bool save_reading_trail(std::string_view doc_key, const ReadingDocInfo& info,
                         ReadingTrail& trail, int64_t now_ms);
 std::optional<ReadingDocInfo> load_reading_doc(std::string_view doc_key);
 void clear_reading_trail(std::string_view doc_key);
+// Mark Section Unread: drops these units' rows (deltas only ever add) and
+// sets the document's read cost to `read_cost` (< 0: keep it).
+void forget_reading_units(std::string_view doc_key, std::span<const uint64_t> units,
+                          float read_cost = -1.f);
+
+// The reader's learned pace (reading_pace_*), by kind ("text", "page");
+// kept in the state store, not view.conf.
+std::optional<ReadingPace> load_reading_pace(std::string_view kind);
+void save_reading_pace(std::string_view kind, const ReadingPace& pace);
 
 // Map stable keys ↔ current NodeIds after a document load/layout.
 void folds_keys_to_ids(const Document& doc,

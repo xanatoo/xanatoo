@@ -72,11 +72,11 @@ ReadingUnits reading_units(const Document& doc, const ReadingCosts& costs) {
   std::unordered_map<uint64_t, uint32_t> occurrences;
   const float rate = std::max(1.f, costs.chars_per_second);
   auto add = [&](NodeId node, float begin, float end, std::string_view keytext,
-                 float cost) {
+                 float cost, ReadingKind kind = ReadingKind::Text) {
     uint64_t key = reading_hash(keytext);
     if (const uint32_t n = occurrences[key]++; n > 0)
       key = reading_hash(std::string(keytext) + "\x1f#" + std::to_string(n));
-    out.units.push_back(ReadingUnit{node, begin, end, key, cost});
+    out.units.push_back(ReadingUnit{node, begin, end, key, cost, kind});
     out.total_cost += cost;
   };
   std::function<void(NodeId)> visit = [&](NodeId id) {
@@ -85,9 +85,9 @@ ReadingUnits reading_units(const Document& doc, const ReadingCosts& costs) {
     if (n.id != id) return;
     const uint32_t first = static_cast<uint32_t>(out.units.size());
     if (n.kind == NodeKind::Image && !n.src.empty()) {
-      add(id, 0.f, 1.f, "image:" + n.src, costs.image);
+      add(id, 0.f, 1.f, "image:" + n.src, costs.image, ReadingKind::Image);
     } else if (n.kind == NodeKind::Page) {
-      add(id, 0.f, 1.f, "page:" + n.src, costs.page);
+      add(id, 0.f, 1.f, "page:" + n.src, costs.page, ReadingKind::Page);
     } else if (text_block(n)) {
       std::string raw;
       float extra = 0.f;
@@ -180,7 +180,8 @@ float reading_credit(ReadingTrail& trail, std::span<const ReadingVisible> vis,
     const uint16_t bits = reading_slices(v.top, v.bottom);
     e.pending_seen |= static_cast<uint16_t>(bits & ~e.seen);
     e.seen |= bits;
-    items.push_back({&e, v.cost * (std::min(v.bottom, 1.f) - std::max(v.top, 0.f))});
+    items.push_back({&e, v.cost * (std::min(v.bottom, 1.f) - std::max(v.top, 0.f)) *
+                             std::max(v.weight, 0.f)});
   }
   // First pass: what is not read yet; else re-reading up to the cap.
   for (const bool reread : {false, true}) {
@@ -253,7 +254,7 @@ std::vector<ReadingVisible> reading_visible(const ReadingUnits& u,
       const float v0 = std::max(unit.begin, f0), v1 = std::min(unit.end, f1);
       if (h <= 0.f || v1 <= v0) continue;
       const float a = (v0 - unit.begin) / h, z = (v1 - unit.begin) / h;
-      vis.push_back({unit.key, unit.cost, a, z});
+      vis.push_back({unit.key, unit.cost, a, z, 1.f, unit.kind});
       screen_cost += unit.cost * (z - a);
     }
   }
@@ -297,6 +298,63 @@ float reading_hear(ReadingTrail& trail, const ReadingUnits& u, NodeId node,
     spent += share;
   }
   return spent;
+}
+
+float reading_mark_read(ReadingTrail& trail, const ReadingUnits& u, size_t first,
+                        size_t last, int64_t now_ms) {
+  float added = 0.f;
+  last = std::min(last, u.units.size());
+  for (size_t i = first; i < last; ++i) {
+    const ReadingUnit& unit = u.units[i];
+    if (unit.cost <= 0.f) continue;
+    ReadingEntry& e = trail[unit.key];
+    e.cost = unit.cost;
+    if (e.first_time == 0) e.first_time = now_ms;
+    e.pending_seen |= static_cast<uint16_t>(kReadingAllSeen & ~e.seen);
+    e.seen = kReadingAllSeen;
+    e.flags |= kReadManual;
+    e.last_time = now_ms;
+    if (e.credit < unit.cost) {
+      const float add = unit.cost - e.credit;
+      e.credit += add;
+      e.pending_credit += add;
+      added += add;
+    }
+    if (e.done_time == 0) e.done_time = now_ms;
+  }
+  return added;
+}
+
+std::vector<uint64_t> reading_mark_unread(ReadingTrail& trail, const ReadingUnits& u,
+                                          size_t first, size_t last) {
+  std::vector<uint64_t> keys;
+  last = std::min(last, u.units.size());
+  for (size_t i = first; i < last; ++i)
+    if (trail.erase(u.units[i].key)) keys.push_back(u.units[i].key);
+  return keys;
+}
+
+bool reading_pace_add(ReadingPace& pace, double spent, double amount, double rate) {
+  if (!(spent > 0.0) || !(amount > 0.0)) return false;
+  if (rate > 0.0) {
+    const double r = amount / spent / rate;
+    if (r < 1.0 / 3.0 || r > 3.0) return false;
+  }
+  pace.spent = pace.spent * kReadingPaceDecay + spent;
+  pace.amount = pace.amount * kReadingPaceDecay + amount;
+  return true;
+}
+
+std::optional<int> reading_pace_wpm(const ReadingPace& pace) {
+  if (pace.spent < 60.0 || pace.amount <= 0.0) return std::nullopt;
+  // chars/s × 10 = words per minute (ReadingCosts: 25 chars/s ≈ 250).
+  const double wpm = pace.amount / pace.spent * 10.0;
+  return static_cast<int>(std::lround(std::clamp(wpm, 100.0, 800.0)));
+}
+
+std::optional<int> reading_pace_page_s(const ReadingPace& pace) {
+  if (pace.amount < 5.0 || pace.spent <= 0.0) return std::nullopt;
+  return static_cast<int>(std::lround(std::clamp(pace.spent / pace.amount, 1.0, 120.0)));
 }
 
 uint64_t reading_bucket_key(int bucket) {
