@@ -84,6 +84,7 @@ std::string pane_key(App& app, int pi, int mx, int my) {
       my >= p.y && my < p.y + p.h)
     return "@scrollbar";
   const Hover& h = app.hover;
+  if (h.scroll_marker_pane == pi) return "@scroll-marker";
   if (h.col_gap) return "@col-gap";
   if (h.image_handle) return "@image-handle";
   if (h.grip != xanatoo::INVALID_NODE) return "@grip";

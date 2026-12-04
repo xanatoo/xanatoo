@@ -4,6 +4,7 @@
 
 #include <cassert>
 #include <cmath>
+#include <vector>
 
 int main() {
   using xanatoo::scrollbar_geometry;
@@ -38,4 +39,21 @@ int main() {
   const auto tiny = scrollbar_geometry(8.f, 10000.f, 100.f, 9992.f);
   assert(close(tiny.thumb_height, 8.f));
   assert(close(tiny.scroll_for_thumb(5.f, 9992.f), 0.f));
+
+  // Marker rows: proportional, kept off the bevelled track ends.
+  using xanatoo::scroll_mark_row;
+  assert(scroll_mark_row(0.f, 1000.f, 201.f) == 1);
+  assert(scroll_mark_row(500.f, 1000.f, 201.f) == 100);
+  assert(scroll_mark_row(5000.f, 1000.f, 201.f) == 199);
+  assert(scroll_mark_row(10.f, 0.f, 201.f) == 1);
+  assert(scroll_mark_row(10.f, 100.f, 1.f) == 0);
+
+  // Nearest marker within reach; the later one wins a tie.
+  using xanatoo::nearest_scroll_mark;
+  const std::vector<int> rows{10, 20, 20, 40};
+  assert(nearest_scroll_mark(rows, 12, 5) == 0);
+  assert(nearest_scroll_mark(rows, 19, 5) == 2);
+  assert(nearest_scroll_mark(rows, 30, 5) == -1);
+  assert(nearest_scroll_mark(rows, 37, 5) == 3);
+  assert(nearest_scroll_mark(std::vector<int>{}, 0, 5) == -1);
 }

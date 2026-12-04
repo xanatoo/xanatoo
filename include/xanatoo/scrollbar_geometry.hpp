@@ -39,4 +39,32 @@ inline ScrollbarGeometry scrollbar_geometry(float view_height,
   return g;
 }
 
+// Track row (0 … height-1, kept off the bevelled ends) of a document
+// position on a full-height track standing for `content_h`.
+inline int scroll_mark_row(float doc_y, float content_h, float height) {
+  const int h = std::max(1, static_cast<int>(height));
+  if (content_h < 1.f) return std::min(1, h - 1);
+  const float frac = std::clamp(doc_y / content_h, 0.f, 1.f);
+  const int row = static_cast<int>(frac * std::max(0.f, height - 1.f));
+  return std::clamp(row, std::min(1, h - 1), std::max(1, h - 2));
+}
+
+// Index of the mark row nearest `y`, at most `reach` away; on a tie the
+// later one (drawn on top). -1 when none is in reach.
+template <typename Rows>
+int nearest_scroll_mark(const Rows& rows, int y, int reach) {
+  int best = -1;
+  int best_d = reach + 1;
+  int i = 0;
+  for (int row : rows) {
+    const int d = row > y ? row - y : y - row;
+    if (d <= best_d) {
+      best = i;
+      best_d = d;
+    }
+    ++i;
+  }
+  return best_d <= reach ? best : -1;
+}
+
 }  // namespace xanatoo

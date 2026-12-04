@@ -669,6 +669,13 @@ const std::vector<UiHelpTopic> kTopics = {
     {"@scrollbar", "Scrollbar",
      "Drag the thumb to scroll; click the track to page or jump. The amber "
      "shade is what was read; right-click for the reading trail menu."},
+    {"@scroll-marker", "Scrollbar marker",
+     "A triangle beside the scrollbar points at something in the page: "
+     "blue for chapters (light blue, smaller: sections), green for "
+     "bookmarks and notes, teal for items new since your last visit, orange "
+     "for find matches, dark green for the caret and amber for the comment "
+     "you reply to. Hover to see what it is, click to go there. "
+     "View → Headings on the scrollbar hides the section markers."},
     {"@document", "Page",
      "The document of this view. Click links to follow them, middle-click "
      "to open them in a new tab, right-click for actions. **F2** switches "

@@ -43,7 +43,8 @@ namespace xanatoo::app {
 void set_chrome_scale(float scale) {
   auto px = [&](int v) { return static_cast<int>(std::lround(v * scale)); };
   kSbW = px(14);
-  kSbLayoutGutter = kSbW + px(4);
+  kSbMarkW = px(7);
+  kSbLayoutGutter = kSbW + kSbMarkW + px(3);
   status_bar_full_h = status_bar_h = px(28);
   help_title_h = px(28);
   float_close_w = px(28);

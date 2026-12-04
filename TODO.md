@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-04) — Scrollbar markers beside the track
+
+- Section, bookmark, note, new-item, find, caret and reply marks moved out
+  of the scrollbar track into a 7 px strip beside it (layout gutter grew
+  by that): small triangles pointing at the track. Hover: tooltip with the
+  heading / bookmark / note / match, a line across the track, hand cursor,
+  `@scroll-marker` help. Click: goes there (`jump_to_scroll_marker`).
+  `src/app_scrollmarks.cpp`; row / hit math in `scrollbar_geometry.hpp`
+  (tested). Checked under Xvfb (tour.md: hover, click, find matches).
+- Open: the left scrollbar of a column split not checked visually; dense
+  pages stack many triangles (no merging yet).
+
 ## Status (2026-12-04) — Reading trail, slice 6
 
 - Attention hints: the caret's unit (moved within 30 s) and the unit under

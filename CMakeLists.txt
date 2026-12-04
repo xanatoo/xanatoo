@@ -327,6 +327,7 @@ add_executable(xanatoo
   src/app_audio.cpp
   src/app_speech.cpp
   src/app_reading.cpp
+  src/app_scrollmarks.cpp
   src/speech_synthesis.cpp
   src/media.cpp
   src/audio_stream.cpp

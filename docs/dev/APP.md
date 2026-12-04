@@ -15,6 +15,7 @@ behaviour is free functions ("systems") taking `App&`:
 | `app_init.cpp` | build initial world, shutdown |
 | `app_events.cpp` | `handle_event` → one `on_<sdl_event>` per event type |
 | `app_frame.cpp` | frame stages: sync size, relayout, `run_chrome` (UiState + `execute_command`), draw panes, overlays |
+| `app_scrollmarks.cpp` | scrollbar markers: `scroll_markers` collects a view's `ScrollMarker`s (sections from `scroll_section_marks`, fresh items, bookmarks, notes, find hits, caret, reply target) every frame; `draw_scroll_markers` paints them as triangles in the `kSbMarkW` strip beside the track (`scroll_marker_strip_x`, inside `kSbLayoutGutter`); `scroll_marker_at` is the one hit-test for `Hover::scroll_marker`, the hand cursor, the tooltip (`scroll_marker_tip`), the `@scroll-marker` help key and the click (`jump_to_scroll_marker` → `select_bookmark` / `select_annotation` / a find hit / `jump_to_node`) |
 | `app_passage.cpp` | the passage a view shows (`docs/PASSAGES.md`): selectors of the address are view state on `Pane`, `pane_address` / `pane_cut` / `apply_locator`; pure address parsing in `locator.hpp` |
 | `app_chrome.cpp` | status line (`compute_status` is pure data → `draw_status_bar`), floating window frame, client scrollbar |
 | `app_windows.cpp` | floating windows (`FloatWindow`, role = Help/Outline/Backlinks/Sitemap/Page/History/Styles/Document): one z-stack, shared hit-test / drag / resize / scroll / draw |

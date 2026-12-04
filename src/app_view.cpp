@@ -1236,6 +1236,54 @@ void collapse_or_expand_all(App& app, bool expand) {
   flash_status(app, expand ? "Expanded all" : "Collapsed all");
 }
 
+// The caret at `dest` (a text node, else the nearest valid caret) and its
+// line at the top of the focused view `p`, folds around it opened.
+static void land_at_node(App& app, Pane& p, xanatoo::NodeId dest) {
+  xanatoo::Document& d = doc_of(app, p);
+  expand_ancestors_for_node(app, dest);
+  if (app.needs_layout) layout_panes(app);
+  p.sel.focus = {dest, 0, 0};
+  xanatoo::ensure_valid_caret(d, p.sel.focus);
+  p.sel.anchor = p.sel.focus;
+  // Outline jumps need a complete materialisation so box tops exist for
+  // the target (virtualized bands often omit it until after scroll).
+  if (!p.layout.boxes.empty()) {
+    bool have_box = false;
+    for (const auto& b : p.layout.boxes) {
+      if (b.node == p.sel.focus.node) {
+        have_box = true;
+        break;
+      }
+    }
+    if (!have_box) force_full_pane_layout(app, p);
+  } else {
+    force_full_pane_layout(app, p);
+  }
+  scroll_caret_to_top(app, p);
+  reset_blink(app);
+}
+
+// First text node of `node` (itself when it is one), else `node`.
+static xanatoo::NodeId landing_node(const xanatoo::Document& d,
+                                    xanatoo::NodeId node) {
+  if (node == xanatoo::INVALID_NODE || node >= d.next_id ||
+      d.get(node).id != node)
+    return xanatoo::INVALID_NODE;
+  if (xanatoo::is_text_node_kind(d.get(node).kind)) return node;
+  std::vector<xanatoo::NodeId> texts;
+  xanatoo::collect_text_nodes(d, node, texts);
+  return texts.empty() ? node : texts.front();
+}
+
+bool jump_to_node(App& app, int pi, xanatoo::NodeId node) {
+  focus_view(app, pi);
+  Pane& p = app.panes[pi];
+  const xanatoo::NodeId dest = landing_node(doc_of(app, p), node);
+  if (dest == xanatoo::INVALID_NODE) return false;
+  land_at_node(app, p, dest);
+  return true;
+}
+
 void jump_outline_sel(App& app) {
   if (app.outline.empty() || app.outline_sel < 0 ||
       app.outline_sel >= static_cast<int>(app.outline.size()))
@@ -1283,27 +1331,7 @@ void jump_outline_sel(App& app) {
     }
     set_pane_cut(app, p, sec);
   }
-  expand_ancestors_for_node(app, dest);
-  if (app.needs_layout) layout_panes(app);
-  p.sel.focus = {dest, 0, 0};
-  xanatoo::ensure_valid_caret(d, p.sel.focus);
-  p.sel.anchor = p.sel.focus;
-  // Outline jumps need a complete materialisation so box tops exist for
-  // the target (virtualized bands often omit it until after scroll).
-  if (!p.layout.boxes.empty()) {
-    bool have_box = false;
-    for (const auto& b : p.layout.boxes) {
-      if (b.node == p.sel.focus.node) {
-        have_box = true;
-        break;
-      }
-    }
-    if (!have_box) force_full_pane_layout(app, p);
-  } else {
-    force_full_pane_layout(app, p);
-  }
-  scroll_caret_to_top(app, p);
-  reset_blink(app);
+  land_at_node(app, p, dest);
 }
 
 int pane_at(App& app, float mx, float my) {

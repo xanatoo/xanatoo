@@ -66,6 +66,7 @@ void clear_interaction_hover(App& app) {
   app.hover.transclude_pane = -1;
   app.hover.transclude_src.clear();
   app.hover.chrome_notice = false;
+  app.hover.scroll_marker_pane = -1;
   app.hover.annotation.clear();
   app.hover.annotation_pane = -1;
 }

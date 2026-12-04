@@ -463,6 +463,14 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
         return;
       }
 
+    // A marker beside the scrollbar: go where it points.
+    if (at >= 0)
+      if (auto m = scroll_marker_at(app, at, static_cast<int>(app.mouse_x),
+                                    static_cast<int>(app.mouse_y))) {
+        jump_to_scroll_marker(app, at, *m);
+        return;
+      }
+
     // Full-height scrollbar (right edge): track pages/jumps, thumb drags.
     {
       const int pi = at;
@@ -1349,6 +1357,13 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
       }
       app.hover.annotation.clear();
       app.hover.annotation_pane = -1;
+      app.hover.scroll_marker_pane = -1;
+      if (auto m = scroll_marker_at(app, hover_pane,
+                                    static_cast<int>(app.mouse_x),
+                                    static_cast<int>(app.mouse_y))) {
+        app.hover.scroll_marker = *m;
+        app.hover.scroll_marker_pane = hover_pane;
+      }
       app.hover.chrome_notice = !in_strip && on_chrome_notice(hp, lx, my);
       if (const BookmarkMark* bm =
               in_strip ? nullptr : bookmark_icon_at(app, hp, lx, my)) {

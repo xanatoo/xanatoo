@@ -3893,7 +3893,7 @@ void poll_gamepad_axes(App& app) {
 
 // Calls `fn(x0, x1, top, baseline)` (layout coordinates) for each line-run
 // of consecutive glyphs accepted by `match`.
-static bool is_reply_target(App& app, Pane& pane) {
+bool is_reply_target(App& app, Pane& pane) {
   if (!app.reply.open || pane.buf != app.reply.buffer ||
       path_of(app, pane) != app.reply.page) return false;
   const auto& d = doc_of(app, pane);
@@ -3915,7 +3915,7 @@ static bool is_reply_target(App& app, Pane& pane) {
   return false;
 }
 
-static const xanatoo::LayoutBox* reply_card_box(App& app, Pane& pane) {
+const xanatoo::LayoutBox* reply_card_box(App& app, Pane& pane) {
   if (!is_reply_target(app, pane)) return nullptr;
   for (const auto& card : pane.layout.message_cards)
     if (card.box.node == app.reply.node) return &card.box;
@@ -5011,13 +5011,13 @@ static std::vector<SectionMark> build_section_marks(
             (d.get(n.parent).kind == xanatoo::NodeKind::Section ||
              d.get(n.parent).kind == xanatoo::NodeKind::Article);
         if (sec) {
-          marks.push_back(SectionMark{y0, heading_level(n, depth + 1)});
+          marks.push_back(SectionMark{y0, heading_level(n, depth + 1), id});
         } else if ((n.kind == xanatoo::NodeKind::Header ||
                     n.kind == xanatoo::NodeKind::Heading) &&
                    !parent_sec) {
           const int lv = static_cast<int>(n.level);
           marks.push_back(SectionMark{y0, lv > 0 ? std::min(8, lv)
-                                                 : std::max(1, depth)});
+                                                 : std::max(1, depth), id});
         }
         const bool folded = sec && app.folded_sections.count(id);
         float end = y0;
@@ -5075,6 +5075,18 @@ const std::unordered_map<xanatoo::NodeId, float>& scroll_block_y(App& app,
   return section_marks(app, pane, true).block_y;
 }
 
+const std::vector<SectionMark>& scroll_section_marks(App& app, Pane& pane) {
+  return section_marks(app, pane).sections;
+}
+
+float scroll_track_content_h(App& app, Pane& pane) {
+  // Include the bottom reading pad represented by pane_max_scroll, so a
+  // short page with a small scroll range still has a draggable thumb.
+  const float view_h = std::max(1.f, static_cast<float>(pane.h));
+  return std::max(view_h + pane_max_scroll(app, pane),
+                  pane.layout.content_height);
+}
+
 // Classic scrollbar in the strip excluded from the content clip.
 bool canvas_hover(App& app, const FloatWindow* owner) {
   if (app.pointer_away) return false;
@@ -5087,16 +5099,12 @@ bool canvas_hover(App& app, const FloatWindow* owner) {
 }
 
 static void draw_pane_scrollbar(App& app, int i) {
-  [[maybe_unused]] Pane& pane = app.panes[i];
-  [[maybe_unused]] const float lh =
-      static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
+  Pane& pane = app.panes[i];
   const float max_scroll = pane_max_scroll(app, pane);
-  // Clearlooks-style full-height track, chapter/search markers and thumb.
+  // Clearlooks-style full-height track, reading trail and thumb.
   {
     const float view_h = std::max(1.f, static_cast<float>(pane.h));
-    // Include the bottom reading pad represented by pane_max_scroll, so a
-    // short page with a small scroll range still has a draggable thumb.
-    float content_h = std::max(view_h + max_scroll, pane.layout.content_height);
+    const float content_h = scroll_track_content_h(app, pane);
     const auto geom = xanatoo::scrollbar_geometry(
         view_h, content_h, pane.scroll_y, max_scroll);
     const float thumb_y = static_cast<float>(pane.y) + geom.thumb_top;
@@ -5124,96 +5132,6 @@ static void draw_pane_scrollbar(App& app, int i) {
     // What was read, under every mark (docs/READING.md).
     draw_reading_strip(app, i, sx + 1, top, kSbW - 2, vh, content_h);
 
-    // Metadata marks on the track (doc Y → track fraction).
-    auto mark_at = [&](float doc_y, int r, int g, int b) {
-      if (content_h < 1.f) return;
-      float frac = std::max(0.f, std::min(1.f, doc_y / content_h));
-      int my = top + static_cast<int>(frac * std::max(0.f, view_h - 1.f));
-      my = std::clamp(my, top + 1, top + std::max(1, vh - 2));
-      SDL_SetRenderDrawColor(app.sdl, r, g, b, 255);
-      SDL_Rect tick{sx + 1, my - 1, kSbW - 2, 2};
-      xanatoo::sdl::fill_rect(app.sdl, &tick);
-    };
-    // Chapter / section breaks, from this pane's own document and layout.
-    if (app.view_settings.heading_ticks)
-      for (const SectionMark& m : section_marks(app, pane).sections) {
-        if (m.level <= 1)
-          mark_at(m.y, 25, 90, 170);
-        else
-          mark_at(m.y, 140, 160, 190);
-      }
-    // Bookmarks inside the page: from the layout where it holds the text,
-    // else from the estimated position of the block.
-    if (bookmark_marks_fresh(pane) && !pane.bookmark_marks.items.empty()) {
-      const auto& block_y = section_marks(app, pane, true).block_y;
-      const xanatoo::Document& bd = doc_of(app, pane);
-      const xanatoo::Rgba& c = app.style.bookmark;
-      for (const BookmarkMark& bm : pane.bookmark_marks.items) {
-        const auto cpos = xanatoo::caret_screen_pos(
-            pane.layout, bm.range.anchor, 0.f,
-            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
-        float y = cpos.valid ? cpos.y : -1.f;
-        for (xanatoo::NodeId n = bm.range.anchor.node;
-             y < 0.f && n != xanatoo::INVALID_NODE; n = bd.get(n).parent)
-          if (auto it = block_y.find(n); it != block_y.end()) y = it->second;
-        if (y >= 0.f) mark_at(y, c.r, c.g, c.b);
-      }
-    }
-    if (annotation_marks_fresh(pane) && !pane.annotation_marks.items.empty()) {
-      const auto& block_y = section_marks(app, pane, true).block_y;
-      const xanatoo::Document& ad = doc_of(app, pane);
-      const xanatoo::Rgba& c = app.style.bookmark;
-      for (const AnnotationMark& mark : pane.annotation_marks.items) {
-        auto cp = xanatoo::caret_screen_pos(
-            pane.layout, mark.range.anchor, 0.f,
-            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
-        float y = cp.valid ? cp.y : -1.f;
-        for (xanatoo::NodeId n = mark.range.anchor.node;
-             y < 0.f && n != xanatoo::INVALID_NODE; n = ad.get(n).parent)
-          if (auto it = block_y.find(n); it != block_y.end()) y = it->second;
-        if (y >= 0.f) mark_at(y, c.r, c.g, c.b);
-      }
-    }
-    // Items new since the page was last seen.
-    if (const DocBuffer* fb = find_buf(app, pane.buf);
-        fb && !fb->observed.fresh_items.empty()) {
-      const auto& block_y = section_marks(app, pane, true).block_y;
-      const xanatoo::Document& fd = doc_of(app, pane);
-      const xanatoo::Rgba& c = app.style.fresh_mark;
-      for (xanatoo::NodeId n : fb->observed.fresh_items) {
-        // A box-less item: its first block.
-        for (int depth = 0; depth < 4 && n != xanatoo::INVALID_NODE &&
-                            n < fd.next_id && fd.get(n).id == n;
-             ++depth) {
-          if (auto it = block_y.find(n); it != block_y.end()) {
-            mark_at(it->second, c.r, c.g, c.b);
-            break;
-          }
-          const auto& kids = fd.get(n).children;
-          n = kids.empty() ? xanatoo::INVALID_NODE : kids.front();
-        }
-      }
-    }
-    // Search hits (while the find bar is open).
-    if (prompt_is_search(app) && !app.prompt.text.empty() &&
-        &pane == &app.panes[app.focus]) {
-      const auto& hits = find_hits(app, pane);
-      const size_t shown = std::min<size_t>(hits.size(), 48);
-      for (const auto& hit : std::span(hits).first(shown)) {
-        auto cpos = xanatoo::caret_screen_pos(
-            pane.layout, hit.anchor, 0.f,
-            static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
-        if (cpos.valid) mark_at(cpos.y, 200, 120, 40);
-      }
-    }
-    // Caret position on the focused pane.
-    if (&pane == &app.panes[app.focus]) {
-      auto cpos = xanatoo::caret_screen_pos(
-          pane.layout, pane.sel.focus, 0.f,
-          static_cast<float>(layout_fonts(app, pane.layout).regular.line_height()));
-      if (cpos.valid) mark_at(cpos.y, 40, 140, 70);
-    }
-
     // Thumb
     SDL_Rect thumb{sx + 1, static_cast<int>(thumb_y), kSbW - 2,
                    std::max(1, static_cast<int>(geom.thumb_height))};
@@ -5229,25 +5147,9 @@ static void draw_pane_scrollbar(App& app, int i) {
                   pal.highlight);
       }
     }
-    // The target's tick is drawn *over* the thumb so it stays visible even
-    // when the comment is at the current scroll position. The block map also
-    // approximates positions outside the virtualised layout band.
-    if (is_reply_target(app, pane)) {
-      float y = app.reply.anchor_y;
-      if (const auto* box = reply_card_box(app, pane))
-        y = app.reply.anchor_y = box->y;
-      if (y < 0.f) {
-        const auto& block_y = section_marks(app, pane, true).block_y;
-        if (auto it = block_y.find(app.reply.node); it != block_y.end())
-          y = it->second;
-      }
-      if (y >= 0.f) {
-        mark_at(y - 2.f, 255, 178, 48);
-        mark_at(y, 204, 94, 12);
-        mark_at(y + 2.f, 255, 178, 48);
-      }
-    }
   }
+  // Markers point at the track from beside it (app_scrollmarks.cpp).
+  draw_scroll_markers(app, i);
 }
 
 // Document layer of pane i — paper, selection, text — into the current render
@@ -6277,6 +6179,9 @@ void draw_hover_tooltip(App& app) {
               "  ·  right-click for more";
       } else if (app.hover.grip != xanatoo::INVALID_NODE) {
         tip = "Drag to move block";
+      } else if (app.hover.scroll_marker_pane >= 0) {
+        tip = scroll_marker_tip(app, app.hover.scroll_marker_pane,
+                                app.hover.scroll_marker);
       } else if (app.hover.transclude != xanatoo::INVALID_NODE) {
         tip = app.hover.transclude_src.empty()
                   ? "Include"
@@ -6419,6 +6324,7 @@ void present_frame(App& app) {
                  app.hover.list_fold != xanatoo::INVALID_NODE ||
                  app.hover.image != xanatoo::INVALID_NODE ||
                  app.hover.task != xanatoo::INVALID_NODE || app.hover.chrome_notice ||
+                 app.hover.scroll_marker_pane >= 0 ||
                  app.hover.transclude != xanatoo::INVALID_NODE) {
         pointer = app.cursor_hand;
       }

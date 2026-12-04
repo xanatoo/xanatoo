@@ -73,7 +73,9 @@ struct App;
 // Chrome metrics in px at ui scale 1. Variables, not constants: app_init and
 // apply_ui_scale multiply them by the effective display/user scale.
 inline int kSbW = 14;
-inline int kSbLayoutGutter = kSbW + 4;
+// Strip beside the scrollbar (on the text side) for the marker triangles.
+inline int kSbMarkW = 7;
+inline int kSbLayoutGutter = kSbW + kSbMarkW + 3;
 constexpr float kBlockGripW = 18.f;
 constexpr int soft_snap_px = 16;
 constexpr int soft_dock_zone = 36;
@@ -273,6 +275,28 @@ struct ViewAnchor {
 struct SectionMark {
   float y = 0.f;  // document space
   int level = 1;
+  xanatoo::NodeId node = xanatoo::INVALID_NODE;  // the Section or heading
+};
+
+// A marker beside a document scrollbar (app_scrollmarks.cpp): a small
+// triangle in the strip next to the track that points at it. Hovering names
+// it, clicking jumps there. Collected per frame by scroll_markers; `item`
+// indexes the pane's bookmark / annotation marks or the find hits.
+enum class ScrollMarkKind : uint8_t {
+  Section,     // top-level section / heading
+  Subsection,  // deeper section / heading
+  Fresh,       // item new since the page was last seen
+  Bookmark,
+  Annotation,
+  Search,      // find hit (while the find bar is open)
+  Caret,       // the focused view's caret
+  Reply,       // the comment a reply is being written to
+};
+struct ScrollMarker {
+  ScrollMarkKind kind = ScrollMarkKind::Section;
+  float y = 0.f;  // document space
+  xanatoo::NodeId node = xanatoo::INVALID_NODE;
+  size_t item = 0;
 };
 struct ScrollMarks {
   uint64_t layout_gen = 0;  // 0 = not built
@@ -840,6 +864,8 @@ struct Hover {
   int quote_pane = -1;
   std::string annotation;  // note id whose passage tab is hovered
   int annotation_pane = -1;
+  ScrollMarker scroll_marker;  // marker triangle beside a scrollbar
+  int scroll_marker_pane = -1;
   bool chrome_notice = false;  // reader mode notice ("Show all")
 };
 
@@ -2484,6 +2510,9 @@ void nav_header(App& app, bool prev);
 bool toggle_stretch_at_caret(App& app);
 void collapse_or_expand_all(App& app, bool expand);
 void jump_outline_sel(App& app);
+// View `pi` focused, the caret at the first text of `node` and that line
+// at the top (folds opened); false when the node is not in its document.
+bool jump_to_node(App& app, int pi, xanatoo::NodeId node);
 // View under a window point: a document window's content rect, else the
 // centre slot by x.
 int pane_at(App& app, float mx, float my);
@@ -3359,6 +3388,28 @@ void draw_reading_pages(App& app, int pi, const SDL_Rect& trough);
 // scrollbar ticks place them (app_frame.cpp, kept per layout).
 const std::unordered_map<xanatoo::NodeId, float>& scroll_block_y(App& app,
                                                                   Pane& pane);
+// Section / heading ticks of view `pane` (same cache as scroll_block_y).
+const std::vector<SectionMark>& scroll_section_marks(App& app, Pane& pane);
+// Height of the document the scrollbar track of `pane` stands for.
+float scroll_track_content_h(App& app, Pane& pane);
+// The comment being replied to is in `pane`; its card box when laid out.
+bool is_reply_target(App& app, Pane& pane);
+const xanatoo::LayoutBox* reply_card_box(App& app, Pane& pane);
+
+// ---- scrollbar markers (app_scrollmarks.cpp) ----
+// Every marker of view `pi`, lowest priority first (drawn in this order).
+std::vector<ScrollMarker> scroll_markers(App& app, int pi);
+// Left x of the marker strip of view `pi` (beside its scrollbar).
+int scroll_marker_strip_x(const Pane& p);
+// The marker of view `pi` at window point (x, y), the nearest within reach;
+// hover, cursor, tooltip and click all use this one hit-test.
+std::optional<ScrollMarker> scroll_marker_at(App& app, int pi, int x, int y);
+// Tooltip text: what the marker stands for and that a click goes there.
+std::string scroll_marker_tip(App& app, int pi, const ScrollMarker& m);
+// Go to the marker: section top, bookmark / note passage, find hit, …
+void jump_to_scroll_marker(App& app, int pi, const ScrollMarker& m);
+// The triangles of view `pi` (after its scrollbar).
+void draw_scroll_markers(App& app, int pi);
 double speech_position(const App& app);
 double speech_duration(const App& app);
 // 0..1 through the current sentence, from the playing clip when it has a
