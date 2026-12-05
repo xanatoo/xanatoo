@@ -46,9 +46,13 @@ EM_JS(int, html_video_open_js, (const char* url, char* err, int err_n), {
   // Access-Control-Allow-Origin, and a cross-origin-isolated page (COEP)
   // then rejects the file as media error 4. ffmuc keeps the same path and
   // reflects Origin, which a CORS media load can use.
-  playSrc = playSrc.replace(/^https:\/\/cdn\.media\.ccc\.de\//i,
-                            'https://ffmuc.media.ccc.de/');
-  if (!/^https?:/i.test(src)) {
+  // No backslashes here: emcc strips them out of EM_JS before parsing.
+  var ccc = '://cdn.media.ccc.de/';
+  var at = playSrc.toLowerCase().indexOf(ccc);
+  if (at >= 0)
+    playSrc = playSrc.slice(0, at) + '://ffmuc.media.ccc.de/' +
+              playSrc.slice(at + ccc.length);
+  if (playSrc.indexOf('http:') != 0 && playSrc.indexOf('https:') != 0) {
     try {
       var bytes = FS.readFile(src);
       var blob = new Blob([bytes]);
@@ -64,7 +68,9 @@ EM_JS(int, html_video_open_js, (const char* url, char* err, int err_n), {
   v.load();
   // During the click that opened the file, so autoplay policy allows it.
   var play = v.play();
-  if (play && play.catch) play.catch(function() {});
+  if (play && play.catch) play.catch(function(e) {
+    v._fail = (e && e.message) ? String(e.message) : 'playback was blocked';
+  });
   return 1;
 });
 
@@ -109,8 +115,11 @@ EM_JS(void, html_video_hide_js, (), {
 EM_JS(void, html_video_play_js, (), {
   var v = document.getElementById('xanatoo-video');
   if (!v) return;
+  v._fail = '';
   var play = v.play();
-  if (play && play.catch) play.catch(function() {});
+  if (play && play.catch) play.catch(function(e) {
+    v._fail = (e && e.message) ? String(e.message) : 'playback was blocked';
+  });
 });
 
 EM_JS(void, html_video_pause_js, (), {
@@ -156,10 +165,20 @@ EM_JS(void, html_video_status_js,
           msg = 'no video element';
         } else if (v.error) {
           R = -1;
-          var why = ['', 'aborted', 'network',
-                     'decode',
-                     'not supported, or blocked (the host sent no CORS headers)'];
-          msg = v.error.message || why[v.error.code] || ('media error ' + v.error.code);
+          var code = v.error.code;
+          var why = '';
+          if (code == 1) why = 'loading was aborted';
+          else if (code == 2) why = 'the download failed';
+          else if (code == 3) why = 'the browser cannot decode this file';
+          else if (code == 4)
+            why = 'the browser refused the source, usually because the host sent no Access-Control-Allow-Origin header';
+          else if (v.error.message) why = v.error.message;
+          else if (v._fail) why = v._fail;
+          var host = '';
+          try { host = new URL(v.currentSrc || v.src).host; } catch (e) {}
+          msg = code ? 'media error ' + code : 'playback failed';
+          if (host) msg += ' from ' + host;
+          if (why) msg += ': ' + why;
         } else {
           if (v.readyState >= 1) R = 1;
           E = v.ended ? 1 : 0;
