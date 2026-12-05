@@ -2,6 +2,26 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — More services in the browser (WASM)
+
+- Forums and Nostr are now on in the WASM build. Nostr's `WsConn` /
+  `ws_connect` / `ws_send_text` / `ws_read_text` have a browser-WebSocket
+  half (`emscripten/websocket.h`, `-lwebsocket.js`). It is read-only: no
+  secp256k1 (hash checks only) and no SQLite cache.
+- CORS measured per endpoint (`docs/SERVICE_STATUS.md`). Mastodon, GitHub /
+  GitLab and the Internet Archive were already built in (they only need
+  `https.hpp`) but documented as unavailable; corrected.
+- Checked in headless Chromium against the `.#xanatoo-wasm` build
+  (address passed as `Module.arguments`). Working: `nostr:recent` (25 events
+  from nos.lol), Bluesky feed, Stack Exchange question, `mastodon:` profile,
+  `github:` repo, `ia:` collection. Refused as expected: Digg (the MCP
+  POST has no CORS), discourse.nixos.org. `nostr:groups` stays empty,
+  because the directory reads the cache.
+- Still off: Reddit (curl gets 403 here, so CORS could not be measured),
+  YouTube (no CORS), Gemini (raw TLS). Possible next steps: SQLite on
+  WASM (already linked for thumtoo, but only MEMFS until IndexedDB), a
+  wasm secp256k1 for signature checks and posting, and the CORS proxy.
+
 ## Status (2026-12-04) — Scrollbar markers beside the track
 
 - Section, bookmark, note, new-item, find, caret and reply marks moved out

@@ -354,7 +354,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   also linked from All services. It includes native links to recent notes,
   profiles and public relay groups alongside web links to ecosystem projects.
 
-- WSS over `TlsStream` (`tls.hpp`).
+- WSS over `TlsStream` (`tls.hpp`). In the WASM build, `WsConn` /
+  `ws_connect` / `ws_send_text` / `ws_read_text` use the browser's WebSocket
+  instead. Callbacks run on the main thread and feed a queue guarded by a
+  condvar. The build is read-only, with no cache and no signature checks
+  (`docs/PORTS.md` "Network in the browser").
 - NIP-19 `naddr` references route to Nostr and display an unsupported-address
   error. Fetching addressable events is not implemented.
 - Note/thread fetch gated by `XANATOO_NOSTR` (default ON; needs TLS).

@@ -19,24 +19,24 @@ checked.
 | Hacker News | yes | yes | yes | no | no | yes |
 | Reddit | part | part | yes | no | part | no |
 | Lemmy / PieFed | yes | part | yes | no | no | yes |
-| Mastodon | part | part | no | no | no | no |
+| Mastodon | part | part | no | no | no | yes |
 | Threads | part | part | no | no | part | no |
 | ActivityPub (generic) | part | no | no | no | no | no |
-| Bluesky | yes | yes | yes | no | no | no |
-| Nostr | yes | part | yes | yes | yes | no |
+| Bluesky | yes | yes | yes | no | no | yes |
+| Nostr | yes | part | yes | yes | yes | part |
 | Matrix | part | part | no | no | part | yes |
 | Usenet / NNTP | yes | no | no | no | no | no |
-| Discourse | yes | no | yes | no | no | no |
+| Discourse | yes | no | yes | no | no | part |
 | Lobsters | yes | no | yes | no | no | no |
 | 4chan | yes | no | yes | no | no | no |
-| Stack Exchange | yes | no | yes | no | no | no |
-| Flarum | yes | no | yes | no | no | no |
+| Stack Exchange | yes | no | yes | no | no | yes |
+| Flarum | yes | no | yes | no | no | part |
 | LessWrong | yes | yes | yes | no | no | no |
 | Digg | yes | yes | yes | no | no | no |
-| GitHub / GitLab | yes | yes | no | no | no | no |
+| GitHub / GitLab | yes | yes | no | no | no | yes |
 | YouTube | part | yes | no | no | no | no |
 | PeerTube / Odysee / Dailymotion / media.ccc.de | yes | yes | no | no | no | yes |
-| Internet Archive | yes | yes | no | n/a | no | ? |
+| Internet Archive | yes | yes | no | n/a | no | yes |
 | Wayback Machine | yes | no | no | n/a | n/a | no |
 | MEGA (public links) | yes | n/a | no | n/a | no | no |
 | Ebooks (Standard Ebooks, Gutenberg, EPUB) | yes | yes | no | n/a | n/a | part |
@@ -47,6 +47,14 @@ checked.
 send CORS headers and has no raw sockets (`docs/PORTS.md` "Network in the
 browser"). The minimal Windows port keeps only the plain-TCP small-net
 clients (Gopher, Finger, Spartan, Nex); everything that needs TLS is off.
+Measured CORS (2026-12-05): Mastodon, GitHub / GitLab / Codeberg,
+archive.org, Stack Exchange and Bluesky send
+`Access-Control-Allow-Origin: *`. Discourse and Flarum depend on the
+instance (meta.discourse.org, discourse.nixos.org and discuss.flarum.org do
+not). Lobsters, Digg (its MCP endpoint and `clusters.json`), LessWrong
+(allows only forum.effectivealtruism.org) and 4chan (only boards.4chan.org)
+refuse. Nostr goes through the browser's WebSocket, which
+has no CORS check.
 
 Most clients are behind a CMake switch (`XANATOO_HN`, `XANATOO_NOSTR`, …;
 all ON by default on the desktop builds).
@@ -125,6 +133,12 @@ search. No login, no posting.
   private groups, reactions, reposts and zaps. NIP-42 AUTH is used only
   for reading DMs. AUTH on a recipient-only relay and "Publish inbox" have
   not been tried against live relays yet (`docs/NOSTR.md`).
+- **Browser build:** reading only. Relays are reached through the
+  browser's WebSocket. Events are not cached (no SQLite). Only the
+  event id hash is checked, not the signature, and there is no posting
+  (no secp256k1). Automatic relay discovery cannot see DNS results, so it skips
+  only local-looking host names and private IP literals. The group
+  directory (`nostr:groups`) lists only cached metadata, so it stays empty.
 
 ### Matrix
 

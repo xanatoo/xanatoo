@@ -27,6 +27,7 @@
 #include <cstring>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <set>
 #include <sstream>
 #include <thread>
@@ -42,6 +43,14 @@
 #include <netinet/in.h>
 #include <sys/socket.h>
 #include <unistd.h>
+#if defined(__EMSCRIPTEN__)
+// Browser build: relays are reached through the browser's WebSocket
+// (TLS by the browser; no CORS for WebSockets). See ws_connect below.
+#include <emscripten/websocket.h>
+#include <condition_variable>
+#include <deque>
+#include <mutex>
+#endif
 
 #endif
 
@@ -660,6 +669,7 @@ bool parse_event_json(std::string_view json, NostrEvent& ev) {
   return true;
 }
 
+#if !defined(__EMSCRIPTEN__)
 struct WsConn {
   TlsStream tls;      // owns the socket once connected
   std::string carry;  // bytes after HTTP upgrade + partial WS frames
@@ -681,6 +691,37 @@ struct WsConn {
     return true;
   }
 };
+#else
+// Browser WebSocket: the browser runs the callbacks on the main thread; the
+// worker that owns the connection waits for them on `cv`.
+struct WsShared {
+  std::mutex m;
+  std::condition_variable cv;
+  std::deque<std::string> msgs;
+  bool open = false;
+  bool closed = false;  // error or close
+};
+
+struct WsConn {
+  EMSCRIPTEN_WEBSOCKET_T ws = 0;
+  std::unique_ptr<WsShared> st = std::make_unique<WsShared>();
+  std::string carry;  // unused: the browser delivers whole messages
+
+  WsConn() = default;
+  WsConn(const WsConn&) = delete;
+  WsConn& operator=(const WsConn&) = delete;
+  ~WsConn() { close(); }
+
+  void close() {
+    if (ws <= 0) return;
+    emscripten_websocket_close(ws, 1000, "");
+    // Runs synchronously on the main thread and detaches the callbacks,
+    // so none of them can reach `st` afterwards.
+    emscripten_websocket_delete(ws);
+    ws = 0;
+  }
+};
+#endif
 
 bool parse_wss_url(std::string_view url, std::string& host, std::string& path,
                    int& port) {
@@ -706,6 +747,7 @@ bool parse_wss_url(std::string_view url, std::string& host, std::string& path,
   return !host.empty();
 }
 
+#if !defined(__EMSCRIPTEN__)
 bool tcp_connect_timeout(int fd, const sockaddr* addr, socklen_t len,
                          int timeout_ms) {
   int flags = fcntl(fd, F_GETFL, 0);
@@ -737,11 +779,13 @@ bool tcp_connect_timeout(int fd, const sockaddr* addr, socklen_t len,
   fcntl(fd, F_SETFL, flags);
   return true;
 }
+#endif
 
 std::string normalize_relay_url(std::string r) {
   return nostr_normalize_relay(r);
 }
 
+#if !defined(__EMSCRIPTEN__)
 // Automatically discovered relay hints come from other users' NIP-51 lists.
 // Never let an untrusted hint connect us to loopback, LAN or special addresses.
 bool ws_connect(WsConn& c, const std::string& url, std::string* err,
@@ -903,6 +947,136 @@ bool ws_read_text(WsConn& c, std::string& out, std::string& carry) {
   }
   return false;
 }
+#else
+// The browser resolves relay names itself, so automatic discovery can only
+// refuse hosts that are visibly local: IP literals in private ranges and
+// local-only names.
+bool public_relay_host(std::string h) {
+  h = ascii_lower(h);
+  if (h.size() >= 2 && h.front() == '[' && h.back() == ']') h = h.substr(1, h.size() - 2);
+  sockaddr_in a4{};
+  if (inet_pton(AF_INET, h.c_str(), &a4.sin_addr) == 1) {
+    a4.sin_family = AF_INET;
+    return public_ip_address(reinterpret_cast<const sockaddr*>(&a4));
+  }
+  sockaddr_in6 a6{};
+  if (inet_pton(AF_INET6, h.c_str(), &a6.sin6_addr) == 1) {
+    a6.sin6_family = AF_INET6;
+    return public_ip_address(reinterpret_cast<const sockaddr*>(&a6));
+  }
+  if (h.find('.') == std::string::npos) return false;  // "localhost", "router"
+  for (const char* suffix : {".localhost", ".local", ".lan", ".internal", ".home.arpa"})
+    if (ends_with(h, suffix)) return false;
+  return true;
+}
+
+void ws_mark(WsShared* st, bool open, bool closed) {
+  {
+    std::lock_guard<std::mutex> lock(st->m);
+    if (open) st->open = true;
+    if (closed) st->closed = true;
+  }
+  st->cv.notify_all();
+}
+
+EM_BOOL ws_on_open(int, const EmscriptenWebSocketOpenEvent*, void* user) {
+  ws_mark(static_cast<WsShared*>(user), true, false);
+  return EM_TRUE;
+}
+
+EM_BOOL ws_on_error(int, const EmscriptenWebSocketErrorEvent*, void* user) {
+  ws_mark(static_cast<WsShared*>(user), false, true);
+  return EM_TRUE;
+}
+
+EM_BOOL ws_on_close(int, const EmscriptenWebSocketCloseEvent*, void* user) {
+  ws_mark(static_cast<WsShared*>(user), false, true);
+  return EM_TRUE;
+}
+
+EM_BOOL ws_on_message(int, const EmscriptenWebSocketMessageEvent* e, void* user) {
+  if (!e->isText || !e->data) return EM_TRUE;  // relays speak text frames only
+  auto* st = static_cast<WsShared*>(user);
+  // Text arrives as UTF-8 with its NUL terminator counted in numBytes.
+  const size_t n = e->numBytes > 0 ? static_cast<size_t>(e->numBytes) - 1 : 0;
+  {
+    std::lock_guard<std::mutex> lock(st->m);
+    st->msgs.emplace_back(reinterpret_cast<const char*>(e->data), n);
+  }
+  st->cv.notify_all();
+  return EM_TRUE;
+}
+
+bool ws_connect(WsConn& c, const std::string& url, std::string* err,
+                bool public_only = false) {
+  std::string host, path;
+  int port = 443;
+  if (!parse_wss_url(url, host, path, port)) {
+    if (err) *err = "bad relay URL (need wss://)";
+    return false;
+  }
+  if (public_only && !public_relay_host(host)) {
+    if (err) *err = "automatic discovery skips private/local relay " + host;
+    return false;
+  }
+  EmscriptenWebSocketCreateAttributes attr;
+  emscripten_websocket_init_create_attributes(&attr);
+  attr.url = url.c_str();
+  attr.protocols = nullptr;
+  attr.createOnMainThread = EM_TRUE;
+  const EMSCRIPTEN_WEBSOCKET_T ws = emscripten_websocket_new(&attr);
+  if (ws <= 0) {
+    if (err) *err = "WebSocket could not start for " + host;
+    return false;
+  }
+  c.ws = ws;
+  WsShared* st = c.st.get();
+  const pthread_t kMain = EM_CALLBACK_THREAD_CONTEXT_MAIN_RUNTIME_THREAD;
+  emscripten_websocket_set_onopen_callback_on_thread(ws, st, ws_on_open, kMain);
+  emscripten_websocket_set_onerror_callback_on_thread(ws, st, ws_on_error, kMain);
+  emscripten_websocket_set_onclose_callback_on_thread(ws, st, ws_on_close, kMain);
+  emscripten_websocket_set_onmessage_callback_on_thread(ws, st, ws_on_message, kMain);
+  // Each call above is a separate trip to the main thread; the socket may
+  // have opened (or failed) before its callback was attached.
+  unsigned short state = 0;
+  if (emscripten_websocket_get_ready_state(ws, &state) == EMSCRIPTEN_RESULT_SUCCESS)
+    ws_mark(st, state == 1, state >= 2);
+  std::unique_lock<std::mutex> lock(st->m);
+  st->cv.wait_for(lock, std::chrono::seconds(8), [st] { return st->open || st->closed; });
+  if (st->open && !st->closed) return true;
+  lock.unlock();
+  // The browser does not say why (DNS, TLS, refused upgrade look alike).
+  if (err) *err = "connect failed " + host;
+  c.close();
+  return false;
+}
+
+bool ws_send_text(WsConn& c, std::string_view text) {
+  if (c.ws <= 0) return false;
+  {
+    std::lock_guard<std::mutex> lock(c.st->m);
+    if (c.st->closed) return false;
+  }
+  const std::string s(text);
+  return emscripten_websocket_send_utf8_text(c.ws, s.c_str()) ==
+         EMSCRIPTEN_RESULT_SUCCESS;
+}
+
+// One text message; false after 5 s of silence (the native SO_RCVTIMEO) or
+// once the connection is closed and drained.
+bool ws_read_text(WsConn& c, std::string& out, std::string& /*carry*/) {
+  out.clear();
+  if (c.ws <= 0) return false;
+  WsShared* st = c.st.get();
+  std::unique_lock<std::mutex> lock(st->m);
+  st->cv.wait_for(lock, std::chrono::seconds(5),
+                  [st] { return !st->msgs.empty() || st->closed; });
+  if (st->msgs.empty()) return false;
+  out = std::move(st->msgs.front());
+  st->msgs.pop_front();
+  return true;
+}
+#endif  // __EMSCRIPTEN__
 
 std::string profile_display_name(std::string_view content,
                                  const std::string& pubkey_hex) {

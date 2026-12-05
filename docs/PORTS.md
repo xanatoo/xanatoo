@@ -166,7 +166,10 @@ bridge and persistent storage (for example, IndexedDB) are future work.
 
 With `XANATOO_WASM_DEPS_ROOT` (the pthreads build above) the Wasm build turns
 on the web reader, Wikipedia, Hacker News, feeds, Lemmy, Matrix (the
-Client-Server API requires CORS) and the video sites.
+Client-Server API requires CORS), the video sites, the forums and Nostr.
+Mastodon, GitHub / GitLab and the Internet Archive need only `https.hpp`,
+so they are always included. Measured CORS per service:
+`docs/SERVICE_STATUS.md`.
 `src/https_wasm.cpp` replaces the socket / TLS client behind `https.hpp` with
 `emscripten_fetch` (`-sFETCH=1`, synchronous, so every request runs on a
 worker thread: `app_fetch.cpp` spawns threads when pthreads exist).
@@ -180,9 +183,19 @@ The browser's rules apply:
   or blocked by the browser" (the browser does not say why).
 - No `User-Agent` / `Host` control; redirects are followed by the browser
   (`final_url` = requested URL); only CORS-safelisted response headers are seen.
-- No raw sockets: Gemini and Nostr (WSS needs a WebSocket backend) stay off,
-  and so do Reddit and YouTube (no CORS). Ebooks are on (native EPUB reader,
-  no pandoc), but only work for hosts that send CORS headers.
+- No raw sockets: Gemini stays off, and so do Reddit and YouTube (no
+  CORS). Ebooks are on (native EPUB reader, no pandoc), but only work for
+  hosts that send CORS headers.
+- Nostr uses the browser's WebSocket (`emscripten/websocket.h`,
+  `-lwebsocket.js`; the WASM half of `ws_connect` in `nostr.cpp`).
+  WebSockets have no CORS check, so every relay is reachable. The calls are
+  proxied to the main thread and the callbacks run there. They fill a
+  queue that the fetch worker waits on (8 s to connect, 5 s per message,
+  like the native socket timeouts). The build has no secp256k1 and no
+  SQLite, so Nostr is read-only and uncached, and only event id hashes
+  are checked.
+- Forums: Stack Exchange and Bluesky send CORS headers. Discourse and
+  Flarum depend on the instance. Lobsters, Digg, LessWrong and 4chan refuse.
 - Remote images and downloads still do not work (`app_images.cpp`,
   `download.cpp` assume files and a worker pool).
 - Cross-origin isolation (COEP `require-corp`) is compatible with CORS fetches.

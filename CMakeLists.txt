@@ -47,12 +47,14 @@ if(XANATOO_MINIMAL_PORT)
   # available under MINIMAL_PORT except on Emscripten (no raw sockets).
   # Browser fetch (src/https_wasm.cpp) replaces sockets + TLS. Synchronous
   # fetches must run on worker threads, so this needs the pthreads build.
-  # Only services whose APIs are CORS-open can work: Gemini / Nostr / Reddit /
-  # YouTube stay off. Ebooks use the native EPUB reader (no pandoc).
+  # Only services whose APIs are CORS-open can work (Forums: Stack Exchange,
+  # Bluesky; the rest fail per site): Gemini / Reddit / YouTube stay
+  # off. Nostr uses the browser's WebSocket (no CORS for those), read-only
+  # (no secp256k1 here). Ebooks use the native EPUB reader (no pandoc).
   set(XANATOO_WASM_FETCH OFF)
   if(EMSCRIPTEN AND XANATOO_WASM_DEPS_ROOT)
     set(XANATOO_WASM_FETCH ON)
-    foreach(_f LEMMY MATRIX HN VIDEO EBOOKS FEEDS WEB WIKIPEDIA)
+    foreach(_f LEMMY MATRIX HN VIDEO EBOOKS FEEDS WEB WIKIPEDIA FORUMS NOSTR)
       list(REMOVE_ITEM _minimal_off ${_f})
     endforeach()
   endif()
@@ -565,7 +567,10 @@ if(XANATOO_NOSTR)
   # secp256k1 (signature checks, signing accounts): OpenSSL's libcrypto, or
   # with Mbed TLS libsecp256k1 (Mbed TLS has no Schnorr signatures).
   set(_nostr_crypto "none: hash checks only, no signing")
-  if(XANATOO_TLS STREQUAL "openssl")
+  if(XANATOO_WASM_FETCH)
+    # Browser WebSocket transport (nostr.cpp); no native crypto library.
+    target_link_options(xanatoo PRIVATE -lwebsocket.js)
+  elseif(XANATOO_TLS STREQUAL "openssl")
     target_compile_definitions(xanatoo PRIVATE XANATOO_NOSTR_VERIFY_OPENSSL=1)
     set(_nostr_crypto "OpenSSL")
   elseif(XANATOO_TLS STREQUAL "mbedtls")
@@ -577,7 +582,11 @@ if(XANATOO_NOSTR)
       set(_nostr_crypto "libsecp256k1 ${SECP256K1_VERSION} + Mbed TLS")
     endif()
   endif()
-  message(STATUS "Nostr client: ON (WSS, ${XANATOO_TLS}; secp256k1: ${_nostr_crypto})")
+  if(XANATOO_WASM_FETCH)
+    message(STATUS "Nostr client: ON (browser WebSocket; secp256k1: ${_nostr_crypto})")
+  else()
+    message(STATUS "Nostr client: ON (WSS, ${XANATOO_TLS}; secp256k1: ${_nostr_crypto})")
+  endif()
 else()
   target_compile_definitions(xanatoo PRIVATE XANATOO_NOSTR=0)
   message(STATUS "Nostr client: OFF")
