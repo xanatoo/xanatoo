@@ -260,7 +260,7 @@ class Builder {
   bool close_box_tag(const std::string& tag);
   bool fresh(NodeId parent, size_t count) const;
   void end_box(NodeId n);
-  void note_id(std::string id);
+  void note_id(std::string id, bool anchor = false);
   void take_pending_id(NodeId n);
   bool in_container() const;
   bool in_layout_table() const;
@@ -304,6 +304,9 @@ class Builder {
   std::vector<Wrap> wraps_;  // open <article> / <section> (sections mode)
   bool id_taken_ = false;    // open_tag used the element's id itself
   std::string pending_id_;  // id= waiting for the next block (anchors mode)
+  // The block whose label is only a wrapper's id or an empty <a id> at its
+  // start; an <a id> before its first text replaces it (note_id).
+  NodeId weak_label_ = INVALID_NODE;
   NodeId para_ = INVALID_NODE;
   int em_ = 0, strong_ = 0, code_ = 0, strike_ = 0;
   struct Link {
@@ -355,20 +358,32 @@ bool Builder::in_container() const {
 
 void Builder::take_pending_id(NodeId n) {
   if (pending_id_.empty() || n == INVALID_NODE) return;
-  if (doc_.get(n).label.empty()) doc_.get(n).label = std::move(pending_id_);
+  if (doc_.get(n).label.empty()) {
+    doc_.get(n).label = std::move(pending_id_);
+    weak_label_ = n;
+  }
   pending_id_.clear();
 }
 
 // An element id becomes the label of the block it sits in (so "#id" links
-// jump there), or of the next block when none is open yet.
-void Builder::note_id(std::string id) {
+// jump there), or of the next block when none is open yet. An empty
+// `anchor` (<a id>) before a block's first text names that block even when
+// a wrapper's id got there first (<div id=box><p><a id=Title></a>Title,
+// links go to #Title); the id it replaces moves on to the next block.
+void Builder::note_id(std::string id, bool anchor) {
   // "task" / "task-done" labels draw list checkboxes.
   if (id.empty() || id == "task" || id == "task-done") return;
   NodeId t = target();
-  if (t != INVALID_NODE && doc_.get(t).label.empty())
+  if (t != INVALID_NODE && doc_.get(t).label.empty()) {
     doc_.get(t).label = std::move(id);
-  else
+    if (anchor) weak_label_ = t;
+  } else if (anchor && t != INVALID_NODE && t == weak_label_ &&
+             doc_.get(t).spans.empty()) {
+    std::string old = std::exchange(doc_.get(t).label, std::move(id));
+    if (pending_id_.empty()) pending_id_ = std::move(old);
+  } else {
     pending_id_ = std::move(id);
+  }
 }
 
 NodeId Builder::ensure_target() {
@@ -584,7 +599,8 @@ void Builder::open(const std::string& tag, std::string_view attrs) {
   if (!id.empty()) pending_id_.clear();
   id_taken_ = false;
   open_tag(tag, attrs);
-  if (!std::exchange(id_taken_, false)) note_id(std::move(id));
+  if (!std::exchange(id_taken_, false))
+    note_id(std::move(id), tag == "a" && html_attr(attrs, "href").empty());
 }
 
 // h1–h6 at block level in sections mode: close sections of the same or a

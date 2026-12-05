@@ -8739,6 +8739,84 @@ void test_html_page_publishing_patterns() {
     EXPECT(guardian.find("Popular story") != std::string::npos);
     EXPECT(guardian.find("Other tabs") != std::string::npos);
   }
+  // sites/rudyrucker.xsite: classed paragraphs become ranked headings, so
+  // the stories nest as sections; the per-story links are chrome.
+  {
+    std::ifstream in(XANATOO_SITES_DIR "/rudyrucker.xsite", std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    std::string err;
+    std::vector<SiteHints> sites =
+        parse_site_hints(ss.str(), "rudyrucker.xsite", &err);
+    EXPECT(err.empty());
+    EXPECT_EQ(sites.size(), 1u);
+    if (!sites.empty()) {
+      const char* nav =
+          "<p class=\"epugtext-centered-set-off\"><a href=\"#_idTextAnchor098\">"
+          "Table of Contents</a></p>";
+      const std::string html =
+          std::string("<title>completestories</title><body>"
+                      "<div id=\"_idContainer010\">"
+                      "<p class=\"h2\"><a id=\"_idTextAnchor000\"></a>Introduction</p>") +
+          nav + "<p class=\"epubtext\">Intro text.</p>"
+          "<p class=\"h1-tight\"><a id=\"_idTextAnchor001\"></a>First Story</p>" +
+          nav + "<p class=\"epubtext\">Story text.</p>"
+          "<p class=\"h3\">Note on “First Story”</p><p class=\"epubtext-note\">Note.</p>"
+          "</div><div id=\"_idContainer018\"><p class=\"TOC-1\">"
+          "<a id=\"_idTextAnchor097\"></a><a id=\"_idTextAnchor098\"></a>"
+          "Contents</p></div>"
+          "<div id=\"_idContainer019\"><p class=\"TOC-1\">"
+          "<a href=\"#_idTextAnchor001\">First Story</a></p></div></body>";
+      Document d = parse_html_page(
+          html, "https://www.rudyrucker.com/completestories/completestories.html",
+          true, &sites[0]);
+      auto header = [&](std::string_view text) {
+        for (const Node& n : d.nodes)
+          if (n.kind == NodeKind::Header && !n.spans.empty() &&
+              n.spans.back().text == text)
+            return n.id;
+        return INVALID_NODE;
+      };
+      const NodeId story = header("First Story");
+      const NodeId note = header("Note on “First Story”");
+      const NodeId contents = header("Contents");
+      const NodeId intro = header("Introduction");
+      EXPECT(story != INVALID_NODE && note != INVALID_NODE &&
+             contents != INVALID_NODE && intro != INVALID_NODE);
+      if (story != INVALID_NODE && note != INVALID_NODE &&
+          contents != INVALID_NODE && intro != INVALID_NODE) {
+        EXPECT_EQ(d.get(story).level, 1);
+        EXPECT_EQ(d.get(intro).level, 2);
+        EXPECT_EQ(d.get(note).level, 3);
+        EXPECT_EQ(d.get(contents).level, 1);
+        // An empty <a id> at a heading's start names it, not the wrapper
+        // <div id> around it: the "Table of Contents" links land there.
+        EXPECT_EQ(d.get(intro).label, "_idTextAnchor000");
+        EXPECT_EQ(d.get(contents).label, "_idTextAnchor098");
+        // The note's section sits inside the story's section.
+        const NodeId story_sec = d.get(story).parent;
+        NodeId p = d.get(note).parent;
+        while (p != INVALID_NODE && p != story_sec) p = d.get(p).parent;
+        EXPECT_EQ(p, story_sec);
+      }
+      // No extra page-title section above the hinted <h1>s.
+      EXPECT_EQ(header("completestories"), INVALID_NODE);
+      bool nav_in_chrome = false;
+      for (const Node& n : d.nodes)
+        for (const InlineSpan& s : n.spans)
+          if (s.text.find("Table of Contents") != std::string::npos)
+            for (NodeId p = n.parent; p != INVALID_NODE; p = d.get(p).parent)
+              if (d.get(p).kind == NodeKind::Chrome) nav_in_chrome = true;
+      EXPECT(nav_in_chrome);
+    }
+  }
+  {
+    std::string err;
+    parse_site_hints("(site \"x.org\" (heading 7 \"p\") (heading \"p\"))", "h",
+                     &err);
+    EXPECT(err.find("rank must be 1 to 6") != std::string::npos);
+    EXPECT(err.find("without a rank") != std::string::npos);
+  }
   // sites/eevblog.xsite: SMF menu and banners on the index, posts in a
   // quick-mod form on a topic. A self-closed sponsor image is dropped too.
   {

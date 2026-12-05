@@ -2,6 +2,19 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Site hints rank classed headings
+
+- New site-hint rule `(heading N SEL…)` reads an element as `<hN>`
+  (renamed via `PageTags`), for pages that style `<p class="h1">`.
+  `sites/rudyrucker.xsite` uses it for Rudy Rucker's Complete Stories
+  (one huge InDesign export page): stories, their notes and the bottom
+  table of contents show in the outline; the per-story "Table of
+  Contents · Buy the Book!" line is navigation chrome. Linked from
+  `examples/books.md` ("Free on the web").
+- Anchors: an empty `<a id>` at a block's start now beats a wrapper
+  `<div id>` the block inherited, so the page's 90 `#_idTextAnchor098`
+  links reach the "Contents" heading.
+
 ## Status (2026-12-05) — Version header, not a target define
 
 - `XANATOO_VERSION` and `XANATOO_REVISION_DATE` are written to

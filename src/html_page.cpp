@@ -542,6 +542,18 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
     if (wordpress_blocks) map_wordpress_blocks(tags, html, elements);
     if (marked_bylines) map_marked_bylines(tags, html, elements);
   }
+  // (heading N …) hints: the element reads as <hN>, start and end tag.
+  bool hinted_h1 = false;
+  if (hints) {
+    static constexpr std::string_view kRanked[] = {"h1", "h2", "h3",
+                                                   "h4", "h5", "h6"};
+    for (const auto& [e, level] : page_hint_headings(page)) {
+      const std::string_view name = kRanked[level - 1];
+      tags[html.data() + page.els[e].lt].name = name;
+      tags[html.data() + page.els[e].close].name = name;
+      hinted_h1 = hinted_h1 || level == 1;
+    }
+  }
   if (!tags.empty()) {
     opt.page_tag = [&tags](const char* lt) -> const HtmlPageTag* {
       const auto it = tags.find(lt);
@@ -572,6 +584,7 @@ Document parse_html_page(std::string_view html, std::string_view page_url,
   }
   if (!before.empty()) html_append_chrome(doc, root, "page header", before, opt);
   const bool has_h1 =
+      hinted_h1 ||
       std::any_of(parts.begin(), parts.end(), [](std::string_view b) {
         return scan_tags(b, [](const TagRef& t) {
                  return t.name == "h1";

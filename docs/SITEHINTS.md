@@ -10,7 +10,8 @@ stays with the style sheets (`docs/STYLESHEETS.md`).
 Sheets are S-expression files ending in `.xsite`:
 
 - `sites/` in the installed data (`data_dir()/sites`) ships sheets for
-  known sites (`sites/slashdot.xsite`, `sites/eevblog.xsite`);
+  known sites (`sites/slashdot.xsite`, `sites/eevblog.xsite`,
+  `sites/rudyrucker.xsite`);
 - `user_data_dir()/sites/` (e.g. `~/.local/share/xanatoo/sites/`) holds
   your own sheets. They are read after the installed ones, so a site
   named there replaces the shipped sheet for that host.
@@ -61,6 +62,7 @@ in the sheet that matches it wins.
 | `(chrome ROLE SEL…)` | Page chrome with a role (`navigation`, `sidebar`, `related`, …); reader mode hides it, and the Page panel lists navigation, sidebars and related links. The role is a bare word and optional. |
 | `(content SEL…)` | Not chrome, even when the built-in heuristics (`<nav>`, share bars, …) would say so. |
 | `(drop SEL…)` | Left out entirely. |
+| `(heading N SEL…)` | A heading of rank N (1–6), read as if it were `<hN>`: it opens a section and shows in the outline. For pages that style `<p class="h1">` instead of using heading tags. The element needs its own end tag. |
 | `(thread SEL… fields…)` | A discussion, turned into a Thread of Messages (below). |
 
 ### Threads

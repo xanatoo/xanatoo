@@ -149,6 +149,7 @@ struct SheetReader {
     else if (head == "chrome") r.kind = HintKind::Chrome;
     else if (head == "content") r.kind = HintKind::Content;
     else if (head == "drop") r.kind = HintKind::Drop;
+    else if (head == "heading") r.kind = HintKind::Heading;
     else if (head == "thread") {
       r.kind = HintKind::Thread;
       return thread(f, r) && !r.sels.empty();
@@ -163,10 +164,22 @@ struct SheetReader {
         r.role = x.text;
         continue;
       }
+      // (heading 2 "p.subhead"): the rank comes first.
+      if (r.kind == HintKind::Heading && x.kind == SExpr::Kind::Atom) {
+        if (x.text.size() == 1 && x.text[0] >= '1' && x.text[0] <= '6')
+          r.level = x.text[0] - '0';
+        else
+          error("heading rank must be 1 to 6, not " + x.text);
+        continue;
+      }
       HintSelector s;
       if (selector(x, s)) r.sels.push_back(std::move(s));
     }
     if (r.sels.empty()) error("(" + head + ") without a selector");
+    if (r.kind == HintKind::Heading && r.level == 0) {
+      error("(heading) without a rank 1 to 6");
+      return false;
+    }
     return !r.sels.empty();
   }
 };
@@ -632,6 +645,18 @@ PageHints bind_site_hints(const SiteHints& site, std::string_view html) {
   return page;
 }
 
+std::vector<std::pair<int, int>> page_hint_headings(const PageHints& page) {
+  std::vector<std::pair<int, int>> out;
+  if (!page.site) return out;
+  for (int e = 0; e < std::ssize(page.els); ++e) {
+    const int r = page.rule_of[e];
+    if (r < 0 || page.site->rules[r].kind != HintKind::Heading) continue;
+    if (page.els[e].close >= page.els[e].end) continue;  // no end tag
+    out.emplace_back(e, page.site->rules[r].level);
+  }
+  return out;
+}
+
 void attach_page_hints(HtmlOptions& opt, const PageHints& page) {
   const PageHints* pg = &page;
   auto elem_at = [pg](const char* lt) -> int {
@@ -662,7 +687,9 @@ void attach_page_hints(HtmlOptions& opt, const PageHints& page) {
       case HintKind::Content: h.kind = HtmlHint::Kind::Content; break;
       case HintKind::Drop: h.kind = HtmlHint::Kind::Drop; break;
       case HintKind::Thread: h.kind = HtmlHint::Kind::Replace; break;
-      case HintKind::Main: break;
+      case HintKind::Main:
+      case HintKind::Heading:  // renamed through HtmlOptions::page_tag
+        break;
     }
     return h;
   };

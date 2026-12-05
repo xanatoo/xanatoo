@@ -13,6 +13,7 @@
 //     (chrome sidebar "#slashboxes")
 //     (drop ".modal-content")
 //     (content "nav.story-tools")
+//     (heading 2 "p.subhead")
 //     (thread "#commentlisting"
 //       (heading "Comments")
 //       (message "li.comment")
@@ -27,6 +28,7 @@
 #include <memory>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace xanatoo {
@@ -65,6 +67,7 @@ enum class HintKind {
   Content,  // not chrome, whatever the heuristics say
   Drop,     // left out entirely
   Thread,   // a discussion: messages → Thread / Message nodes
+  Heading,  // a heading of `level` (1–6), as if it were <hN>
 };
 
 struct HintThread {
@@ -78,6 +81,7 @@ struct HintRule {
   HintKind kind = HintKind::Main;
   std::vector<HintSelector> sels;
   std::string role;   // Chrome
+  int level = 0;      // Heading
   HintThread thread;  // Thread
 };
 
@@ -132,6 +136,11 @@ struct PageHints {
   std::vector<int> main;  // outermost Main elements in page order
 };
 PageHints bind_site_hints(const SiteHints& site, std::string_view html);
+
+// (heading N …) elements as {element index, N}, in page order; the page
+// reader renames them to <hN>. Elements without their own end tag are left
+// out (an implied close has no tag to rename).
+std::vector<std::pair<int, int>> page_hint_headings(const PageHints& page);
 
 // Point `opt`'s per-tag hook at `page` (drop / chrome / content / thread).
 void attach_page_hints(HtmlOptions& opt, const PageHints& page);

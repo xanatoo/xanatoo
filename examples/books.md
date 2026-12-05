@@ -88,6 +88,12 @@ page opens as its EPUB (with images).
 - [The Divine Comedy](https://www.gutenberg.org/ebooks/8800) — Dante Alighieri
 - [A Modest Proposal](https://www.gutenberg.org/ebooks/1080) — Jonathan Swift
 
+## Free on the web
+
+Whole books as one web page; the outline lists the chapters.
+
+- [Complete Stories](https://www.rudyrucker.com/completestories/completestories.html) — Rudy Rucker (about ninety stories, table of contents at the end)
+
 ## Discussion threads
 
 - [Hacker News front page](hn:) ·

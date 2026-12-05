@@ -349,7 +349,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   elements become the content parts (page order, everything between them
   Chrome "page"), and `attach_page_hints` sets `HtmlOptions::hint` /
   `hint_replace`, which `html_append_blocks` asks at each start tag (Drop,
-  Chrome with role, Content = no chrome heuristics, Replace). `(thread …)`
+  Chrome with role, Content = no chrome heuristics, Replace). `(heading N
+  …)` elements (`page_hint_headings`) are renamed to `<hN>` through the
+  `PageTags` / `HtmlOptions::page_tag` map, start and end tag, and count as
+  the page's `<h1>` for the title section. `(thread …)`
   rebuilds a comment tree as Thread / flat Message nodes (`alt` = parent
   label; empty messages are skipped, their replies move up). Hints are a
   page-structure layer, not styling: they never touch `.xss` sheets.
@@ -363,7 +366,14 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   redundant changelog dates and scripted Most Viewed tab controls. The
   EEVblog sheet marks the SMF menu, breadcrumbs, pagination and footer,
   drops `/images/comm/` sponsor banners, and turns a topic's posts
-  (wrapped in `#quickModForm`) into messages.
+  (wrapped in `#quickModForm`) into messages. The Rudy Rucker sheet ranks
+  the InDesign `p.h1-tight` / `p.h2` / `p.h3` paragraphs of
+  completestories.html as headings.
+- Anchors: an id becomes the label of the block it sits in. An empty
+  `<a id>` before a block's first text (InDesign's
+  `<p class="h2"><a id="_idTextAnchor000"></a>Title`) replaces a label the
+  block only inherited from a wrapper `<div id>` or an earlier empty
+  anchor (`Builder::weak_label_`); the replaced id goes to the next block.
   See [Web rendering test cases](../WEB-RENDERING-CASES.md) for live samples.
 - Related content: `is_related_block` (html_min.hpp) gives a div / section
   / aside / nav / list the chrome role "related" when its class / id

@@ -1,0 +1,18 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+; Site hints for rudyrucker.com (docs/SITEHINTS.md).
+;
+; completestories/completestories.html is an InDesign EPUB export: about
+; ninety stories on one page, and no <h1>…<h6> at all. Story titles are
+; <p class="h1-tight">, the introduction and the parts of "Six Thought
+; Experiments" are <p class="h2">, the notes after each story
+; <p class="h3">. Every story starts with a "Table of Contents · Buy the
+; Book!" line; the table of contents itself is at the bottom of the page.
+
+(site "rudyrucker.com"
+  (heading 1 "p.h1-tight")
+  (heading 2 "p.h2")
+  (heading 3 "p.h3")
+  ;; The "Contents" title above the list at the bottom of the page.
+  (heading 1 "#_idContainer018 p.TOC-1")
+  (chrome navigation "p.epugtext-centered-set-off"))
