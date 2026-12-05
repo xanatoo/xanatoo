@@ -23,6 +23,7 @@
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cstdio>
 #include <unordered_set>
 
@@ -742,16 +743,6 @@ bool status_in_url(std::string_view url, std::string& handle, std::string& id) {
   return true;
 }
 
-std::string first_p(std::string_view html) {
-  const size_t open = html.find("<p");
-  if (open == std::string_view::npos) return html_to_plain(html);
-  const size_t gt = html.find('>', open);
-  const size_t end = html.find("</p>", gt == std::string_view::npos ? open : gt);
-  if (gt == std::string_view::npos || end == std::string_view::npos)
-    return html_to_plain(html);
-  return html_to_plain(html.substr(gt + 1, end - gt - 1));
-}
-
 // Plain text stored the way the JSON readers store it: entities escaped,
 // so add_post_text can decode them.
 std::string as_escaped(std::string_view plain) {
@@ -764,6 +755,162 @@ std::string as_escaped(std::string_view plain) {
     else out += c;
   }
   return out;
+}
+
+// A teapawt/Nitter quote is one <blockquote> whose markup does not nest:
+// an author line, a paragraph that contains another paragraph, a card
+// <img>, and an unclosed <footer> with the status link. The readable
+// quote is the paragraph text; the card image is a link preview, not a
+// photo of the quoting post.
+void erase_region(std::string& html, std::string_view open, std::string_view close) {
+  size_t at = 0;
+  while ((at = html.find(open, at)) != std::string::npos) {
+    const size_t end = html.find(close, at + open.size());
+    if (end == std::string::npos) {
+      html.erase(at);
+      return;
+    }
+    html.erase(at, end + close.size() - at);
+  }
+}
+
+void erase_open_tags(std::string& html, std::string_view name) {
+  const std::string open = "<" + std::string(name);
+  size_t at = 0;
+  while ((at = html.find(open, at)) != std::string::npos) {
+    const size_t gt = html.find('>', at);
+    if (gt == std::string::npos) {
+      html.erase(at);
+      return;
+    }
+    html.erase(at, gt + 1 - at);
+  }
+}
+
+// "https://instance/t.co/ID" is a frontend rewrite of a t.co link, not
+// the address the post linked.
+bool frontend_tco(std::string_view line) {
+  if (!starts_with(line, "https://") && !starts_with(line, "http://")) return false;
+  const size_t slash = line.find('/', line.find("://") + 3);
+  return slash != std::string_view::npos && starts_with(line.substr(slash), "/t.co/");
+}
+
+std::string quote_plain(std::string_view html) {
+  std::string raw;
+  raw.reserve(html.size());
+  for (size_t i = 0; i < html.size(); ++i) {
+    const bool tag = html[i] == '<' && i + 1 < html.size() &&
+                     (std::isalpha(static_cast<unsigned char>(html[i + 1])) ||
+                      html[i + 1] == '/' || html[i + 1] == '!');
+    if (!tag) {
+      raw.push_back(html[i]);
+      continue;
+    }
+    const size_t e = html_tag_end(html, i);
+    if (e == std::string_view::npos) break;
+    size_t n = i + 1 + (html[i + 1] == '/');
+    size_t ne = n;
+    while (ne < html.size() && std::isalnum(static_cast<unsigned char>(html[ne]))) ++ne;
+    const std::string name = ascii_lower(html.substr(n, ne - n));
+    if (name == "br" || name == "p") raw.push_back('\n');
+    i = e;
+  }
+  const std::string decoded = html_decode_entities(raw);
+  std::string out;
+  size_t at = 0;
+  while (at < decoded.size()) {
+    const size_t nl = decoded.find('\n', at);
+    const size_t end = nl == std::string::npos ? decoded.size() : nl;
+    // A view into `decoded`, not substr's temporary string.
+    std::string_view line(decoded.data() + at, end - at);
+    trim_ascii(line);
+    std::string one;
+    bool space = false;
+    for (char c : line) {
+      if (c == ' ' || c == '\t' || c == '\r') {
+        space = !one.empty();
+        continue;
+      }
+      if (space) one.push_back(' ');
+      space = false;
+      one.push_back(c);
+    }
+    if (!one.empty() && !frontend_tco(one)) {
+      if (!out.empty()) out += "\n\n";
+      out += one;
+    }
+    if (nl == std::string::npos) break;
+    at = nl + 1;
+  }
+  return out;
+}
+
+// One quoted post from a description's <blockquote>…</blockquote>.
+XPost quote_from_html(std::string_view quote) {
+  XPost q;
+  q.metrics = false;
+  // The first "https://…" in the quote is often a rewritten t.co link.
+  // The status address is the /status/ path itself.
+  for (size_t at = 0; (at = quote.find("/status/", at)) != std::string_view::npos; at += 8) {
+    size_t h = at;
+    while (h > 0 && quote[h - 1] != '/' && quote[h - 1] != '"' && quote[h - 1] != '\'' &&
+           quote[h - 1] != '>')
+      --h;
+    std::string_view hv(quote.data() + h, at - h);
+    if (hv.empty() || hv.find(':') != std::string_view::npos) continue;
+    size_t n = 0;
+    const size_t digits = at + 8;
+    while (digits + n < quote.size() && quote[digits + n] >= '0' && quote[digits + n] <= '9') ++n;
+    if (n == 0) continue;
+    q.handle = std::string(hv);
+    q.id = std::string(quote.substr(digits, n));
+    break;
+  }
+  const size_t b = quote.find("<b>");
+  const size_t be = b == std::string_view::npos ? std::string_view::npos : quote.find("</b>", b);
+  if (b != std::string_view::npos && be != std::string_view::npos) {
+    const std::string bold = html_to_plain(quote.substr(b + 3, be - b - 3));
+    const size_t at = bold.rfind("(@");
+    const size_t end = at == std::string::npos ? std::string::npos : bold.find(')', at);
+    if (at != std::string::npos && end != std::string::npos) {
+      if (q.handle.empty()) q.handle = bold.substr(at + 2, end - at - 2);
+      std::string_view name = std::string_view(bold).substr(0, at);
+      trim_ascii(name);
+      q.name = std::string(name);
+    }
+  }
+  size_t img = 0;
+  while ((img = quote.find("<img", img)) != std::string_view::npos) {
+    const size_t gt = quote.find('>', img);
+    const std::string_view tag =
+        quote.substr(img, gt == std::string_view::npos ? std::string_view::npos : gt - img);
+    const std::string src = xml_attr(tag, "src");
+    if (src.find("card_img") != std::string::npos || src.find("/card_") != std::string::npos) {
+      q.card_title = html_decode_entities(xml_attr(tag, "alt"));
+    }
+    if (gt == std::string_view::npos) break;
+    img = gt;
+  }
+  std::string body(quote);
+  erase_region(body, "<footer", "</footer>");
+  erase_region(body, "<b>", "</b>");
+  erase_open_tags(body, "img");
+  q.text = as_escaped(quote_plain(body));
+  if (!q.card_title.empty() && q.text.find(q.card_title) == std::string::npos) {
+    if (!q.text.empty()) q.text += "\n\n";
+    q.text += as_escaped(q.card_title);
+  }
+  return q;
+}
+
+std::string first_p(std::string_view html) {
+  const size_t open = html.find("<p");
+  if (open == std::string_view::npos) return html_to_plain(html);
+  const size_t gt = html.find('>', open);
+  const size_t end = html.find("</p>", gt == std::string_view::npos ? open : gt);
+  if (gt == std::string_view::npos || end == std::string_view::npos)
+    return html_to_plain(html);
+  return html_to_plain(html.substr(gt + 1, end - gt - 1));
 }
 
 XPost post_from_item(std::string_view item) {
@@ -784,16 +931,14 @@ XPost post_from_item(std::string_view item) {
   if (p.iso.empty()) p.iso = rss_time(xml_elem(item, "pubdate"));
   const std::string desc = xml_elem(item, "description");
   p.text = as_escaped(first_p(desc));
-  const size_t bq = desc.find("<blockquote");
-  if (bq != std::string::npos) {
+  std::vector<std::pair<size_t, size_t>> quotes;
+  for (size_t bq = 0; (bq = desc.find("<blockquote", bq)) != std::string::npos;) {
     const size_t bq_end = desc.find("</blockquote>", bq);
-    const std::string_view quote =
-        desc.substr(bq, bq_end == std::string::npos ? std::string::npos : bq_end + 13 - bq);
-    XPost q;
-    q.metrics = false;
-    status_in_url(quote, q.handle, q.id);
-    q.text = as_escaped(html_to_plain(quote));
-    if (!q.id.empty()) p.quote.push_back(std::move(q));
+    const size_t end = bq_end == std::string::npos ? desc.size() : bq_end + 13;
+    quotes.emplace_back(bq, end);
+    XPost q = quote_from_html(desc.substr(bq, end - bq));
+    bq = end;
+    if (!q.id.empty() && !q.text.empty()) p.quote.push_back(std::move(q));
   }
   const std::string enc = xml_attr(item, "url");
   auto add_image = [&](const std::string& src) {
@@ -809,8 +954,12 @@ XPost post_from_item(std::string_view item) {
   size_t img = 0;
   while ((img = desc.find("<img", img)) != std::string::npos) {
     const size_t end = desc.find('>', img);
-    add_image(xml_attr(desc.substr(img, end == std::string::npos ? std::string::npos : end - img),
-                       "src"));
+    const bool in_quote = std::any_of(quotes.begin(), quotes.end(), [&](const auto& span) {
+      return img >= span.first && img < span.second;
+    });
+    if (!in_quote)
+      add_image(xml_attr(desc.substr(img, end == std::string::npos ? std::string::npos : end - img),
+                         "src"));
     if (end == std::string::npos) break;
     img = end;
   }

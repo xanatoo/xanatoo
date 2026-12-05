@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Quoted posts in X frontend RSS
+
+- A `<blockquote>` in a `twitter:` RSS item is the quoted post: author
+  and status link, then its paragraphs. Card images and a frontend
+  `/t.co/` rewrite stay out of the quoting post. Live transclusion of
+  `twitter:` is not available (includes resolve local files only).
+
 ## Status (2026-12-05) — Escape restores the address field
 
 - Escape while the address field is editing puts back the focused page's

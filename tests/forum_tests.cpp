@@ -1077,6 +1077,26 @@ void test_x() {
           <blockquote><a href="https://x.com/bob/status/9">quoted</a></blockquote>]]></description>
         <enclosure url="https://pbs.twimg.com/media/P.jpg" type="image/jpeg"/>
       </item>
+      <item>
+        <title>Knuth</title>
+        <link>https://xitter.example/Ann/status/21</link>
+        <dc:creator>@Ann</dc:creator>
+        <pubDate>Fri, 04 Dec 2026 16:48:18 GMT</pubDate>
+        <guid isPermaLink="false">21</guid>
+        <description><![CDATA[<p>Knuth at 88 is an inspiration!</p><hr/>
+<blockquote>
+<b>Perry E. Metzger (@perrymetzger)</b>
+<p>
+<p>Donald Knuth's annual Christmas lecture.<br>
+<br>
+https://xitter.example/t.co/E2ZAgyo5oC</p><img src="https://pbs.twimg.com/card_img/1/x?format=jpg&name=800x320_1" alt="Stanford Lecture"/>
+</p>
+<footer>
+— <cite><a href="https://xitter.example/perrymetzger/status/2128653928103387140">https://xitter.example/perrymetzger/status/2128653928103387140</a>
+</footer>
+</blockquote>
+<img src="https://pbs.twimg.com/media/Own.jpg"/>]]></description>
+      </item>
     </channel></rss>)";
   auto feed = x_rss_document(rss, ref("twitter:Ann"));
   EXPECT(feed.has_value());
@@ -1087,10 +1107,24 @@ void test_x() {
     EXPECT(ft.find("Twitter feed") == std::string::npos);
     EXPECT(ft.find("Hello & welcome") != std::string::npos);
     EXPECT(ft.find("quoted") != std::string::npos);
+    EXPECT(ft.find("Perry E. Metzger (@perrymetzger)") != std::string::npos);
+    EXPECT(ft.find("Donald Knuth's annual Christmas lecture.") != std::string::npos);
+    EXPECT(ft.find("Stanford Lecture") != std::string::npos);
+    EXPECT(ft.find("t.co") == std::string::npos);
+    EXPECT(ft.find("xitter.example/perrymetzger") == std::string::npos);
     EXPECT(ft.find("Latest posts from a public frontend") != std::string::npos);
     EXPECT(has_href(*feed, "twitter:Ann/status/20"));
     EXPECT(has_href(*feed, "twitter:bob/status/9"));
+    EXPECT(has_href(*feed, "twitter:perrymetzger/status/2128653928103387140"));
     EXPECT(!has_href(*feed, "fxtwitter:Ann"));
+    bool card = false, own = false;
+    for (const Node& n : feed->nodes) {
+      if (n.kind != NodeKind::Image) continue;
+      card |= n.src.find("card_img") != std::string::npos;
+      own |= n.src == "https://pbs.twimg.com/media/Own.jpg";
+    }
+    EXPECT(!card);
+    EXPECT(own);
   }
   EXPECT(!x_rss_document("<html>no</html>", ref("twitter:Ann")));
 }
