@@ -38,7 +38,16 @@ EM_JS(int, html_video_open_js, (const char* url, char* err, int err_n), {
     v._blob = '';
   }
   v._fail = '';
+  // COEP require-corp blocks a no-cors media response. anonymous makes the
+  // load a CORS request, which the page accepts when the host allows it.
+  v.crossOrigin = 'anonymous';
   var playSrc = src;
+  // cdn.media.ccc.de answers 302 to a mirror. Most mirrors send no
+  // Access-Control-Allow-Origin, and a cross-origin-isolated page (COEP)
+  // then rejects the file as media error 4. ffmuc keeps the same path and
+  // reflects Origin, which a CORS media load can use.
+  playSrc = playSrc.replace(/^https:\/\/cdn\.media\.ccc\.de\//i,
+                            'https://ffmuc.media.ccc.de/');
   if (!/^https?:/i.test(src)) {
     try {
       var bytes = FS.readFile(src);
@@ -147,7 +156,10 @@ EM_JS(void, html_video_status_js,
           msg = 'no video element';
         } else if (v.error) {
           R = -1;
-          msg = v.error.message || ('media error ' + v.error.code);
+          var why = ['', 'aborted', 'network',
+                     'decode',
+                     'not supported, or blocked (the host sent no CORS headers)'];
+          msg = v.error.message || why[v.error.code] || ('media error ' + v.error.code);
         } else {
           if (v.readyState >= 1) R = 1;
           E = v.ended ? 1 : 0;

@@ -1054,7 +1054,12 @@ Ogg Vorbis / WAV keep the built-in path above (also where a backend exists).
     "HTML video" and `play_audio` gives the file to one `<video>` element
     over the canvas (`pointer-events: none`, `object-fit: contain`). An
     http(s) address is the element's source; a virtual-filesystem path
-    (Open file…) becomes a blob URL. Each frame places the element on the
+    (Open file…) becomes a blob URL. The element loads with
+    `crossorigin=anonymous`: the page is cross-origin isolated, so a
+    no-cors media response is rejected (media error 4). `cdn.media.ccc.de`
+    redirects to mirrors that send no `Access-Control-Allow-Origin`; those
+    URLs are rewritten to `ffmuc.media.ccc.de`, which keeps the path and
+    reflects `Origin`. Each frame places the element on the
     picture rect, in CSS pixels from the canvas size. Fullscreen controls
     stay on the canvas: the element is clipped by their height so they
     show through. Play, pause, seek, volume, rate (`preservesPitch` where

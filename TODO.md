@@ -98,6 +98,10 @@
 - Not tried in a browser this session (no wasm rebuild here). A file the
   browser cannot decode shows as a failure in the panel. Autoplay uses
   `play()` during the opening click and again once metadata arrives.
+- media.ccc.de: `cdn.media.ccc.de` redirects to mirrors without CORS
+  headers, which COEP rejects as media error 4. The element loads with
+  `crossorigin=anonymous`, and those URLs are rewritten to
+  `ffmuc.media.ccc.de` (same path, reflects `Origin`).
 
 ## Status (2026-12-05) — SQLite, IndexedDB and secp256k1 in the browser (WASM)
 
