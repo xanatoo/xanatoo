@@ -61,6 +61,10 @@ struct ViewSettings {
   // an address) also show the picture under their paragraph, at display
   // time. On by default.
   bool auto_images = true;
+  // Followed links and typed addresses of web pages that have a native
+  // view (Wikipedia, HN, Reddit, YouTube, GitHub, …) open in it; the URL
+  // bar's Native toggle still shows the web page. On by default.
+  bool native_views = true;
   bool auto_list_columns = true;
   static constexpr int kSpeechRates[] = {50, 75, 100, 125, 150, 175, 200, 250};
   bool speech_follow = true;

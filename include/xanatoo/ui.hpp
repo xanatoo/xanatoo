@@ -369,6 +369,7 @@ enum class UiCommand {
   ToggleAutoUpdates,         // Android update checks
   ToggleAutoLinks,          // view: plain-text http(s):// URLs become links
   ToggleAutoImages,         // view: image URLs in text show the picture
+  ToggleNativeViews,        // web links with a native view open in it
   ToggleHoverPreview,       // split view: preview hovered links on the right
   ToggleHistoryRewinds,     // History panel: a click steps Back / Forward
   ToggleReaderDefault,      // Preferences: reader mode for new views
@@ -650,6 +651,7 @@ struct UiState {
   bool history_rewinds = true;  // ViewSettings::history_rewinds
   bool auto_links = true;  // ViewSettings::auto_links
   bool auto_images = true;  // ViewSettings::auto_images
+  bool native_views = true;  // ViewSettings::native_views
   bool auto_updates = false;
   bool reader_default = false;  // ViewSettings::reader_mode
   bool reader = false;          // focused view hides the page chrome

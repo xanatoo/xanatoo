@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-06) — Native views by default
+
+- Web links to pages with a native view (Wikipedia, HN, Reddit, YouTube,
+  GitHub, forums, Mastodon, known Lemmy instances, …) open in it: clicks,
+  middle-click tabs, split view, typed addresses (`prefer_native_view`).
+  The Native view toggle still shows the web page, and links on a site's
+  web page stay web. Back / Forward keep the form that was shown.
+  Preferences → "Open services in native views" turns it off.
+- Lemmy only on directory instances: its path test matches any site.
+
 ## Status (2026-12-05) — Browser edition opens `?url=`
 
 - `https://xanatoo.github.io/wasm/?url=ADDRESS` opens ADDRESS (a web

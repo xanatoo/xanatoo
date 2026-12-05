@@ -16,8 +16,9 @@ account, no posting. It is unofficial and can change without notice.
 | `youtube:results?search_query=Q[&page=N]` | video search (`search` endpoint; also the `youtube` / `yt` engine of the search bar) |
 
 `@handle`, `c/` and `user/` go through `navigation/resolve_url` first.
-Plain `https://www.youtube.com/…` / `youtu.be/…` URLs open as web pages; the
-"Native view" toggle maps them (`youtube_ref_from_web_url`).
+Plain `https://www.youtube.com/…` / `youtu.be/…` links open in this native
+form too (`youtube_ref_from_web_url`, Preferences → "Open services in
+native views"); the "Native view" toggle shows the web page.
 
 ## Paging
 

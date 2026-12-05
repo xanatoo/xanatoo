@@ -83,9 +83,19 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   the messages' own headings (post titles) one level below. Markdown
   `subject=` / S-expression `:subject` are read as that title and saved as
   a `heading`; a bare `summary` is only a layout fallback.
-- Plain https URLs of those sites open as web pages. Links inside native
-  views stay native: `native_rewrite_links` (HN, Reddit) or refs emitted by
-  `lemmy.cpp` (its path test is too loose for arbitrary links).
+- Native views are the default: `prefer_native_view` (app_nav.cpp) turns
+  an https address with a `preferred_native_url` into the ref, in
+  `resolve_link` (clicks, middle-click tabs, split view) and
+  `navigate_pane` (typed addresses, bookmarks, startup). Not rerouted:
+  Back / Forward (`record_history` false), the Native view toggle's switch
+  to the web page (`App::keep_web_form`), links on a web page of the same
+  site (www. ignored) — the user chose the HTML there — and everything
+  when `ViewSettings::native_views` is off (Preferences, `native_views`
+  in view.conf). `preferred_native_url` is `native_url_for` with Lemmy
+  only on hosts in the Lemmy directory (`lemmy_directory_has_instance`):
+  its `/post/N` / `/c/x` test matches any site.
+- Links inside native views stay native: `native_rewrite_links` (HN,
+  Reddit) or refs emitted by `lemmy.cpp`.
 
 ## Service strips (`service_bar.hpp`)
 
@@ -198,16 +208,16 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   those groups outside the article document and the service strip.
 - The URL bar's site-search button is hidden while the focused page's
   service strip has a search field for the same engine (Wikipedia, HN, …).
-- `https://*.wikipedia.org/wiki/…` stays an ordinary web page; the
-  explicit "Native view" toggle / `UiCommand::ToggleNative` switches via
-  `alternate_view_url` (`native.hpp`) — add new native mappings there,
-  never reroute silently.
+- `https://*.wikipedia.org/wiki/…` opens as `wikipedia:` (see "Service
+  refs"); the "Native view" toggle / `UiCommand::ToggleNative` switches
+  both ways via `alternate_view_url` (`native.hpp`) — add new native
+  mappings to `native_url_for`.
 
 ## Reddit
 
 - Read-only client via Reddit JSON (native HTTPS). Cookies scoped to `https://old.reddit.com/` also work with its fallback routes. Without OAuth credentials, foreground fetches try matching cookie-bearing candidates first.
 - Gated by `XANATOO_REDDIT` (default ON; needs OpenSSL).
-- `reddit:r/<sub>/…` refs (the reddit.com path); https links open as web pages.
+- `reddit:r/<sub>/…` refs (the reddit.com path); https links open as them.
 - Maps posts/comments to Thread + Message nodes; bodies (selftext / comment
   Markdown) go through `append_foreign_markdown` (`markdown_body.hpp`).
 - `reddit_mark_users` (pure, outside `XANATOO_REDDIT`, tested): user-page

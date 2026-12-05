@@ -82,7 +82,8 @@ and *Watch with mpv* links otherwise.
 ## Typing addresses
 
 **Ctrl+L** takes any of the address forms above. Most web links to these
-sites open in the native view by themselves; View → *Web Page* shows the
-site's own HTML. A scheme with nothing after it (`twitter:`, `lemmy:`,
+sites open in the native view by themselves (unless Preferences →
+*Open services in native views* is off); the URL bar's **Native view**
+toggle shows the site's own HTML, and links on it stay there. A scheme with nothing after it (`twitter:`, `lemmy:`,
 `gemini://`) opens that service's page here, or a live home when the
 client already has one (`hn:`, `reddit:`, `bsky:`, `github:`).

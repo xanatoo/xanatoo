@@ -36,6 +36,7 @@
 #include "xanatoo/sidestore.hpp"
 #include "xanatoo/snapshot.hpp"
 #include "xanatoo/native.hpp"
+#include "xanatoo/sitemap.hpp"
 #include "xanatoo/statedb.hpp"
 #include "xanatoo/util.hpp"
 
@@ -845,6 +846,27 @@ std::string link_base_url(App& app, int pi) {
   return app.gemini_current_url;
 }
 
+std::string prefer_native_view(App& app, int pi, const std::string& target) {
+  if (!app.view_settings.native_views) return target;
+  auto site = [](std::string host) {
+    if (xanatoo::starts_with(host, "www.")) host.erase(0, 4);
+    return host;
+  };
+  const std::string host = site(xanatoo::url_host(target));
+  if (host.empty()) return target;
+  xanatoo::Locator loc = xanatoo::parse_locator(target);
+  std::string native = xanatoo::preferred_native_url(loc.base);
+  if (native.empty()) return target;
+  // Reading that site's web pages (Native view switched to them): their
+  // links stay on the web.
+  if (pi >= 0 && pi < static_cast<int>(std::size(app.panes)) &&
+      find_buf(app, app.panes[pi].buf) &&
+      site(xanatoo::url_host(path_of(app, app.panes[pi]))) == host)
+    return target;
+  loc.base = std::move(native);
+  return xanatoo::format_locator(loc);
+}
+
 LinkTarget resolve_link(App& app, int pi, const std::string& href) {
   LinkTarget t;
   Pane& p = app.panes[pi];
@@ -876,7 +898,7 @@ LinkTarget resolve_link(App& app, int pi, const std::string& href) {
   }
   if (is_in_app_remote_url(abs)) {
     t.kind = LinkKind::Remote;
-    t.url = std::move(abs);
+    t.url = prefer_native_view(app, pi, abs);
     return t;
   }
   if (is_stored_revision_ref(xanatoo::parse_locator(abs).base)) {
@@ -1283,9 +1305,14 @@ bool navigate_pane(App& app, int pi, std::string target, bool record_history,
   std::swap(hint, app.visit_hint);  // only ever for this navigation
   const int64_t from = std::exchange(app.visit_from, 0);
   const bool resume = std::exchange(app.visit_resume, false);
+  const bool keep_web = std::exchange(app.keep_web_form, false);
   while (!target.empty() && (target.back() == ' ' || target.back() == '\t'))
     target.pop_back();
   if (target.empty()) return false;
+  // Back / Forward return to the form that was shown; Native view's switch
+  // to the web page is explicit.
+  if (record_history && !keep_web)
+    target = prefer_native_view(app, pi, target);
   // `twitter:` and the other empty schemes are not fetches. Open the live
   // home, or the service's guide, instead of a missing local file.
   if (std::string home = xanatoo::bare_service_address(target); !home.empty())

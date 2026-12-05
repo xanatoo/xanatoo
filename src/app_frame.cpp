@@ -274,6 +274,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.history_rewinds = app.view_settings.history_rewinds;
   ui_state.auto_links = app.view_settings.auto_links;
   ui_state.auto_images = app.view_settings.auto_images;
+  ui_state.native_views = app.view_settings.native_views;
   ui_state.auto_updates = app.view_settings.auto_updates;
   ui_state.reader_default = app.view_settings.reader_mode;
   ui_state.reader = pane_reader(app, focused_pane(app));
@@ -1520,15 +1521,19 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       }
       break;
     case C::ToggleNative: {
-      // Explicit only: web pages never switch to the native form on their
-      // own, and native refs are never rerouted from https:// URLs.
+      // Links and typed addresses open in the native form already
+      // (prefer_native_view); this switch to the web page is explicit and
+      // stays there.
       const auto& discovered = buf(app, p.buf).doc.meta.native_view_url;
       const std::string other = discovered.empty()
           ? xanatoo::alternate_view_url(path_of(app, p)) : discovered;
-      if (other.empty())
+      if (other.empty()) {
         flash_status(app, "No native view for this page");
-      else
+      } else {
+        app.keep_web_form = true;
         navigate_to_url(app, other);
+        app.keep_web_form = false;
+      }
       break;
     }
     case C::ToggleArchive: {
@@ -3737,6 +3742,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       flash_status(app, app.view_settings.auto_images
                             ? "Image addresses in text show the image"
                             : "Image addresses in text show only the address");
+      break;
+    case C::ToggleNativeViews:
+      app.view_settings.native_views = !app.view_settings.native_views;
+      xanatoo::save_view_settings(app.view_settings);
+      flash_status(app, app.view_settings.native_views
+                            ? "Service links open in native views"
+                            : "Service links open as web pages");
       break;
     case C::ToggleHoverPreview:
       app.view_settings.hover_preview = !app.view_settings.hover_preview;

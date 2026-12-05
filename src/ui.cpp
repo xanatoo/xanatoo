@@ -5912,6 +5912,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       toggle("Show images of image addresses", state.auto_images,
              UiCommand::ToggleAutoImages,
              "A picture under text that is the address of an image file");
+      toggle("Open services in native views", state.native_views,
+             UiCommand::ToggleNativeViews,
+             "Links to Wikipedia, Hacker News, Reddit, YouTube, GitHub, … open "
+             "in xanatoo's own view; the URL bar's Native toggle shows the web "
+             "page");
       toggle("Reader mode by default", state.reader_default,
              UiCommand::ToggleReaderDefault,
              "Web pages without navigation, sidebars and footers (F9 per view)");

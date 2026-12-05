@@ -138,6 +138,8 @@ bool load_view_settings(ViewSettings& out) {
         out.auto_links = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_images")
         out.auto_images = (val == "1" || val == "true" || val == "yes");
+      else if (key == "native_views")
+        out.native_views = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_list_columns")
         out.auto_list_columns = (val == "1" || val == "true" || val == "yes");
       else if (key == "speech_follow")
@@ -222,6 +224,7 @@ bool save_view_settings(const ViewSettings& in) {
   out << "speech_author_voices=" << (v.speech_author_voices ? "1" : "0") << "\n";
   out << "auto_list_columns=" << (v.auto_list_columns ? "1" : "0") << "\n";
   out << "auto_images=" << (v.auto_images ? "1" : "0") << "\n";
+  out << "native_views=" << (v.native_views ? "1" : "0") << "\n";
   out << "auto_updates=" << (v.auto_updates ? "1" : "0") << "\n";
   out << "reader_mode=" << (v.reader_mode ? "1" : "0") << "\n";
   out << "paged=" << (v.paged ? "1" : "0") << "\n";

@@ -140,6 +140,16 @@ std::vector<LemmyDirectoryEntry> lemmy_directory_list() {
   return entries;
 }
 
+bool lemmy_directory_has_instance(std::string_view host) {
+  auto& c = catalogue();
+  std::lock_guard lock(c.mutex);
+  ensure_loaded(c);
+  return std::any_of(c.entries.begin(), c.entries.end(),
+                     [&](const LemmyDirectoryEntry& e) {
+                       return e.instance == host;
+                     });
+}
+
 bool lemmy_directory_add_instance(std::string_view input) {
   const std::string host = lemmy_instance_host(input);
   if (host.empty()) return false;

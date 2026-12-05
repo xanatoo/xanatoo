@@ -13,6 +13,7 @@
 #include "xanatoo/hackernews.hpp"
 #include "xanatoo/html_page.hpp"
 #include "xanatoo/lemmy.hpp"
+#include "xanatoo/lemmy_directory.hpp"
 #include "xanatoo/matrix.hpp"
 #include "xanatoo/reddit.hpp"
 #include "xanatoo/sitemap.hpp"
@@ -206,7 +207,11 @@ std::string page_web_url(std::string_view page) {
   return web_url_for(page);
 }
 
-std::string native_url_for(std::string_view url) {
+namespace {
+
+// `any_lemmy_host`: Lemmy's path test (/post/N, /c/name) matches pages of
+// any site, so only an explicit request trusts it on unknown hosts.
+std::string native_form(std::string_view url, bool any_lemmy_host) {
   if (auto r = wikipedia_ref_from_url(url)) return wikipedia_ref_string(*r);
   if (std::string r = hn_ref_from_url(url); !r.empty()) return r;
   if (std::string r = reddit_ref_from_url(url); !r.empty()) return r;
@@ -227,7 +232,23 @@ std::string native_url_for(std::string_view url) {
   }
   if (std::string r = mastodon_ref_from_web_url(url); !r.empty()) return r;
   // Lemmy accepts path patterns on arbitrary hosts, including /post/.
-  return lemmy_ref_from_url(url);
+  std::string ref = lemmy_ref_from_url(url);
+  if (ref.empty() || any_lemmy_host) return ref;
+  std::string lemmy_host, lemmy_path;
+  if (!split_web(url, lemmy_host, lemmy_path) ||
+      !lemmy_directory_has_instance(lemmy_host))
+    return {};
+  return ref;
+}
+
+}  // namespace
+
+std::string native_url_for(std::string_view url) {
+  return native_form(url, /*any_lemmy_host=*/true);
+}
+
+std::string preferred_native_url(std::string_view url) {
+  return native_form(url, /*any_lemmy_host=*/false);
 }
 
 std::string alternate_view_url(std::string_view url) {

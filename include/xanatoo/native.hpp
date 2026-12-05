@@ -10,7 +10,8 @@
 namespace xanatoo {
 
 // Service refs name a page in its native (Thread + Message / article) view;
-// the plain https:// URL of the same page opens as an ordinary web page.
+// the plain https:// URL of the same page is its web page. Followed links and
+// typed addresses open in the native form (app: prefer_native_view).
 //   hn:                      front page        (hn:newest, hn:ask, hn:?p=2)
 //   hn:item?id=123           story + comments
 //   reddit:r/linux           subreddit         (reddit: = front page)
@@ -21,8 +22,7 @@ namespace xanatoo {
 bool is_hn_ref(std::string_view s);
 bool is_reddit_ref(std::string_view s);
 bool is_lemmy_ref(std::string_view s);
-// youtube:@handle, youtube:watch?v=ID, … (youtube.hpp; plain youtube.com
-// URLs stay web pages, the Native view toggle switches).
+// youtube:@handle, youtube:watch?v=ID, … (youtube.hpp).
 bool is_youtube_ref(std::string_view s);
 
 // Web URL → ref ("" when the URL is not a page of that service).
@@ -40,6 +40,10 @@ std::string page_web_url(std::string_view page);
 
 // Native form of a web page URL ("" when there is none).
 std::string native_url_for(std::string_view url);
+// The native form a followed link or typed web address opens as, unless
+// native views are off (ViewSettings::native_views): native_url_for, but
+// Lemmy paths only on instances in the Lemmy directory.
+std::string preferred_native_url(std::string_view url);
 
 // The other view of the same page: web URL → native ref, ref → web URL.
 // "" when the page has only one form.

@@ -1162,6 +1162,25 @@ void test_lemmy_piefed_payload() {
   EXPECT(reply);
 }
 
+void test_preferred_native_url() {
+  using namespace xanatoo;
+  EXPECT_EQ(preferred_native_url("https://news.ycombinator.com/item?id=1"),
+            "hn:item?id=1");
+  EXPECT_EQ(preferred_native_url("https://www.reddit.com/r/linux/"),
+            "reddit:r/linux/");
+  EXPECT(starts_with(
+      preferred_native_url("https://en.wikipedia.org/wiki/Project_Xanadu"),
+      "wikipedia:"));
+  // Lemmy's paths match any site: only known instances open natively.
+  EXPECT_EQ(preferred_native_url("https://lemmy.world/post/123"),
+            "lemmy:lemmy.world/post/123");
+  EXPECT_EQ(preferred_native_url("https://blog.example.org/post/123"), "");
+  EXPECT_EQ(native_url_for("https://blog.example.org/post/123"),
+            "lemmy:blog.example.org/post/123");
+  EXPECT_EQ(preferred_native_url("https://example.org/about"), "");
+  EXPECT_EQ(preferred_native_url("hn:item?id=1"), "");
+}
+
 void test_mastodon_reader() {
   using namespace xanatoo;
   EXPECT_EQ(alternate_view_url("https://mastodon.social/@KayLousberg"),
@@ -11418,6 +11437,7 @@ int main() {
   test_lemmy_urls();
   test_lemmy_post_markup();
   test_mastodon_reader();
+  test_preferred_native_url();
   test_federated_discovery();
   test_lemmy_piefed_payload();
   test_matrix_refs();

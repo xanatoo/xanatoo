@@ -39,6 +39,8 @@ std::vector<LemmyDirectoryEntry> lemmy_discover_payload(
 // --no-save still keeps observations in memory for the current session.
 std::vector<LemmyDirectoryEntry> lemmy_directory_list();
 bool lemmy_directory_add_instance(std::string_view input);
+// `host` (lower-case) is a known instance: built in or in the catalogue.
+bool lemmy_directory_has_instance(std::string_view host);
 void lemmy_directory_observe(std::string_view instance, std::string_view json);
 
 }  // namespace xanatoo

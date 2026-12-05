@@ -1866,6 +1866,9 @@ struct App {
   // With `visit_from`: the view returns to that visit (it becomes the
   // current entry's visit) instead of recording a new one.
   bool visit_resume = false;
+  // The next navigate_pane opens a web address as it is, not in its native
+  // form (prefer_native_view): set by Native view switching to the web page.
+  bool keep_web_form = false;
   // Page snapshot (snapshot.hpp id) the next remote page load shows instead
   // of the live page: set right before navigate_to_url by Back / Forward
   // and the History panel, taken by start_fetch (find_cached_page only
@@ -2921,6 +2924,12 @@ struct LinkTarget {
   xanatoo::Caret dest{};  // Anchor: target in the pane's own document
 };
 LinkTarget resolve_link(App& app, int pi, const std::string& href);
+// `target` in its native form (wikipedia:, hn:, reddit:, …) when it is a web
+// page with one, native views are on (ViewSettings::native_views) and pane
+// `pi` is not showing a web page of the same site; else `target` unchanged.
+// Links and typed addresses go through here; Back / Forward and Native
+// view's switch to the web page (App::keep_web_form) do not.
+std::string prefer_native_view(App& app, int pi, const std::string& target);
 // Middle click: open `href` (in pane `pi`) in a new tab right after the
 // current one; the view stays. Anchors into the page itself just jump.
 BufferId open_link_in_tab(App& app, int pi, const std::string& href,

@@ -118,7 +118,8 @@ or `lemmy:<instance>/post/<id>`.
 
 - [lemmy:lemmy.world/c/asklemmy](lemmy:lemmy.world/c/asklemmy)
 - [lemmy:programming.dev/c/rust](lemmy:programming.dev/c/rust)
-- On a Lemmy web page, **Native view** switches to the `lemmy:` form
+- Links to well-known instances open in the `lemmy:` form; on other
+  Lemmy web pages, **Native view** switches to it
 
 ## Hacker News
 
@@ -147,15 +148,15 @@ Any other web link opens here too, as a reader view: the page's main
 content mapped to sections, paragraphs, lists, quotes, code and tables —
 no CSS, no scripts. Headings fill the outline, and the first line offers
 **Open in browser** for pages that need the real thing. Try
-[Hypertext on Wikipedia](https://en.wikipedia.org/wiki/Hypertext) or
 [How to Do Great Work](https://www.paulgraham.com/greatwork.html).
 Local `.html` files open the same way.
 
 `wikipedia:Hypertext` (or `wikipedia:de:Hypertext` for other languages)
 opens an article natively from the Wikipedia API: references intact, and
-article links stay native. On a Wikipedia web page the **Native view**
-button next to Reload switches to that form, and back — try
-[wikipedia:Project Xanadu](wikipedia:Project_Xanadu).
+article links stay native. Plain Wikipedia links open that way too, like
+[Hypertext on Wikipedia](https://en.wikipedia.org/wiki/Hypertext); the
+**Native view** button next to Reload switches to the web page and back —
+try [wikipedia:Project Xanadu](wikipedia:Project_Xanadu).
 
 Documents in other formats — Word (.docx), OpenDocument (.odt), RTF,
 reStructuredText, LaTeX, Typst, MediaWiki, Jupyter notebooks, CSV, … —
