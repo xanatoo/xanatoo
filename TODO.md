@@ -2,6 +2,20 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — README refresh
+
+- README.md brought up to date with the work since mid-November (reading
+  trail, text to speech, media panel, page viewer, source code view,
+  history graph / snapshots, revision tree, services and small net, JATS /
+  PMC, aarch64 and the networked browser build).
+- New hero screenshot `docs/screenshot-workspace.png` (1440x900, Outline
+  dock + `datadir:examples/tour.md` + `wikipedia:Ted_Nelson`); it has its
+  own REUSE annotation (`GPL-3.0-or-later AND CC-BY-SA-3.0`, photo by Dgies)
+  and `LICENSES/CC-BY-SA-3.0.txt`. `docs/screenshot.png` stays for the
+  PortMaster package (`nix/r36s.nix`).
+- Still stale: the opening paragraphs of `docs/PORTS.md` call the ports
+  "offline", which no longer holds for the browser build.
+
 ## Status (2026-12-05) — SQLite, IndexedDB and secp256k1 in the browser (WASM)
 
 - `.#crypto-wasm` (`nix/wasm.nix`): Mbed TLS 3.6.7 + libsecp256k1 0.8.0,

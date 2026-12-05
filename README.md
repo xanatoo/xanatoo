@@ -9,11 +9,15 @@ typesetting, and the Canon Cat.
 
 Edit a document directly on the page, unfold a detailed explanation, follow a
 link to a particular passage, or read a web article and an ebook side by side.
-Local files, imported books, feeds, and supported online services share one
-semantic document model and layout engine. It is deliberately **not** a full
-CSS/JavaScript web browser.
+Local files, imported books, journal articles, feeds, forums, and many online
+services share one semantic document model and layout engine. It is
+deliberately **not** a full CSS/JavaScript web browser.
 
-![xanatoo showing a formatted document](docs/screenshot.png)
+![xanatoo with the Outline panel docked on the left, the document tour in the middle and the Wikipedia article on Ted Nelson as a native view on the right](docs/screenshot-workspace.png)
+
+*The bundled document tour next to Wikipedia's article on Ted Nelson, read
+through its API as a native view. Photo of Ted Nelson by Dgies,
+[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/).*
 
 Website and downloads: **[xanatoo.github.io](https://xanatoo.github.io/)**.
 For the original vision see [PROPOSAL.md](PROPOSAL.md); for the evolving design,
@@ -22,30 +26,58 @@ see [docs/BRAINSTORM.md](docs/BRAINSTORM.md) and [TODO.md](TODO.md).
 ## What it does
 
 - **Write on the page.** Edit paragraphs, headings, lists, tables, code, links,
-  figures, and notes without switching between source and preview. Reorder
-  blocks, adjust columns and image sizes, and undo edits.
-- **Follow passages, not just pages.** Expand/collapse stretchtext and sections;
-  link to a named section or selected text; show just a passage (`//`), or
-  navigate to and highlight it (`#`). Embed labelled passages with
-  `:::include`, including from another local document.
+  figures, and notes without switching between source and preview. Documents
+  open locked for reading; **F2** or the padlock unlocks them. Reorder blocks,
+  adjust columns and image sizes, and undo edits.
+- **Follow passages, not just pages.** Expand/collapse stretchtext, sections
+  and list items; link to a named section, selected text, or a line of a text
+  file (`line:N`); show just a passage (`//`), or navigate to and highlight it
+  (`#`). Embed labelled passages with `:::include`. In discussion threads,
+  quoted text links back to its origin, and the **Context** panel previews
+  quotes, transclusions and links without leaving the page.
 - **Read your way.** Switch between scrolling and paged spreads (one to three
   columns), use section focus and the outline, toggle web reader mode, show
-  footnotes in a bottom strip, and choose semantic S-expression style sheets.
-- **Arrange the workspace.** Use tabs, two-pane browsing, movable/dockable
-  document windows and panels, per-view Back/Forward history that restores
-  reading positions and marks the link leading forward, bookmarks of text
-  selections, and session restoration.
-- **Explore written material.** Open HTML pages, Gemini capsules, RSS/Atom
-  feeds, Wikipedia, Hacker News, Reddit, Lemmy, and Nostr in native document
-  views. Unsupported web response types download to disk, with a live Downloads
-  panel (Panels → Downloads). Search with a configurable engine list and browse
-  a curated directory.
-- **Read books and images.** Open EPUB, browse Standard Ebooks and Gutenberg,
-  import many other formats through Pandoc, and view any page's images as a
-  zoomable gallery (`page//gallery`). TeX math uses an OpenType MATH font when available.
-- **Keep drafts.** Unsaved local edits are autosaved to a content-addressed
-  SQLite revision store when enabled. Revert, reopen drafts, and continue where
-  you left off without an automatic discard of unfinished work.
+  footnotes in a bottom strip, zoom text per view, site, tab, or panel, and
+  choose semantic S-expression style sheets (previewed on menu hover).
+- **Know what you have read.** The *reading trail* tracks what you actually
+  read, without bookmarks: read passages darken on the scrollbar,
+  **Continue Reading** finds your place again, and items that are new since
+  your last visit to a page are marked. Speech, page views, gallery images,
+  audio and video count too.
+- **Listen.** **Text to Speech** reads a document aloud from the caret or any
+  sentence, highlights the spoken words and follows them on the page (system
+  voices on Android, a local Piper server on Linux). A **Media** panel plays
+  audio and video while it downloads, including HLS streams, with speed
+  control, A-B loops, fullscreen, and position bookmarks.
+- **Arrange the workspace.** Tabs (also as a dockable vertical tab tree that
+  keeps link tabs under their opener), tiled panes, movable/dockable document
+  windows and panels, per-view Back/Forward history, reopening closed tabs,
+  bookmarks in folders, and session restoration. The **History** panel shows
+  every visit as a branching trail and keeps a snapshot of each page as it
+  was seen.
+- **Explore written material.** Open HTML pages, RSS/Atom feeds, Wikipedia,
+  Hacker News, Reddit, Lemmy/PieFed, Mastodon, Bluesky, X, Nostr, Matrix,
+  Usenet, Discourse, Lobsters, Stack Exchange, LessWrong, Digg and other
+  forums, GitHub/GitLab repositories, YouTube, PeerTube and other video
+  sites, the Internet Archive and the Wayback Machine, public MEGA links,
+  and the small net (Gemini, Gopher, Finger, Spartan, Nex) in native document
+  views. Subscribe to any fetchable address and follow its unread items in
+  the **Subscriptions** menu. Nostr accounts can sign, post and reply.
+  Search with a configurable engine list and browse a curated directory.
+- **Read books, papers, and images.** Open EPUB, DOCX, and ODT natively,
+  browse Standard Ebooks and Gutenberg, read JATS journal articles and
+  PubMed Central papers (`pmc:`, search through Europe PMC) with their
+  figures, view PDF, DjVu, and comic archives in a page viewer with pinch
+  zoom and swipe page turns, import many other formats through Pandoc, and
+  view any page's images as a zoomable gallery (`page//gallery`). TeX math
+  and MathML use an OpenType MATH font.
+- **Browse source code.** Source files open as highlighted code; **F12** or
+  Ctrl+click goes to a definition through a language server or ctags, and
+  a language server's semantic tokens colour the code.
+- **Keep drafts and revisions.** Unsaved local edits are autosaved to a
+  content-addressed SQLite revision store. Revision history branches on
+  edits; compare any two revisions in a diff, revert, reopen drafts, and
+  continue where you left off without an automatic discard of unfinished work.
 
 For a guided tour of actual document elements, open
 [`examples/tour.md`](examples/tour.md) (also in **Help → Examples**).
@@ -98,10 +130,13 @@ drives navigation, a software pointer, and an on-screen keyboard. See
 Prebuilt development snapshots are linked on the
 [website](https://xanatoo.github.io/#download).
 
+An **aarch64 Linux** package (`nix build .#xanatoo-aarch64-linux`) is
+cross-compiled on x86_64.
+
 ### Windows and WebAssembly (experimental)
 
-The flake now builds **32-/64-bit Windows** packages with MinGW-w64 and an
-**offline WebAssembly** preview with Emscripten:
+The flake also builds **32-/64-bit Windows** packages with MinGW-w64 and a
+**WebAssembly** version for the browser with Emscripten:
 
 ```sh
 nix build .#xanatoo-win32-zip
@@ -110,11 +145,19 @@ nix build .#xanatoo-wasm
 nix run .#xanatoo-wasm   # serve the browser version locally
 ```
 
-Those builds default to
-`XANATOO_MINIMAL_PORT=ON`: they retain the document editor, local readers,
-hypertext navigation, SDL3 renderer, and bundled fonts, but omit built-in
-network services, SQLite, FontConfig, and thumtoo. The browser edition does
-not yet save changes or import files from the host.
+Those builds default to `XANATOO_MINIMAL_PORT=ON`: they retain the document
+editor, local readers, hypertext navigation, SDL3 renderer, and bundled
+fonts, but omit FontConfig and most network services. Windows keeps the
+plain-TCP small-net clients (Gopher, Finger, Spartan, Nex).
+
+The **browser edition** goes further: it reads Wikipedia, Hacker News, feeds,
+Lemmy, Mastodon, Bluesky, Matrix, Stack Exchange, GitHub/GitLab, the
+Internet Archive, the video sites and Nostr (with signing) through the
+browser's fetch and WebSocket APIs, for every site that allows cross-origin
+requests. Settings, bookmarks, history, drafts, and revisions are kept in
+SQLite stores saved to the browser's IndexedDB. "Open file…" and drag and drop
+load local files; PDF, DjVu and comics open through the bundled page
+viewer. Saving back to the host is not supported yet.
 
 GitHub Actions builds these same flake outputs and uploads the resulting
 artifacts. See [docs/PORTS.md](docs/PORTS.md) for the optional standalone
@@ -130,11 +173,16 @@ CMake commands, packaged assets, and the currently unsupported features.
 | Local `.html`, HTTP(S) pages | Simplified semantic HTML, read-only; no CSS/JavaScript engine |
 | Gemtext (`.gmi`, `.gemini`), `gemini://` | Native document parser and optional network client |
 | Plain text (`.txt`) | Kept line by line in monospace (blank lines split blocks); saved back as plain text |
-| Other binary files (video, archives, …) | A short "binary data" page instead of the bytes |
-| RSS / Atom feeds | Read-only threads and entries |
-| `wikipedia:`, `hn:`, `reddit:`, `lemmy:`, `nostr:` | Service-specific read-only document views |
-| EPUB | Imported for reading; a native EPUB importer is available without Pandoc |
-| DOCX, ODT, reStructuredText, LaTeX, and more | Read-only import through optional Pandoc |
+| Source code | Highlighted code, `line:N` addresses, Go to Definition (ctags / language server) |
+| PDF, DjVu, CBZ/CBR/CB7/CBT | Page viewer (fit, spreads, pinch zoom), also for web links |
+| Audio and video | Media panel (built-in MP3/FLAC/Vorbis/WAV; FFmpeg or Android MediaCodec for the rest, HLS) |
+| Other binary files (archives, …) | A short "binary data" page instead of the bytes |
+| RSS / Atom feeds | Read-only threads and entries, subscribable |
+| `wikipedia:`, `hn:`, `reddit:`, `lemmy:`, `bsky:`, `twitter:`, `nostr:`, `matrix:`, `news:`, `youtube:`, `ia:`, `wayback:`, `mega:`, … | Service-specific document views ([status per service](docs/SERVICE_STATUS.md)) |
+| `gemini://`, `gopher://`, `finger://`, `spartan://`, `nex://` | Small-net clients; Gemini with TOFU certificates and client identities |
+| JATS XML, `pmc:` | Journal articles with figures, references and MathML |
+| EPUB, DOCX, ODT | Native importers for reading, no Pandoc needed |
+| reStructuredText, LaTeX, and more | Read-only import through optional Pandoc |
 | Images and `:::collection` | Inline/block images, cards, thumbnails, `//gallery` view |
 
 The document language includes headings/sections/articles, nested lists and
@@ -149,6 +197,8 @@ Addresses can identify *part* of a document:
 notes.md#id:introduction       whole document, passage marked
 notes.md//id:introduction      that section as the current view
 notes.md#text:hypertext        selected text, marked in context
+main.cpp#line:120              a line of a text or source file
+page.html//gallery             the page's images as a gallery
 notes.md//source-raw            original Markdown/HTML text
 notes.md//source-xml            live semantic tree as XML
 ```
@@ -167,10 +217,14 @@ read-only, with Save As offering an editable Markdown copy.
 | Find in the current document / next match (Shift: previous) | **Ctrl+F** / **Enter** or **F3** |
 | Search the web/services (choose engine) | **Ctrl+Alt+K** |
 | Toggle split view | **Ctrl+\\** |
+| New tab / close / reopen closed tab | **Ctrl+T** / **Ctrl+W** / **Ctrl+Shift+T** |
+| Next / previous tab | **Ctrl+PgDn** / **Ctrl+PgUp** |
 | Outline / page navigation panel | **Ctrl+Shift+O** / **Ctrl+Alt+P** |
 | Bookmark a selection or page | **Ctrl+Shift+B** |
 | Paged reading / web reader mode | **F8** / **F9** |
 | Lock / unlock document | **F2** |
+| Go to definition (source files) | **F12** or **Ctrl+click** |
+| Image gallery of the page | **Ctrl+Alt+I** |
 | Save / Save As / undo | **Ctrl+S** / **Ctrl+Shift+S** / **Ctrl+Z** |
 | Keyboard reference | **F1** |
 
@@ -189,9 +243,9 @@ the document. See [docs/STYLESHEETS.md](docs/STYLESHEETS.md).
 | Data | Default location |
 | --- | --- |
 | Preferences (`view.conf`) | `$XDG_CONFIG_HOME/xanatoo/` |
-| Drafts/revisions, folds, bookmarks, history, sessions | `$XDG_STATE_HOME/xanatoo/` |
+| Drafts/revisions, folds, bookmarks, history and snapshots, reading trail, sessions, cookies | `$XDG_STATE_HOME/xanatoo/` |
 | Your style sheets and search engines (`search.sexp`) | `$XDG_DATA_HOME/xanatoo/` |
-| Images, thumbnails, EPUB import cache | `$XDG_CACHE_HOME/xanatoo/` |
+| Images, thumbnails, media, EPUB import cache | `$XDG_CACHE_HOME/xanatoo/` |
 | Files downloaded from web links | `XDG_DOWNLOAD_DIR` / user Downloads folder ([details](docs/DOWNLOADS.md)) |
 
 Use `--config-dir`, `--state-dir`, `--user-data-dir`, or `--cache-dir` to
@@ -231,6 +285,11 @@ implementation. The code and design notes live in:
   and rendering;
 - [docs/REVISIONS.md](docs/REVISIONS.md) — draft store and future identity;
 - [docs/PASSAGES.md](docs/PASSAGES.md) — addresses, cuts, marks, and embeds;
+- [docs/READING.md](docs/READING.md) — the reading trail;
+- [docs/HISTORY.md](docs/HISTORY.md) — visit graph, snapshots, shared SQLite;
+- [docs/SOURCE_CODE.md](docs/SOURCE_CODE.md) — code view and definitions;
+- [docs/SERVICE_STATUS.md](docs/SERVICE_STATUS.md) — what each service supports;
+- [GLOSSARY.md](GLOSSARY.md) — terms used throughout the project;
 - [docs/DOWNLOADS.md](docs/DOWNLOADS.md) — MIME routing, progress and saved files;
 - [docs/PORTS.md](docs/PORTS.md) — Windows and WebAssembly builds and limits;
 - [docs/BRAINSTORM.md](docs/BRAINSTORM.md) — long-term hypertext direction;

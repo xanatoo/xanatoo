@@ -81,3 +81,11 @@ SPDX-License-Identifier = "(Unlicense OR MIT-0) AND CC0-1.0"
 path = ["tests/data/audio/**", "tests/data/video/**"]
 SPDX-FileCopyrightText = "2026 Ingo Ruhnke <grumbel@gmail.com>"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# README screenshot: shows the Wikipedia article "Ted Nelson" (text CC BY-SA)
+# with the photo File:Ted_Nelson_cropped.jpg by Dgies (CC BY-SA 3.0).
+# Later annotations override the docs/** entry above.
+[[annotations]]
+path = "docs/screenshot-workspace.png"
+SPDX-FileCopyrightText = ["2026 Ingo Ruhnke <grumbel@gmail.com>", "Dgies (photo)", "Wikipedia contributors (article text)"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-3.0"
