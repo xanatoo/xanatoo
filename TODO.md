@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Image look-ahead
+
+- Remote pictures one viewport above and below the clip are queued
+  while scrolling (`draw_image_loading`). On-screen downloads stay
+  in front. A full thumbnail-decode queue no longer blocks the fetch
+  of a picture that is not on disk yet.
+
 ## Status (2026-12-05) — Bare service addresses
 
 - Typing a scheme with nothing after it (`twitter:`, `gemini://`, `news:`)

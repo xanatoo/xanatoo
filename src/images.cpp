@@ -597,6 +597,11 @@ const Image& ImageCache::thumb(const std::string& path, const std::string& base,
     return fallback ? *fallback : preview->second;
 
   if (remote) preview_demand_.insert(path);
+  // Queue the download before the thumbnail cap: a full decode queue must
+  // not stop a picture that is not on disk yet from being fetched.
+  if (remote)
+    if (const Image* ph = remote_placeholder(path, true))
+      return fallback ? *fallback : *ph;
 #if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
   // Includes submitted work and completed RGBA buffers waiting for upload.
   constexpr size_t kMaxPendingThumbs = 12;
@@ -604,9 +609,6 @@ const Image& ImageCache::thumb(const std::string& path, const std::string& base,
                    thumb_pending_.size() >= kMaxPendingThumbs))
     return fallback ? *fallback : kBuilding;
 #endif
-  if (remote)
-    if (const Image* ph = remote_placeholder(path, true))
-      return fallback ? *fallback : *ph;
   const std::string resolved = remote ? remote_image_path(path) : source;
 #if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
   if (backend_) {

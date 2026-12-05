@@ -382,57 +382,80 @@ void draw_image_loading(App& app, int pi, const SDL_Rect& clip,
   const int bar_h = std::max(3, static_cast<int>(4.f * app.ui_scale));
   const int pad = std::max(4, static_cast<int>(8.f * app.ui_scale));
   xanatoo::sdl::set_clip_rect(app.sdl, &clip);
-  for (const PositionedImage& im : pane.layout.images) {
-    if (im.page_w > 0) continue;  // fixed-layout pages: tiles of their own
-    const SDL_Rect r{pane.x + static_cast<int>(im.x),
-                     static_cast<int>(std::floor(im.y - draw_scroll)),
-                     static_cast<int>(im.width), static_cast<int>(im.height)};
-    if (r.w <= 0 || r.h <= 0 || r.y >= clip.y + clip.h || r.y + r.h <= clip.y ||
-        r.x >= clip.x + clip.w || r.x + r.w <= clip.x)
-      continue;
-    // The same lookup the raster drew the placeholder from (cached).
-    const xanatoo::Image& img = im.thumb > 0
-                                    ? app.images.thumb(im.src, im.base, im.thumb)
-                                    : app.images.get(im.src, im.base);
-    if (img.ok && img.texture) continue;
-    const bool remote = xanatoo::is_remote_image(im.src);
-    if (img.pending && remote) want_image_now(app, im.src);
-    const ImageLoadState st =
-        img.pending && remote ? image_load_state(app, im.src) : ImageLoadState{};
-    // Tiny (inline icons): a bar along the bottom edge, no words.
-    if (r.w < 48 || r.h < font.line_height() + bar_h + 2 * pad) {
+  // One screen above and below the clip, in the same y space as `r`
+  // (content y − draw_scroll). Layout's overscan already materialises
+  // this band, so a slow scroll finds the bytes waiting.
+  const int ahead = std::max(1, clip.h);
+  const int band_top = clip.y - ahead;
+  const int band_bot = clip.y + clip.h + ahead;
+  // On-screen placeholders first, so their thumbnail builds take the
+  // decoder slots before the look-ahead.
+  for (int pass = 0; pass < 2; ++pass) {
+    for (const PositionedImage& im : pane.layout.images) {
+      if (im.page_w > 0) continue;  // fixed-layout pages: tiles of their own
+      const SDL_Rect r{pane.x + static_cast<int>(im.x),
+                       static_cast<int>(std::floor(im.y - draw_scroll)),
+                       static_cast<int>(im.width), static_cast<int>(im.height)};
+      if (r.w <= 0 || r.h <= 0 || r.y >= band_bot || r.y + r.h <= band_top ||
+          r.x >= clip.x + clip.w || r.x + r.w <= clip.x)
+        continue;
+      const bool on_screen = r.y < clip.y + clip.h && r.y + r.h > clip.y;
+      if (on_screen != (pass == 0)) continue;
+      if (!on_screen) {
+        // Queue the download (and keep the preview demanded) without
+        // jumping ahead of pictures that are already on screen.
+        if (xanatoo::is_remote_image(im.src)) {
+          if (im.thumb > 0)
+            (void)app.images.thumb(im.src, im.base, im.thumb);
+          else
+            (void)app.images.get(im.src, im.base);
+        }
+        continue;
+      }
+      // The same lookup the raster drew the placeholder from (cached).
+      const xanatoo::Image& img = im.thumb > 0
+                                      ? app.images.thumb(im.src, im.base, im.thumb)
+                                      : app.images.get(im.src, im.base);
+      if (img.ok && img.texture) continue;
+      const bool remote = xanatoo::is_remote_image(im.src);
+      if (img.pending && remote) want_image_now(app, im.src);
+      const ImageLoadState st =
+          img.pending && remote ? image_load_state(app, im.src) : ImageLoadState{};
+      // Tiny (inline icons): a bar along the bottom edge, no words.
+      if (r.w < 48 || r.h < font.line_height() + bar_h + 2 * pad) {
+        if (img.pending)
+          draw_image_progress_bar(app, SDL_Rect{r.x, r.y + r.h - 2, r.w, 2}, st,
+                                  xanatoo::Rgba{200, 200, 210, 255});
+        continue;
+      }
+      std::string label;
+      if (!img.pending) {
+        label = "Cannot load image";
+      } else if (!remote) {
+        label = "Preparing image…";
+      } else if (st.active) {
+        label = "Loading image…";
+        const std::string bytes = xanatoo::transfer_label(
+            st.received, st.expected, 0);  // no ETA: rate unknown here
+        if (!bytes.empty()) label += "  " + bytes;
+      } else {
+        label = st.queued ? "Waiting to load image…" : "Loading image…";
+      }
+      const int bw = std::min(r.w - 2 * pad, static_cast<int>(240.f * app.ui_scale));
+      const int line = font.line_height();
+      const int block_h = line + (img.pending ? pad / 2 + bar_h : 0);
+      const int top = r.y + (r.h - block_h) / 2;
+      label = fit_text(font, label, r.w - 2 * pad);
+      const int lw = font.measure(label);
+      const uint8_t grey = img.pending ? 90 : 150;
+      app.renderer.draw_text(font, static_cast<float>(r.x + (r.w - lw) / 2),
+                             static_cast<float>(top + font.ascender()), label,
+                             grey, grey, static_cast<uint8_t>(grey + 10));
       if (img.pending)
-        draw_image_progress_bar(app, SDL_Rect{r.x, r.y + r.h - 2, r.w, 2}, st,
-                                xanatoo::Rgba{200, 200, 210, 255});
-      continue;
+        draw_image_progress_bar(
+            app, SDL_Rect{r.x + (r.w - bw) / 2, top + line + pad / 2, bw, bar_h},
+            st, xanatoo::Rgba{200, 200, 210, 255});
     }
-    std::string label;
-    if (!img.pending) {
-      label = "Cannot load image";
-    } else if (!remote) {
-      label = "Preparing image…";
-    } else if (st.active) {
-      label = "Loading image…";
-      const std::string bytes = xanatoo::transfer_label(
-          st.received, st.expected, 0);  // no ETA: rate unknown here
-      if (!bytes.empty()) label += "  " + bytes;
-    } else {
-      label = st.queued ? "Waiting to load image…" : "Loading image…";
-    }
-    const int bw = std::min(r.w - 2 * pad, static_cast<int>(240.f * app.ui_scale));
-    const int line = font.line_height();
-    const int block_h = line + (img.pending ? pad / 2 + bar_h : 0);
-    const int top = r.y + (r.h - block_h) / 2;
-    label = fit_text(font, label, r.w - 2 * pad);
-    const int lw = font.measure(label);
-    const uint8_t grey = img.pending ? 90 : 150;
-    app.renderer.draw_text(font, static_cast<float>(r.x + (r.w - lw) / 2),
-                           static_cast<float>(top + font.ascender()), label,
-                           grey, grey, static_cast<uint8_t>(grey + 10));
-    if (img.pending)
-      draw_image_progress_bar(
-          app, SDL_Rect{r.x + (r.w - bw) / 2, top + line + pad / 2, bw, bar_h}, st,
-          xanatoo::Rgba{200, 200, 210, 255});
   }
 }
 

@@ -3210,7 +3210,8 @@ void want_image_now(App& app, const std::string& url);
 ImageLoadState image_load_state(App& app, const std::string& url);
 // Progress over the visible image placeholders of view `pi` (still
 // downloading / thumbnail building / failed); painted every frame on top of
-// the pane raster, which keeps the plain placeholder.
+// the pane raster, which keeps the plain placeholder. Also queues remote
+// images one viewport above and below `clip` (behind the on-screen ones).
 void draw_image_loading(App& app, int pi, const SDL_Rect& clip, float draw_scroll);
 // A progress bar in `r`: filled by `st` when its size is known, else a
 // sweeping segment. `track` is the bar's background.

@@ -668,7 +668,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   the Context panel show it centred under "Cannot load image" and the
   address (`draw_image_wait`, app_gallery.cpp).
 - Layout probes thumbnail dimensions with `thumb_info`. Drawing requests
-  thumbnails for visible images. After each frame, `poll_images` drops
+  thumbnails for visible images. `draw_image_loading` also asks for remote
+  images one viewport above and below the clip (layout overscan already
+  covers that band) so a slow scroll does not wait on the bar; those stay
+  behind the on-screen queue. After each frame, `poll_images` drops
   queued preview downloads that no view asked for, and moves visible
   requests to the front. A full-size request reuses the queued or active
   download and keeps it alive if the preview scrolls out of view. Arrivals
