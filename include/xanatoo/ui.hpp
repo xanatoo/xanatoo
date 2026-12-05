@@ -309,7 +309,7 @@ enum class UiCommand {
   ToggleDiff,
   ToggleStructure,
   ToggleLock,  // lock / unlock the focused editable document (F2)
-  ToggleChrome,  // content only: hide menu bar, toolbars, tabs, status line
+  ToggleChrome,  // borderless fullscreen: hide menu, toolbars, tabs, status
   ToggleNative,  // web page ↔ its native xanatoo form (wikipedia:, hn:, …)
   ToggleArchive,  // web page ↔ its nearest Wayback Machine snapshot
   OpenPageFeed,   // location bar feed button (arg = feed URL of the page)

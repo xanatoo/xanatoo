@@ -2615,7 +2615,8 @@ void toggle_media_fullscreen(App& app) {
   MediaFullscreen& f = app.media_full;
   if (f.on) {
     f.on = false;
-    if (!f.window_was_fullscreen) xanatoo::sdl::set_fullscreen(app.window, false);
+    if (!f.window_was_fullscreen && !app.chrome_hidden && !app.opt.fullscreen)
+      xanatoo::sdl::set_fullscreen(app.window, false);
     if (f.cursor_hidden) xanatoo::sdl::show_cursor(true);
     f.cursor_hidden = false;
     app.audio.drag = AudioPlayer::Drag::None;

@@ -2444,7 +2444,7 @@ static void view_tools_items(const UiState& state, UiCommand& cmd,
   menu_item_cmd("Zoom in", UiCommand::ZoomIn, cmd, true, "Ctrl++");
   menu_item_cmd("Zoom out", UiCommand::ZoomOut, cmd, true, "Ctrl+-");
   ImGui::Separator();
-  menu_item_cmd("Content only", UiCommand::ToggleChrome, cmd, true, "F11");
+  menu_item_cmd("Fullscreen", UiCommand::ToggleChrome, cmd, true, "F11");
   menu_item_cmd("Help", UiCommand::ToggleHelp, cmd, true, "F1");
   if (ImGui::MenuItem("Virtual keyboard", "F3", state.virtual_keyboard))
     cmd = UiCommand::ToggleVirtualKeyboard;

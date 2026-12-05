@@ -118,6 +118,20 @@ void apply_ui_scale(App& app) {
 
 void toggle_chrome(App& app) {
   app.chrome_hidden = !app.chrome_hidden;
+  // Borderless desktop fullscreen (SDL_WINDOW_FULLSCREEN). Android stays
+  // windowed so the activity can shrink for the on-screen keyboard.
+#ifndef __ANDROID__
+  if (app.chrome_hidden) {
+    if (!xanatoo::sdl::fullscreen(app.window))
+      xanatoo::sdl::set_fullscreen(app.window, true);
+  } else if (!app.opt.fullscreen && !media_fullscreen(app)) {
+    xanatoo::sdl::set_fullscreen(app.window, false);
+  } else if (media_fullscreen(app) && !app.opt.fullscreen) {
+    // This mode had been holding the fullscreen; the video takes it over
+    // and restores the window when it leaves.
+    app.media_full.window_was_fullscreen = false;
+  }
+#endif
   flash_status(app, app.chrome_hidden
                         ? "Fullscreen — use the document menu to exit"
                         : "Menus and toolbars shown");

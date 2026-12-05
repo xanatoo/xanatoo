@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — F11 borderless fullscreen
+
+- View → Fullscreen (F11, gamepad X) still hides the menu, toolbars, tabs
+  and status line, and now also calls `sdl::set_fullscreen`. Leaving
+  restores the frame unless `--fullscreen` or video fullscreen holds the
+  window. Android stays windowed (keyboard resize).
+
 ## Status (2026-12-05) — Speech tab mark
 
 - The tab of the document text to speech is reading is rose, with a

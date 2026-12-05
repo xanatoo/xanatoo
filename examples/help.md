@@ -174,10 +174,11 @@ local database at once (File → Local documents lists it); type its title
 over the selected heading. Right-click **+** for New Tab, New Document,
 Open File… and Local Documents.
 
-**F11** (gamepad **X**) toggles **Content only**: menu bar, toolbars, tabs
-and the status line disappear and only the page is left. Prompts
-and notices still bring up the status line; right-click → **Show
-Menus and Toolbars** also leaves it.
+**F11** (gamepad **X**, View → **Fullscreen**) hides the menu bar,
+toolbars, tabs and the status line, and switches the window to borderless
+fullscreen. Prompts and notices still bring up the status line;
+right-click → **Exit Fullscreen** leaves it and restores the window frame
+(a launch with `--fullscreen` stays fullscreen).
 
 **F9** (View → **Reader Mode**, the book button) hides the page chrome of a
 web page: navigation, sidebars, banners, footers, share and cookie boxes. A
@@ -205,7 +206,7 @@ default for views not switched themselves. See `docs/PAGED.md`.
 - **F2** — lock / unlock the document (only on editable documents)
 - **F8** — paged reading (ebook style pages instead of scrolling)
 - **F9** — reader mode (hide navigation, sidebars and footers of web pages)
-- **F11** — content only (hide menus, toolbars, tabs, status line)
+- **F11** — borderless fullscreen (hide menus, toolbars, tabs, status line)
 
 ### Gamepad
 | Control | Action |
@@ -213,7 +214,7 @@ default for views not switched themselves. See `docs/PAGED.md`.
 | D-pad | Move by line; Left/Right toggles stretch under caret |
 | **A** | Activate (stretch or link) |
 | **B** | Collapse stretch (or collapse all) |
-| **X** | Content only (hide menus and toolbars) |
+| **X** | Fullscreen (hide menus and toolbars) |
 | **Y** | Toggle structure highlight |
 | **LB / RB** | Previous / next heading |
 | **LT / RT** | Page up / page down |
@@ -268,7 +269,7 @@ TODO keywords use the heading node's `src`; `:CUSTOM_ID:` becomes the stable lab
 - `--ui-scale N` or `XANATOO_UI_SCALE` — enlarge ImGui chrome (auto 1.35 when width ≤720)
 - **Right stick** software cursor · **A** click · **B** right-click
 - **LB+A** activate under caret · **LB+B** collapse stretch
-- **D-pad** move · **Left stick** scroll · **Back** history/browse · **Y** forward · **X** content only · **Start** help
+- **D-pad** move · **Left stick** scroll · **Back** history/browse · **Y** forward · **X** fullscreen · **Start** help
 
 - **F3** — toggle on-screen virtual keyboard
 

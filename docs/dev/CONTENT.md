@@ -1109,7 +1109,8 @@ Ogg Vorbis / WAV keep the built-in path above (also where a backend exists).
   button row while there is a picture), a double click on the picture,
   Go → Sound → Fullscreen Video, the right-click menu
   (`UiCommand::AudioFullscreen`). The window goes fullscreen unless it was
-  already (`window_was_fullscreen`, restored on leaving). `media_layout`
+  already (`window_was_fullscreen`, restored on leaving, and kept while F11
+  or `--fullscreen` still holds it). `media_layout`
   then places the picture over the whole window and the controls in a strip
   over its bottom (`MediaLayout::controls`), so draw, click, hover and drag
   share one hit-test as in the panel. `draw_media_fullscreen` paints last in

@@ -1941,8 +1941,9 @@ struct App {
   std::vector<xanatoo::DiffWordMark> diff_words[2];
   std::vector<float> diff_overview[2];
   bool structure_mode = false;
-  // Content only (F11, gamepad X): no menu bar, toolbars, tab strip; the
-  // status line only while a prompt or notice needs it.
+  // Fullscreen (F11, gamepad X): no menu bar, toolbars, tab strip; the
+  // status line only while a prompt or notice needs it. The window is
+  // borderless fullscreen while this is set (toggle_chrome).
   bool chrome_hidden = false;
   bool virtual_keyboard = false;
   xanatoo::sdl::Gamepad* gamepad = nullptr;
@@ -2646,7 +2647,7 @@ void minibuf_commit_path_hist(App& app);
 void minibuf_commit_url_hist(App& app);
 void minibuf_sync_out(App& app);
 void flash_status(App& app, const std::string& msg);
-// Content only on / off (app_chrome.cpp).
+// Fullscreen on / off: chrome plus borderless window (app_chrome.cpp).
 void toggle_chrome(App& app);
 
 // ---- pointer ----
