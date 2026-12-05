@@ -840,7 +840,8 @@ package manager used on it, and its firmware; xanatoo runs there with a
 gamepad.
 
 **SDL2 / SDL3** — The cross-platform window, input, audio and rendering
-library; the move from SDL2 to SDL3 is in progress.
+library. SDL3 is the default on every target; SDL2 remains as a
+fallback (`-DXANATOO_SDL3=OFF`, the `xanatoo-r36s-sdl2*` packages).
 
 **SQLite store** — Every database (revisions, history, bookmarks, Nostr,
 snapshots) opens through `sqlite::open_store`: WAL mode, busy timeout,

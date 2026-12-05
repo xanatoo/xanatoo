@@ -2,12 +2,12 @@
 
 ## Project goal
 
-Interactive document composition engine (C++ / SDL2).
+Interactive document composition engine (C++ / SDL3).
 See `PROPOSAL.md` for the full vision (stretchtext, live editing,
 addressable passages, Hypercard/Xanadu/Canon-Cat spirit).
 
 Keep the system **minimalist and portable**. Prefer small, well-scoped
-libraries (SDL2, FreeType, FontConfig, optionally HarfBuzz).
+libraries (SDL3, FreeType, FontConfig, optionally HarfBuzz).
 Dear ImGui is allowed for chrome (menus/toolbars). No Qt/GTK/KDE.
 
 ## Build and test
@@ -124,7 +124,8 @@ behaviour is free functions ("systems") taking `App&`.
 ## Tech stack (current)
 
 - C++20, CMake + Nix flake
-- SDL2 (SDL3 transition in progress, see `docs/dev/PLATFORM.md`)
+- SDL3 on every target (SDL2 only as a `-DXANATOO_SDL3=OFF` fallback, see
+  `docs/dev/PLATFORM.md`)
 - FreeType (glyph rasterization), FontConfig (styled faces; optional)
 - Dear ImGui (menu bar / toolbar / panel widgets; vendored under external/imgui)
 

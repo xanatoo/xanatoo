@@ -17,8 +17,14 @@
   `website/images/screenshot-workspace.png` (replaces the old README shot),
   feature lists, Windows "minimal edition" with the small-net clients, the
   browser build's services, and the TLS note (certificates are verified now).
-- Still stale: the opening paragraphs of `docs/PORTS.md` call the ports
-  "offline", which no longer holds for the browser build.
+- Follow-up: `docs/PORTS.md` opens with a Windows / browser comparison
+  table instead of calling both "offline". Windows really is offline:
+  CMake turns the plain-TCP small-net clients off on WIN32 too, so the
+  claim in `docs/SERVICE_STATUS.md` (and briefly README / website) that
+  Windows keeps Gopher / Finger / Spartan / Nex was wrong and is fixed.
+  SDL3 is the default everywhere; `docs/dev/PLATFORM.md`, `AGENTS.md`
+  and `GLOSSARY.md` no longer call the transition in progress. The
+  website TLS note in PLATFORM.md is updated (certificates are verified).
 
 ## Status (2026-12-05) — SQLite, IndexedDB and secp256k1 in the browser (WASM)
 

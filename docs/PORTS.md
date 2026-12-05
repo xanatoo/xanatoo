@@ -1,9 +1,17 @@
 # Portable desktop and web builds
 
-The Windows and WebAssembly packages deliberately use a reduced, **offline**
-feature set. Their goal is to exercise the same document model, SDL rendering,
-FreeType typography, editor, and hypertext navigation as the Linux application
-before bringing additional network and storage backends across platforms.
+The Windows and WebAssembly packages use a reduced feature set. They run
+the same document model, SDL3 rendering, FreeType typography, editor, and
+hypertext navigation as the Linux application; network and storage backends
+come across one platform at a time.
+
+| | Windows (32/64-bit) | WebAssembly (flake build) |
+|---|---|---|
+| Network | none: offline | browser fetch + WebSocket, CORS-open services and Nostr ("Network in the browser") |
+| Storage | text files (settings, bookmarks); no revision store, visit graph or snapshots | SQLite in IndexedDB ("Storage") |
+| PDF / DjVu / comics | no | page viewer through thumtoo |
+| Remote images, downloads | n/a | not yet |
+| Pandoc, subprocesses, FontConfig | no | no |
 
 `XANATOO_MINIMAL_PORT` defaults to **ON** for Windows (32- and 64-bit) and
 Emscripten, and **OFF** elsewhere. It disables:
@@ -11,9 +19,13 @@ Emscripten, and **OFF** elsewhere. It disables:
 - FontConfig, SQLite and thumtoo/libvips (the WebAssembly build brings thumtoo
   and SQLite back, see below);
 - the native TLS/HTTP clients (Gemini, Hacker News, Reddit, Lemmy, Nostr,
-  feeds, Wikipedia, web pages, and remote ebooks).
+  feeds, Wikipedia, web pages, and remote ebooks; the WebAssembly build turns
+  the CORS-capable ones back on over the browser's fetch);
+- the plain-TCP clients (Gopher, Finger, Spartan, Nex, NNTP) on Windows and
+  Emscripten. A minimal build on a Unix host keeps them.
 
-This keeps the required third-party dependencies to SDL and FreeType. Fonts
+Without the WebAssembly prefixes this keeps the required third-party
+dependencies to SDL and FreeType. Fonts
 are loaded from `share/xanatoo/fonts/` (bundled DejaVu faces, Latin Modern
 Math for TeX formulas); images fall
 back to the built-in stb_image decoders. Local Markdown, Org, structured
@@ -236,8 +248,8 @@ Cross-build verification still requires those toolchains; native Linux checks do
 the Windows or WebAssembly binaries will run.
 
 Next steps: run each artifact on its actual platform, fix any platform-specific
-compiler/runtime issues; implement browser file import/export;
-then migrate the network stack behind a cross-platform transport (fetch on
-Wasm, socket/TLS backend on Windows) before turning services back on. Do not
+compiler/runtime issues; implement browser file export, remote images and
+downloads in the browser; then bring a socket/TLS backend to Windows (the
+browser already has its fetch transport) before turning services on there. Do not
 disable `XANATOO_MINIMAL_PORT` on these targets unless their dependencies and
 platform implementations have been validated.

@@ -147,8 +147,8 @@ nix run .#xanatoo-wasm   # serve the browser version locally
 
 Those builds default to `XANATOO_MINIMAL_PORT=ON`: they retain the document
 editor, local readers, hypertext navigation, SDL3 renderer, and bundled
-fonts, but omit FontConfig and most network services. Windows keeps the
-plain-TCP small-net clients (Gopher, Finger, Spartan, Nex).
+fonts, but omit FontConfig and the built-in network services. The Windows
+builds are offline.
 
 The **browser edition** goes further: it reads Wikipedia, Hacker News, feeds,
 Lemmy, Mastodon, Bluesky, Matrix, Stack Exchange, GitHub/GitLab, the

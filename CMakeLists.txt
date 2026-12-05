@@ -28,13 +28,14 @@ else()
   add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 endif()
 
-# The Windows / browser ports deliberately ship a useful offline reader and
-# editor. SDL3 is the common backend on desktop, Android and handheld builds.
+# The Windows / browser ports ship a dependency-light reader and editor:
+# Windows stays offline, the browser build brings the CORS-capable services
+# back (below). SDL3 is the common backend on every target.
 set(_minimal_port_default OFF)
 if(WIN32 OR EMSCRIPTEN)
   set(_minimal_port_default ON)
 endif()
-option(XANATOO_MINIMAL_PORT "Offline, dependency-light cross-platform build" ${_minimal_port_default})
+option(XANATOO_MINIMAL_PORT "Dependency-light Windows / browser build" ${_minimal_port_default})
 # Browser build with fixed-layout documents: a prefix holding the Emscripten
 # builds of thumtoo's libraries (libvips, glib, libarchive, SQLite, MuPDF,
 # DjVuLibre, libunarr; nix/wasm-imagelibs.nix). thumtoo then needs pthreads,

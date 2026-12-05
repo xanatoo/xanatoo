@@ -13,26 +13,25 @@ ports, the SDL3 transition and Android.
 
 ## Ports and SDL3
 
-- Windows and Emscripten default to `XANATOO_MINIMAL_PORT=ON` (offline
-  SDL2/FreeType builds without FontConfig, SQLite, TLS clients or thumtoo).
+- Windows and Emscripten default to `XANATOO_MINIMAL_PORT=ON` (SDL3/FreeType
+  builds without FontConfig, SQLite, TLS clients or thumtoo). Windows is
+  offline; the flake's WebAssembly build gets SQLite, thumtoo and the
+  CORS-capable services back through `XANATOO_WASM_DEPS_ROOT` /
+  `XANATOO_WASM_CRYPTO_ROOT`.
   The web main loop uses `emscripten_set_main_loop_arg` and preloaded `/data`;
   Windows paths come from SDL. Maintain the feature guards and bundled font
   fallback. The authoritative cross-target packages are in `flake.nix` with
   `nix/windows.nix` and `nix/wasm.nix`. GitHub must build these exact flake
   outputs, never an independent CMake recipe. Build and limitations:
   `docs/PORTS.md`.
-- SDL3 transition (in progress): Win32/Win64 flake packages use nixpkgs'
-  SDL2-compatible API over an SDL3 runtime, explicitly packaging SDL3.dll.
-  The app and vendored ImGui still compile against SDL2 headers for Windows.
-  WASM and Android currently retain SDL2. First-party render, window,
+- SDL3 is the default backend (`XANATOO_SDL3=ON`) on Linux, Windows,
+  WebAssembly, Android and R36S, with the first-party single-window ImGui
+  platform/renderer adapter (`src/imgui_sdl3.cpp`). Render, window,
   surface, time, mouse, input events, gamepads, cursor and SDL diagnostic
-  operations now use `xanatoo/sdl.hpp`
-  (switch `XANATOO_SDL3`); `checks.sdl3-api` compiles this
-  bridge with real SDL3 headers. `-DXANATOO_SDL3=ON` selects an experimental
-  first-party ImGui platform/renderer backend (`src/imgui_sdl3.cpp`) and the
-  flake's separate `xanatoo-sdl3-native` package. The default R36S
-  PortMaster package ships SDL3 with KMS/DRM. The `xanatoo-r36s-sdl2*`
-  packages retain the device's SDL2 ABI as a fallback.
+  operations go through `xanatoo/sdl.hpp`; `checks.sdl3-api` compiles this
+  bridge with real SDL3 headers. SDL2 remains only as a fallback:
+  `-DXANATOO_SDL3=OFF` (e.g. the Ubuntu recipe in `docs/ENVIRONMENT.md`)
+  and the `xanatoo-r36s-sdl2*` packages with the device's SDL2 ABI.
 - `packages.x86_64-linux.xanatoo-aarch64-linux` (and `-unwrapped`) is
   `packages.aarch64-linux.default` cross-compiled, so it skips qemu:
   `nix build .#xanatoo-aarch64-linux`. `mkXanatoo` / `mkWrapped` in
@@ -178,6 +177,7 @@ The website <https://xanatoo.github.io/> is built from `website/`
   cross builds); `nix run .#site-from-release -- out && nix run .#site-serve -- out`
   previews page edits against the published builds.
 - Page text: feature claims follow `README.md` and `TODO.md`; do not
-  describe planned passage or revision features as available. The page
-  warns that the OpenSSL / Mbed TLS clients do not verify peer
-  certificates yet; update it when they do.
+  describe planned passage or revision features as available. The page's
+  development note describes certificate checking (`docs/TLS.md`) and
+  links `docs/SERVICE_STATUS.md`; keep the Windows / browser claims in
+  line with `docs/PORTS.md`.

@@ -270,8 +270,9 @@ void poll_images(App& app) {
   std::vector<ImageFetchDone> done;
   std::vector<std::string> pages;  // "images" that were web pages
 #ifdef __EMSCRIPTEN__
-  // No network or pthreads in the offline web edition. Complete queued
-  // remote requests as unavailable without scheduling any workers.
+  // Remote images are not fetched in the web edition yet (docs/PORTS.md).
+  // Complete queued remote requests as unavailable without scheduling
+  // any workers.
   for (std::string& url : app.images.take_requests())
     done.push_back({std::move(url), false, "no network in the web edition"});
   app.images_on_screen.clear();
