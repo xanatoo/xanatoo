@@ -697,7 +697,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
         {nullptr, "media.ccc.de (talks)", "media", "mediaccc:", false, nullptr},
         {nullptr, "PeerTube instances", "media", "docs/services/peertube.md", true,
          "peertube:video.blender.org"},
-        {nullptr, "Odysee", "media", "odysee:search?s=linux", false, nullptr},
+        {nullptr, "Odysee", "media", "docs/services/odysee.md", true, "odysee:@Odysee:8"},
         {nullptr, "Dailymotion", "media", "dailymotion:search?search=documentary", false,
          nullptr},
         {"Small net", "Gemini capsules", "gemini", "docs/services/gemini.md", true,

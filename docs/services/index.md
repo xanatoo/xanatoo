@@ -56,7 +56,7 @@ page, but its links say what is missing.
 - [media.ccc.de](mediaccc.md) — `mediaccc:`
 - [PeerTube instances](peertube.md) — `peertube:HOST`
 - [YouTube channels](youtube.md) — `youtube:@handle`
-- [Odysee](odysee.md) — `odysee:@channel`, `odysee:search?s=WORDS`
+- [Odysee](odysee.md) — `odysee:@channel:N`, `odysee:search?s=WORDS`
 - [Dailymotion](dailymotion.md) — `dailymotion:user/NAME`, `dailymotion:search?search=WORDS`
 - More channels as feeds: [Video and podcasts](../../examples/directory/media.md); playback: [Video](../../examples/video.md)
 

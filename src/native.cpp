@@ -157,7 +157,7 @@ std::string bare_service_address(std::string_view address) {
       {"nostr", "nostr:recent"},
       {"matrix", "matrix:directory/matrix.org"},
       {"youtube", "datadir:docs/services/youtube.md"},
-      {"odysee", "odysee:search?s=linux"},
+      {"odysee", "datadir:docs/services/odysee.md"},
       {"dailymotion", "dailymotion:search?search=documentary"},
       {"peertube", "datadir:docs/services/peertube.md"},
       {"lemmy", "datadir:docs/services/lemmy.md"},
