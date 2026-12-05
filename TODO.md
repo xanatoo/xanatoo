@@ -2,6 +2,12 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Dailymotion channel guide
+
+- `dailymotion:` opens `docs/services/dailymotion.md` (the Services menu
+  does too). The page lists channels; search stays
+  `dailymotion:search?search=WORDS`.
+
 ## Status (2026-12-05) — Odysee channel guide
 
 - `odysee:` opens `docs/services/odysee.md` (the Services menu does too).
@@ -41,8 +47,8 @@
 
 - Typing a scheme with nothing after it (`twitter:`, `gemini://`, `news:`)
   opens a live home where the client has one (`wikipedia:Main_Page`,
-  `nostr:recent`, `ia:prelinger`, the Matrix.org directory, Dailymotion
-  search) and otherwise that service's page under
+  `nostr:recent`, `ia:prelinger`, the Matrix.org directory) and otherwise
+  that service's page under
   `docs/services/`. `bare_service_address` (`native.cpp`) runs from
   `navigate_pane`. Schemes that already load when empty (`hn:`, `reddit:`,
   `bsky:`, `github:`, `mediaccc:`, …) are unchanged.

@@ -9297,6 +9297,7 @@ void test_wikipedia() {
   EXPECT_EQ(bare_service_address("news:"), "datadir:docs/services/usenet.md");
   EXPECT_EQ(bare_service_address("news://news.gmane.io/"), "");
   EXPECT_EQ(bare_service_address("odysee:"), "datadir:docs/services/odysee.md");
+  EXPECT_EQ(bare_service_address("dailymotion:"), "datadir:docs/services/dailymotion.md");
   EXPECT_EQ(bare_service_address("feed:"), "datadir:examples/feeds.md");
   EXPECT_EQ(bare_service_address("pmc:"), "datadir:docs/services/pmc.md");
   EXPECT_EQ(bare_service_address("hn:"), "");
