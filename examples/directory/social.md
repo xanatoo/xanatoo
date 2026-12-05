@@ -19,12 +19,17 @@
 | YouTube | Atom per channel | ✔ feeds |
 | Medium, Substack, DEV | RSS per author / tag | ✔ feeds |
 | Telegram | public channels as web pages (`t.me/s/name`) | ✔ web page |
-| **Twitter / X** | none — feeds ended, Nitter mirrors are gone, login wall | ✘ |
+| Twitter / X | public frontends via [xnotme.com](https://xnotme.com/) (no account); `fxtwitter:` is X's embed timeline plus FxTwitter | ✔ native `twitter:` |
 | **Instagram** | none — login wall, no public feed, API needs a business app review | ✘ |
 | **TikTok** | none — no feeds, JavaScript-only pages | ✘ |
 
-For the three ✘ platforms the practical route is the account owner's own
+For the two ✘ platforms the practical route is the account owner's own
 feed: most organisations also post to Mastodon, Bluesky or YouTube (see below).
+
+## X
+
+- [@ID_AA_Carmack](twitter:ID_AA_Carmack) · [@NASA](twitter:NASA) · [one post](twitter:jack/status/20)
+- The older reader, popular posts only: [fxtwitter:ID_AA_Carmack](fxtwitter:ID_AA_Carmack)
 
 ## Mastodon: hashtags
 
