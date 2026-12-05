@@ -5,7 +5,7 @@ as the forum clients (`docs/FORUMS.md`): group lists and a group's threads
 are a Thread of `Article` entries, a discussion is a Thread of `Message`
 nodes with the reply tree as indentation. No AUTHINFO, no posting. Gated by
 `XANATOO_NNTP` (default ON, plain TCP; off on Emscripten and Windows
-minimal builds). Servers to try: `examples/usenet.md`.
+minimal builds). Servers to try: `docs/services/usenet.md`.
 
 Code: `include/xanatoo/nntp.hpp`, `src/nntp.cpp` (pure), `src/nntp_fetch.cpp`
 (network). Tests: `tests/nntp_tests.cpp`.

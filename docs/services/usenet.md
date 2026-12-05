@@ -1,5 +1,7 @@
 # Usenet — news servers
 
+[← Services](index.md)
+
 [Usenet](https://en.wikipedia.org/wiki/Usenet) is the discussion network of
 newsgroups from 1980, still carried by many servers over
 [NNTP](https://en.wikipedia.org/wiki/Network_News_Transfer_Protocol)

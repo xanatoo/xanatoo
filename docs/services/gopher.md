@@ -1,6 +1,6 @@
 # Gopher — holes
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Gopher](https://en.wikipedia.org/wiki/Gopher_(protocol)) (RFC 1436, port 70) predates the
 web: menus of links, plain text files and search items. Servers are often called

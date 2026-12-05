@@ -1,6 +1,6 @@
 # Gemini — capsules
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Gemini](gemini://geminiprotocol.net/) is a small, text-first protocol (port 1965, TLS
 always) with its own light markup, *gemtext*. Sites are called *capsules*. xanatoo opens

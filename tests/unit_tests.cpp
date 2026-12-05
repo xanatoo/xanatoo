@@ -5437,7 +5437,7 @@ void test_image_address() {
 void test_data_addresses() {
   using xanatoo::data_address;
   using xanatoo::data_address_path;
-  EXPECT_EQ(data_address("examples/services/../welcome.md"),
+  EXPECT_EQ(data_address("examples/directory/../welcome.md"),
             "datadir:examples/welcome.md");
   EXPECT_EQ(data_address("examples/.."), "datadir:");
   EXPECT(data_address("../../welcome.md").empty());
@@ -5448,8 +5448,8 @@ void test_data_addresses() {
   EXPECT(data_address_path("file:///etc/passwd").empty());
 
   const auto loc = xanatoo::parse_locator(
-      "datadir:examples/services/gemini.md//source-raw#id:gemini");
-  EXPECT_EQ(loc.base, "datadir:examples/services/gemini.md");
+      "datadir:docs/services/gemini.md//source-raw#id:gemini");
+  EXPECT_EQ(loc.base, "datadir:docs/services/gemini.md");
   EXPECT(loc.has_selectors());
 }
 
@@ -9282,23 +9282,23 @@ void test_wikipedia() {
   EXPECT_EQ(alternate_view_url("twitter:jack/status/20"), "https://x.com/jack/status/20");
   // A bare scheme opens a live home or the service's guide. A real ref,
   // and a scheme whose empty form already loads, stay put.
-  EXPECT_EQ(bare_service_address("twitter:"), "datadir:examples/directory/social.md");
+  EXPECT_EQ(bare_service_address("twitter:"), "datadir:docs/services/twitter.md");
   EXPECT_EQ(bare_service_address("  FXTWITTER://  "),
-            "datadir:examples/directory/social.md");
+            "datadir:docs/services/fxtwitter.md");
   EXPECT_EQ(bare_service_address("twitter:NASA"), "");
   EXPECT_EQ(bare_service_address("wikipedia:"), "wikipedia:Main_Page");
   EXPECT_EQ(bare_service_address("ia:"), "ia:prelinger");
   EXPECT_EQ(bare_service_address("nostr:"), "nostr:recent");
   EXPECT_EQ(bare_service_address("matrix:"), "matrix:directory/matrix.org");
-  EXPECT_EQ(bare_service_address("youtube:"), "datadir:examples/services/youtube.md");
-  EXPECT_EQ(bare_service_address("lemmy:"), "datadir:examples/services/lemmy.md");
-  EXPECT_EQ(bare_service_address("gemini://"), "datadir:examples/services/gemini.md");
+  EXPECT_EQ(bare_service_address("youtube:"), "datadir:docs/services/youtube.md");
+  EXPECT_EQ(bare_service_address("lemmy:"), "datadir:docs/services/lemmy.md");
+  EXPECT_EQ(bare_service_address("gemini://"), "datadir:docs/services/gemini.md");
   EXPECT_EQ(bare_service_address("gemini://geminiprotocol.net/"), "");
-  EXPECT_EQ(bare_service_address("news:"), "datadir:examples/usenet.md");
+  EXPECT_EQ(bare_service_address("news:"), "datadir:docs/services/usenet.md");
   EXPECT_EQ(bare_service_address("news://news.gmane.io/"), "");
   EXPECT_EQ(bare_service_address("odysee:"), "odysee:search?s=linux");
   EXPECT_EQ(bare_service_address("feed:"), "datadir:examples/feeds.md");
-  EXPECT_EQ(bare_service_address("pmc:"), "datadir:examples/services.md");
+  EXPECT_EQ(bare_service_address("pmc:"), "datadir:docs/services/pmc.md");
   EXPECT_EQ(bare_service_address("hn:"), "");
   EXPECT_EQ(bare_service_address("reddit:"), "");
   EXPECT_EQ(bare_service_address("bsky:"), "");

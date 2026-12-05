@@ -147,7 +147,7 @@ AboutSection services() {
                      "`news://server/group` threads, group lists and "
                      "articles over NNTP (`nntps://` with TLS); anonymous "
                      "reading only",
-                     "examples/usenet.md", "`-DXANATOO_NNTP=ON`"});
+                     "datadir:docs/services/usenet.md", "`-DXANATOO_NNTP=ON`"});
   s.items.push_back({"RSS / Atom feeds", XANATOO_FEEDS,
                      "feed URLs, `feed:` finds a page's feed",
                      "examples/feeds.md", "`-DXANATOO_FEEDS=ON`"});

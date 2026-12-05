@@ -1,6 +1,6 @@
 # Matrix — homeservers and rooms
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Matrix](https://matrix.org/) is an open, federated chat network. Rooms live on many
 *homeservers* at once; every server keeps a copy of the rooms its users joined. xanatoo

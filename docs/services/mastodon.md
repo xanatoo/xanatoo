@@ -1,6 +1,6 @@
 # Mastodon — places to start
 
-[← Services](../services.md)
+[← Services](index.md)
 
 Profile links open in xanatoo's read-only Mastodon view. To open another
 account, enter `mastodon:INSTANCE/@ACCOUNT` in the address bar. Click a
@@ -53,4 +53,4 @@ Enter `mastodon:INSTANCE/tags/TAG` or use the `mt TAG` search keyword.
 
 - [Mastodon server directory](https://joinmastodon.org/servers) — find servers by region or interest.
 - [Fedi.Directory](https://fedi.directory/) — browse accounts by topic across the fediverse.
-- [Social and the Fediverse](../directory/social.md) — more account and hashtag feeds in xanatoo's bundled directory.
+- [Social and the Fediverse](../../examples/directory/social.md) — more account and hashtag feeds in xanatoo's bundled directory.

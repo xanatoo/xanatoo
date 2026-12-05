@@ -1,6 +1,6 @@
 # Discourse — forums
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Discourse](https://www.discourse.org/) is the forum software of many free-software projects,
 programming languages and companies. Every Discourse forum answers the same JSON API, so

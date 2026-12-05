@@ -111,7 +111,7 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   reply count is a "N comments" / "discuss" link to the thread at the
   bottom of the post, not part of its header. Hashtag facets in posts link `bsky:hashtag/…`.
   Personalised feeds (Following, Popular With Friends) need an account.
-  The Services menu opens `examples/services/bluesky.md` (feeds, hashtags,
+  The Services menu opens `docs/services/bluesky.md` (feeds, hashtags,
   accounts, checked 2026-11-24).
 - X: x.com is a script with no text in it, so a style sheet has nothing
   to work with. `twitter:` asks [xnotme.com](https://xnotme.com/) which

@@ -1,6 +1,6 @@
 # ActivityPub — places to start
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [ActivityPub](https://www.w3.org/TR/activitypub/) is a W3C protocol that
 lets independent sites exchange posts and replies. Together those sites
@@ -40,4 +40,4 @@ Try several servers to find different conversations.
 - [Fedi.Directory](https://fedi.directory/) — browse curated accounts by topic.
 - [PieFed server statistics](https://piefed.social/statistics) — browse servers by software and reported activity.
 - [ActivityPub for WordPress](https://wordpress.org/plugins/activitypub/) — follow blogs that have enabled federation.
-- [Social and the Fediverse](../directory/social.md) — more feeds and web links bundled with xanatoo.
+- [Social and the Fediverse](../../examples/directory/social.md) — more feeds and web links bundled with xanatoo.

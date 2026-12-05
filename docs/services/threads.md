@@ -1,6 +1,6 @@
 # Threads — places to start
 
-[← Services](../services.md)
+[← Services](index.md)
 
 Open a profile with `threads:@USERNAME`, or use the topic searches below.
 Set `XANATOO_THREADS_ACCESS_TOKEN` to a Threads user token with profile

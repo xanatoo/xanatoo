@@ -1,6 +1,6 @@
 # PeerTube — instances
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [PeerTube](https://joinpeertube.org/) is federated video hosting: thousands of independent
 servers (*instances*) that follow each other, so one instance also shows videos from
@@ -16,7 +16,7 @@ videos with comments, and **▶ Play** in the Media panel. Nothing needs an acco
 
 Search all of the fediverse's PeerTube videos with [SepiaSearch](peertube:sepiasearch.org/search?search=open+source)
 (keyword `pt` in the location bar, e.g. `pt blender`). See also [media.ccc.de](mediaccc:), the
-Chaos Computer Club's talk archive, and the other [video services](../services.md#Video).
+Chaos Computer Club's talk archive, and the other [video services](index.md#video).
 
 ## Good places to start
 

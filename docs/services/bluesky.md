@@ -1,6 +1,6 @@
 # Bluesky — places to start
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Bluesky](https://bsky.app/) is a microblogging network built on the open
 [AT Protocol](https://atproto.com/). Every account is a domain-style handle
@@ -21,7 +21,7 @@ no account, read-only.
 
 Links to `bsky.app` profiles, posts, feeds and hashtags open natively, and so
 do the mentions and hashtags inside posts. To search all posts, use the search
-keyword `bs` (see [Search](../directory/search.md)) —
+keyword `bs` (see [Search](../../examples/directory/search.md)) —
 [search: “hypertext”](bsky:search?query=hypertext). Replies to a post are
 behind its *comments* link. Every account also has an
 RSS feed at `https://bsky.app/profile/HANDLE/rss`.
@@ -130,7 +130,7 @@ Custom feeds that work without logging in (the personalised ones —
 
 ## More
 
-- [Social and the Fediverse](../directory/social.md) — Bluesky accounts as RSS
+- [Social and the Fediverse](../../examples/directory/social.md) — Bluesky accounts as RSS
   feeds, and the other networks
 - [Bluesky feed directory (goodfeeds.co)](https://goodfeeds.co/) ·
   [atproto apps (atproto.com)](https://atproto.com/)

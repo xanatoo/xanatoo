@@ -6,10 +6,10 @@
 
 | Platform | Reading without an account | In xanatoo |
 |----------|----------------------------|------------|
-| Mastodon | Public REST API and RSS | ✔ native `mastodon:` ([start here](../services/mastodon.md)) |
-| ActivityPub | Public actors, posts and collections | ✔ native `activitypub:` ([start here](../services/activitypub.md)) |
-| Threads | Federated profiles where available | ✔ native `threads:` ([start here](../services/threads.md)) |
-| Bluesky | RSS per profile; open AT-protocol API (`public.api.bsky.app`) | ✔ native `bsky:` ([start here](../services/bluesky.md)) |
+| Mastodon | Public REST API and RSS | ✔ native `mastodon:` ([start here](../../docs/services/mastodon.md)) |
+| ActivityPub | Public actors, posts and collections | ✔ native `activitypub:` ([start here](../../docs/services/activitypub.md)) |
+| Threads | Federated profiles where available | ✔ native `threads:` ([start here](../../docs/services/threads.md)) |
+| Bluesky | RSS per profile; open AT-protocol API (`public.api.bsky.app`) | ✔ native `bsky:` ([start here](../../docs/services/bluesky.md)) |
 | Lemmy | RSS per community; JSON API v3 | ✔ native `lemmy:` |
 | Reddit | `.rss` / `.json` (rate limited) | ✔ native `reddit:` |
 | Tumblr | RSS per blog | ✔ feeds |
@@ -19,7 +19,7 @@
 | YouTube | Atom per channel | ✔ feeds |
 | Medium, Substack, DEV | RSS per author / tag | ✔ feeds |
 | Telegram | public channels as web pages (`t.me/s/name`) | ✔ web page |
-| Twitter / X | RSS of a public frontend via [xnotme.com](https://xnotme.com/) (no account); `fxtwitter:` is X's embed timeline plus FxTwitter | ✔ native `twitter:` |
+| Twitter / X | public frontends via [xnotme.com](https://xnotme.com/) (no account) | ✔ native `twitter:` ([start here](../../docs/services/twitter.md)); older reader [fxtwitter:](../../docs/services/fxtwitter.md) |
 | **Instagram** | none — login wall, no public feed, API needs a business app review | ✘ |
 | **TikTok** | none — no feeds, JavaScript-only pages | ✘ |
 
@@ -43,7 +43,7 @@ feed: most organisations also post to Mastodon, Bluesky or YouTube (see below).
 
 ## Bluesky
 
-Native: [feeds, hashtags and accounts](../services/bluesky.md). As RSS:
+Native: [feeds, hashtags and accounts](../../docs/services/bluesky.md). As RSS:
 
 - [Bluesky team](https://bsky.app/profile/bsky.app/rss)
 - [NPR](https://bsky.app/profile/npr.org/rss) · [The Onion](https://bsky.app/profile/theonion.com/rss)

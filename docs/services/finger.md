@@ -1,5 +1,7 @@
 # Finger — public hosts
 
+[← Services](index.md)
+
 [Finger](https://en.wikipedia.org/wiki/Finger_protocol) (RFC 1288, port 79)
 is a tiny user-info protocol from the 1970s. You ask a host about a user (or
 about nobody) and get a short text reply — often a `.plan` status note.

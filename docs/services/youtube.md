@@ -1,6 +1,6 @@
 # YouTube — channel directory
 
-[← Services](../services.md)
+[← Services](index.md)
 
 Open a channel's uploads, then select a video to see its description and
 comments. In the location bar, use `youtube:@handle` for handle URLs or

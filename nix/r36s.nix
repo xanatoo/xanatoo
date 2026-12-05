@@ -285,9 +285,10 @@ let
     dontPatchShebangs = true;
     dontFixup = true;
     installPhase = ''
-      mkdir -p $out/xanatoo/examples $out/xanatoo/styles $out/xanatoo/sites $out/xanatoo/icons $out/xanatoo/fonts
+      mkdir -p $out/xanatoo/examples $out/xanatoo/docs/services $out/xanatoo/styles $out/xanatoo/sites $out/xanatoo/icons $out/xanatoo/fonts
       install -m755 ${app}/bin/xanatoo $out/xanatoo/xanatoo
       cp -r ${../examples}/. $out/xanatoo/examples/
+      cp -r ${../docs/services}/. $out/xanatoo/docs/services/
       cp ${../styles}/*.xss $out/xanatoo/styles/
       cp ${../sites}/*.xsite $out/xanatoo/sites/
       cp ${../FORMAT.md} $out/xanatoo/FORMAT.md

@@ -749,6 +749,7 @@ endif()
 set(XANATOO_BUILD_DATA_DIR ${CMAKE_CURRENT_BINARY_DIR}/share/xanatoo)
 file(MAKE_DIRECTORY ${XANATOO_BUILD_DATA_DIR})
 foreach(_entry styles sites examples FORMAT.md)
+  # docs/services is linked below (not the whole docs/ tree).
   if(WIN32)
     file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/${_entry}
          DESTINATION ${XANATOO_BUILD_DATA_DIR})
@@ -757,6 +758,15 @@ foreach(_entry styles sites examples FORMAT.md)
          ${XANATOO_BUILD_DATA_DIR}/${_entry} SYMBOLIC)
   endif()
 endforeach()
+# Service guides only. Developer notes under docs/ stay out of the data dir.
+file(MAKE_DIRECTORY ${XANATOO_BUILD_DATA_DIR}/docs)
+if(WIN32)
+  file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/docs/services
+       DESTINATION ${XANATOO_BUILD_DATA_DIR}/docs)
+elseif(NOT EXISTS ${XANATOO_BUILD_DATA_DIR}/docs/services)
+  file(CREATE_LINK ${CMAKE_CURRENT_SOURCE_DIR}/docs/services
+       ${XANATOO_BUILD_DATA_DIR}/docs/services SYMBOLIC)
+endif()
 if(WIN32)
   file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/data/icons
        DESTINATION ${CMAKE_CURRENT_BINARY_DIR}/share)
@@ -813,6 +823,9 @@ install(DIRECTORY sites/
 # Everything under examples/ (pages, pictures, collection/): a test checks
 # that the menu lists every page.
 install(DIRECTORY examples/ DESTINATION share/xanatoo/examples)
+# Service guides (docs/services/*.md). The rest of docs/ is for developers
+# and is not installed data.
+install(DIRECTORY docs/services/ DESTINATION share/xanatoo/docs/services)
 
 # TeX math font (find_math_font_path looks here before FontConfig), on
 # every build so formulas look the same everywhere.
@@ -842,6 +855,7 @@ if(EMSCRIPTEN)
     "SHELL:--shell-file ${CMAKE_CURRENT_BINARY_DIR}/shell.html"
     --profiling-funcs
     "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/examples@/data/examples"
+    "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/docs/services@/data/docs/services"
     "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/styles@/data/styles"
     "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/sites@/data/sites"
     "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/data/fonts@/data/fonts"

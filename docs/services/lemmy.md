@@ -1,6 +1,6 @@
 # Lemmy — instances
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Lemmy](https://join-lemmy.org/) is a federated link aggregator and forum, much like Reddit:
 *communities* live on *instances*, and every instance shows communities of the others it

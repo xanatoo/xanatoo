@@ -137,7 +137,7 @@ sync_inputs --delete "$APP_DIR/res/" src/res/
 # Data files → assets/xanatoo/ + MANIFEST (stamp line, then one path per
 # line; SDL can read assets but not list them).
 A=assets/xanatoo
-mkdir -p "$A/examples" "$A/styles" "$A/sites" "$A/icons" "$A/fonts" "$A/certs"
+mkdir -p "$A/examples" "$A/docs/services" "$A/styles" "$A/sites" "$A/icons" "$A/fonts" "$A/certs"
 for f in DejaVuSans DejaVuSans-Bold DejaVuSans-Oblique DejaVuSans-BoldOblique \
          DejaVuSerif DejaVuSerif-Bold DejaVuSerif-Italic DejaVuSerif-BoldItalic \
          DejaVuSansMono DejaVuSansMono-Bold DejaVuSansMono-Oblique \
@@ -148,6 +148,7 @@ done
 cp "$APP_SRC_DIR"/data/fonts/latinmodern-math.otf \
    "$APP_SRC_DIR"/data/fonts/LICENSE-LatinModernMath.txt "$A/fonts/"
 cp -r "$APP_SRC_DIR"/examples/. "$A/examples/"
+cp -r "$APP_SRC_DIR"/docs/services/. "$A/docs/services/"
 cp "$APP_SRC_DIR"/styles/*.xss "$A/styles/"
 cp "$APP_SRC_DIR"/sites/*.xsite "$A/sites/"
 cp "$APP_SRC_DIR"/FORMAT.md "$A/"

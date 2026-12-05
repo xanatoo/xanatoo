@@ -274,8 +274,8 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     ServiceBar bar;
     bar.id = threads ? "threads:" : "activitypub:";
     bar.name = threads ? "Threads" : "ActivityPub";
-    bar.home = threads ? "datadir:examples/services/threads.md"
-                       : "datadir:examples/services/activitypub.md";
+    bar.home = threads ? "datadir:docs/services/threads.md"
+                       : "datadir:docs/services/activitypub.md";
     return bar;
   }
   if (auto r = parse_matrix_ref(a)) return matrix_bar(*r);

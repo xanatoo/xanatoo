@@ -1,6 +1,6 @@
 # Nostr — people, groups and projects
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Nostr](https://nostr.com/) is a protocol for publishing signed events to
 independent relays. Open an author's public key (`npub1…` or `nprofile1…`)

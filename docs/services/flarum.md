@@ -1,6 +1,6 @@
 # Flarum — forums
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Flarum](https://flarum.org/) is a light, modern forum engine. Every Flarum forum serves a
 JSON API, so xanatoo reads any of them natively: `flarum:HOST` lists the latest

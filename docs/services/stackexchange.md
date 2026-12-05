@@ -1,6 +1,6 @@
 # Stack Exchange — sites
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Stack Exchange](https://stackexchange.com/sites) runs question-and-answer sites on one shared
 engine. xanatoo reads them through the public API: `stackexchange:HOST` lists the newest

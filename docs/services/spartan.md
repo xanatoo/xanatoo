@@ -1,6 +1,6 @@
 # Spartan — hosts
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Spartan](spartan://mozz.us/) is an even smaller cousin of Gemini: plain TCP on port 300,
 no TLS, gemtext pages, and a one-line request. Uploads (input) go in the request body.

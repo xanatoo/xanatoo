@@ -393,7 +393,7 @@ enum class UiCommand {
 
 
 // One entry of the Services menu: a client's front page, or for protocols
-// with many hosts a directory page of them under examples/services/.
+// with many hosts its page under docs/services/.
 struct UiService {
   std::string label;
   std::string icon;      // name in the shared menu icon set

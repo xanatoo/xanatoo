@@ -27,7 +27,7 @@ plain Markdown files under `examples/directory/`.
 
 ## Built-in services
 
-Native views (no HTML scraping). [Services](services.md) lists all of them,
+Native views (no HTML scraping). [Services](../docs/services/index.md) lists all of them,
 with a directory of hosts for each federated protocol (Lemmy, PeerTube,
 Matrix, Discourse, Gemini, Gopher, …) — see also [Books](books.md) and
 [Feeds](feeds.md):
@@ -37,13 +37,13 @@ Matrix, Discourse, Gemini, Gopher, …) — see also [Books](books.md) and
 - [Lemmy: technology](lemmy:lemmy.world/c/technology) · [space](lemmy:lemmy.world/c/space) · [Linux](lemmy:lemmy.ml/c/linux) · [Rust](lemmy:programming.dev/c/rust)
 - [Wikipedia](wikipedia:Main_Page) · [Science fiction](wikipedia:Science_fiction)
 - [Nostr: recent notes](nostr:recent)
-- [media.ccc.de: recent talks](mediaccc:) · [conferences](mediaccc:conferences) · [PeerTube: Blender](peertube:video.blender.org) · [PeerTube instances](services/peertube.md)
+- [media.ccc.de: recent talks](mediaccc:) · [conferences](mediaccc:conferences) · [PeerTube: Blender](peertube:video.blender.org) · [PeerTube instances](../docs/services/peertube.md)
 - [Gemini: geminiprotocol.net](gemini://geminiprotocol.net/)
 - [Gopher: Floodgap](gopher://gopher.floodgap.com/1/) · [SDF](gopher://sdf.org/1/)
 - [Spartan: mozz.us](spartan://spartan.mozz.us/)
 - [Nex: nightfall.city](nex://nightfall.city/)
-- [Usenet: news servers](usenet.md) — [Gmane mailing lists](news://news.gmane.io/gmane.*) · [comp.lang.c](news:comp.lang.c) · [Tildeverse](news://news.tilde.club/)
-- [Finger: public hosts](finger.md) — [random@happynetbox](finger://random@happynetbox.com) · [plan.cat](finger://reiver@plan.cat) · [tilde.town](finger://tilde.town/)
+- [Usenet: news servers](../docs/services/usenet.md) — [Gmane mailing lists](news://news.gmane.io/gmane.*) · [comp.lang.c](news:comp.lang.c) · [Tildeverse](news://news.tilde.club/)
+- [Finger: public hosts](../docs/services/finger.md) — [random@happynetbox](finger://random@happynetbox.com) · [plan.cat](finger://reiver@plan.cat) · [tilde.town](finger://tilde.town/)
 - [Standard Ebooks](https://standardebooks.org/ebooks) · [Project Gutenberg today](https://www.gutenberg.org/cache/epub/feeds/today.rss)
 
 ## Open any feed yourself

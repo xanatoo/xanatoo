@@ -9,15 +9,24 @@
   in front. A full thumbnail-decode queue no longer blocks the fetch
   of a picture that is not on disk yet.
 
+## Status (2026-12-05) — Service guides live in docs/services
+
+- The per-service pages moved from `examples/services/` (and `finger.md`,
+  `usenet.md`) to `docs/services/`. Each client has its own file, including
+  X, FxTwitter, PMC, Wayback, MEGA, Git, sitemaps and the headless browser.
+  `docs/services/index.md` is the hub. The directory is installed data
+  (build-tree symlink, wasm preload, Android assets, the R36S port).
+  `twitter:` opens `docs/services/twitter.md`.
+
 ## Status (2026-12-05) — Bare service addresses
 
 - Typing a scheme with nothing after it (`twitter:`, `gemini://`, `news:`)
   opens a live home where the client has one (`wikipedia:Main_Page`,
   `nostr:recent`, `ia:prelinger`, the Matrix.org directory, Odysee and
-  Dailymotion search) and otherwise that service's bundled guide.
-  `bare_service_address` (`native.cpp`) runs from `navigate_pane`.
-  Schemes that already load when empty (`hn:`, `reddit:`, `bsky:`,
-  `github:`, `mediaccc:`, …) are unchanged.
+  Dailymotion search) and otherwise that service's page under
+  `docs/services/`. `bare_service_address` (`native.cpp`) runs from
+  `navigate_pane`. Schemes that already load when empty (`hn:`, `reddit:`,
+  `bsky:`, `github:`, `mediaccc:`, …) are unchanged.
 
 ## Status (2026-12-05) — Video quality
 

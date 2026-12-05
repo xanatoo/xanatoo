@@ -359,7 +359,7 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 
 ## Nostr
 
-- Services → **Nostr** opens the bundled `examples/services/nostr.md` directory,
+- Services → **Nostr** opens the bundled `docs/services/nostr.md` directory,
   also linked from All services. It includes native links to recent notes,
   profiles and public relay groups alongside web links to ecosystem projects.
 
@@ -527,8 +527,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   channel / playlist video lists and video comments: `youtube:@handle`,
   `youtube:watch?v=ID`, … Parsers are pure (`json_dom.hpp`) and tested with
   recorded replies; no posting or login yet. See `docs/YOUTUBE.md`.
-- The Services menu and `examples/services.md` link to the bundled
-  channel directory at `examples/services/youtube.md`. The menu uses a
+- The Services menu and `docs/services/index.md` link to the bundled
+  channel directory at `docs/services/youtube.md`. The menu uses a
   `youtube:@handle` probe to reflect build support.
 - Preserve the channel address form when adding directory links. YouTube
   handles use `youtube:@handle` and legacy custom URLs use `youtube:c/name`.
@@ -783,7 +783,7 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   where `is_feed_url` cannot tell it is a feed. Sub-pages live in the
   subdirectory so the Examples-menu test only lists the front page.
 
-## Services menu and `examples/services.md`
+## Services menu and `docs/services/`
 
 - The Services menu (`kServices` in `src/app_frame.cpp`, drawn in
   `src/ui.cpp`) is quick access only, grouped by what the client speaks:
@@ -791,22 +791,26 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   Directories. Video also lists Odysee and Dailymotion (search pages; they
   have no host directory). `UiService::group` puts a `SeparatorText` heading before an
   entry. A protocol with many hosts (Lemmy, Discourse, Flarum, Stack
-  Exchange, Matrix, PeerTube, Gemini, Gopher, Spartan, Nex) opens its
-  directory page instead of one arbitrary host; `probe` is the ref whose
-  `remote_fetch_supported` greys the entry out.
-- Everything in the menu is also hypertext: `examples/services.md` is the
-  hub (more entry points per service), the host directories live in
-  `examples/services/*.md` (sub-pages, so not in `kExamples`). Keep menu
-  and hub in step when adding a client.
+  Exchange, Matrix, PeerTube, Gemini, Gopher, Spartan, Nex, Finger, Usenet)
+  opens its page under `docs/services/` instead of one arbitrary host;
+  `probe` is the ref whose `remote_fetch_supported` greys the entry out.
+  `OpenExample` takes the path relative to the data dir
+  (`docs/services/lemmy.md`).
+- Each client has its own page in `docs/services/` (`twitter.md`,
+  `finger.md`, `usenet.md`, …). `docs/services/index.md` is the hub.
+  The directory is installed data (`share/xanatoo/docs/services`),
+  symlinked into the build tree; the rest of `docs/` is not. Keep the
+  menu and the hub in step when adding a client. These pages are not in
+  `kExamples`.
 - A scheme with nothing after it (`bare_service_address` in `native.cpp`,
   applied in `navigate_pane`) opens a live home when the client has one
   (`wikipedia:Main_Page`, `ia:prelinger`, `nostr:recent`,
   `matrix:directory/matrix.org`, the Odysee and Dailymotion searches) and
-  otherwise the guide the menu already uses (`twitter:` and `fxtwitter:`
-  open `examples/directory/social.md`; `lemmy:`, `discourse:`, `youtube:`
-  and the other host directories open their `examples/services/*.md`;
-  `pmc:`, `wayback:`, `mega:`, `git:`, `sitemap:` and `headless:` open
-  `examples/services.md`). Schemes whose empty form already fetches
+  otherwise that service's page (`twitter:` → `docs/services/twitter.md`,
+  `fxtwitter:` → `fxtwitter.md`, `lemmy:` / `youtube:` / `gemini://` /
+  `finger:` / `news:` and the other host directories their own file,
+  `pmc:` / `wayback:` / `mega:` / `git:` / `sitemap:` / `headless:`
+  likewise). Schemes whose empty form already fetches
   (`hn:`, `reddit:`, `lobsters:`, `digg:`, `lesswrong:`, `fourchan:`,
   `bsky:`, `github:`, `gitlab:`, `mediaccc:`) are left as they are.
   `gemini://host` and `news://host` are not bare: only slashes may follow

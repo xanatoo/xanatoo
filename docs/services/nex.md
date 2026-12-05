@@ -1,6 +1,6 @@
 # Nex — hosts
 
-[← Services](../services.md)
+[← Services](index.md)
 
 [Nex](nex://nightfall.city/nex/info/specification.txt) is a minimal protocol from the
 Nightfall City community: TCP on port 1900, send a path, get back text. A path ending in
