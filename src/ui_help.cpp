@@ -525,7 +525,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "The address of the focused view. Type an address, a file path or a "
      "search and press Enter: `example.com` opens as https://, a path "
      "starting with `/`, `./` or `~/` as a local file; suggestions come from history, tabs and "
-     "bookmarks. Search keywords like `w xanadu` work too. **Ctrl+L**."},
+     "bookmarks. Search keywords like `w xanadu` work too. **Ctrl+L** "
+     "focuses it; **Esc** restores the page address and leaves the field."},
     {"searchfield", "Search field",
      "Searches with the engine shown at its left end; click the engine to "
      "change it. Enter searches, Esc closes. **Ctrl+K**."},

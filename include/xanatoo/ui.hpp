@@ -1071,6 +1071,8 @@ public:
   UiFrameResult begin_frame(const UiState& state);
   // A text field of the find bar has the keys.
   bool find_field_active() const { return find_field_active_; }
+  // The address field has the keys (last drawn frame).
+  bool url_field_active() const { return url_field_active_; }
   // Finalize ImGui's command lists before native panels are painted. Each
   // embedded form is then drawn immediately after its owning native frame;
   // application chrome and popups are painted last in end_frame().

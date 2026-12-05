@@ -216,7 +216,8 @@ adds normal visits to the persistent `minibuf_hist_url` ring
 both when another process changed them), shared with the
 location bar's local suggestions (`urlbar_suggestions.hpp`, also matches open
 tabs and bookmarks). The URL bar closes the suggestion list and clears its
-selection when the input becomes empty. Only in Trail mode do the
+selection when the input becomes empty. Escape while the field is editing
+restores the focused page's address and leaves the field. Only in Trail mode do the
 centre panes share one trail instead (`App::split_history`, levels = left
 page + pages opened from it on the right): `push_nav_history` forwards to
 it and `nav_step` / `can_nav_step` walk it (`app_split.cpp`). The split trail

@@ -2326,6 +2326,11 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
           (ctrl && (k == SDLK_a || k == SDLK_e || k == SDLK_u ||
                     k == SDLK_w))));
     if (!prompt_key) return;
+  } else if (imgui_keys && app.ui.url_field_active() &&
+             xanatoo::sdl::keycode(ev) == SDLK_ESCAPE) {
+    // The address field restores the page address itself. Do not also stop
+    // a load or clear the document selection.
+    return;
   } else if (imgui_keys && xanatoo::sdl::keycode(ev) != SDLK_ESCAPE &&
              xanatoo::sdl::keycode(ev) != SDLK_F1 && xanatoo::sdl::keycode(ev) != SDLK_F2 &&
              xanatoo::sdl::keycode(ev) != SDLK_F5 &&

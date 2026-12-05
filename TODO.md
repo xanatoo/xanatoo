@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Escape restores the address field
+
+- Escape while the address field is editing puts back the focused page's
+  address, closes suggestions, and leaves the field. It no longer also
+  stops a load or clears the document selection. Escape from the field's
+  context menu still resumes editing.
+
 ## Status (2026-12-05) — X timelines from frontend RSS
 
 - `twitter:` still asks xnotme.com which frontend to use, then reads

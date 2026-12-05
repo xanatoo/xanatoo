@@ -3013,6 +3013,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       const int selection_end = has_selection ? input->GetSelectionEnd() : 0;
       const bool url_active = ImGui::IsItemActive();
       url_field_active_ = url_active;
+      // Esc restores the page address and leaves the field. The context
+      // menu's Esc reactivates the field this frame; that is not a cancel.
+      const bool url_cancel = !escape_from_context && !ImGui::IsItemActivated() &&
+          ImGui::IsKeyPressed(ImGuiKey_Escape, false) &&
+          (url_active || ImGui::IsItemDeactivated());
       url_suggestion_x_ = field_pos.x;
       url_suggestion_y_ = field_end.y + 2.f * scale_;
       url_suggestion_w_ = field_w;
@@ -3050,10 +3055,18 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           url_suggestion_selected_ = url_suggestion_selected_ <= 0
               ? static_cast<int>(candidates.size()) - 1
               : url_suggestion_selected_ - 1;
-        if (ImGui::IsKeyPressed(ImGuiKey_Escape)) {
-          url_suggestions_open_ = false;
-          url_suggestions_dismissed_ = true;
-        }
+      }
+      if (url_cancel) {
+        std::snprintf(url_input_, sizeof(url_input_), "%s", want.c_str());
+        url_synced_from_ = want;
+        url_suggestions_open_ = false;
+        url_suggestions_dismissed_ = true;
+        url_suggestion_selected_ = -1;
+        url_suggestion_query_.clear();
+        if (ImGuiInputTextState* st = ImGui::GetInputTextState(url_id))
+          if (st->ID == url_id) st->ReloadUserBufAndMoveToEnd();
+        ImGui::ClearActiveID();
+        url_field_active_ = false;
       }
       const bool url_right_clicked = ImGui::IsItemHovered() &&
           ImGui::IsMouseReleased(ImGuiMouseButton_Right);
@@ -3115,10 +3128,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       }
       ImGui::PopStyleVar(2);
       ImGui::PopStyleColor(3);
-      url_bar_editing_ = url_active;
+      url_bar_editing_ = url_active && !url_cancel;
       if (url_hovered && !(site_button && ImGui::IsItemHovered()))
         ImGui::SetTooltip(
-            "Location — URL or path · Ctrl+L · ↑↓ suggestions · Enter opens");
+            "Location — URL or path · Ctrl+L · ↑↓ suggestions · Enter opens · "
+            "Esc restores this page");
       if (url_right_clicked) ImGui::OpenPopup("##url_context");
       url_context_was_open_ = ImGui::IsPopupOpen("##url_context");
       if (ImGui::BeginPopup("##url_context")) {
