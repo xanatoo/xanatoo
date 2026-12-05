@@ -177,6 +177,10 @@ the threaded runtime never starts (and fails) before the reload. No service
 worker (private windows, plain `http://` off localhost) → a status message.
 Test headless: nixpkgs `chromium --headless=new --enable-logging=stderr`
 prints the console (unset `LD_LIBRARY_PATH` first if the shell leaks one).
+While `xanatoo.js`, `xanatoo.wasm` and `xanatoo.data` download and the
+runtime starts, `shell.html` covers the page with a loading screen. Its
+bar follows Emscripten's `setStatus` byte counts and sweeps when a phase
+has none. It goes away in `onRuntimeInitialized`.
 The "Open file…" button and drops on
 the canvas copy a file into `/upload` of the virtual filesystem and open it
 (`xanatoo_web_open`, `main.cpp`); nothing is uploaded anywhere. Glib is

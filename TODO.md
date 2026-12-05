@@ -2,6 +2,11 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — WASM loading screen
+
+- `mk/wasm/shell.html` covers the page until the runtime starts. The bar
+  tracks Emscripten's download counts and sweeps during compile.
+
 ## Status (2026-12-05) — Quoted posts in X frontend RSS
 
 - A `<blockquote>` in a `twitter:` RSS item is the quoted post: author
