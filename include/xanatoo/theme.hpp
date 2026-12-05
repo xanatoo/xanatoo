@@ -67,10 +67,10 @@ struct Palette {
   Rgb doc_tab_unvisited = rgb(0xF7, 0xD8, 0x85);
   Rgb doc_tab_unvisited_hot = rgb(0xFF, 0xE8, 0xA7);
   // A tab whose document text to speech is reading (the Media/Speech red).
-  Rgb doc_tab_speech = rgb(0xF6, 0xD2, 0xCC);
-  Rgb doc_tab_speech_hot = rgb(0xFC, 0xE6, 0xE2);
-  Rgb doc_tab_speech_selected = rgb(0xFA, 0xDE, 0xD8);
-  Rgb doc_tab_speech_line = rgb(0xC4, 0x4A, 0x3C);
+  Rgb doc_tab_speech = rgb(0xF0, 0xB4, 0xA8);
+  Rgb doc_tab_speech_hot = rgb(0xF8, 0xC8, 0xBE);
+  Rgb doc_tab_speech_selected = rgb(0xF4, 0xBE, 0xB4);
+  Rgb doc_tab_speech_line = rgb(0xC4, 0x3C, 0x30);
   // Selection / accent (GNOME 2 blue)
   Rgb accent = rgb(0x4E, 0x88, 0xB8);
   Rgb accent_dark = rgb(0x34, 0x65, 0xA4);

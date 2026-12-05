@@ -3759,7 +3759,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
               state.tab_speech[static_cast<size_t>(i)];
           const Icon* speech_icon = speech ? this->icon("speech") : nullptr;
           std::string id = icon ? "    " : "";
-          if (speech_icon) id += "    ";
+          if (speech_icon) id += "      ";
           id += state.tab_labels[static_cast<size_t>(i)];
           const uint32_t bid = i < static_cast<int>(state.tab_ids.size())
                                    ? state.tab_ids[static_cast<size_t>(i)]
@@ -3917,13 +3917,23 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
               mark_x += side + 3.f * scale_;
             }
             if (speech_icon) {
-              const float side = 13.f * scale_;
+              const float side = 20.f * scale_;
               const ImVec2 size = icon_size(speech_icon->texture, side);
               const float x = mark_x + (side - size.x) * 0.5f;
               const float y =
                   min.y + (ImGui::GetFrameHeight() - size.y) * 0.5f;
               draw->AddImage(reinterpret_cast<ImTextureID>(speech_icon->texture),
                              ImVec2(x, y), ImVec2(x + size.x, y + size.y));
+            }
+            if (speech) {
+              // A thick rose rule along the foot, on top of the tab fade,
+              // so a speaking tab reads at a glance.
+              const float bar_h = std::max(4.f, 4.f * scale_);
+              const float x0 = std::max(min.x + 1.f, bar->ScrollingRectMinX);
+              const float x1 = std::min(max.x - 1.f, bar->ScrollingRectMaxX);
+              if (x1 > x0)
+                draw->AddRectFilled(ImVec2(x0, max.y - bar_h), ImVec2(x1, max.y),
+                                    ImGui::GetColorU32(col(pal.doc_tab_speech_line)));
             }
             draw->PopClipRect();
           }

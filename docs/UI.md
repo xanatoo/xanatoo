@@ -72,10 +72,11 @@ binary files are not (`pane_read_only`).
 - Links and images opened in background tabs are highlighted in amber
   until you switch to each tab for the first time.
 - While text to speech is reading a document (paused counts; finished
-  does not), its tab is rose with a red overline, the speech panel's
-  colour, and shows a small speaker icon (`icons/svg/speech.svg`,
-  `Palette::doc_tab_speech*`, `UiState::tab_speech`). That mark wins
-  over the green, amber and service tints until reading ends.
+  does not), its tab is a stronger rose, with a thick rose rule along
+  the bottom of the handle and a speaker icon the size of a toolbar
+  glyph (`icons/svg/speech.svg`, `Palette::doc_tab_speech*`,
+  `UiState::tab_speech`). That mark wins over the green, amber and
+  service tints until reading ends.
 - Centre tiles' strips are the `UiPanelLayer::EditBar` layer (under every
   floating window). A document window shows its strip's tools only while it
   is focused (they draw in its `FindBar` layer as `##find_bar/edit_strip`);

@@ -946,9 +946,9 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   Here** to set the cursor there and start reading at once. Play resumes
   at the highlighted sentence. The Sound section of `about:` describes
   the feature and the current platform's setup. The document's tab is
-  rose with a red overline and a small speaker icon while reading goes
-  on, including while paused or while another tab is in front
-  (`docs/UI.md`).
+  rose, with a thick rose rule along the bottom of the handle and a
+  speaker icon, while reading goes on, including while paused or while
+  another tab is in front (`docs/UI.md`).
 - `app_speech.cpp` maps sentence ranges to document carets, including
   sentences across inline styling. The highlight is independent of the
   editing selection. The part of the sentence still to be read keeps the

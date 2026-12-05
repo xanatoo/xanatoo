@@ -4,10 +4,10 @@
 
 ## Status (2026-12-05) — Speech tab mark
 
-- The tab of the document text to speech is reading is rose with a red
-  overline and a small speaker icon (`icons/svg/speech.svg`). It stays
-  marked while paused and while another tab is in front, and clears
-  when reading finishes.
+- The tab of the document text to speech is reading is rose, with a
+  thick rose rule along the bottom of the handle and a speaker icon
+  (`icons/svg/speech.svg`). It stays marked while paused and while
+  another tab is in front, and clears when reading finishes.
 
 ## Status (2026-12-05) — Speech Follow on the scrollbar
 
