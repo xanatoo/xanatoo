@@ -2,6 +2,17 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Dev-shell version string
+
+- `nix develop` exports the flake's `version`
+  (`0.1.0-dev.<revCount>+g<rev>`) as `XANATOO_VERSION`.
+  `xanatoo-configure` passes `-DPROJECT_VERSION_FULL`, and
+  `xanatoo-build` reconfigures when the cache disagrees, so
+  `--version` and `about:` match a package build. The value is fixed
+  when the shell starts, like `XANATOO_REVISION_DATE`. A dirty tree
+  omits `self.revCount`, so the shell replaces the flake's `.0+` with
+  `git rev-list --count HEAD`.
+
 ## Status (2026-12-05) — Dailymotion channel guide
 
 - `dailymotion:` opens `docs/services/dailymotion.md` (the Services menu

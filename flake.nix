@@ -453,6 +453,11 @@
                 -DCMAKE_CXX_FLAGS_DEBUG="''${CMAKE_CXX_FLAGS_DEBUG:--g3 -Og -fno-omit-frame-pointer}"
                 -DXANATOO_REVISION_DATE="''${XANATOO_REVISION_DATE:-}"
                 "$@")
+              # Same string nix build passes (0.1.0-dev.<revCount>+g<rev>).
+              # Empty leaves CMake on the VERSION file (plain cmake).
+              if [ -n "''${XANATOO_VERSION:-}" ]; then
+                configure_args+=(-DPROJECT_VERSION_FULL="$XANATOO_VERSION")
+              fi
               _xanatoo_print_invocation cmake "''${configure_args[@]}"
               cmake "''${configure_args[@]}"
             ''
@@ -490,6 +495,15 @@
               if [ "$cached_date" != "$want_date" ]; then
                 echo "xanatoo-build: revision date ''${cached_date:-<unset>} → ''${want_date:-<unset>} → reconfigure" >&2
                 xanatoo-configure || exit 1
+              fi
+              want_ver="''${XANATOO_VERSION:-}"
+              if [ -n "$want_ver" ]; then
+                cached_ver=$(sed -n 's/^PROJECT_VERSION_FULL:[^=]*=//p' \
+                  "$XANATOO_BUILD_DIR/CMakeCache.txt" | head -n1 || true)
+                if [ "$cached_ver" != "$want_ver" ]; then
+                  echo "xanatoo-build: version ''${cached_ver:-<unset>} → $want_ver → reconfigure" >&2
+                  xanatoo-configure || exit 1
+                fi
               fi
               build_type=$(sed -n 's/^CMAKE_BUILD_TYPE:[^=]*=//p' "$XANATOO_BUILD_DIR/CMakeCache.txt")
               printf 'xanatoo-build: CMAKE_BUILD_TYPE=%s (CMake cache)\n' "''${build_type:-<unset>}" >&2
@@ -587,6 +601,15 @@ except Exception:
               export XANATOO_SOURCE="$PWD"
               export XANATOO_BUILD_DIR="''${XANATOO_BUILD_DIR:-/tmp/xanatoo-build}"
               export XANATOO_REVISION_DATE="${revisionDate}"
+              # Frozen at shell entry (same as the revision date). A later
+              # commit shows up after the next `nix develop`. A dirty tree
+              # has no self.revCount, so the flake writes ".0+"; git fills
+              # the real count. A clean tree already has it.
+              export XANATOO_VERSION="${version}"
+              if _n=$(git -C "$PWD" rev-list --count HEAD 2>/dev/null) && [ -n "$_n" ]; then
+                XANATOO_VERSION=$(printf '%s\n' "$XANATOO_VERSION" | sed "s/\\.0+g/.$_n+g/")
+                export XANATOO_VERSION
+              fi
               export XANATOO_FONT="''${XANATOO_FONT:-${dejavuFont}}"
               export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
                 sdl3 libx11 libGL freetype fontconfig openssl sqlite

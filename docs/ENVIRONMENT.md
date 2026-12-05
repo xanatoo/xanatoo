@@ -128,7 +128,7 @@ directories only, not source files or Git history.
 | Script | Role |
 |--------|------|
 | `xanatoo-configure` | `cmake -S $XANATOO_SOURCE -B $XANATOO_BUILD_DIR -G Ninja` (Debug by default) |
-| `xanatoo-build` | Reconfigure if cache missing or source path changed, then build |
+| `xanatoo-build` | Reconfigure if the cache, source path, revision date or `XANATOO_VERSION` changed, then build |
 | `xanatoo-run` | Build, then run `$XANATOO_BUILD_DIR/xanatoo` |
 | `xanatoo-run-gdb` | Build, then `gdb` with auto-`run` (quit on exit 0) |
 | `xanatoo-test` | Build, then run `xanatoo_tests` / ctest |

@@ -9,7 +9,13 @@ ports, the SDL3 transition and Android.
   `VERSION` file is the only place the version is written; on master it
   always ends in `-dev`. Nix builds report `<VERSION>.<revCount>+g<rev>`
   through `-DPROJECT_VERSION_FULL` → `XANATOO_VERSION` (`--version`,
-  `about:`, Android `versionName`). The flake also passes
+  `about:`, Android `versionName`). The dev shell exports that same
+  string as `XANATOO_VERSION`; `xanatoo-configure` passes it and
+  `xanatoo-build` reconfigures when the CMake cache disagrees, so
+  `nix develop -c xanatoo-run` matches a package build of that tree.
+  It is fixed when the shell starts. A dirty tree has no
+  `self.revCount` (the flake writes `.0+`); the shell fills the count
+  with `git rev-list --count HEAD`. The flake also passes
   `self.lastModified` as `-DXANATOO_REVISION_DATE` (`YYYY-MM-DD`, UTC),
   shown next to the version on `about:`. Never hard-code a version elsewhere.
 
