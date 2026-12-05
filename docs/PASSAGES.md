@@ -260,7 +260,8 @@ page//gallery#item:7             the grid, scrolled to the 7th card
   was of (`page//id:photos//gallery` → `page#photos`). The grid is not a
   level on the way: the image view's top-right button (or `g`) opens it as
   `page//gallery#item:N`, and Up from there goes to the page as well. View → Image Gallery
-  (Ctrl+Alt+I) toggles it for what the view shows.
+  (Ctrl+Alt+I) toggles it for what the view shows. When that view has
+  pictures, the address bar shows the same action as a gallery icon.
 - An http(s) image address on its own (`is_image_address`) is a page of
   just that image (`image_url_document`) and opens as
   `URL//gallery//item:1`: from the address bar, and for image links that are

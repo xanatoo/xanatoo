@@ -306,8 +306,9 @@ const std::vector<UiHelpTopic> kTopics = {
     {"rendered document", "Rendered document", "The page as a document (normal view)."},
     {"raw source", "Raw source", "The bytes the page was loaded from."},
     {"xml", "XML source", "The document tree as XML."},
-    {"image gallery", "Image gallery",
+    {"image gallery|url_gallery", "Image gallery",
      "All images of the page as a grid; click one to view it alone. "
+     "The button in the address bar appears when the page has pictures. "
      "**Ctrl+Alt+I**."},
     {"focus current section", "Focus current section",
      "Shows only the section around the caret. **Ctrl+Alt+F**."},

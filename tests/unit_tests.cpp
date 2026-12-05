@@ -5253,6 +5253,9 @@ void test_gallery() {
   EXPECT_EQ(xanatoo::gallery_index_of(items, std::string_view("zz.png")), -1);
   // Scope: only below the node.
   EXPECT_EQ(xanatoo::gallery_items(d, para).size(), 3u);
+  EXPECT(xanatoo::document_has_images(d, xanatoo::INVALID_NODE));
+  EXPECT(xanatoo::document_has_images(d, para));
+  EXPECT(!xanatoo::document_has_images(d, code));
 
   std::vector<xanatoo::NodeId> cards;
   const Document g = xanatoo::gallery_document(items, "Images", &cards);

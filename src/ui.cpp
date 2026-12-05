@@ -838,7 +838,7 @@ void Ui::load_icons(SDL_Renderer* renderer) {
       "back", "forward", "up", "home", "reload", "stop", "bookmark", "bookmark-outline", "history", "downloads", "edit", "native", "reader", "sitemap", "navigation",
       "linespacing", "measure", "style", "gemini", "gemini-changed",
       "site-file", "site-folder", "site-about", "site-store", "site-web",
-      "site-feed", "site-nostr", "language",
+      "site-feed", "site-nostr", "language", "gallery",
       "format", "insert", "view", "lists",
       "select-all", "tab-select", "tab-window", "tab-close", "tab-close-others",
       "tab-close-left", "tab-close-right", "tab-sort",
@@ -2803,6 +2803,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
                          (state.has_chrome ? 1 : 0) +
                          (state.has_nav ? 1 : 0) + (state.has_site ? 1 : 0) +
                          (state.has_headings ? 1 : 0) +
+                         (state.has_images || state.gallery ? 1 : 0) +
                          (state.site_search.empty() ? 0 : 1);
   // The location field has a row of its own, shared with the search bar.
   // Both fields carry their icon at the left end inside the frame (favicon,
@@ -3252,6 +3253,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         pop_toolbar_button_style(style_colors);
         if (pressed) cmd = action;
         if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal)) ImGui::SetTooltip("%s", tip);
+        note_hover_help(id, tip);
       };
       if (revision_switch)
         extra("url_revision_snapshot", state.revision_snapshot ? "lock" : "lock-open",
@@ -3344,6 +3346,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           ImGui::EndPopup();
         }
       }
+      if (state.has_images || state.gallery)
+        extra("url_gallery", "gallery", "▣",
+              state.gallery ? "Leave the image gallery (Ctrl+Alt+I)"
+                            : "Image gallery of this page (Ctrl+Alt+I)",
+              UiCommand::ToggleGallery, state.gallery);
       if (state.has_chrome)
         extra("url_reader", "reader", "R", state.reader ? "Show the whole page (F9)" : "Reader mode (F9)",
               UiCommand::ToggleReader, state.reader);

@@ -290,6 +290,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.page_panel = app.page.shown;
   ui_state.has_nav = page_has_navigation(app);
   ui_state.has_headings = focused_pane(app).has_headings;
+  ui_state.has_images = focused_pane(app).has_images ||
+      pane_gallery(focused_pane(app)) != nullptr;
 #if defined(XANATOO_WEB) && XANATOO_WEB
   ui_state.has_site = sitemap_button_shown(app);
 #endif

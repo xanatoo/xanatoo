@@ -26,6 +26,9 @@ struct GalleryItem {
 // (`is_image_url`). Each picture once (by `src`).
 std::vector<GalleryItem> gallery_items(const Document& doc, NodeId scope);
 
+// True when `gallery_items` would list at least one picture.
+bool document_has_images(const Document& doc, NodeId scope);
+
 // The grid page: a Collection with one Image card per item, in order. Card
 // i is the image node of `card_nodes[i]` (filled when given).
 Document gallery_document(const std::vector<GalleryItem>& items,

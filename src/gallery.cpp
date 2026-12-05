@@ -71,6 +71,10 @@ void text_image_urls(const std::string& text, F&& f) {
 
 }  // namespace
 
+bool document_has_images(const Document& doc, NodeId scope) {
+  return !gallery_items(doc, scope).empty();
+}
+
 std::vector<GalleryItem> gallery_items(const Document& doc, NodeId scope) {
   std::vector<GalleryItem> items;
   const auto add = [&](GalleryItem it) {

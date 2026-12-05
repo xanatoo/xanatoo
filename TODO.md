@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Gallery icon in the address bar
+
+- When the focused view has pictures (`document_has_images`, the same
+  list as `//gallery`), the address bar shows a gallery icon. It runs
+  View → Image Gallery (Ctrl+Alt+I) and stays lit while the gallery is
+  open, including an empty gallery so the view can be left.
+
 ## Status (2026-12-05) — Outline scroll marker
 
 - The Heading Outline draws the focused view's visible range: a bar along

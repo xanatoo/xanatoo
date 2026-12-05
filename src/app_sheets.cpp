@@ -386,6 +386,8 @@ bool layout_sheet_pane(App& app, Pane& p) {
   p.chrome_parts = 0;
   p.nav_parts = 0;
   p.has_headings = xanatoo::document_has_headings(doc);
+  p.has_images = pane_gallery(p) != nullptr ||
+      xanatoo::document_has_images(doc, pane_cut(app, p));
   p.materialised_top = 0.f;
   p.materialised_bottom = p.layout.content_height;
   sv.on = true;
