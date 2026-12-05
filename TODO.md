@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Wheel scrolls three body lines
+
+- A document pane's wheel detent moves three body baselines
+  (`Font::line_height` × view line spacing) instead of a fixed 48 px, so
+  the step follows zoom and line spacing. Paged mode still turns one
+  spread per notch.
+
 ## Status (2026-12-05) — Services menu: X and the missing guides
 
 - The Services menu now opens X (`docs/services/twitter.md`), PubMed

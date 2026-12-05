@@ -235,7 +235,13 @@ static void on_mousewheel(App& app, SDL_Event& ev, bool imgui_mouse,
     }
     return;
   }
-  p.scroll_y -= static_cast<float>(ev.wheel.y) * 48.f;
+  // One detent is three body lines: the font's line box times the reader's
+  // line spacing, so zoom and spacing change the distance.
+  const int lh = view_fonts(app, p).regular.line_height();
+  const float line =
+      (lh > 0 ? static_cast<float>(lh) : static_cast<float>(std::max(app.body_px, 1))) *
+      app.layout_engine.options().line_spacing;
+  p.scroll_y -= static_cast<float>(ev.wheel.y) * 3.f * line;
   p.scroll_y = std::clamp(p.scroll_y, 0.f, pane_max_scroll(app, p));
   ensure_virtual_layout(app, p);
   return;
