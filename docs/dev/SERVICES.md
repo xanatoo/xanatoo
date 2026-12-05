@@ -788,8 +788,12 @@ Edit → Credentials…); they are read on the main thread when a load starts.
 - The Services menu (`kServices` in `src/app_frame.cpp`, drawn in
   `src/ui.cpp`) is quick access only, grouped by what the client speaks:
   Reference, News and forums, Social and chat, Video, Small net,
-  Directories. Video also lists Odysee and Dailymotion (search pages; they
-  have no host directory). `UiService::group` puts a `SeparatorText` heading before an
+  Directories. Reference also lists PubMed Central, the Wayback Machine
+  and MEGA (their guide pages). Social lists X (`docs/services/twitter.md`;
+  the older `fxtwitter:` reader is linked from that page). Directories
+  lists sitemaps. Video also lists Odysee and Dailymotion (search pages; they
+  have no host directory). `headless:` and `git:` stay guide-only: one is a
+  fetch fallback, the other a file download used by the forges. `UiService::group` puts a `SeparatorText` heading before an
   entry. A protocol with many hosts (Lemmy, Discourse, Flarum, Stack
   Exchange, Matrix, PeerTube, Gemini, Gopher, Spartan, Nex, Finger, Usenet)
   opens its page under `docs/services/` instead of one arbitrary host;

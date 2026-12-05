@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Services menu: X and the missing guides
+
+- The Services menu now opens X (`docs/services/twitter.md`), PubMed
+  Central, the Wayback Machine, MEGA and sitemaps. FxTwitter stays a
+  page linked from the X guide. `headless:` and `git:` stay out of the
+  menu: a fetch fallback and a forge file download.
+
 ## Status (2026-12-05) — Image look-ahead
 
 - Remote pictures one viewport above and below the clip are queued
