@@ -938,6 +938,7 @@ struct UiState {
   std::vector<uint32_t> tab_ids;  // buffer id of each tab (stable ImGui ids)
   std::vector<SDL_Texture*> tab_icons;
   std::vector<uint8_t> tab_editable;  // 1: editable, unlocked (green tab)
+  std::vector<uint8_t> tab_speech;    // 1: text to speech is reading this tab
   std::vector<uint8_t> tab_unvisited;
   std::vector<uint32_t> tab_service_color;  // service accent; 0 = none
   int active_tab = 0;

@@ -1137,6 +1137,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.tab_roots.clear();
   ui_state.tab_icons.clear();
   ui_state.tab_editable.clear();
+  ui_state.tab_speech.clear();
   ui_state.tab_unvisited.clear();
   ui_state.tab_service_color.clear();
   ui_state.active_tab = 0;
@@ -1148,6 +1149,11 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     const DocBuffer* tab_buffer = find_buf(app, bi);
     ui_state.tab_icons.push_back(tab_buffer ? address_icon(app, tab_buffer->path) : nullptr);
     ui_state.tab_editable.push_back(buffer_takes_edits(app, bi) ? 1 : 0);
+    ui_state.tab_speech.push_back(
+        app.speech.buffer == bi && !app.speech.sentences.empty() &&
+                !app.speech.finished
+            ? 1
+            : 0);
     ui_state.tab_unvisited.push_back(tab_buffer && tab_buffer->tab_unvisited);
     ui_state.tab_service_color.push_back(
         tab_buffer ? service_tab_color(service_address(app, tab_buffer->path)) : 0);

@@ -843,7 +843,7 @@ void Ui::load_icons(SDL_Renderer* renderer) {
       "select-all", "tab-select", "tab-window", "tab-close", "tab-close-others",
       "tab-close-left", "tab-close-right", "tab-sort",
       // Panels menu
-      "keyboard", "backlinks", "related", "media", "subscriptions",
+      "keyboard", "backlinks", "related", "media", "speech", "subscriptions",
       "certificates", "identities", "style-manager", "annotations",
       "context", "revisions", "lemmy", "matrix", "nostr-accounts",
   };
@@ -3754,7 +3754,12 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           bool open = true;
           SDL_Texture* icon = i < static_cast<int>(state.tab_icons.size())
                                   ? state.tab_icons[static_cast<size_t>(i)] : nullptr;
+          const bool speech =
+              i < static_cast<int>(state.tab_speech.size()) &&
+              state.tab_speech[static_cast<size_t>(i)];
+          const Icon* speech_icon = speech ? this->icon("speech") : nullptr;
           std::string id = icon ? "    " : "";
+          if (speech_icon) id += "    ";
           id += state.tab_labels[static_cast<size_t>(i)];
           const uint32_t bid = i < static_cast<int>(state.tab_ids.size())
                                    ? state.tab_ids[static_cast<size_t>(i)]
@@ -3769,7 +3774,21 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           ImGui::PushStyleColor(ImGuiCol_Text,
                                 col(active ? pal.text : pal.doc_tab_text));
           int tab_colors = 1;
-          if (i < static_cast<int>(state.tab_unvisited.size()) &&
+          if (speech) {
+            // The page text to speech is reading: the speech panel's red.
+            ImGui::PushStyleColor(ImGuiCol_Tab, col(pal.doc_tab_speech));
+            ImGui::PushStyleColor(ImGuiCol_TabDimmed, col(pal.doc_tab_speech));
+            ImGui::PushStyleColor(ImGuiCol_TabHovered, col(pal.doc_tab_speech_hot));
+            ImGui::PushStyleColor(ImGuiCol_TabSelected,
+                                  col(pal.doc_tab_speech_selected));
+            ImGui::PushStyleColor(ImGuiCol_TabDimmedSelected,
+                                  col(pal.doc_tab_speech_selected));
+            ImGui::PushStyleColor(ImGuiCol_TabSelectedOverline,
+                                  col(pal.doc_tab_speech_line));
+            ImGui::PushStyleColor(ImGuiCol_TabDimmedSelectedOverline,
+                                  col(pal.doc_tab_speech_line));
+            tab_colors += 7;
+          } else if (i < static_cast<int>(state.tab_unvisited.size()) &&
               state.tab_unvisited[static_cast<size_t>(i)]) {
             ImGui::PushStyleColor(ImGuiCol_Tab, col(pal.doc_tab_unvisited));
             ImGui::PushStyleColor(ImGuiCol_TabDimmed, col(pal.doc_tab_unvisited));
@@ -3812,6 +3831,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           ImU32 fade_bottom = 0;
           if (active) {
             const bool service =
+                !speech &&
                 i < static_cast<int>(state.tab_service_color.size()) &&
                 state.tab_service_color[static_cast<size_t>(i)] &&
                 !(i < static_cast<int>(state.tab_editable.size()) &&
@@ -3852,7 +3872,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           // TabItemEx reports its label before ItemAdd: the hook misses it.
           note_hover_help("tab", nullptr);
           ImGui::PopStyleColor(tab_colors);
-          if ((active || icon) && ImGui::IsItemVisible()) {
+          if ((active || icon || speech_icon) && ImGui::IsItemVisible()) {
             const ImVec2 min = ImGui::GetItemRectMin();
             const ImVec2 max = ImGui::GetItemRectMax();
             ImDrawList* draw = ImGui::GetWindowDrawList();
@@ -3884,15 +3904,26 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
               draw->PathLineTo(ImVec2(right, bottom));
               draw->PathStroke(shade, 0, inset);
             }
+            float mark_x = min.x + 8.f * scale_;
             if (icon) {
               const float side = 16.f * scale_;
               const ImVec2 size = icon_size(icon, side);
-              const float x = min.x + 8.f * scale_ + (side - size.x) * 0.5f;
+              const float x = mark_x + (side - size.x) * 0.5f;
               // Centred on the label, which follows the tab's top edge.
               const float y =
                   min.y + (ImGui::GetFrameHeight() - size.y) * 0.5f;
               draw->AddImage(reinterpret_cast<ImTextureID>(icon), ImVec2(x, y),
                              ImVec2(x + size.x, y + size.y));
+              mark_x += side + 3.f * scale_;
+            }
+            if (speech_icon) {
+              const float side = 13.f * scale_;
+              const ImVec2 size = icon_size(speech_icon->texture, side);
+              const float x = mark_x + (side - size.x) * 0.5f;
+              const float y =
+                  min.y + (ImGui::GetFrameHeight() - size.y) * 0.5f;
+              draw->AddImage(reinterpret_cast<ImTextureID>(speech_icon->texture),
+                             ImVec2(x, y), ImVec2(x + size.x, y + size.y));
             }
             draw->PopClipRect();
           }
