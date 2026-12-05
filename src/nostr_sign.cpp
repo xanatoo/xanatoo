@@ -290,6 +290,14 @@ bool random_bytes(unsigned char* p, size_t n) {
 #if defined(_WIN32)
   (void)p; (void)n;
   return false;
+#elif defined(__EMSCRIPTEN__)
+  // crypto.getRandomValues, at most 256 bytes per call.
+  for (size_t got = 0; got < n;) {
+    const size_t k = std::min<size_t>(n - got, 256);
+    if (::getentropy(p + got, k) != 0) return false;
+    got += k;
+  }
+  return true;
 #else
   int fd;
   do fd = ::open("/dev/urandom", O_RDONLY | O_CLOEXEC);

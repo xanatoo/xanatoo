@@ -9,7 +9,7 @@ before bringing additional network and storage backends across platforms.
 Emscripten, and **OFF** elsewhere. It disables:
 
 - FontConfig, SQLite and thumtoo/libvips (the WebAssembly build brings thumtoo
-  back, see below);
+  and SQLite back, see below);
 - the native TLS/HTTP clients (Gemini, Hacker News, Reddit, Lemmy, Nostr,
   feeds, Wikipedia, web pages, and remote ebooks).
 
@@ -155,12 +155,23 @@ the canvas copy a file into `/upload` of the virtual filesystem and open it
 patched for Emscripten's libc (stubs for `pthread_getname_np`,
 `pthread_getaffinity_np`, `posix_spawnp`, `res_query`).
 
-This **preview is ephemeral**: file-system persistence, native file dialogs,
-host-file imports, subprocesses, and network service clients are not yet
-implemented. Changes may be edited during a session but are not saved, even
-if the user has a local file open in another browser tab. Refreshing the
-page restarts the welcome document. A browser-to-app file import/export
-bridge and persistent storage (for example, IndexedDB) are future work.
+**Storage.** The config, state and user-data directories are
+`/persist/{config,state,data}` (`platform_init`, `platform.cpp`), an
+Emscripten IDBFS mount set up by `mk/wasm/persist.js` (`--pre-js`,
+`-lidbfs.js`). It is loaded from IndexedDB before `main()` runs (a run
+dependency), so SQLite (`XANATOO_SQLITE`, from the deps prefix) finds its
+stores. It is written back every 5 s and when the page is hidden.
+IDBFS copies whole files whose mtime changed, so a busy `nostr.sqlite` is
+rewritten on each pass. Nothing is written back if loading failed, because
+a write back mirrors the mount and would delete the stored copy. That is
+also why it does not use IDBFS `autoPersist`. Kept: settings, bookmarks,
+history, revisions, drafts, the side store, Nostr accounts and cache. The
+cache directory is `/cache` in memory. Each page load starts a new session
+(`--new-session`), so the address decides what opens. Two tabs of the same
+site each load their own copy and the last one to write back wins. Files
+opened with "Open file…" stay in `/upload` in memory: a save goes there
+and is lost on reload, and there is no export yet. Native file dialogs,
+host-file imports and subprocesses are not available.
 
 ## Network in the browser
 
@@ -191,9 +202,15 @@ The browser's rules apply:
   WebSockets have no CORS check, so every relay is reachable. The calls are
   proxied to the main thread and the callbacks run there. They fill a
   queue that the fetch worker waits on (8 s to connect, 5 s per message,
-  like the native socket timeouts). The build has no secp256k1 and no
-  SQLite, so Nostr is read-only and uncached, and only event id hashes
-  are checked.
+  like the native socket timeouts). With
+  `-DXANATOO_WASM_CRYPTO_ROOT` (the flake passes `.#crypto-wasm`: Mbed
+  TLS 3.6 and libsecp256k1 built with `-pthread`) signatures are checked
+  and accounts can sign and post as on the desktop. Key generation reads
+  `getentropy` (`crypto.getRandomValues`). Without that prefix Nostr is
+  read-only and only event id hashes are checked. Test the crypto in Node:
+  compile `tests/nostr_verify_tests.cpp` with `em++ -pthread
+  -sPROXY_TO_PTHREAD -sALLOW_MEMORY_GROWTH` (NIP-49 scrypt needs more than
+  16 MB) against the prefix.
 - Forums: Stack Exchange and Bluesky send CORS headers. Discourse and
   Flarum depend on the instance. Lobsters, Digg, LessWrong and 4chan refuse.
 - Remote images and downloads still do not work (`app_images.cpp`,
@@ -219,7 +236,7 @@ Cross-build verification still requires those toolchains; native Linux checks do
 the Windows or WebAssembly binaries will run.
 
 Next steps: run each artifact on its actual platform, fix any platform-specific
-compiler/runtime issues; implement browser file import/export and persistence;
+compiler/runtime issues; implement browser file import/export;
 then migrate the network stack behind a cross-platform transport (fetch on
 Wasm, socket/TLS backend on Windows) before turning services back on. Do not
 disable `XANATOO_MINIMAL_PORT` on these targets unless their dependencies and

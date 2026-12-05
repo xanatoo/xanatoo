@@ -357,8 +357,10 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 - WSS over `TlsStream` (`tls.hpp`). In the WASM build, `WsConn` /
   `ws_connect` / `ws_send_text` / `ws_read_text` use the browser's WebSocket
   instead. Callbacks run on the main thread and feed a queue guarded by a
-  condvar. The build is read-only, with no cache and no signature checks
-  (`docs/PORTS.md` "Network in the browser").
+  condvar. Signing and verification use libsecp256k1 + Mbed TLS from
+  `XANATOO_WASM_CRYPTO_ROOT` (`.#crypto-wasm`); `random_bytes` uses
+  `getentropy` there. The cache is the normal SQLite store in the
+  IndexedDB mount (`docs/PORTS.md` "Network in the browser", "Storage").
 - NIP-19 `naddr` references route to Nostr and display an unsupported-address
   error. Fetching addressable events is not implemented.
 - Note/thread fetch gated by `XANATOO_NOSTR` (default ON; needs TLS).

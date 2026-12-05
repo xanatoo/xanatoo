@@ -273,6 +273,7 @@
               sdl3-wasm = wasm.sdl3Wasm;
               freetype-wasm = wasm.freetypeWasm;
               imagelibs-wasm = wasm.imageLibsWasm;
+              crypto-wasm = wasm.cryptoWasm;
             } // (siteFor system).packages
           else { }
         ));

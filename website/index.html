@@ -206,8 +206,8 @@ snapshot; @version-note@</p>
 include the editor, local document readers and passage links, but none of the
 in-app network services. The browser version reaches only the few services
 whose servers allow requests from other web pages (Wikipedia, Hacker News,
-some feeds and sites); most web pages, Gemini, Reddit and Nostr stay out of
-reach, and it does not keep your changes.</p>
+some feeds, Nostr and a few forums); most web pages, Gemini and Reddit stay
+out of reach. Settings, bookmarks and drafts are kept in the browser.</p>
 
 <details open>
   <summary>Linux and macOS</summary>
@@ -252,11 +252,13 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   Bluesky, Stack Exchange, GitHub / GitLab, the Internet Archive, some feeds,
   Lemmy instances and ebook hosts do. Ordinary web pages, archived snapshots,
   Reddit and YouTube do not, and fail with “request failed or blocked by the
-  browser”. Nostr relays can be read (no posting). Gemini needs sockets a
+  browser”. Nostr works fully, including signing in and posting. Gemini needs sockets a
   browser does not offer, and remote images do not load yet. For the full network features use the Linux, macOS
   or Android version.</p>
-  <p>Changes exist only in the current session; refreshing the page discards
-  them. Exports and persistent storage are still planned.</p>
+  <p>Settings, bookmarks, history, drafts and Nostr accounts are stored in
+  this browser (IndexedDB) and survive a reload. Files you open are copies
+  in the page: saving them does not reach your disk, and exporting is still
+  planned.</p>
 </details>
 
 <h2 id="idea"><a class="sec" href="#idea">§</a>The idea</h2>

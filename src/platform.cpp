@@ -287,6 +287,13 @@ void platform_init() {
     set_platform_dir(DirKind::Cache, (base / "cache").string());
     SDL_free(pref);
   }
+#elif defined(__EMSCRIPTEN__)
+  // /persist is the IndexedDB mount (mk/wasm/persist.js). The cache stays in
+  // memory so that thumbnails and downloads do not fill the browser store.
+  set_platform_dir(DirKind::Config, "/persist/config");
+  set_platform_dir(DirKind::State, "/persist/state");
+  set_platform_dir(DirKind::UserData, "/persist/data");
+  set_platform_dir(DirKind::Cache, "/cache");
 #endif
 }
 void platform_auto_updates(bool) {}

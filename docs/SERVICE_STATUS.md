@@ -23,7 +23,7 @@ checked.
 | Threads | part | part | no | no | part | no |
 | ActivityPub (generic) | part | no | no | no | no | no |
 | Bluesky | yes | yes | yes | no | no | yes |
-| Nostr | yes | part | yes | yes | yes | part |
+| Nostr | yes | part | yes | yes | yes | yes |
 | Matrix | part | part | no | no | part | yes |
 | Usenet / NNTP | yes | no | no | no | no | no |
 | Discourse | yes | no | yes | no | no | part |
@@ -133,12 +133,12 @@ search. No login, no posting.
   private groups, reactions, reposts and zaps. NIP-42 AUTH is used only
   for reading DMs. AUTH on a recipient-only relay and "Publish inbox" have
   not been tried against live relays yet (`docs/NOSTR.md`).
-- **Browser build:** reading only. Relays are reached through the
-  browser's WebSocket. Events are not cached (no SQLite). Only the
-  event id hash is checked, not the signature, and there is no posting
-  (no secp256k1). Automatic relay discovery cannot see DNS results, so it skips
-  only local-looking host names and private IP literals. The group
-  directory (`nostr:groups`) lists only cached metadata, so it stays empty.
+- **Browser build:** relays are reached through the browser's WebSocket.
+  Signatures, accounts, posting and the event cache work as on the desktop
+  (libsecp256k1 and SQLite built for WASM; the cache and keys live in
+  IndexedDB). Automatic relay discovery cannot see DNS results, so it skips
+  only local-looking host names and private IP literals. Posting, DMs and
+  AUTH have not been tried in a browser yet.
 
 ### Matrix
 

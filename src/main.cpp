@@ -108,10 +108,10 @@ int main(int argc, char** argv) {
   xanatoo::CliOptions opt;
   xanatoo::CliResult cli = xanatoo::parse_cli(argc, argv, opt);
 #ifdef __EMSCRIPTEN__
-  // The initial web edition reads from the preloaded virtual filesystem.
-  // It is deliberately ephemeral until IndexedDB persistence is implemented.
+  // Installed data is the preloaded /data; config and state are saved to
+  // IndexedDB (mk/wasm/persist.js). Each page load starts a new session:
+  // the page address, not the last session, decides what opens.
   if (opt.data_dir.empty()) opt.data_dir = "/data";
-  opt.no_save = true;
   opt.new_session = true;
 #endif
   if (cli == xanatoo::CliResult::Run) cli = xanatoo::apply_path_options(opt);

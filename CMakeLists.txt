@@ -40,6 +40,9 @@ option(XANATOO_MINIMAL_PORT "Offline, dependency-light cross-platform build" ${_
 # DjVuLibre, libunarr; nix/wasm-imagelibs.nix). thumtoo then needs pthreads,
 # so the page must be cross-origin isolated (docs/PORTS.md).
 set(XANATOO_WASM_DEPS_ROOT "" CACHE PATH "Emscripten prefix with thumtoo's libraries")
+# Optional prefix with Mbed TLS + libsecp256k1 (nix/wasm.nix cryptoWasm):
+# Nostr signature checks and signing accounts in the browser.
+set(XANATOO_WASM_CRYPTO_ROOT "" CACHE PATH "Emscripten prefix with Mbed TLS and libsecp256k1")
 if(XANATOO_MINIMAL_PORT)
   set(_minimal_off FONTCONFIG SQLITE THUMTOO GEMINI NOSTR REDDIT LEMMY MATRIX HN YOUTUBE VIDEO
                    FORUMS EBOOKS FEEDS WEB WIKIPEDIA)
@@ -49,8 +52,10 @@ if(XANATOO_MINIMAL_PORT)
   # fetches must run on worker threads, so this needs the pthreads build.
   # Only services whose APIs are CORS-open can work (Forums: Stack Exchange,
   # Bluesky; the rest fail per site): Gemini / Reddit / YouTube stay
-  # off. Nostr uses the browser's WebSocket (no CORS for those), read-only
-  # (no secp256k1 here). Ebooks use the native EPUB reader (no pandoc).
+  # off. Nostr uses the browser's WebSocket (no CORS for those); it signs
+  # and verifies with XANATOO_WASM_CRYPTO_ROOT. Ebooks use the native EPUB
+  # reader (no pandoc). SQLite comes from the same prefix; its files live
+  # in IndexedDB (mk/wasm/persist.js).
   set(XANATOO_WASM_FETCH OFF)
   if(EMSCRIPTEN AND XANATOO_WASM_DEPS_ROOT)
     set(XANATOO_WASM_FETCH ON)
@@ -59,11 +64,15 @@ if(XANATOO_MINIMAL_PORT)
     endforeach()
   endif()
   if(EMSCRIPTEN AND XANATOO_WASM_DEPS_ROOT)
-    list(REMOVE_ITEM _minimal_off THUMTOO)
+    list(REMOVE_ITEM _minimal_off THUMTOO SQLITE)
     set(XANATOO_THUMTOO ON CACHE BOOL "thumtoo from XANATOO_WASM_DEPS_ROOT" FORCE)
     list(APPEND CMAKE_PREFIX_PATH "${XANATOO_WASM_DEPS_ROOT}")
-    set(ENV{PKG_CONFIG_PATH} "${XANATOO_WASM_DEPS_ROOT}/lib/pkgconfig")
-    set(ENV{PKG_CONFIG_LIBDIR} "${XANATOO_WASM_DEPS_ROOT}/lib/pkgconfig")
+    set(_wasm_pc "${XANATOO_WASM_DEPS_ROOT}/lib/pkgconfig")
+    if(XANATOO_WASM_CRYPTO_ROOT)
+      string(APPEND _wasm_pc ":${XANATOO_WASM_CRYPTO_ROOT}/lib/pkgconfig")
+    endif()
+    set(ENV{PKG_CONFIG_PATH} "${_wasm_pc}")
+    set(ENV{PKG_CONFIG_LIBDIR} "${_wasm_pc}")
     add_compile_options(-pthread)
     add_link_options(-pthread -sPTHREAD_POOL_SIZE=8 "-L${XANATOO_WASM_DEPS_ROOT}/lib")
   endif()
@@ -366,6 +375,11 @@ target_include_directories(xanatoo PRIVATE
 if(NOT XANATOO_SQLITE)
   add_library(xanatoo_sqlite3 INTERFACE)
 else()
+if(EMSCRIPTEN AND XANATOO_WASM_DEPS_ROOT)
+  # The Emscripten toolchain searches only its sysroot.
+  set(SQLite3_INCLUDE_DIR "${XANATOO_WASM_DEPS_ROOT}/include")
+  set(SQLite3_LIBRARY "${XANATOO_WASM_DEPS_ROOT}/lib/libsqlite3.a")
+endif()
 find_package(SQLite3 REQUIRED)
 # Imported target name differs by CMake version: SQLite::SQLite3 (some
 # CMake versions) vs SQLite3::SQLite3. Normalise to xanatoo_sqlite3.
@@ -568,8 +582,21 @@ if(XANATOO_NOSTR)
   # with Mbed TLS libsecp256k1 (Mbed TLS has no Schnorr signatures).
   set(_nostr_crypto "none: hash checks only, no signing")
   if(XANATOO_WASM_FETCH)
-    # Browser WebSocket transport (nostr.cpp); no native crypto library.
+    # Browser WebSocket transport (nostr.cpp). libsecp256k1 + Mbed TLS's
+    # crypto library when the crypto prefix is given.
     target_link_options(xanatoo PRIVATE -lwebsocket.js)
+    if(XANATOO_WASM_CRYPTO_ROOT)
+      # By file: the Emscripten toolchain searches only its sysroot.
+      foreach(_lib secp256k1 mbedcrypto)
+        if(NOT EXISTS "${XANATOO_WASM_CRYPTO_ROOT}/lib/lib${_lib}.a")
+          message(FATAL_ERROR "XANATOO_WASM_CRYPTO_ROOT has no lib${_lib}.a")
+        endif()
+        target_link_libraries(xanatoo PRIVATE "${XANATOO_WASM_CRYPTO_ROOT}/lib/lib${_lib}.a")
+      endforeach()
+      target_include_directories(xanatoo PRIVATE "${XANATOO_WASM_CRYPTO_ROOT}/include")
+      target_compile_definitions(xanatoo PRIVATE XANATOO_NOSTR_SECP256K1=1)
+      set(_nostr_crypto "libsecp256k1 + Mbed TLS (${XANATOO_WASM_CRYPTO_ROOT})")
+    endif()
   elseif(XANATOO_TLS STREQUAL "openssl")
     target_compile_definitions(xanatoo PRIVATE XANATOO_NOSTR_VERIFY_OPENSSL=1)
     set(_nostr_crypto "OpenSSL")
@@ -780,7 +807,8 @@ endif()
 
 if(EMSCRIPTEN)
   # A standalone site: index.html + JavaScript + Wasm + preloaded /data.
-  # Remote services, persistence and subprocess imports are intentionally off.
+  # Subprocess imports are off. The state / config / user-data directories
+  # are an IndexedDB-backed mount (persist.js, platform.cpp).
   set_target_properties(xanatoo PROPERTIES SUFFIX ".html")
   set(XANATOO_VERSION "${PROJECT_VERSION_FULL}")
   configure_file(mk/wasm/shell.html ${CMAKE_CURRENT_BINARY_DIR}/shell.html @ONLY)
@@ -796,7 +824,10 @@ if(EMSCRIPTEN)
     "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/FORMAT.md@/data/FORMAT.md"
     -sALLOW_MEMORY_GROWTH=1 -sFORCE_FILESYSTEM=1 -sENVIRONMENT=web
     -sEXPORTED_FUNCTIONS=_main,_xanatoo_web_open
-    -sEXPORTED_RUNTIME_METHODS=ccall,FS)
+    -sEXPORTED_RUNTIME_METHODS=ccall,FS
+    -lidbfs.js "SHELL:--pre-js ${CMAKE_CURRENT_SOURCE_DIR}/mk/wasm/persist.js")
+  set_property(TARGET xanatoo APPEND PROPERTY LINK_DEPENDS
+    ${CMAKE_CURRENT_SOURCE_DIR}/mk/wasm/persist.js)
   add_dependencies(xanatoo xanatoo_icons)
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/xanatoo.html
                 ${CMAKE_CURRENT_BINARY_DIR}/xanatoo.js

@@ -79,6 +79,50 @@ let
     dontStrip = true;
   };
 
+  # Nostr signatures and signing accounts: Mbed TLS (SHA-256, PBKDF2,
+  # ChaCha20-Poly1305) and libsecp256k1 (BIP-340 Schnorr), static with
+  # pthreads like everything else linked into the shared-memory module.
+  cryptoWasm = pkgs.stdenv.mkDerivation {
+    pname = "xanatoo-crypto-wasm";
+    version = "${pkgs.mbedtls.version}+${pkgs.secp256k1.version}";
+    dontUnpack = true;
+    dontConfigure = true;
+    dontUseCmakeConfigure = true;
+    nativeBuildInputs = commonTools;
+    buildPhase = ''
+      runHook preBuild
+      ${setupEmCache "crypto"}
+      cp -r ${pkgs.mbedtls.src} mbedtls && chmod -R u+w mbedtls
+      emcmake cmake -S mbedtls -B build-mbedtls -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$out \
+        -DCMAKE_C_FLAGS=-pthread -DCMAKE_INSTALL_LIBDIR=lib \
+        -DENABLE_PROGRAMS=OFF -DENABLE_TESTING=OFF \
+        -DUSE_SHARED_MBEDTLS_LIBRARY=OFF -DUSE_STATIC_MBEDTLS_LIBRARY=ON
+      cmake --build build-mbedtls --parallel ''${NIX_BUILD_CORES:-1}
+      cmake --install build-mbedtls
+      cp -r ${pkgs.secp256k1.src} secp256k1 && chmod -R u+w secp256k1
+      emcmake cmake -S secp256k1 -B build-secp -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$out \
+        -DCMAKE_C_FLAGS=-pthread -DCMAKE_INSTALL_LIBDIR=lib \
+        -DBUILD_SHARED_LIBS=OFF -DSECP256K1_ASM=OFF \
+        -DSECP256K1_ENABLE_MODULE_EXTRAKEYS=ON \
+        -DSECP256K1_ENABLE_MODULE_SCHNORRSIG=ON \
+        -DSECP256K1_BUILD_TESTS=OFF -DSECP256K1_BUILD_EXHAUSTIVE_TESTS=OFF \
+        -DSECP256K1_BUILD_BENCHMARK=OFF -DSECP256K1_BUILD_EXAMPLES=OFF
+      cmake --build build-secp --parallel ''${NIX_BUILD_CORES:-1}
+      cmake --install build-secp
+      runHook postBuild
+    '';
+    installPhase = ''
+      test -f $out/lib/libmbedcrypto.a
+      test -f $out/lib/libsecp256k1.a
+      test -f $out/lib/pkgconfig/libsecp256k1.pc
+      test -f $out/lib/pkgconfig/mbedcrypto.pc
+    '';
+    dontStrip = true;
+    dontFixup = true;
+  };
+
   # thumtoo's libraries (libvips + glib, libarchive, SQLite, MuPDF, DjVuLibre,
   # libunarr) as static wasm32 libraries with pthreads: PDF / DjVu / comics.
   sqliteAmalgamation = pkgs.stdenv.mkDerivation {
@@ -175,7 +219,8 @@ let
         -DXANATOO_SDL3=ON -DXANATOO_MINIMAL_PORT=ON -DBUILD_TESTING=OFF \
         -DXANATOO_WASM_SDL3_ROOT=${sdl3Wasm} \
         -DXANATOO_WASM_FREETYPE_ROOT=${freetypeWasm} \
-        -DXANATOO_WASM_DEPS_ROOT=${imageLibsWasm}
+        -DXANATOO_WASM_DEPS_ROOT=${imageLibsWasm} \
+        -DXANATOO_WASM_CRYPTO_ROOT=${cryptoWasm}
       cmake --build build --parallel ''${NIX_BUILD_CORES:-1}
       runHook postBuild
     '';
@@ -216,5 +261,5 @@ let
     meta.description = "Serve the WASM build on localhost";
   };
 in {
-  inherit sdl3Wasm freetypeWasm imageLibsWasm xanatooWasm serveApp;
+  inherit sdl3Wasm freetypeWasm cryptoWasm imageLibsWasm xanatooWasm serveApp;
 }

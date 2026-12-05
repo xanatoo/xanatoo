@@ -2,6 +2,28 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — SQLite, IndexedDB and secp256k1 in the browser (WASM)
+
+- `.#crypto-wasm` (`nix/wasm.nix`): Mbed TLS 3.6.7 + libsecp256k1 0.8.0,
+  static with `-pthread`, passed as `-DXANATOO_WASM_CRYPTO_ROOT`. Nostr in
+  the browser now checks signatures and can sign and post; `random_bytes`
+  uses `getentropy`. Libraries are linked by file because the Emscripten
+  toolchain searches only its sysroot; the same applies to FindSQLite3.
+- SQLite is on in the WASM build (from the deps prefix). Config, state and
+  user data are `/persist/...`, an IDBFS mount loaded before `main()` and
+  written back every 5 s and on page hide (`mk/wasm/persist.js`); the cache is
+  `/cache` in memory. `--no-save` is no longer forced; `--new-session` still is.
+- Verified: `tests/nostr_verify_tests.cpp` built with em++ against the
+  crypto prefix passes in Node; in headless Chromium `nostr:recent` creates
+  `nostr.sqlite`, `xanatoo.sqlite`, `revisions.sqlite`, `sidestore.sqlite`
+  and `session.conf` under `/persist/state`, and all of them come back after
+  a reload. Native `xanatoo-test`: 16457 passed.
+- Not tried in the browser yet: creating an account, posting, DMs, AUTH.
+  Two tabs overwrite each other's store (last write-back wins). Opened
+  files stay in `/upload` (memory); file export is still missing. Next
+  candidates: a download / export bridge, and MEGA (now that mbedcrypto is
+  linked, `aes_mbedtls.cpp` could come along).
+
 ## Status (2026-12-05) — More services in the browser (WASM)
 
 - Forums and Nostr are now on in the WASM build. Nostr's `WsConn` /
