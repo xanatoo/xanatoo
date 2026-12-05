@@ -1125,6 +1125,23 @@ https://xitter.example/t.co/E2ZAgyo5oC</p><img src="https://pbs.twimg.com/card_i
     }
     EXPECT(!card);
     EXPECT(own);
+    // One BlockQuote for the whole quoted post, not one per line.
+    bool whole = false;
+    size_t quotes = 0;
+    for (const Node& n : feed->nodes) {
+      if (n.kind != NodeKind::BlockQuote) continue;
+      ++quotes;
+      bool author = false, body = false;
+      for (NodeId c : n.children) {
+        for (const InlineSpan& s : feed->get(c).spans) {
+          author |= s.text.find("Perry E. Metzger") != std::string::npos;
+          body |= s.text.find("Donald Knuth") != std::string::npos;
+        }
+      }
+      whole |= author && body && n.children.size() >= 2;
+    }
+    EXPECT(whole);
+    EXPECT_EQ(quotes, 2u);
   }
   EXPECT(!x_rss_document("<html>no</html>", ref("twitter:Ann")));
 }

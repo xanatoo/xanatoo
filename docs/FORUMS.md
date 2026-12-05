@@ -121,10 +121,11 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   `fxtwitter:`, with `twitter:` links. A profile whose instances have
   no feed falls back to `https://fxtwitter.com/HANDLE/feed.xml`. The
   HTML page is only used when no feed answers, and for a `?cursor=`
-  page. A quoted post in the item is the `<blockquote>`: its author line
-  and status link head the quote, the paragraphs are the body, and a
-  card image stays out of the quoting post (a frontend `/t.co/` rewrite
-  is dropped; it is not the linked address). The older reader is `fxtwitter:`. Its profiles come from X's own embed timeline
+  page. A quoted post in the item is the `<blockquote>`, and it becomes
+  one `BlockQuote`: the author line and status link, then the body
+  paragraphs and any media, are children of that quote. A card image
+  stays out of the quoting post (a frontend `/t.co/` rewrite is dropped;
+  it is not the linked address). The older reader is `fxtwitter:`. Its profiles come from X's own embed timeline
   (`syndication.twitter.com/srv/timeline-profile/screen-name/H`, the
   `__NEXT_DATA__` JSON of the page, API v1.1 posts): without an account X
   hands out only a selection of about 100 popular posts, not the latest.

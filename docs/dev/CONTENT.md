@@ -17,8 +17,10 @@ HTML mapping, tables, images, collections, imports and style sheet details.
   rules, inline-code runs, *then the selection*, then glyphs. Sheets may use
   opaque fills; the selection is never passed to `draw_selection` before
   `draw`. Marks / bookmarks / quote washes are overlays after the text.
-- Block quote bars and code block frames span the laid-out text. The role's
-  `space-after` advances the next block below the decoration.
+- Block quote bars and code block frames span the laid-out text. A
+  `BlockQuote` with children (a quoted post) lays those blocks inside the
+  one bar; a quote with only spans stays a leaf. The role's `space-after`
+  advances the next block below the decoration.
 - Code block layout keeps zero-width caret positions at hard line endings
   and at the end of the block. Empty lines, including the one after a
   trailing newline, have their own visual rows.

@@ -423,13 +423,14 @@ void add_media(Document& doc, NodeId parent, const XPost& p) {
   }
 }
 
-// A quoted post as block quotes (a BlockQuote is a leaf: the author line
-// and each paragraph are quotes of their own), its media below.
+// One quoted post: a single BlockQuote whose children are the author line,
+// the body paragraphs and any media. The bar is drawn around all of them.
 void add_quoted(Document& doc, NodeId parent, const XPost& q) {
-  NodeId by = doc.create(NodeKind::BlockQuote, parent);
+  NodeId quote = doc.create(NodeKind::BlockQuote, parent);
+  NodeId by = doc.create(NodeKind::Paragraph, quote);
   add_link(doc, by, display_name(q), status_ref(q.handle, q.id), InlineRole::Metadata);
-  add_post_text(doc, parent, q, NodeKind::BlockQuote);
-  add_media(doc, parent, q);
+  add_post_text(doc, quote, q);
+  add_media(doc, quote, q);
 }
 
 // One post as a Message. `reply_to`: the label of the post it answers when
