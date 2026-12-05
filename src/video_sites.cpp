@@ -852,6 +852,62 @@ std::string od_hls_url(const Json& c) {
   return "https://player.odycdn.com/v6/streams/" + claim_id + "/" + sd + "/master.m3u8";
 }
 
+std::vector<VsStream> od_parse_hls_master(std::string_view body, std::string_view master_url) {
+  std::string base(master_url);
+  std::string origin;
+  if (const auto scheme = base.find("://"); scheme != std::string::npos) {
+    const auto slash = base.find('/', scheme + 3);
+    origin = slash == std::string::npos ? base : base.substr(0, slash);
+  }
+  if (const auto q = base.find('?'); q != std::string::npos) base.resize(q);
+  if (const auto s = base.rfind('/'); s != std::string::npos) base.resize(s + 1);
+  else base.clear();
+
+  std::vector<VsStream> out;
+  int height = -1;
+  size_t i = 0;
+  while (i < body.size()) {
+    size_t end = body.find('\n', i);
+    if (end == std::string_view::npos) end = body.size();
+    std::string_view line = body.substr(i, end - i);
+    if (!line.empty() && line.back() == '\r') line.remove_suffix(1);
+    i = end + (end < body.size() ? 1 : 0);
+    if (i == end) break;
+    if (starts_with(line, "#EXT-X-STREAM-INF:")) {
+      height = 0;
+      if (const auto r = line.find("RESOLUTION="); r != std::string_view::npos) {
+        const auto x = line.find('x', r + 11);
+        if (x != std::string_view::npos && x + 1 < line.size() &&
+            std::isdigit(static_cast<unsigned char>(line[x + 1]))) {
+          size_t h = x + 1;
+          while (h < line.size() && std::isdigit(static_cast<unsigned char>(line[h]))) ++h;
+          height = std::atoi(std::string(line.substr(x + 1, h - (x + 1))).c_str());
+        }
+      }
+      continue;
+    }
+    if (line.empty() || line.front() == '#' || height <= 0) {
+      if (!line.empty() && line.front() != '#') height = -1;
+      continue;
+    }
+    std::string url;
+    if (starts_with(line, "https://") || starts_with(line, "http://")) url.assign(line);
+    else if (line.front() == '/' && !origin.empty()) url = origin + std::string(line);
+    else if (!base.empty()) url = base + std::string(line);
+    if (!url.empty()) {
+      bool dup = false;
+      for (const VsStream& s : out)
+        if (s.url == url) dup = true;
+      if (!dup) out.push_back({std::move(url), std::to_string(height) + "p", height});
+    }
+    height = -1;
+  }
+  std::sort(out.begin(), out.end(), [](const VsStream& a, const VsStream& b) {
+    return a.height > b.height;
+  });
+  return out;
+}
+
 std::string od_parse_streaming_url(const Json& reply) {
   std::string url = json_string(json_path(reply, "result/streaming_url"));
   return starts_with(url, "https://") ? url : std::string();
@@ -950,6 +1006,54 @@ VsVideoInfo dm_parse_video(const Json& v) {
   o.play_url = o.web_url;
   o.comment_count = static_cast<int>(json_number(json_get(v, "comments_total")));
   return o;
+}
+
+void dm_parse_qualities(const Json& reply, VsVideoInfo& o) {
+  const Json* q = json_get(reply, "qualities");
+  if (!q || q->type != Json::Type::Object) return;
+  struct Cand {
+    std::string url, label;
+    int height;
+  };
+  std::vector<Cand> av;
+  for (const auto& [name, val] : q->fields) {
+    int height = 0;
+    for (char c : name) {
+      if (c < '0' || c > '9') {
+        height = 0;
+        break;
+      }
+      height = height * 10 + (c - '0');
+    }
+    if (height <= 0 || val.type != Json::Type::Array) continue;
+    for (const Json& f : val.items) {
+      const std::string type = json_string(json_get(f, "type"));
+      if (!starts_with(type, "video/")) continue;
+      std::string url = json_string(json_get(f, "url"));
+      if (!starts_with(url, "https://") && !starts_with(url, "http://")) continue;
+      const char* kind = starts_with(type, "video/mp4") ? "MP4" : type == "video/webm" ? "WebM" : "";
+      std::string label = std::to_string(height) + "p";
+      if (*kind) label += std::string(" ") + kind;
+      av.push_back({std::move(url), std::move(label), height});
+      break;
+    }
+  }
+  if (av.empty()) return;
+  const Cand* best = nullptr;
+  for (const Cand& c : av) {
+    if (!best) best = &c;
+    else if (c.height <= 720 ? (best->height > 720 || c.height > best->height)
+                             : (best->height > 720 && c.height < best->height))
+      best = &c;
+  }
+  o.stream_url = best->url;
+  o.stream_label = best->label;
+  o.streams.push_back({best->url, best->label, best->height});
+  std::sort(av.begin(), av.end(), [](const Cand& a, const Cand& b) { return a.height > b.height; });
+  for (const Cand& c : av) {
+    if (c.url == best->url) continue;
+    o.streams.push_back({c.url, c.label, c.height});
+  }
 }
 
 void dm_parse_channel_header(const Json& r, VsListing& l) {
@@ -1576,8 +1680,12 @@ std::optional<Document> od_fetch_video(const VsRef& ref, std::string* err) {
       static const std::string ua = user_agent("read-only video client");
       auto resp = https_get_follow(m, ua, nullptr);
       if (resp && resp->status == 200 && starts_with(resp->body, "#EXTM3U")) {
-        info.stream_url = std::move(m);
+        info.stream_url = m;
         info.stream_label = "HLS";
+        info.streams.push_back({m, "HLS", 0});
+        for (VsStream& v : od_parse_hls_master(resp->body, m))
+          info.streams.push_back(std::move(v));
+        if (info.streams.size() < 2) info.streams.clear();
         hls = true;
       }
     }
@@ -1626,6 +1734,11 @@ std::optional<Document> dm_fetch_video(const VsRef& ref, std::string* err) {
                         err);
   if (!reply) return std::nullopt;
   VsVideoInfo info = dm_parse_video(*reply);
+  // Progressive files from the player metadata. The "auto" m3u8 is left
+  // out: that host answers 403.
+  if (ref.page == 1 && ref.thread.empty())
+    if (auto meta = get_json("https://www.dailymotion.com/player/metadata/video/" + ref.id, nullptr))
+      dm_parse_qualities(*meta, info);
   VsComments comments;
   if (info.comment_count > 0)
     if (auto cr = get_json("https://api.dailymotion.com/video/" + ref.id +

@@ -788,7 +788,8 @@ Edit → Credentials…); they are read on the main thread when a load starts.
 - The Services menu (`kServices` in `src/app_frame.cpp`, drawn in
   `src/ui.cpp`) is quick access only, grouped by what the client speaks:
   Reference, News and forums, Social and chat, Video, Small net,
-  Directories. `UiService::group` puts a `SeparatorText` heading before an
+  Directories. Video also lists Odysee and Dailymotion (search pages; they
+  have no host directory). `UiService::group` puts a `SeparatorText` heading before an
   entry. A protocol with many hosts (Lemmy, Discourse, Flarum, Stack
   Exchange, Matrix, PeerTube, Gemini, Gopher, Spartan, Nex) opens its
   directory page instead of one arbitrary host; `probe` is the ref whose

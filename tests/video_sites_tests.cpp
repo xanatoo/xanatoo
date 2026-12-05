@@ -219,6 +219,19 @@ static void test_odysee() {
     VsVideoInfo a = od_parse_claim(ac);
     assert(od_hls_url(ac).empty() && od_hls_url(*first).empty());
     assert(a.stream_url.empty() && a.audio_url == "https://player.odycdn.com/v6/streams/ab/123456.mp4");
+    const auto vars = od_parse_hls_master(
+        "#EXTM3U\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=8000000,RESOLUTION=1920x1080\n"
+        "1080.m3u8\n"
+        "#EXT-X-STREAM-INF:BANDWIDTH=2000000,RESOLUTION=1280x720,CODECS=\"avc1\"\n"
+        "720.m3u8\n"
+        "#EXT-X-STREAM-INF:RESOLUTION=854x480\n"
+        "https://cdn.example/480.m3u8\n",
+        "https://player.odycdn.com/v6/streams/6eb3/f79c8fc63f82/master.m3u8");
+    assert(vars.size() == 3 && vars[0].height == 1080 && vars[0].label == "1080p");
+    assert(vars[0].url == "https://player.odycdn.com/v6/streams/6eb3/f79c8fc63f82/1080.m3u8");
+    assert(vars[1].url == "https://player.odycdn.com/v6/streams/6eb3/f79c8fc63f82/720.m3u8");
+    assert(vars[2].url == "https://cdn.example/480.m3u8" && vars[2].height == 480);
     assert(od_parse_streaming_url(parse(R"({"result":{"streaming_url":"https://player.odycdn.com/v6/streams/x/y.mp4"}})")) ==
            "https://player.odycdn.com/v6/streams/x/y.mp4");
     assert(od_parse_streaming_url(parse(R"({"error":{"message":"purchase required"}})")).empty());
@@ -270,6 +283,15 @@ static void test_dailymotion() {
     "description":"a<br />b","url":"https://www.dailymotion.com/video/x6gnvwh","comments_total":1})"));
   assert(info.views == "1,234 views" && !has(info.description, "<") && has(info.description, "a") &&
          has(info.description, "b") && info.comment_count == 1);
+  dm_parse_qualities(parse(R"({"qualities":{
+      "auto":[{"type":"application/x-mpegURL","url":"https://cdn/a.m3u8"}],
+      "1080":[{"type":"video/mp4","url":"https://cdn/1080.mp4"}],
+      "380":[{"type":"video/mp4","url":"https://cdn/380.mp4"}],
+      "720":[{"type":"video/mp4","url":"https://cdn/720.mp4"}]}})"), info);
+  assert(info.stream_url == "https://cdn/720.mp4" && info.stream_label == "720p MP4");
+  assert(info.streams.size() == 3 && info.streams[1].height == 1080);
+  assert(!has_href(vs_video_document(info, {}, *parse_video_site_ref("dailymotion:x6gnvwh")),
+                   "https://cdn/a.m3u8"));
   VsComments c = dm_parse_comments(parse(R"({"has_more":false,"list":[{"id":"c1","message":"nice",
     "owner.screenname":"Bo","owner.id":"x3","created_time":1521670205,"replies_total":1}]})"), 1);
   assert(c.comments.size() == 1 && c.comments[0].author == "Bo");

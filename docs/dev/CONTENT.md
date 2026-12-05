@@ -793,7 +793,7 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   stops the sound (`close_media_panel`). Native-drawn in `app_audio.cpp`:
   title, format / progress / error line, seek bar, times, back 10 s /
   play-pause / forward 30 s / stop, volume. When the page listed more than
-  one picture file (PeerTube resolutions, media.ccc.de MP4 / WebM and SD),
+  one picture file (PeerTube, media.ccc.de, Odysee renditions, Dailymotion MP4),
   a quality button sits after Speed: Auto plays the opened file and, after
   five seconds stuck or a file that will not open, steps to the other
   container at that size and then to the next smaller picture. `media_layout` places the

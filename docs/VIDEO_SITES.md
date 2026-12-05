@@ -52,6 +52,8 @@ file. "♪ Sound only" when the site has a separate audio file, "Watch on X"
   `.../v6/streams/{claim_id}/{sd_hash}/master.m3u8` (`od_hls_url`, no
   Referer needed for it or its segments); when that answers `#EXTM3U` the
   link is "▶ Play (HLS)", else (404, older uploads) the `.mp4` stays.
+  A master that names renditions (`RESOLUTION=`) also links each one
+  (`1080p`, `720p`, …) for the player's quality menu.
 - media.ccc.de (`ccc_parse_event`, voctoweb's `api.media.ccc.de/public`):
   the recording in the talk's `original_language` first (`deu-eng` files
   carry both tracks and rank after it), H.264 MP4 before WebM / AV1, HD
@@ -61,8 +63,12 @@ file. "♪ Sound only" when the site has a separate audio file, "Watch on X"
   the section). Recent talks (100), the conference list and a conference's
   talks arrive whole and are cut into pages of 50 (`vs_slice_page`);
   search pages are the API's (25).
-- Dailymotion: no Play link (the metadata m3u8 answers 403,
-  protected delivery). A PeerTube video's ref uses the host it really
+- Dailymotion: the player-metadata `qualities` object. Progressive
+  `video/mp4` (and WebM) files become Play links, highest at most 720p
+  first. The `auto` m3u8 is skipped (that host answers 403). A reply
+  with only that playlist still has no Play link. YouTube streams are
+  signature-locked, so a video page stays "Watch on YouTube" / mpv.
+  A PeerTube video's ref uses the host it really
 lives on (search results can span instances).
 
 Web URLs map through `video_site_ref_from_web_url` (native toggle):

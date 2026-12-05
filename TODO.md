@@ -4,7 +4,8 @@
 
 ## Status (2026-12-05) — Video quality
 
-- PeerTube and media.ccc.de keep every picture file (`VsVideoInfo::streams`).
+- PeerTube, media.ccc.de, Odysee HLS renditions and Dailymotion
+  progressive files keep every picture file (`VsVideoInfo::streams`).
   The video page links each one. The Media panel's quality button (and
   Go → Sound, and the right-click menu) offers Auto or one file. Auto
   steps to another container, then a smaller picture, when the file fails

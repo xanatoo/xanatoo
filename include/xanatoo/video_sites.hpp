@@ -134,12 +134,20 @@ std::string od_parse_streaming_url(const Json& reply);
 // (".../v6/streams/<claim_id>/<sd_hash>/master.m3u8"), or "" (audio, no
 // source). Transcoded uploads exist only as HLS: their .mp4 answers 401.
 std::string od_hls_url(const Json& claim);
+// Variant playlists of an HLS master (`#EXT-X-STREAM-INF` RESOLUTION),
+// tallest first. Relative names resolve against `master_url`.
+std::vector<VsStream> od_parse_hls_master(std::string_view body,
+                                          std::string_view master_url);
 // "@chan:8/slug:e" (possibly percent-encoded) → "lbry://@chan#8/slug#e".
 std::string od_lbry_url(std::string_view id);
 
 // ---- Dailymotion (public REST) ----
 VsListing dm_parse_videos(const Json& reply, int page);
 VsVideoInfo dm_parse_video(const Json& reply);
+// `qualities` of a player-metadata reply: progressive video files only
+// (the "auto" m3u8 answers 403). Best is the highest at most 720p, else
+// the lowest above it. Empty when the reply has none.
+void dm_parse_qualities(const Json& reply, VsVideoInfo& o);
 void dm_parse_channel_header(const Json& reply, VsListing& l);
 VsComments dm_parse_comments(const Json& reply, int page);
 
