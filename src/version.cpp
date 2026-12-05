@@ -3,12 +3,7 @@
 
 #include "xanatoo/version.hpp"
 
-#ifndef XANATOO_VERSION
-#error "XANATOO_VERSION must be defined by the build (VERSION file)"
-#endif
-#ifndef XANATOO_REVISION_DATE
-#define XANATOO_REVISION_DATE ""
-#endif
+#include "xanatoo/build_version.hpp"
 
 namespace xanatoo {
 

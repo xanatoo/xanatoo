@@ -8,7 +8,9 @@ ports, the SDL3 transition and Android.
 - gamepkgstd `VERSIONING.md` (`~/projects/gamepkgstd`): the top-level
   `VERSION` file is the only place the version is written; on master it
   always ends in `-dev`. Nix builds report `<VERSION>.<revCount>+g<rev>`
-  through `-DPROJECT_VERSION_FULL` → `XANATOO_VERSION` (`--version`,
+  through `-DPROJECT_VERSION_FULL`. CMake writes that into
+  `generated/xanatoo/build_version.hpp`, which only `version.cpp`
+  includes, so a new string rebuilds that file (`--version`,
   `about:`, Android `versionName`). The dev shell exports that same
   string as `XANATOO_VERSION`; `xanatoo-configure` passes it and
   `xanatoo-build` reconfigures when the CMake cache disagrees, so

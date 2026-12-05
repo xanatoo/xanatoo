@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Version header, not a target define
+
+- `XANATOO_VERSION` and `XANATOO_REVISION_DATE` are written to
+  `generated/xanatoo/build_version.hpp` and included only by
+  `version.cpp`. A changed string no longer rebuilds every file.
+  `XANATOO_BUILD_TYPE` stays a target define; it does not change
+  per commit.
+
 ## Status (2026-12-05) — Dev-shell version string
 
 - `nix develop` exports the flake's `version`
