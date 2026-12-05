@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Outline scroll marker
+
+- The Heading Outline draws the focused view's visible range: a bar along
+  the left edge covers the headings on screen, and a triangle tracks the
+  top of the view. Both slide within a row in proportion to that section's
+  height (`outline_row_at`). When the place is scrolled off the outline
+  list, a chevron sits at that edge.
+
 ## Status (2026-12-05) — F11 borderless fullscreen
 
 - View → Fullscreen (F11, gamepad X) still hides the menu, toolbars, tabs

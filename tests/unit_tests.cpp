@@ -11,6 +11,7 @@
 #include "xanatoo/ebooks.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/opensearch.hpp"
+#include "xanatoo/outline_place.hpp"
 #include "xanatoo/page_links.hpp"
 #include "xanatoo/fixed_layout.hpp"
 #include "xanatoo/gemini.hpp"
@@ -11087,6 +11088,41 @@ void test_table_alignment() {
   }
 }
 
+// The outline marker travels a row in proportion to that section's height,
+// and a short section hands the marker to the next row sooner.
+void test_outline_scroll_place() {
+  using xanatoo::OutlineStop;
+  using xanatoo::outline_row_at;
+  const OutlineStop stops[] = {{0, 0.f}, {1, 100.f}, {2, 1100.f}};
+  EXPECT(!outline_row_at({}, 0.f, 100.f));
+  auto at = outline_row_at(stops, -20.f, 2100.f);
+  EXPECT(at && std::abs(*at - 0.f) < 0.001f);
+  at = outline_row_at(stops, 0.f, 2100.f);
+  EXPECT(at && std::abs(*at - 0.f) < 0.001f);
+  // Halfway through a 100px section: halfway down the first row.
+  at = outline_row_at(stops, 50.f, 2100.f);
+  EXPECT(at && std::abs(*at - 0.5f) < 0.001f);
+  // The next section is ten times longer, so the same 50px barely moves.
+  at = outline_row_at(stops, 150.f, 2100.f);
+  EXPECT(at && std::abs(*at - 1.05f) < 0.001f);
+  // Past the last heading, the remainder of the document finishes that row.
+  at = outline_row_at(stops, 1600.f, 2100.f);
+  EXPECT(at && std::abs(*at - 2.5f) < 0.001f);
+  at = outline_row_at(stops, 2100.f, 2100.f);
+  EXPECT(at && std::abs(*at - 3.f) < 0.001f);
+  // Two headings at the same y: the marker is on the first until the
+  // document moves past them, then it sits on the later row.
+  const OutlineStop flat[] = {{4, 80.f}, {5, 80.f}};
+  at = outline_row_at(flat, 80.f, 80.f);
+  EXPECT(at && std::abs(*at - 4.f) < 0.001f);
+  at = outline_row_at(flat, 81.f, 80.f);
+  EXPECT(at && std::abs(*at - 5.f) < 0.001f);
+  // Rows skipped by a fold: progress spreads across the gap.
+  const OutlineStop gap[] = {{0, 0.f}, {3, 300.f}};
+  at = outline_row_at(gap, 100.f, 300.f);
+  EXPECT(at && std::abs(*at - 1.f) < 0.001f);
+}
+
 // Two fingers either side of a gutter find the gutter between them; with two
 // gutters in reach, the one nearer the middle wins; none → nullopt.
 void test_touch_gutter_between() {
@@ -11216,6 +11252,7 @@ void test_examples_xml_round_trip() {
 int main() {
   test_social_markup();
   test_examples_xml_round_trip();
+  test_outline_scroll_place();
   test_touch_gutter_between();
   test_touch_span_axis();
   test_plain_text_files();

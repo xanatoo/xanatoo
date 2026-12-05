@@ -21,6 +21,7 @@
 #include <unordered_set>
 
 #include "xanatoo/app.hpp"
+#include "xanatoo/outline_place.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/reddit_credentials.hpp"
 #include "xanatoo/catalog_credentials.hpp"
@@ -5577,6 +5578,101 @@ void draw_split_chrome(App& app) {
   }
 }
 
+// A right-pointing triangle (tip at tip_x). `edge` outlines the base so the
+// marker stays readable on a selected row.
+static void outline_marker(SDL_Renderer* r, int tip_x, int y, int w, int half,
+                           xanatoo::theme::Rgb fill,
+                           xanatoo::theme::Rgb edge) {
+  for (int c = 0; c < w; ++c) {
+    const int x = tip_x - c;
+    const int hh = w > 1 ? (half * c + (w - 1) / 2) / (w - 1) : half;
+    const bool base = c == w - 1;
+    const xanatoo::theme::Rgb col = base ? edge : fill;
+    SDL_SetRenderDrawColor(r, col.r, col.g, col.b, 255);
+    xanatoo::sdl::draw_line(r, x, y - hh, x, y + hh);
+  }
+}
+
+// Up or down caret, used when the place being read is scrolled off the
+// outline view. Tip at (x, y).
+static void outline_chevron(SDL_Renderer* r, int x, int y, int s, bool up,
+                            xanatoo::theme::Rgb fill) {
+  SDL_SetRenderDrawColor(r, fill.r, fill.g, fill.b, 255);
+  for (int k = 0; k <= s; ++k) {
+    const int yy = up ? y + k : y - k;
+    xanatoo::sdl::draw_line(r, x - k, yy, x + k, yy);
+  }
+}
+
+// The focused view's visible range, drawn over the outline rows. The bar is
+// the stretch of headings on screen; the triangle rides the top of the view
+// and slides within a row in proportion to that section's height.
+static void draw_outline_scroll_mark(App& app, int cx, int cy, int ch,
+                                    float step) {
+  if (app.outline.empty() || step < 1.f) return;
+  Pane& pane = focused_pane(app);
+  if (pane_image_view(pane) || pane.h <= 0) return;
+  const auto& block_y = scroll_block_y(app, pane);
+  if (block_y.empty()) return;
+
+  std::vector<xanatoo::OutlineStop> stops;
+  stops.reserve(app.outline.size());
+  float prev_y = -1.f;
+  for (int i = 0; i < static_cast<int>(app.outline.size()); ++i) {
+    const xanatoo::OutlineEntry& e = app.outline[static_cast<size_t>(i)];
+    xanatoo::NodeId id =
+        e.section != xanatoo::INVALID_NODE ? e.section : e.node;
+    auto it = block_y.find(id);
+    if (it == block_y.end() && id != e.node) it = block_y.find(e.node);
+    if (it == block_y.end()) continue;
+    // A y that runs backwards is a block outside this layout (a cut view
+    // only places the focused subtree). Skip it so the marker stays inside
+    // what the pane can scroll.
+    if (it->second + 0.5f < prev_y) continue;
+    prev_y = it->second;
+    stops.push_back({i, it->second});
+  }
+  if (stops.empty()) return;
+
+  const float doc_end = std::max(pane.layout.content_height, stops.back().y);
+  const float top = pane.scroll_y;
+  const float bot = pane.scroll_y + static_cast<float>(pane.h);
+  const auto row_top = xanatoo::outline_row_at(stops, top, doc_end);
+  const auto row_bot = xanatoo::outline_row_at(stops, bot, doc_end);
+  if (!row_top || !row_bot) return;
+
+  const float y0 =
+      static_cast<float>(cy) - app.ol.scroll + *row_top * step;
+  const float y1 =
+      static_cast<float>(cy) - app.ol.scroll + *row_bot * step;
+  const int clip_top = cy;
+  const int clip_bot = cy + ch;
+  namespace th = xanatoo::theme;
+  const th::Palette& pal = th::palette();
+  const int rail = std::max(2, static_cast<int>(std::lround(2.f * app.ui_scale)));
+  const int bar_top = std::clamp(static_cast<int>(std::floor(y0)), clip_top,
+                                 clip_bot);
+  const int bar_bot = std::clamp(static_cast<int>(std::ceil(std::max(y1, y0 + 2.f))),
+                                 clip_top, clip_bot);
+  if (bar_bot > bar_top)
+    th::fill(app.sdl, SDL_Rect{cx, bar_top, rail, bar_bot - bar_top},
+             pal.accent, 170);
+
+  const int half = std::max(3, static_cast<int>(std::lround(4.f * app.ui_scale)));
+  const int tw = std::max(4, static_cast<int>(std::lround(6.f * app.ui_scale)));
+  SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_NONE);
+  const int mark_y = static_cast<int>(std::lround(y0));
+  if (mark_y >= clip_top + half && mark_y < clip_bot - half) {
+    outline_marker(app.sdl, cx + tw, mark_y, tw, half, pal.accent, pal.accent_dark);
+  } else if (y1 < static_cast<float>(clip_top) ||
+             y0 >= static_cast<float>(clip_bot)) {
+    const bool above = y0 < static_cast<float>(clip_top);
+    const int s = std::max(3, half - 1);
+    const int ay = above ? clip_top + 1 : clip_bot - s - 1;
+    outline_chevron(app.sdl, cx + s, ay, s, above, pal.accent_dark);
+  }
+}
+
 void draw_outline_panel(App& app) {
   if (app.outline_mode) {
     if (app.ol.dock == Dock::None) {
@@ -5680,6 +5776,7 @@ void draw_outline_panel(App& app) {
           "No headings in this document", pal.text_dim.r, pal.text_dim.g,
           pal.text_dim.b);
     }
+    draw_outline_scroll_mark(app, cx, cy, ch, step);
     xanatoo::sdl::set_clip_rect(app.sdl, nullptr);
 
     {
