@@ -19,7 +19,7 @@
 | YouTube | Atom per channel | ✔ feeds |
 | Medium, Substack, DEV | RSS per author / tag | ✔ feeds |
 | Telegram | public channels as web pages (`t.me/s/name`) | ✔ web page |
-| Twitter / X | public frontends via [xnotme.com](https://xnotme.com/) (no account); `fxtwitter:` is X's embed timeline plus FxTwitter | ✔ native `twitter:` |
+| Twitter / X | RSS of a public frontend via [xnotme.com](https://xnotme.com/) (no account); `fxtwitter:` is X's embed timeline plus FxTwitter | ✔ native `twitter:` |
 | **Instagram** | none — login wall, no public feed, API needs a business app review | ✘ |
 | **TikTok** | none — no feeds, JavaScript-only pages | ✘ |
 

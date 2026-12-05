@@ -114,11 +114,14 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   The Services menu opens `examples/services/bluesky.md` (feeds, hashtags,
   accounts, checked 2026-11-24).
 - X: x.com is a script with no text in it, so a style sheet has nothing
-  to work with. `twitter:` asks [xnotme.com](https://xnotme.com/) for a
-  public frontend (the meta refresh, then the other instances it lists,
-  up to six) and reads that page. Profile and post links on it stay
-  `twitter:`; pictures stay on the instance that served them. The older
-  reader is `fxtwitter:`. Its profiles come from X's own embed timeline
+  to work with. `twitter:` asks [xnotme.com](https://xnotme.com/) which
+  public frontend to use (the meta refresh, then the other instances,
+  up to six) and reads that host's RSS (`/HANDLE/rss`, or
+  `/HANDLE/status/ID/rss`). The items become the same post thread as
+  `fxtwitter:`, with `twitter:` links. A profile whose instances have
+  no feed falls back to `https://fxtwitter.com/HANDLE/feed.xml`. The
+  HTML page is only used when no feed answers, and for a `?cursor=`
+  page. The older reader is `fxtwitter:`. Its profiles come from X's own embed timeline
   (`syndication.twitter.com/srv/timeline-profile/screen-name/H`, the
   `__NEXT_DATA__` JSON of the page, API v1.1 posts): without an account X
   hands out only a selection of about 100 popular posts, not the latest.

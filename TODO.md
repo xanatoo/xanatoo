@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — X timelines from frontend RSS
+
+- `twitter:` still asks xnotme.com which frontend to use, then reads
+  that host's `/rss` (profile or post) into the same post thread as
+  `fxtwitter:`. A profile with no feed tries `fxtwitter.com/HANDLE/feed.xml`.
+  The HTML page remains the fallback, and the only route for `?cursor=`.
+- Offline: `x_rss_document` on a cut-down teapawt/FxTwitter item.
+
 ## Status (2026-12-05) — X via xnotme.com
 
 - `twitter:` now opens through [xnotme.com](https://xnotme.com/): the

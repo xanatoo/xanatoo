@@ -17,7 +17,9 @@
 // indices count the escaped text.
 
 #include "forum_common.hpp"
+#include "xanatoo/html_min.hpp"
 #include "xanatoo/text_escape.hpp"
+#include "xanatoo/time.hpp"
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
@@ -68,6 +70,7 @@ struct XPost {
   std::vector<std::pair<std::string, long long>> poll;
   std::vector<XPost> quote;  // zero or one
   bool cut = false;          // a long post whose rest the source left out
+  bool metrics = true;       // RSS items have no counts
 };
 
 // "Tue May 07 14:20:44 +0000 2024" (v1.1) → "2024-05-07T14:20:44Z"; ISO
@@ -441,11 +444,13 @@ NodeId add_post(Document& doc, NodeId thread, const XPost& p, const std::string&
   h.permalink = status_ref(p.handle, p.id);
   h.reply_to = reply_to;
   h.indent = indent;
-  std::string score = compact_count(p.likes, "like", "likes");
-  if (p.replies > 0 && !listed) score += " · " + compact_count(p.replies, "reply", "replies");
-  if (p.reposts > 0) score += " · " + compact_count(p.reposts, "repost", "reposts");
-  if (p.quotes > 0) score += " · " + compact_count(p.quotes, "quote", "quotes");
-  h.score = score;
+  if (p.metrics) {
+    std::string score = compact_count(p.likes, "like", "likes");
+    if (p.replies > 0 && !listed) score += " · " + compact_count(p.replies, "reply", "replies");
+    if (p.reposts > 0) score += " · " + compact_count(p.reposts, "repost", "reposts");
+    if (p.quotes > 0) score += " · " + compact_count(p.quotes, "quote", "quotes");
+    h.score = score;
+  }
   NodeId msg = add_message(doc, thread, h);
   if (reply_to.empty() && !p.reply_to_id.empty()) {
     NodeId cap = doc.create(NodeKind::Caption, msg);
@@ -659,6 +664,198 @@ Document x_tweet_document(const Json& reply, const ForumRef& ref, const std::str
                ": FxTwitter (api.fxtwitter.com) did not answer" +
                (why.empty() ? std::string(".") : " (" + why + ")."));
   native_links(doc);
+  add_web_link(doc, doc.root, ref);
+  return doc;
+}
+
+namespace {
+
+// Text of the first `<tag …>…</tag>` in `xml`, CDATA unwrapped. "" when absent.
+std::string xml_elem(std::string_view xml, std::string_view tag) {
+  const std::string open = "<" + std::string(tag);
+  size_t at = 0;
+  while ((at = xml.find(open, at)) != std::string_view::npos) {
+    const char after = at + open.size() < xml.size() ? xml[at + open.size()] : '>';
+    if (after != '>' && after != ' ' && after != '\t' && after != '\n' && after != '/') {
+      at += open.size();
+      continue;
+    }
+    if (after == '/') return {};
+    const size_t gt = xml.find('>', at);
+    if (gt == std::string_view::npos) return {};
+    const std::string close = "</" + std::string(tag) + ">";
+    const size_t end = xml.find(close, gt);
+    if (end == std::string_view::npos) return {};
+    std::string_view body = xml.substr(gt + 1, end - gt - 1);
+    if (starts_with(body, "<![CDATA[")) {
+      body.remove_prefix(9);
+      if (ends_with(body, "]]>")) body.remove_suffix(3);
+    }
+    return std::string(body);
+  }
+  return {};
+}
+
+std::string xml_attr(std::string_view xml, std::string_view attr) {
+  const std::string key = std::string(attr) + "=\"";
+  const size_t at = xml.find(key);
+  if (at == std::string_view::npos) return {};
+  const size_t start = at + key.size();
+  const size_t end = xml.find('"', start);
+  if (end == std::string_view::npos) return {};
+  return std::string(xml.substr(start, end - start));
+}
+
+// "Fri, 04 Dec 2026 16:48:18 GMT" → ISO-8601. Other forms pass through.
+std::string rss_time(std::string_view s) {
+  trim_ascii(s);
+  int day, year, h, m, sec;
+  char mon[8] = {};
+  if (std::sscanf(std::string(s).c_str(), "%*s %d %7s %d %d:%d:%d", &day, mon, &year, &h, &m,
+                  &sec) != 6)
+    return std::string(s);
+  static const char* kMonths[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                                  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
+  int mi = 0;
+  while (mi < 12 && std::string_view(mon) != kMonths[mi]) ++mi;
+  if (mi == 12) return std::string(s);
+  char buf[40];
+  std::snprintf(buf, sizeof(buf), "%04d-%02d-%02dT%02d:%02d:%02dZ", year, mi + 1, day, h, m, sec);
+  return buf;
+}
+
+// "https://host/Handle/status/ID…" → handle and id. False otherwise.
+bool status_in_url(std::string_view url, std::string& handle, std::string& id) {
+  const size_t scheme = url.find("://");
+  std::string_view path = scheme == std::string_view::npos ? url : url.substr(scheme + 3);
+  const size_t slash = path.find('/');
+  if (slash == std::string_view::npos) return false;
+  path.remove_prefix(slash + 1);
+  const size_t st = path.find("/status/");
+  if (st == std::string_view::npos || st == 0) return false;
+  handle = std::string(path.substr(0, st));
+  std::string_view rest = path.substr(st + 8);
+  size_t n = 0;
+  while (n < rest.size() && rest[n] >= '0' && rest[n] <= '9') ++n;
+  if (n == 0) return false;
+  id = std::string(rest.substr(0, n));
+  return true;
+}
+
+std::string first_p(std::string_view html) {
+  const size_t open = html.find("<p");
+  if (open == std::string_view::npos) return html_to_plain(html);
+  const size_t gt = html.find('>', open);
+  const size_t end = html.find("</p>", gt == std::string_view::npos ? open : gt);
+  if (gt == std::string_view::npos || end == std::string_view::npos)
+    return html_to_plain(html);
+  return html_to_plain(html.substr(gt + 1, end - gt - 1));
+}
+
+// Plain text stored the way the JSON readers store it: entities escaped,
+// so add_post_text can decode them.
+std::string as_escaped(std::string_view plain) {
+  std::string out;
+  out.reserve(plain.size());
+  for (char c : plain) {
+    if (c == '&') out += "&amp;";
+    else if (c == '<') out += "&lt;";
+    else if (c == '>') out += "&gt;";
+    else out += c;
+  }
+  return out;
+}
+
+XPost post_from_item(std::string_view item) {
+  XPost p;
+  p.metrics = false;
+  const std::string link = xml_elem(item, "link");
+  const std::string guid = xml_elem(item, "guid");
+  std::string from_link_handle, from_link_id;
+  status_in_url(link, from_link_handle, from_link_id);
+  if (guid.find_first_not_of("0123456789") == std::string::npos && !guid.empty()) p.id = guid;
+  else p.id = from_link_id;
+  p.handle = from_link_handle;
+  std::string creator = xml_elem(item, "dc:creator");
+  if (creator.empty()) creator = xml_elem(item, "creator");
+  if (starts_with(creator, "@")) creator.erase(0, 1);
+  if (!creator.empty() && creator.find(' ') == std::string::npos) p.handle = creator;
+  p.iso = rss_time(xml_elem(item, "pubDate"));
+  if (p.iso.empty()) p.iso = rss_time(xml_elem(item, "pubdate"));
+  const std::string desc = xml_elem(item, "description");
+  p.text = as_escaped(first_p(desc));
+  const size_t bq = desc.find("<blockquote");
+  if (bq != std::string::npos) {
+    const size_t bq_end = desc.find("</blockquote>", bq);
+    const std::string_view quote =
+        desc.substr(bq, bq_end == std::string::npos ? std::string::npos : bq_end + 13 - bq);
+    XPost q;
+    q.metrics = false;
+    status_in_url(quote, q.handle, q.id);
+    q.text = as_escaped(html_to_plain(quote));
+    if (!q.id.empty()) p.quote.push_back(std::move(q));
+  }
+  const std::string enc = xml_attr(item, "url");
+  auto add_image = [&](const std::string& src) {
+    if (!starts_with(src, "https://")) return;
+    if (src.find("pbs.twimg.com") == std::string::npos && src.find("/media/") == std::string::npos)
+      return;
+    XMedia m;
+    m.image = src;
+    m.full = src;
+    p.media.push_back(std::move(m));
+  };
+  if (item.find("<enclosure") != std::string_view::npos) add_image(enc);
+  size_t img = 0;
+  while ((img = desc.find("<img", img)) != std::string::npos) {
+    const size_t end = desc.find('>', img);
+    add_image(xml_attr(desc.substr(img, end == std::string::npos ? std::string::npos : end - img),
+                       "src"));
+    if (end == std::string::npos) break;
+    img = end;
+  }
+  return p;
+}
+
+void to_twitter_refs(Document& doc) {
+  for (Node& n : doc.nodes)
+    for (InlineSpan& s : n.spans)
+      if (starts_with(s.href, "fxtwitter:")) s.href.replace(0, 10, "twitter:");
+}
+
+}  // namespace
+
+std::optional<Document> x_rss_document(std::string_view xml, const ForumRef& ref) {
+  if (xml.find("<rss") == std::string_view::npos && xml.find("<RSS") == std::string_view::npos)
+    return std::nullopt;
+  const size_t channel_at = xml.find("<channel");
+  if (channel_at == std::string_view::npos) return std::nullopt;
+  std::vector<XPost> posts;
+  size_t at = channel_at;
+  while ((at = xml.find("<item", at)) != std::string_view::npos) {
+    const size_t end = xml.find("</item>", at);
+    if (end == std::string_view::npos) break;
+    XPost p = post_from_item(xml.substr(at, end - at));
+    at = end + 7;
+    if (p.id.empty() || p.text.empty()) continue;
+    posts.push_back(std::move(p));
+  }
+  if (posts.empty()) return std::nullopt;
+  const std::string channel(xml.substr(channel_at, xml.find("<item", channel_at) - channel_at));
+  std::string title = html_to_plain(xml_elem(channel, "title"));
+  if (title.empty()) title = "@" + handle_of(ref);
+  Document doc;
+  NodeId thread = start_document(doc, "X — " + title);
+  std::string bio = html_to_plain(xml_elem(channel, "description"));
+  if (size_t bar = bio.find(" | "); bar != std::string::npos) bio.resize(bar);
+  if (!bio.empty() && ref.path.find('/') == std::string::npos) append_plain(doc, thread, bio);
+  add_note(doc, thread,
+           ref.path.find("/status/") == std::string::npos
+               ? "Latest posts from a public frontend, not X's selection of popular posts."
+               : "This post, from a public frontend.");
+  for (const XPost& p : posts) add_post(doc, thread, p, {}, false, true);
+  native_links(doc);
+  to_twitter_refs(doc);
   add_web_link(doc, doc.root, ref);
   return doc;
 }

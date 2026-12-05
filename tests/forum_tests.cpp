@@ -1061,6 +1061,38 @@ void test_x() {
          std::string::npos);
   EXPECT(service_bar("twitter:ann").has_value());
   EXPECT(service_bar("fxtwitter:ann").has_value());
+
+  // A frontend RSS feed (teapawt or FxTwitter) becomes the same post thread.
+  const char* rss = R"(<?xml version="1.0"?>
+    <rss version="2.0"><channel>
+      <title>Ann B / @Ann</title>
+      <description>A bio | Twitter feed for: @Ann</description>
+      <item>
+        <title>Hello</title>
+        <link>https://xitter.example/Ann/status/20</link>
+        <dc:creator>@Ann</dc:creator>
+        <pubDate>Fri, 04 Dec 2026 16:48:18 GMT</pubDate>
+        <guid isPermaLink="false">20</guid>
+        <description><![CDATA[<p>Hello &amp; welcome</p>
+          <blockquote><a href="https://x.com/bob/status/9">quoted</a></blockquote>]]></description>
+        <enclosure url="https://pbs.twimg.com/media/P.jpg" type="image/jpeg"/>
+      </item>
+    </channel></rss>)";
+  auto feed = x_rss_document(rss, ref("twitter:Ann"));
+  EXPECT(feed.has_value());
+  if (feed) {
+    const std::string ft = all_text(*feed);
+    EXPECT(ft.find("X — Ann B / @Ann") != std::string::npos);
+    EXPECT(ft.find("A bio") != std::string::npos);
+    EXPECT(ft.find("Twitter feed") == std::string::npos);
+    EXPECT(ft.find("Hello & welcome") != std::string::npos);
+    EXPECT(ft.find("quoted") != std::string::npos);
+    EXPECT(ft.find("Latest posts from a public frontend") != std::string::npos);
+    EXPECT(has_href(*feed, "twitter:Ann/status/20"));
+    EXPECT(has_href(*feed, "twitter:bob/status/9"));
+    EXPECT(!has_href(*feed, "fxtwitter:Ann"));
+  }
+  EXPECT(!x_rss_document("<html>no</html>", ref("twitter:Ann")));
 }
 
 void test_service_bars() {

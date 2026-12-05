@@ -177,6 +177,10 @@ Document lesswrong_search_document(const Json& reply, const ForumRef& ref);
 std::optional<Json> x_next_data(std::string_view html);
 std::vector<std::string> xnotme_instance_urls(std::string_view html,
                                              std::string_view path);
+// A teapawt or FxTwitter RSS feed → the same post thread as the JSON
+// readers. nullopt when the body is not a feed or has no posts. Links
+// are twitter: (the frontend), not fxtwitter:.
+std::optional<Document> x_rss_document(std::string_view xml, const ForumRef& ref);
 Document x_timeline_document(const Json& next_data, const ForumRef& ref);
 Document x_conversation_document(const Json& reply, const ForumRef& ref);
 Document x_tweet_document(const Json& reply, const ForumRef& ref, const std::string& why = {});

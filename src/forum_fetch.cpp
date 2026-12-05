@@ -13,6 +13,7 @@
 
 #if defined(XANATOO_FORUMS) && XANATOO_FORUMS
 
+#include "xanatoo/feed.hpp"
 #include "xanatoo/html_page.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/text_escape.hpp"
@@ -631,9 +632,34 @@ void xnotme_rewrite_links(Document& doc, std::string_view instance) {
   }
 }
 
-// twitter: reads through xnotme.com, which picks a public frontend. The
-// chooser page is not the timeline; the first instance that actually
-// returns one is.
+// "https://host/path?q" → "https://host/path/rss".
+std::string instance_rss_url(std::string_view page) {
+  std::string url(page.substr(0, page.find('?')));
+  while (!url.empty() && url.back() == '/') url.pop_back();
+  return url + "/rss";
+}
+
+std::optional<Document> read_rss_url(const std::string& url, const ForumRef& ref,
+                                     const std::string& agent, std::string& why) {
+  std::cerr << "Forums: GET " << url << "\n";
+  auto resp = https_get_follow(url, agent, &why);
+  if (!resp || resp->status != 200) {
+    why = !resp ? why : http_status_error(resp->status, url);
+    return std::nullopt;
+  }
+  if (!looks_like_feed(resp->body)) {
+    why = url + " sent no feed";
+    return std::nullopt;
+  }
+  if (auto doc = x_rss_document(resp->body, ref)) return doc;
+  why = url + " listed no posts";
+  return std::nullopt;
+}
+
+// twitter: asks xnotme.com which frontend to use, then reads that host's
+// RSS (`/path/rss`). A profile with no working feed falls back to
+// fxtwitter.com's feed. The HTML page is only used when no feed answers,
+// and for a cursor page, which RSS does not have.
 std::optional<Document> xnotme_fetch(const ForumRef& ref, std::string* err) {
   static const std::string agent = user_agent("read-only forum client");
   std::string page = "https://xnotme.com/" + ref.path;
@@ -656,20 +682,30 @@ std::optional<Document> xnotme_fetch(const ForumRef& ref, std::string* err) {
   }
   std::string why;
   constexpr int kTry = 6;
+  if (ref.cursor.empty()) {
+    for (size_t i = 0; i < instances.size() && i < kTry; ++i)
+      if (auto doc = read_rss_url(instance_rss_url(instances[i]), ref, agent, why)) return doc;
+    if (ref.path.find('/') == std::string::npos) {
+      const std::string fx = "https://fxtwitter.com/" + ref.path + "/feed.xml";
+      if (auto doc = read_rss_url(fx, ref, agent, why)) return doc;
+    }
+  }
   for (size_t i = 0; i < instances.size() && i < kTry; ++i) {
     std::string final_url;
-    std::cerr << "Forums: GET " << instances[i] << "\n";
-    auto resp = https_get_follow(instances[i], agent, &why, &final_url);
+    const std::string html_url =
+        ref.cursor.empty() ? instances[i] : instances[i] + "?cursor=" + ref.cursor;
+    std::cerr << "Forums: GET " << html_url << "\n";
+    auto resp = https_get_follow(html_url, agent, &why, &final_url);
     if (!resp || resp->status != 200) {
-      why = !resp ? why : http_status_error(resp->status, instances[i]);
+      why = !resp ? why : http_status_error(resp->status, html_url);
       continue;
     }
     if (resp->body.find("tweet-content") == std::string::npos &&
         resp->body.find("timeline-item") == std::string::npos) {
-      why = instances[i] + " sent no posts";
+      why = html_url + " sent no posts";
       continue;
     }
-    const std::string& shown = final_url.empty() ? instances[i] : final_url;
+    const std::string& shown = final_url.empty() ? html_url : final_url;
     Document doc = parse_html_page(resp->body, shown);
     xnotme_rewrite_links(doc, https_host(shown));
     return doc;
