@@ -47,11 +47,13 @@ recorded replies.
 | `digg:post/UUID[?page=N]` | story: picture, article, comments, then its sources (20 a page) |
 | `digg:TOPIC/ID` | the same story by the short id of its web address (`digg.com/ai/7xbz1s0w`) |
 | `digg:post/UUID/comments[/UUID]` | more comments of a story / the replies to one comment |
-| `twitter:HANDLE` | X profile: bio, counts, about 100 of the account's popular posts, newest first |
-| `twitter:HANDLE/status/ID[?cursor=C]` | X post: the posts above it, the whole text, replies (more by cursor) |
+| `twitter:HANDLE` | X profile through [xnotme.com](https://xnotme.com/), which picks a public frontend |
+| `twitter:HANDLE/status/ID[?cursor=C]` | that post on the same kind of frontend (`?cursor=` pages the timeline) |
 | `twitter:i/status/ID` | the same without the author's handle (`x.com/i/web/status/ID`) |
+| `fxtwitter:HANDLE` | the previous reader: bio, counts, about 100 popular posts from X's embed timeline |
+| `fxtwitter:HANDLE/status/ID[?cursor=C]` | that post from FxTwitter (thread, whole text, replies) |
 
-X's prefix is `twitter:`: `x:` would be a Windows drive letter.
+X's prefix is `twitter:`: `x:` would be a Windows drive letter. `fxtwitter:` is the older JSON client, kept as typed. x.com / twitter.com / xnotme.com links open as `twitter:`.
 
 The 4chan prefix is `fourchan:` because a URI scheme must start with a
 letter: `4chan:g/` would be read as a local path.
@@ -112,7 +114,11 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   The Services menu opens `examples/services/bluesky.md` (feeds, hashtags,
   accounts, checked 2026-11-24).
 - X: x.com is a script with no text in it, so a style sheet has nothing
-  to work with. Profiles come from X's own embed timeline
+  to work with. `twitter:` asks [xnotme.com](https://xnotme.com/) for a
+  public frontend (the meta refresh, then the other instances it lists,
+  up to six) and reads that page. Profile and post links on it stay
+  `twitter:`; pictures stay on the instance that served them. The older
+  reader is `fxtwitter:`. Its profiles come from X's own embed timeline
   (`syndication.twitter.com/srv/timeline-profile/screen-name/H`, the
   `__NEXT_DATA__` JSON of the page, API v1.1 posts): without an account X
   hands out only a selection of about 100 popular posts, not the latest.
@@ -124,7 +130,7 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   count code points; v1.1 text is HTML-escaped; reply mentions before
   `display_text_range` and t.co links of attached media are left out, a
   facet whose text does not match its claim is not linked. Mentions link
-  `twitter:H`, hashtags x.com; photos at `name=medium` link `name=orig`,
+  `fxtwitter:H`, hashtags x.com; photos at `name=medium` link `name=orig`,
   videos are their poster and a "Video (m:ss)" link to the best MP4.
   xcancel / Nitter (blocked) and vxtwitter (Cloudflare) were tried, as was
   FxTwitter's profile timeline (404). No search, no latest posts.

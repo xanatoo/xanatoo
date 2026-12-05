@@ -13,6 +13,7 @@
 
 #if defined(XANATOO_FORUMS) && XANATOO_FORUMS
 
+#include "xanatoo/html_page.hpp"
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/text_escape.hpp"
 #include "xanatoo/https.hpp"
@@ -23,6 +24,7 @@
 #include <cctype>
 #include <cstdlib>
 #include <iostream>
+#include <vector>
 
 namespace xanatoo {
 
@@ -599,8 +601,86 @@ std::optional<Document> digg_fetch(const ForumRef& ref, std::string* err) {
   return bad(ref, err);
 }
 
-// X: profiles from the embed timeline page (first-party, no account), posts
-// from FxTwitter (whole text, replies); X's own embed card when that fails.
+// Host of an https URL, lower case, without a port ("" when it is not one).
+std::string https_host(std::string_view url) {
+  if (!starts_with(url, "https://")) return {};
+  url.remove_prefix(8);
+  const size_t slash = url.find('/');
+  std::string host(url.substr(0, slash));
+  if (size_t colon = host.rfind(':'); colon != std::string::npos) host.erase(colon);
+  return ascii_lower(host);
+}
+
+// Links to the instance (and to xnotme / x.com) that are profiles or posts
+// become twitter: refs, so the next page is chosen through xnotme again.
+void xnotme_rewrite_links(Document& doc, std::string_view instance) {
+  for (Node& n : doc.nodes) {
+    for (InlineSpan& s : n.spans) {
+      if (s.kind != InlineKind::Link || s.href.empty() || s.rel == "external") continue;
+      const std::string host = https_host(s.href);
+      if (host != instance && host != "xnotme.com" && host != "www.xnotme.com" &&
+          host != "x.com" && host != "www.x.com" && host != "mobile.x.com" &&
+          host != "twitter.com" && host != "www.twitter.com" &&
+          host != "mobile.twitter.com")
+        continue;
+      const size_t slash = s.href.find('/', 8);
+      if (slash == std::string::npos) continue;
+      const std::string as_x = "https://x.com/" + s.href.substr(slash + 1);
+      if (std::string r = forum_ref_from_web_url(as_x); !r.empty()) s.href = std::move(r);
+    }
+  }
+}
+
+// twitter: reads through xnotme.com, which picks a public frontend. The
+// chooser page is not the timeline; the first instance that actually
+// returns one is.
+std::optional<Document> xnotme_fetch(const ForumRef& ref, std::string* err) {
+  static const std::string agent = user_agent("read-only forum client");
+  std::string page = "https://xnotme.com/" + ref.path;
+  if (!ref.cursor.empty()) page += "?cursor=" + ref.cursor;
+  std::cerr << "Forums: GET " << page << "\n";
+  std::string e;
+  auto chooser = https_get_follow(page, agent, &e);
+  if (!chooser) {
+    if (err) *err = e;
+    return std::nullopt;
+  }
+  if (chooser->status != 200) {
+    if (err) *err = http_status_error(chooser->status, page);
+    return std::nullopt;
+  }
+  const std::vector<std::string> instances = xnotme_instance_urls(chooser->body, ref.path);
+  if (instances.empty()) {
+    if (err) *err = page + " listed no frontend";
+    return std::nullopt;
+  }
+  std::string why;
+  constexpr int kTry = 6;
+  for (size_t i = 0; i < instances.size() && i < kTry; ++i) {
+    std::string final_url;
+    std::cerr << "Forums: GET " << instances[i] << "\n";
+    auto resp = https_get_follow(instances[i], agent, &why, &final_url);
+    if (!resp || resp->status != 200) {
+      why = !resp ? why : http_status_error(resp->status, instances[i]);
+      continue;
+    }
+    if (resp->body.find("tweet-content") == std::string::npos &&
+        resp->body.find("timeline-item") == std::string::npos) {
+      why = instances[i] + " sent no posts";
+      continue;
+    }
+    const std::string& shown = final_url.empty() ? instances[i] : final_url;
+    Document doc = parse_html_page(resp->body, shown);
+    xnotme_rewrite_links(doc, https_host(shown));
+    return doc;
+  }
+  if (err) *err = why.empty() ? page + " had no working frontend" : why;
+  return std::nullopt;
+}
+
+// fxtwitter: profiles from the embed timeline page (first-party, no
+// account), posts from FxTwitter (whole text, replies); X's own embed
+// card when that fails.
 std::optional<Document> x_fetch(const ForumRef& ref, std::string* err) {
   static const std::string agent = user_agent("read-only forum client");
   const size_t at = ref.path.find("/status/");
@@ -658,7 +738,8 @@ std::optional<Document> forum_fetch(std::string_view ref, std::string* err) {
     case ForumSite::Flarum: return forum::flarum_fetch(*r, err);
     case ForumSite::LessWrong: return forum::lesswrong_fetch(*r, err);
     case ForumSite::Digg: return forum::digg_fetch(*r, err);
-    case ForumSite::X: return forum::x_fetch(*r, err);
+    case ForumSite::XNotMe: return forum::xnotme_fetch(*r, err);
+    case ForumSite::FxTwitter: return forum::x_fetch(*r, err);
   }
   return std::nullopt;
 }

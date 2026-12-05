@@ -2,6 +2,18 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — X via xnotme.com
+
+- `twitter:` now opens through [xnotme.com](https://xnotme.com/): the
+  chooser page names a public frontend (meta refresh first, then the
+  other instances, up to six) and that page is read as HTML. Profile and
+  post links stay `twitter:`. x.com, twitter.com and xnotme.com addresses
+  still map to `twitter:`.
+- The previous reader (embed timeline + FxTwitter, falling back to the
+  embed card) is unchanged and typed `fxtwitter:`.
+- Not checked live in the app this session; the instance list parser is
+  covered offline.
+
 ## Status (2026-12-05) — Network services and SQLite on Windows
 
 - Windows was offline only because the socket code was POSIX-only. New

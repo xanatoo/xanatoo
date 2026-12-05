@@ -39,7 +39,8 @@ constexpr SiteInfo kSites[] = {
     {ForumSite::Flarum, "flarum:", true, "Flarum"},
     {ForumSite::LessWrong, "lesswrong:", false, "LessWrong"},
     {ForumSite::Digg, "digg:", false, "Digg"},
-    {ForumSite::X, "twitter:", false, "X"},
+    {ForumSite::XNotMe, "twitter:", false, "X"},
+    {ForumSite::FxTwitter, "fxtwitter:", false, "FxTwitter"},
 };
 
 const SiteInfo& info(ForumSite s) {
@@ -204,7 +205,9 @@ std::optional<ForumRef> parse_forum_ref(std::string_view s) {
     // Bare "bsky:" is the front page: without an account, the Discover feed.
     if (si.site == ForumSite::Bluesky && r.path.empty()) r.path = kBskyHome;
     if (si.site == ForumSite::Digg && !forum::digg_ref_ok(r)) return std::nullopt;
-    if (si.site == ForumSite::X && !x_path_ok(r.path)) return std::nullopt;
+    if ((si.site == ForumSite::XNotMe || si.site == ForumSite::FxTwitter) &&
+        !x_path_ok(r.path))
+      return std::nullopt;
     return r;
   }
   return std::nullopt;
@@ -274,7 +277,8 @@ std::string forum_web_url(const ForumRef& r) {
       break;
     case ForumSite::Digg:
       return forum::digg_web_url(r);
-    case ForumSite::X:
+    case ForumSite::XNotMe:
+    case ForumSite::FxTwitter:
       return "https://x.com/" + r.path;
     case ForumSite::LessWrong:
       url = "https://www.lesswrong.com/";
@@ -409,9 +413,12 @@ std::string forum_ref_from_web_url(std::string_view url) {
     return forum_ref_string(r);
   }
   if (host == "x.com" || host == "www.x.com" || host == "mobile.x.com" ||
-      host == "twitter.com" || host == "www.twitter.com" || host == "mobile.twitter.com") {
+      host == "twitter.com" || host == "www.twitter.com" || host == "mobile.twitter.com" ||
+      host == "xnotme.com" || host == "www.xnotme.com") {
     r = ForumRef{};
-    r.site = ForumSite::X;
+    r.site = ForumSite::XNotMe;
+    r.cursor = query_value(query, "cursor");
+    if (!cursor_ok(r.cursor)) r.cursor.clear();
     if (seg.empty()) return {};
     if (seg.size() >= 3 && seg[1] == "status" && all_digits(seg[2]) &&
         (seg[0] == "i" || x_handle_ok(seg[0])))
@@ -466,7 +473,7 @@ std::string forum_up_ref(const ForumRef& r) {
     up.path = forum::digg_up_path(p);
     return forum_ref_string(up);
   }
-  if (r.site == ForumSite::X) {
+  if (r.site == ForumSite::XNotMe || r.site == ForumSite::FxTwitter) {
     const size_t sl = p.find('/');
     if (sl == std::string::npos || starts_with(p, "i/")) return {};
     up.path = p.substr(0, sl);
@@ -855,8 +862,13 @@ ServiceBar forum_service_bar(const ForumRef& r) {
       bar.color = 0x333333;
       bar.rows = digg_service_rows(r);
       break;
-    case ForumSite::X:
+    case ForumSite::XNotMe:
       bar.id = "x";
+      bar.color = 0x0f1419;
+      break;
+    case ForumSite::FxTwitter:
+      bar.id = "fxtwitter";
+      bar.name = "FxTwitter";
       bar.color = 0x0f1419;
       break;
   }

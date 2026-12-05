@@ -32,7 +32,7 @@ namespace {
 
 std::string x_ref(std::string path, std::string cursor = {}) {
   ForumRef r;
-  r.site = ForumSite::X;
+  r.site = ForumSite::FxTwitter;
   r.path = std::move(path);
   r.cursor = std::move(cursor);
   return forum_ref_string(r);
@@ -484,6 +484,62 @@ std::optional<Json> x_next_data(std::string_view html) {
   const size_t close = html.find("</script>", open);
   if (close == std::string_view::npos) return std::nullopt;
   return json_parse(html.substr(open + 1, close - open - 1));
+}
+
+namespace {
+
+// https URL in `html` at `at` (the 'h'), running to the next quote or
+// whitespace. Empty when it is not an https URL.
+std::string https_url_at(std::string_view html, size_t at) {
+  if (!starts_with(html.substr(at), "https://")) return {};
+  size_t end = at;
+  while (end < html.size() && html[end] != '"' && html[end] != '\'' &&
+         html[end] != ' ' && html[end] != '<' && html[end] != '>')
+    ++end;
+  return std::string(html.substr(at, end - at));
+}
+
+bool url_path_is(std::string_view url, std::string_view path) {
+  const size_t scheme = url.find("://");
+  if (scheme == std::string_view::npos) return false;
+  std::string_view rest = url.substr(scheme + 3);
+  const size_t slash = rest.find('/');
+  if (slash == std::string_view::npos) return path.empty();
+  rest = rest.substr(slash + 1);
+  const size_t cut = rest.find_first_of("?#");
+  if (cut != std::string_view::npos) rest = rest.substr(0, cut);
+  while (!rest.empty() && rest.back() == '/') rest.remove_suffix(1);
+  return rest == path;
+}
+
+void add_instance(std::vector<std::string>& out, const std::string& url,
+                  std::string_view path) {
+  if (url.empty() || !url_path_is(url, path)) return;
+  const size_t slash = url.find('/', 8);
+  const std::string host =
+      ascii_lower(url.substr(8, slash == std::string::npos ? std::string::npos : slash - 8));
+  if (host == "xnotme.com" || host == "www.xnotme.com" ||
+      starts_with(host, "xnotme.com:"))
+    return;
+  if (std::find(out.begin(), out.end(), url) == out.end()) out.push_back(url);
+}
+
+}  // namespace
+
+std::vector<std::string> xnotme_instance_urls(std::string_view html,
+                                             std::string_view path) {
+  std::vector<std::string> out;
+  const std::string lower = ascii_lower(html);
+  // The auto-selected instance is a meta refresh; the rest are plain links.
+  if (size_t eq = lower.find("http-equiv=\"refresh\""); eq != std::string::npos) {
+    const size_t url = lower.find("url=", eq);
+    const size_t tag = lower.find('>', eq);
+    if (url != std::string::npos && (tag == std::string::npos || url < tag))
+      add_instance(out, https_url_at(html, url + 4), path);
+  }
+  for (size_t at = 0; (at = lower.find("https://", at)) != std::string::npos; ++at)
+    add_instance(out, https_url_at(html, at), path);
+  return out;
 }
 
 Document x_timeline_document(const Json& data, const ForumRef& ref) {

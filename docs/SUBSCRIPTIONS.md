@@ -65,8 +65,10 @@ page, a repository page, …) is fingerprinted whole from its native XML;
 any change in the rendered content adds one update. Volatile text such as
 view counts or relative times makes such a page report changes more often.
 
-`twitter:HANDLE` shows X's selection of about 100 popular posts, not the
-latest, so a new post counts only once it shows up in that selection.
+`twitter:HANDLE` is the public frontend xnotme.com picks (a recent
+timeline). `fxtwitter:HANDLE` is X's own selection of about 100 popular
+posts, not the latest, so a new post counts only once it shows up in
+that selection.
 
 Automatic checks are due from the time of the previous check, with at most
 two workers checking subscriptions concurrently and an automatic start

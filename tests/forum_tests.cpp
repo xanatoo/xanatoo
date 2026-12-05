@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 int g_passed = 0;
@@ -931,7 +932,21 @@ void test_x() {
   EXPECT(!parse_forum_ref("twitter:a-b"));
   EXPECT(!parse_forum_ref("twitter:jack/likes"));
   EXPECT(!parse_forum_ref("twitter:"));
+  EXPECT(parse_forum_ref("fxtwitter:jack/status/20"));
+  EXPECT(!parse_forum_ref("fxtwitter:jack/likes"));
   EXPECT_EQ(forum_web_url(ref("twitter:jack/status/20")), "https://x.com/jack/status/20");
+  EXPECT_EQ(forum_web_url(ref("fxtwitter:jack/status/20")), "https://x.com/jack/status/20");
+  EXPECT_EQ(forum_ref_from_web_url("https://xnotme.com/Ann?cursor=AB%2Bc%3D"),
+            "twitter:Ann?cursor=AB%2Bc%3D");
+  const std::vector<std::string> fronts = xnotme_instance_urls(
+      R"(<meta http-equiv="refresh" content="3; url=https://shi.example/Ann">)"
+      R"(<a href="https://xitter.example/Ann">)"
+      R"(<a href="https://xnotme.com/Ann">)"
+      R"(<a href="https://evil.example/other">)",
+      "Ann");
+  EXPECT(fronts.size() == 2);
+  EXPECT(fronts.size() == 2 && fronts[0] == "https://shi.example/Ann");
+  EXPECT(fronts.size() == 2 && fronts[1] == "https://xitter.example/Ann");
   EXPECT_EQ(forum_up_ref(ref("twitter:jack/status/20")), "twitter:jack");
   EXPECT_EQ(forum_up_ref(ref("twitter:jack")), "");
 
@@ -953,7 +968,7 @@ void test_x() {
       "extended_entities":{"media":[{"type":"photo","media_url_https":"https://pbs.twimg.com/media/P.jpg","ext_alt_text":"a dog"}]},
       "favorite_count":5,"reply_count":2,"retweet_count":1,
       "user":{"screen_name":"Ann","name":"Ann B"}}}}]}}}})");
-  Document t = x_timeline_document(timeline, ref("twitter:Ann"));
+  Document t = x_timeline_document(timeline, ref("fxtwitter:Ann"));
   const std::string tt = all_text(t);
   EXPECT(tt.find("X — Ann B (@Ann)") != std::string::npos);
   EXPECT(tt.find("I & me") != std::string::npos);
@@ -962,11 +977,11 @@ void test_x() {
   EXPECT(tt.find("@bob é") == std::string::npos);  // reply mention left out
   EXPECT(tt.find("é ") != std::string::npos);
   EXPECT(tt.find("https://t.co/m") == std::string::npos);  // photo link dropped
-  EXPECT(has_href(t, "twitter:cat"));
+  EXPECT(has_href(t, "fxtwitter:cat"));
   EXPECT(has_href(t, "https://example.org/page"));
   EXPECT(tt.find("example.org/page|") != std::string::npos);
-  EXPECT(has_href(t, "twitter:bob/status/9"));  // "Reply to @bob"
-  EXPECT(has_href(t, "twitter:Ann/status/2"));
+  EXPECT(has_href(t, "fxtwitter:bob/status/9"));  // "Reply to @bob"
+  EXPECT(has_href(t, "fxtwitter:Ann/status/2"));
   EXPECT(tt.find("2 replies") != std::string::npos);
   EXPECT(tt.find("discuss") != std::string::npos);
   const Node* newer = message(t, "2");
@@ -980,7 +995,7 @@ void test_x() {
   EXPECT(photo);
 
   Json none = parse(R"({"props":{"pageProps":{"hasResults":false}}})");
-  EXPECT(all_text(x_timeline_document(none, ref("twitter:nobody"))).find("No posts") !=
+  EXPECT(all_text(x_timeline_document(none, ref("fxtwitter:nobody"))).find("No posts") !=
          std::string::npos);
   EXPECT(x_next_data(R"(<html><script id="__NEXT_DATA__" type="application/json">{"a":1}</script>)")
              .has_value());
@@ -1002,7 +1017,7 @@ void test_x() {
                {"id":"22","created_timestamp":1700000200,"author":{"screen_name":"di"},"text":"deeper",
                 "replying_to":{"screen_name":"cy","status":"21"}}],
     "cursor":{"bottom":"AB+c="}})");
-  Document c = x_conversation_document(conv, ref("twitter:ann/status/20"));
+  Document c = x_conversation_document(conv, ref("fxtwitter:ann/status/20"));
   const std::string ct = all_text(c);
   const Node* first = message(c, "10");
   const Node* post = message(c, "20");
@@ -1021,11 +1036,11 @@ void test_x() {
   EXPECT(has_href(c, "https://video.twimg.com/v.mp4"));
   EXPECT(ct.find("Video (0:56)") != std::string::npos);
   EXPECT(ct.find("3 likes · 2 replies") != std::string::npos);
-  EXPECT(has_href(c, "twitter:ann/status/20?cursor=AB%2Bc%3D"));
+  EXPECT(has_href(c, "fxtwitter:ann/status/20?cursor=AB%2Bc%3D"));
   EXPECT(parse_forum_ref("twitter:ann/status/20?cursor=AB%2Bc%3D")->cursor == "AB%2Bc%3D");
 
   Json gone = parse(R"({"code":404,"message":"NOT_FOUND"})");
-  EXPECT(all_text(x_conversation_document(gone, ref("twitter:ann/status/5"))).find("not found") !=
+  EXPECT(all_text(x_conversation_document(gone, ref("fxtwitter:ann/status/5"))).find("not found") !=
          std::string::npos);
 
   // X's embed card, when FxTwitter fails: a long post cut short, its parent.
@@ -1034,7 +1049,7 @@ void test_x() {
     "user":{"screen_name":"ann","name":"Ann"},"favorite_count":4,"conversation_count":2,
     "in_reply_to_status_id_str":"10","in_reply_to_screen_name":"zed","note_tweet":{"id":"N"},
     "parent":{"id_str":"10","text":"first","user":{"screen_name":"zed"}}})");
-  Document k = x_tweet_document(card, ref("twitter:ann/status/20"), "HTTP 500");
+  Document k = x_tweet_document(card, ref("fxtwitter:ann/status/20"), "HTTP 500");
   const std::string kt = all_text(k);
   EXPECT(kt.find("start of a long post…") != std::string::npos);
   EXPECT(kt.find("Only the start") != std::string::npos);
@@ -1042,9 +1057,10 @@ void test_x() {
   const Node* km = message(k, "20");
   EXPECT(kp && km && kp->id < km->id && km->spans.size() > 2);
   Json tomb = parse(R"({"__typename":"TweetTombstone","tombstone":{"text":{"text":"This Post is from a suspended account."}}})");
-  EXPECT(all_text(x_tweet_document(tomb, ref("twitter:i/status/5"))).find("suspended") !=
+  EXPECT(all_text(x_tweet_document(tomb, ref("fxtwitter:i/status/5"))).find("suspended") !=
          std::string::npos);
   EXPECT(service_bar("twitter:ann").has_value());
+  EXPECT(service_bar("fxtwitter:ann").has_value());
 }
 
 void test_service_bars() {

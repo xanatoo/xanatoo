@@ -35,9 +35,12 @@
 //   digg:post/UUID[?page=N]            story, comments, sources (20 a page)
 //   digg:TOPIC/ID                      the same, by the id in its web address
 //   digg:post/UUID/comments[/UUID]     more comments / replies to one
-//   twitter:HANDLE                     X profile: ~100 popular posts (embed timeline)
-//   twitter:HANDLE/status/ID[?cursor=C] X post, thread and replies (FxTwitter API)
+//   twitter:HANDLE                     X profile via xnotme.com (a public frontend)
+//   twitter:HANDLE/status/ID[?cursor=C] that post on the frontend xnotme picked
 //   twitter:i/status/ID                the same without the author's handle
+//   fxtwitter:HANDLE                   X profile: ~100 popular posts (embed timeline)
+//   fxtwitter:HANDLE/status/ID[?cursor=C] post, thread and replies (FxTwitter API)
+//   fxtwitter:i/status/ID              the same without the author's handle
 //
 // Parsers are pure (JSON in, Document out) and tested with cut-down recorded
 // replies; only forum_fetch touches the network.
@@ -50,11 +53,14 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace xanatoo {
 
 enum class ForumSite {
-  Discourse, Lobsters, FourChan, StackExchange, Bluesky, Flarum, LessWrong, Digg, X
+  Discourse, Lobsters, FourChan, StackExchange, Bluesky, Flarum, LessWrong, Digg,
+  XNotMe,    // twitter:  — xnotme.com, then one of its frontend instances
+  FxTwitter  // fxtwitter: — embed timeline + FxTwitter (the previous twitter:)
 };
 
 struct ForumRef {
@@ -166,8 +172,11 @@ Document lesswrong_search_document(const Json& reply, const ForumRef& ref);
 // X (forum_x.cpp): the __NEXT_DATA__ JSON of an embed timeline page; the
 // profile from it; an api.fxtwitter.com/2/conversation reply; a
 // cdn.syndication.twimg.com/tweet-result reply (the fallback; `why`: the
-// FxTwitter error).
+// FxTwitter error). `xnotme_instance_urls` is the frontend pages an
+// xnotme.com chooser offers for `path` (the meta refresh first).
 std::optional<Json> x_next_data(std::string_view html);
+std::vector<std::string> xnotme_instance_urls(std::string_view html,
+                                             std::string_view path);
 Document x_timeline_document(const Json& next_data, const ForumRef& ref);
 Document x_conversation_document(const Json& reply, const ForumRef& ref);
 Document x_tweet_document(const Json& reply, const ForumRef& ref, const std::string& why = {});
