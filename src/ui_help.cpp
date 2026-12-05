@@ -669,7 +669,15 @@ const std::vector<UiHelpTopic> kTopics = {
      "tiles there."},
     {"@scrollbar", "Scrollbar",
      "Drag the thumb to scroll; click the track to page or jump. The amber "
-     "shade is what was read; right-click for the reading trail menu."},
+     "shade is what was read; right-click for the reading trail menu. "
+     "A hatch and chevrons on the thumb mean Text to Speech is following "
+     "and scrolling the page itself."},
+    {"@scrollbar-follow", "Scrollbar (speech following)",
+     "Text to Speech is reading this page with Follow on. Playback keeps "
+     "the spoken line in the centre, so the thumb moves on its own. The "
+     "hatch on the track marks that. Drag the thumb or scroll to look "
+     "around; the line is centred again while speech plays. Turn Follow "
+     "off on the speech panel to leave the page where you put it."},
     {"@scroll-marker", "Scrollbar marker",
      "A triangle beside the scrollbar points at something in the page: "
      "blue for chapters (light blue, smaller: sections), green for "

@@ -955,7 +955,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   washes behind its text. **Follow** starts on and keeps the spoken line
   in the vertical centre of the source view, including within a long
   sentence, and allows half a view of space past the last line so the end
-  can sit there too. Turning it off keeps highlighting active and leaves
+  can sit there too. While speech is playing and Follow is centring this
+  page, the scrollbar track gets a diagonal hatch and the thumb shows
+  downward chevrons; hovering the bar explains that playback is scrolling
+  the page. Turning it off keeps highlighting active and leaves
   scrolling to the user. Setting the cursor or seeking still centres the
   destination. The preference is saved in `view.conf`.
   Playback stops if the view changes passage or reader mode, or folds the

@@ -82,7 +82,7 @@ std::string pane_key(App& app, int pi, int mx, int my) {
   const Pane& p = app.panes[pi];
   if (sb_reserve(p) > 0 && mx >= sb_x(p) && mx < sb_x(p) + kSbW &&
       my >= p.y && my < p.y + p.h)
-    return "@scrollbar";
+    return speech_drives_view(app, pi) ? "@scrollbar-follow" : "@scrollbar";
   const Hover& h = app.hover;
   if (h.scroll_marker_pane == pi) return "@scroll-marker";
   if (h.col_gap) return "@col-gap";

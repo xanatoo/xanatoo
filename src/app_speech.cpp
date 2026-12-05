@@ -427,6 +427,13 @@ bool speech_following(const App& app) {
          !app.speech.detached;
 }
 
+bool speech_drives_view(const App& app, int pi) {
+  const auto& s = app.speech;
+  if (!s.playing || pi < 0 || pi >= kMaxViews || s.view != pi) return false;
+  if (!speech_following(app)) return false;
+  return app.panes[pi].buf == s.buffer;
+}
+
 void toggle_speech_follow(App& app) {
   auto& settings = app.view_settings;
   auto& speech = app.speech;

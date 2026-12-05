@@ -5098,6 +5098,43 @@ bool canvas_hover(App& app, const FloatWindow* owner) {
                                 float_layer_at(app, mx, my));
 }
 
+// Diagonal hatch on the trough: the track is being moved for the reader.
+static void draw_scroll_hatch(SDL_Renderer* r, const SDL_Rect& track,
+                             xanatoo::theme::Rgb ink) {
+  if (track.w < 4 || track.h < 8) return;
+  SDL_Rect saved{};
+  const bool had = xanatoo::sdl::clip_enabled(r);
+  if (had) xanatoo::sdl::get_clip_rect(r, &saved);
+  const SDL_Rect inner{track.x + 2, track.y + 2, track.w - 4,
+                       std::max(0, track.h - 4)};
+  xanatoo::sdl::set_clip_rect(r, &inner);
+  SDL_BlendMode old = SDL_BLENDMODE_NONE;
+  SDL_GetRenderDrawBlendMode(r, &old);
+  SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+  SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 150);
+  const int step = 6;
+  for (int y = inner.y - inner.w; y < inner.y + inner.h; y += step)
+    xanatoo::sdl::draw_line(r, inner.x, y, inner.x + inner.w, y + inner.w);
+  SDL_SetRenderDrawBlendMode(r, old);
+  xanatoo::sdl::set_clip_rect(r, had ? &saved : nullptr);
+}
+
+// Two small downward chevrons on the thumb (the page is scrolling itself).
+static void draw_follow_chevrons(SDL_Renderer* r, const SDL_Rect& thumb,
+                                xanatoo::theme::Rgb ink) {
+  if (thumb.w < 6 || thumb.h < 12) return;
+  SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
+  const int cx = thumb.x + thumb.w / 2;
+  const int arm = std::min(3, thumb.w / 2 - 2);
+  if (arm < 2) return;
+  const int mid = thumb.y + thumb.h / 2;
+  for (int k = 0; k < 2; ++k) {
+    const int y = mid - 3 + k * 5;
+    xanatoo::sdl::draw_line(r, cx - arm, y, cx, y + arm);
+    xanatoo::sdl::draw_line(r, cx + arm, y, cx, y + arm);
+  }
+}
+
 static void draw_pane_scrollbar(App& app, int i) {
   Pane& pane = app.panes[i];
   const float max_scroll = pane_max_scroll(app, pane);
@@ -5131,14 +5168,17 @@ static void draw_pane_scrollbar(App& app, int i) {
     th::bevel(app.sdl, track_r, th::Bevel::Sunken);
     // What was read, under every mark (docs/READING.md).
     draw_reading_strip(app, i, sx + 1, top, kSbW - 2, vh, content_h);
+    const bool following = speech_drives_view(app, i);
+    if (following) draw_scroll_hatch(app.sdl, track_r, pal.accent_dark);
 
     // Thumb
     SDL_Rect thumb{sx + 1, static_cast<int>(thumb_y), kSbW - 2,
                    std::max(1, static_cast<int>(geom.thumb_height))};
     th::draw_scroll_thumb(app.sdl, thumb, pressed,
                           hover && my >= thumb.y && my < thumb.y + thumb.h);
+    if (following) draw_follow_chevrons(app.sdl, thumb, pal.accent_dark);
     // Grip ridges (BeOS-style) when the thumb is tall enough.
-    if (thumb.h >= 24) {
+    if (!following && thumb.h >= 24) {
       const int gy = thumb.y + thumb.h / 2;
       for (int k = -1; k <= 1; ++k) {
         th::hline(app.sdl, thumb.x + 3, thumb.x + thumb.w - 4, gy + k * 3,

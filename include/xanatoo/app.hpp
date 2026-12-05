@@ -3332,6 +3332,8 @@ void speech_toggle(App& app);
 void toggle_speech_follow(App& app);
 // Follow is on and the reading still shows on its page (not detached).
 bool speech_following(const App& app);
+// Playback is recentering view `pi` (Follow on, this page showing).
+bool speech_drives_view(const App& app, int pi);
 // Right-click on the Text to Speech panel: its menu (copy address / title,
 // show the page); `speech_action` runs one of its items.
 bool right_click_speech_panel(App& app, int mx, int my);

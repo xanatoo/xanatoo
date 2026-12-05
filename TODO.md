@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Speech Follow on the scrollbar
+
+- While text-to-speech plays with Follow centring this page, the
+  scrollbar track shows a diagonal hatch and the thumb shows two
+  downward chevrons. Hover help (`@scrollbar-follow`) says playback is
+  scrolling the page.
+
 ## Status (2026-12-05) — WASM loading screen
 
 - `mk/wasm/shell.html` covers the page until the runtime starts. The bar
