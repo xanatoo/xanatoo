@@ -1145,6 +1145,20 @@ struct AudioPlayer {
   float volume = 1.f;   // 0..1, applied in the callback
   // Playback speed in percent (kMediaSpeeds; same pitch), kept across files.
   int speed = 100;
+  // Other picture files of this video (the page listed more than one).
+  // Auto starts on the one that was opened and steps to a smaller picture
+  // when playback stalls or the file will not open.
+  struct Source {
+    std::string url;
+    std::string label;
+    int height = 0;
+  };
+  std::vector<Source> sources;
+  int source_index = 0;
+  bool auto_quality = true;  // kept across files
+  uint32_t sources_seen = 0;  // bit i: Auto already tried sources[i]
+  double quality_pos = -1;
+  double quality_stall = -1;  // monotonic seconds the position last moved
   // Dragging in the panel: the seek bar, the volume slider or an A / B
   // marker, while the left button that pressed it is down (update_audio
   // follows the pointer).
@@ -1216,7 +1230,8 @@ struct SpeechVoiceLoad {
 
 struct MediaMenu {
   enum class Speech { None, Rate, Voice } speech = Speech::None;
-  bool speed = false;  // the Media panel's Speed button menu
+  bool speed = false;     // the Media panel's Speed button menu
+  bool quality = false;   // the Media panel's quality button menu
   std::shared_ptr<SpeechVoiceLoad> speech_voices;
   bool open = false;
   double t = 0;          // the position it is for (seconds)
@@ -3478,6 +3493,8 @@ std::string canonical_media_address(std::string_view address);
 void audio_set_volume(App& app, float volume);  // 0..1
 // Playback speed in percent (100 = as recorded; 25 .. 400).
 void audio_set_speed(App& app, int percent);
+// "auto", or the index of one source. Auto steps down on a stall.
+void audio_choose_quality(App& app, std::string_view choice);
 
 // ---- search bar (app_search.cpp) ----
 void init_search(App& app);

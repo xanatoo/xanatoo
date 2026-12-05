@@ -138,6 +138,8 @@ static void test_peertube() {
       {"resolution":{"id":480,"label":"480p"},"fileUrl":"https://a.org/hls/u2/c-480-fragmented.mp4"}]}]})"), "a.org");
   assert(files.stream_url == "https://a.org/hls/u2/b-720-fragmented.mp4" && files.stream_label == "720p");
   assert(files.audio_url == "https://a.org/static/web-videos/u2-0.mp4");
+  assert(files.streams.size() == 3 && files.streams[0].url == files.stream_url &&
+         files.streams[0].height == 720);
   VsVideoInfo big = pt_parse_video(parse(R"({"uuid":"u3","files":[
       {"resolution":{"id":2160,"label":"2160p"},"fileUrl":"https://a.org/x-2160.mp4"},
       {"resolution":{"id":1080,"label":"1080p"},"fileUrl":"https://a.org/x-1080.mp4"}]})"), "a.org");
@@ -153,6 +155,8 @@ static void test_peertube() {
   fref.id = "u2";
   Document fd = vs_video_document(files, VsComments{}, fref);
   assert(has_href(fd, "https://a.org/hls/u2/b-720-fragmented.mp4") && has(all_text(fd), "Play (720p)"));
+  assert(has_href(fd, "https://a.org/hls/u2/a-1080-fragmented.mp4") &&
+         has_href(fd, "https://a.org/hls/u2/c-480-fragmented.mp4"));
   assert(has_href(fd, "https://a.org/static/web-videos/u2-0.mp4") && has(all_text(fd), "Sound only"));
 
   Json threads = parse(R"({"total":30,"data":[
@@ -342,13 +346,18 @@ static void test_mediaccc() {
   VsVideoInfo info = ccc_parse_event(ev);
   assert(info.title == "Opening \xE2\x80\x93 Welcome" && info.owner == "Alice, Bob");
   assert(info.owner_ref == "mediaccc:search?q=Alice" && info.group_ref == "mediaccc:c/38c3");
-  assert(info.stream_url == "https://cdn/hd.mp4" && info.stream_label == "1080p");
+  assert(info.stream_url == "https://cdn/hd.mp4" && info.stream_label == "1080p MP4");
+  assert(info.streams.size() == 4 && info.streams[0].url == "https://cdn/hd.mp4");
+  assert(info.streams[1].url == "https://cdn/x.webm" && info.streams[1].label == "1080p WebM");
   assert(info.audio_url == "https://cdn/a.mp3" && info.no_comments);
   assert(has(info.description, "https://events.ccc.de/talk/1"));
   r = parse_video_site_ref("mediaccc:v/38c3-1-opening");
   d = vs_video_document(info, VsComments{}, *r);
   const std::string text = all_text(d);
-  assert(has_href(d, "https://cdn/hd.mp4") && has_href(d, "mediaccc:c/38c3"));
+  assert(has_href(d, "https://cdn/hd.mp4") && has_href(d, "https://cdn/sd.mp4") &&
+         has_href(d, "https://cdn/x.webm") && has_href(d, "https://cdn/de.mp4"));
+  assert(!has_href(d, "https://cdn/slides.mp4") && has_href(d, "mediaccc:c/38c3"));
+  assert(has(text, "576p MP4") && has(text, "1080p WebM"));
   assert(!has(text, "Comments") && has(text, "Open on media.ccc.de"));
 }
 

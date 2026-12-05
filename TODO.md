@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Video quality
+
+- PeerTube and media.ccc.de keep every picture file (`VsVideoInfo::streams`).
+  The video page links each one. The Media panel's quality button (and
+  Go → Sound, and the right-click menu) offers Auto or one file. Auto
+  steps to another container, then a smaller picture, when the file fails
+  or playback stays stuck for five seconds.
+
 ## Status (2026-12-05) — About page revision date
 
 - `about:` shows the version and the UTC date of that revision

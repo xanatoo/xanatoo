@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <fstream>
@@ -441,7 +442,7 @@ void start_playing(App& app) {
 // hover: the same hit-test as the action).
 enum class MediaPart : uint8_t {
   None, Video, Back, Toggle, Forward, Stop, AB, Loop, Seek, Volume, FileMark, MarkA, MarkB,
-  Fullscreen, Speed, SpeechRate, SpeechVoice, SpeechFollow
+  Fullscreen, Speed, Quality, SpeechRate, SpeechVoice, SpeechFollow
 };
 
 // Fullscreen: the controls hide this long after the pointer last moved.
@@ -462,7 +463,7 @@ struct MediaLayout {
   // Fullscreen: the strip of controls over the picture's bottom (w = 0: the
   // panel, where they are under it).
   SDL_Rect controls{};
-  SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, speed{}, volume{};
+  SDL_Rect seek{}, back{}, toggle{}, forward{}, stop{}, ab{}, loop{}, speed{}, quality{}, volume{};
   SDL_Rect speech_rate{}, speech_voice{}, speech_follow{};
   // Reading card for the current sentence (h = 0: the sentence is the title line).
   SDL_Rect speech_well{};
@@ -657,7 +658,12 @@ MediaLayout media_layout(const App& app, bool speech = false) {
   // Speed: a menu button wide enough for "1.75×" and its mark.
   L.speed = {L.loop.x + L.loop.w + 6, y,
              const_cast<App&>(app).ui_font.measure(xanatoo::media_speed_label(175)) + 26, b};
-  const int vx = L.speed.x + L.speed.w + 2 * L.pad;
+  // Quality: only when this video has more than one picture file.
+  if (media && app.audio.sources.size() > 1) {
+    L.quality = {L.speed.x + L.speed.w + 6, y,
+                 const_cast<App&>(app).ui_font.measure("1080p MP4") + 26, b};
+  }
+  const int vx = (L.quality.w > 0 ? L.quality.x + L.quality.w : L.speed.x + L.speed.w) + 2 * L.pad;
   L.volume_label_x = vx;
   const int label_w = lh * 2;
   int row_end = cx + cw - L.pad;
@@ -688,7 +694,7 @@ MediaLayout media_layout(const App& app, bool speech = false) {
     L.video = {cx, cy, cw, fs ? ch : vh};
     if (fs) L.controls = {cx, cy + vh, cw, ch - vh};
     for (SDL_Rect* r :
-         {&L.seek, &L.back, &L.toggle, &L.forward, &L.stop, &L.ab, &L.loop, &L.speed, &L.volume,
+         {&L.seek, &L.back, &L.toggle, &L.forward, &L.stop, &L.ab, &L.loop, &L.speed, &L.quality, &L.volume,
           &L.full, &L.file_mark, &L.mark_a, &L.mark_b})
       r->y += vh;
     L.title_y += vh;
@@ -742,6 +748,7 @@ MediaPart media_part_at(const App& app, const MediaLayout& L, int x, int y) {
   if (inside(L.ab, x, y)) return MediaPart::AB;
   if (inside(L.loop, x, y)) return MediaPart::Loop;
   if (inside(L.speed, x, y)) return MediaPart::Speed;
+  if (inside(L.quality, x, y)) return MediaPart::Quality;
   if (inside(L.file_mark, x, y)) return MediaPart::FileMark;
   // The marker tabs before the bar (its grown rect reaches them); when they
   // overlap, the one whose centre is nearer.
@@ -1223,6 +1230,74 @@ void draw_speaker(App& app, const SDL_Rect& slot, xanatoo::theme::Rgb ink) {
   }
 }
 
+// "▶ Play (1080p MP4)" → "1080p MP4".
+std::string source_label(std::string_view text) {
+  while (!text.empty() && (text.front() == ' ' || text.front() == '\t')) text.remove_prefix(1);
+  if (xanatoo::starts_with(text, "\xE2\x96\xB6")) {
+    text.remove_prefix(3);
+    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+  }
+  if (xanatoo::starts_with(text, "Play")) {
+    text.remove_prefix(4);
+    while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+    if (!text.empty() && text.front() == '(' && text.back() == ')') {
+      text.remove_prefix(1);
+      text.remove_suffix(1);
+    }
+  }
+  while (!text.empty() && text.front() == ' ') text.remove_prefix(1);
+  return text.empty() ? std::string("Video") : std::string(text);
+}
+
+int label_height(std::string_view text) {
+  for (size_t i = 0; i < text.size(); ++i) {
+    if (!std::isdigit(static_cast<unsigned char>(text[i]))) continue;
+    size_t j = i;
+    while (j < text.size() && std::isdigit(static_cast<unsigned char>(text[j]))) ++j;
+    if (j < text.size() && text[j] == 'p' && j - i >= 3 && j - i <= 4)
+      return std::atoi(std::string(text.substr(i, j - i)).c_str());
+    i = j;
+  }
+  return 0;
+}
+
+// Other picture links in the same paragraph as `url` (a video page that
+// lists several resolutions). Fewer than two: the player has nothing to pick.
+std::vector<AudioPlayer::Source> gather_sources(App& app, const std::string& url) {
+  std::vector<AudioPlayer::Source> found;
+  auto take = [&](const xanatoo::Document& doc) {
+    for (const xanatoo::Node& node : doc.nodes) {
+      bool hit = false;
+      for (const xanatoo::InlineSpan& sp : node.spans)
+        if (xanatoo::split_media_address(sp.href).base == url) hit = true;
+      if (!hit) continue;
+      for (const xanatoo::InlineSpan& sp : node.spans) {
+        const std::string base = xanatoo::split_media_address(sp.href).base;
+        if (!xanatoo::is_video_url(base) && !xanatoo::is_stream_playlist_url(base)) continue;
+        if (!xanatoo::is_playable_url(base)) continue;
+        bool dup = false;
+        for (const AudioPlayer::Source& s : found)
+          if (s.url == base) dup = true;
+        if (dup) continue;
+        AudioPlayer::Source s;
+        s.url = base;
+        s.label = source_label(sp.text);
+        s.height = label_height(s.label);
+        if (s.height <= 0) s.height = label_height(sp.text);
+        found.push_back(std::move(s));
+      }
+      return true;
+    }
+    return false;
+  };
+  for (Pane& p : app.panes) {
+    if (p.buf == kNoBuffer) continue;
+    if (take(doc_of(app, p))) break;
+  }
+  if (found.size() < 2) found.clear();
+  return found;
+}
+
 }  // namespace
 
 bool play_audio(App& app, const std::string& address, std::string_view mime,
@@ -1246,6 +1321,22 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
     }
   }
   AudioPlayer& a = app.audio;
+  std::vector<AudioPlayer::Source> kept_sources = a.sources;
+  int kept_index = a.source_index;
+  const bool kept_auto = a.auto_quality;
+  uint32_t kept_seen = a.sources_seen;
+  bool same_set = false;
+  for (int i = 0; i < static_cast<int>(kept_sources.size()); ++i) {
+    if (kept_sources[i].url == url) {
+      same_set = true;
+      kept_index = i;
+      break;
+    }
+  }
+  double resume = -1;
+  if (same_set && !split.start && have_media(a) && a.state != AudioState::Failed &&
+      a.state != AudioState::Loading)
+    resume = audio_position(app);
   // The file in the player already: only go to the position (no reload).
   if (split.start && a.url == url && have_media(a) && a.state != AudioState::Failed) {
     if (a.visit) xanatoo::store_visit_leave(a.visit, xanatoo::now_epoch_ms());
@@ -1275,6 +1366,21 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
       a.start_at = *at;
       flash_status(app, "Resuming " + a.title + " at " + xanatoo::format_audio_time(*at));
     }
+  if (same_set) {
+    a.sources = std::move(kept_sources);
+    a.source_index = kept_index;
+    a.auto_quality = kept_auto;
+    a.sources_seen = kept_seen | (kept_index < 32 ? (1u << kept_index) : 0);
+    if (resume > 0.5) a.start_at = resume;
+  } else {
+    a.sources = gather_sources(app, url);
+    a.source_index = 0;
+    for (int i = 0; i < static_cast<int>(a.sources.size()); ++i)
+      if (a.sources[i].url == url) a.source_index = i;
+    a.sources_seen = a.source_index < 32 ? (1u << a.source_index) : 0;
+  }
+  a.quality_pos = -1;
+  a.quality_stall = -1;
   a.state = AudioState::Loading;
   const bool backend = xanatoo::media_backend_available();
   if (backend && (xanatoo::is_hls_url(url) ||
@@ -1411,10 +1517,12 @@ void clear_audio_clip(App& app) {
   const float volume = app.audio.volume;
   const bool loop = app.audio.loop;
   const int speed = app.audio.speed;
+  const bool auto_quality = app.audio.auto_quality;
   app.audio = {};
   app.audio.volume = volume;
   app.audio.loop = loop;
   app.audio.speed = speed;
+  app.audio.auto_quality = auto_quality;
 }
 
 void audio_stop(App& app) {
@@ -1605,6 +1713,93 @@ void audio_set_volume(App& app, float volume) {
 #ifdef __EMSCRIPTEN__
   if (app.audio.html) xanatoo::html_video_set_volume(app.audio.volume);
 #endif
+}
+
+static int next_auto_source(const AudioPlayer& a) {
+  if (a.sources.size() < 2 || a.source_index < 0 ||
+      a.source_index >= static_cast<int>(a.sources.size()))
+    return -1;
+  const int cur_h = a.sources[a.source_index].height;
+  int same = -1, lower = -1;
+  const int n = std::min(static_cast<int>(a.sources.size()), 32);
+  for (int i = 0; i < n; ++i) {
+    if (a.sources_seen & (1u << i)) continue;
+    const int h = a.sources[i].height;
+    if (h <= 0) continue;
+    if (h == cur_h) {
+      if (same < 0) same = i;
+    } else if (cur_h <= 0 || h < cur_h) {
+      if (lower < 0 || h > a.sources[lower].height) lower = i;
+    }
+  }
+  return same >= 0 ? same : lower;
+}
+
+static void play_kept_source(App& app, int index) {
+  AudioPlayer& a = app.audio;
+  if (index < 0 || index >= static_cast<int>(a.sources.size())) return;
+  if (index < 32) a.sources_seen |= 1u << index;
+  const std::string url = a.sources[index].url;
+  const std::string label = a.sources[index].label.empty() ? url : a.sources[index].label;
+  if (a.url == url && have_media(a) && a.state != AudioState::Failed) {
+    a.source_index = index;
+    flash_status(app, "Quality " + label);
+    return;
+  }
+  play_audio(app, url);
+  flash_status(app, "Quality " + label);
+}
+
+// Auto: a file that will not open, or five seconds of Playing with the
+// position stuck, steps to another file of the same height (the other
+// container) and then to the next smaller picture.
+static void consider_quality(App& app) {
+  AudioPlayer& a = app.audio;
+  if (!a.auto_quality || a.sources.size() < 2) return;
+  if (a.drag != AudioPlayer::Drag::None) return;
+  const int next = next_auto_source(a);
+  if (next < 0) return;
+  if (a.state == AudioState::Failed) {
+    play_kept_source(app, next);
+    return;
+  }
+  if (a.state != AudioState::Playing) {
+    a.quality_stall = -1;
+    return;
+  }
+  const double pos = audio_position(app);
+  const double now = now_s();
+  if (a.quality_pos < 0 || std::abs(pos - a.quality_pos) > 0.3) {
+    a.quality_pos = pos;
+    a.quality_stall = now;
+    return;
+  }
+  if (a.quality_stall < 0) a.quality_stall = now;
+  if (now - a.quality_stall < 5.0) return;
+  play_kept_source(app, next);
+}
+
+void audio_choose_quality(App& app, std::string_view choice) {
+  AudioPlayer& a = app.audio;
+  if (a.sources.size() < 2) return;
+  if (choice == "auto") {
+    a.auto_quality = true;
+    int best = 0;
+    for (int i = 1; i < static_cast<int>(a.sources.size()); ++i)
+      if (a.sources[i].height > a.sources[best].height) best = i;
+    a.sources_seen = 0;
+    play_kept_source(app, best);
+    return;
+  }
+  int index = 0;
+  if (choice.empty()) return;
+  for (char c : choice) {
+    if (c < '0' || c > '9') return;
+    index = index * 10 + (c - '0');
+  }
+  if (index >= static_cast<int>(a.sources.size())) return;
+  a.auto_quality = false;
+  play_kept_source(app, index);
 }
 
 void audio_set_speed(App& app, int percent) {
@@ -1823,6 +2018,7 @@ void update_audio(App& app, bool visible) {
     update_html_video(app, visible);
     if (visible && app.media_full.on && a.video_w <= 0 && a.state != AudioState::Loading)
       toggle_media_fullscreen(app);
+    consider_quality(app);
     return;
   }
 #endif
@@ -1868,6 +2064,7 @@ void update_audio(App& app, bool visible) {
       }
       follow_section(app);
     }
+    consider_quality(app);
     return;
   }
   if (a.play && a.state == AudioState::Playing &&
@@ -2041,6 +2238,12 @@ void click_media_panel(App& app, int mx, int my) {
       app.media_menu.speed = true;
       app.ui.open_media_menu(static_cast<float>(L.speed.x),
                              static_cast<float>(L.speed.y + L.speed.h));
+      break;
+    case MediaPart::Quality:
+      app.media_menu = {};
+      app.media_menu.quality = true;
+      app.ui.open_media_menu(static_cast<float>(L.quality.x),
+                             static_cast<float>(L.quality.y + L.quality.h));
       break;
     case MediaPart::MarkA:
     case MediaPart::MarkB:
@@ -2289,6 +2492,13 @@ std::string media_panel_hover(App& app, int mx, int my) {
     case MediaPart::Speed:
       return "Playback speed " + xanatoo::media_speed_label(a.speed) +
              ", same pitch (] faster, [ slower, Backspace normal)";
+    case MediaPart::Quality: {
+      const std::string now = a.auto_quality ? std::string("Auto")
+          : (a.source_index >= 0 && a.source_index < static_cast<int>(a.sources.size())
+                 ? a.sources[a.source_index].label : std::string("Auto"));
+      return "Picture quality " + now +
+             (a.auto_quality ? " (steps down when playback stalls)" : "");
+    }
     case MediaPart::Volume:
       return "Volume " + std::to_string(static_cast<int>(
           std::lround((speech ? app.speech_volume : app.audio.volume) * 100))) + "%";
@@ -2531,6 +2741,12 @@ void draw_media_controls(App& app, const MediaLayout& L) {
     draw_button(app, L.loop, MediaPart::Loop, hot == MediaPart::Loop, true, a.loop);
     draw_speech_button(app, L.speed, xanatoo::media_speed_label(a.speed),
                        hot == MediaPart::Speed, a.speed != 100, true);
+    if (L.quality.w > 0) {
+      const std::string q = a.auto_quality ? std::string("Auto")
+          : (a.source_index >= 0 && a.source_index < static_cast<int>(a.sources.size())
+                 ? a.sources[a.source_index].label : std::string("Auto"));
+      draw_speech_button(app, L.quality, q, hot == MediaPart::Quality, !a.auto_quality, true);
+    }
   }
   if (L.full.w > 0)
     draw_button(app, L.full, MediaPart::Fullscreen, hot == MediaPart::Fullscreen, true,

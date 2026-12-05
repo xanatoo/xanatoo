@@ -305,6 +305,12 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.audio_ab = app.audio.ab;
   ui_state.audio_loop = app.audio.loop;
   ui_state.audio_speed = app.audio.speed;
+  ui_state.audio_auto_quality = app.audio.auto_quality;
+  ui_state.audio_quality = app.audio.source_index;
+  ui_state.audio_qualities.clear();
+  if (app.audio.sources.size() > 1)
+    for (const AudioPlayer::Source& s : app.audio.sources)
+      ui_state.audio_qualities.push_back(s.label.empty() ? s.url : s.label);
   ui_state.audio_video = app.audio.video_w > 0;
   ui_state.audio_fullscreen = media_fullscreen(app);
   ui_state.audio_controls_hidden = app.media_controls_hidden;
@@ -797,9 +803,17 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   } else if (app.media_menu.speed && (app.media_panel_open || app.media_full.on)) {
     ui_state.media_menu.speed_menu = true;
     ui_state.media_menu.speed = app.audio.speed;
+  } else if (app.media_menu.quality && (app.media_panel_open || app.media_full.on)) {
+    ui_state.media_menu.quality_menu = true;
+    ui_state.media_menu.auto_quality = app.audio.auto_quality;
+    ui_state.media_menu.quality = app.audio.source_index;
+    ui_state.media_menu.qualities = ui_state.audio_qualities;
   } else if (app.media_menu.open && app.audio.state != AudioState::Idle) {
     auto& mm = ui_state.media_menu;
     mm.speed = app.audio.speed;
+    mm.auto_quality = app.audio.auto_quality;
+    mm.quality = app.audio.source_index;
+    mm.qualities = ui_state.audio_qualities;
     mm.title = app.audio.title;
     mm.time = xanatoo::format_audio_time(app.media_menu.t);
     mm.time_bookmarked = !app.media_menu.mark.empty();
@@ -3187,6 +3201,11 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       audio_set_speed(app, arg == "faster"   ? xanatoo::media_speed_step(app.audio.speed, 1)
                            : arg == "slower" ? xanatoo::media_speed_step(app.audio.speed, -1)
                                              : std::atoi(arg.c_str()));
+      break;
+    case C::AudioQuality:
+      app.media_menu.quality = false;
+      if (!app.speech.sentences.empty()) break;
+      audio_choose_quality(app, arg);
       break;
     case C::FocusSearchBar:
       show_search_bar(app);

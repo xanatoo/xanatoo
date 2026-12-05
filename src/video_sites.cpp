@@ -598,6 +598,14 @@ void pt_pick_stream(const Json& v, VsVideoInfo& o) {
   if (best) {
     o.stream_url = best->url;
     o.stream_label = best->label;
+    std::sort(av.begin(), av.end(), [](const Cand& a, const Cand& b) {
+      return a.res > b.res;
+    });
+    o.streams.push_back({best->url, best->label, static_cast<int>(best->res)});
+    for (const Cand& c : av) {
+      if (c.url == best->url) continue;
+      o.streams.push_back({c.url, c.label, static_cast<int>(c.res)});
+    }
     return;
   }
   if (lists && lists->type == Json::Type::Array)
@@ -1110,9 +1118,16 @@ VsVideoInfo ccc_parse_event(const Json& e) {
 
   // Recordings: the talk's own language before translations ("deu-eng" is
   // a file with both tracks), H.264 (plays everywhere) before WebM / AV1,
-  // HD before SD. Slides-only and subtitle files are not videos.
+  // HD before SD. Slides-only and subtitle files are not videos. Every
+  // picture file is kept so the player can offer a lower one.
   const std::string lang = json_string(json_get(e, "original_language"));
   const Json* recs = json_get(e, "recordings");
+  struct Rec {
+    std::string url, label;
+    int height = 0;
+    int score = 0;
+  };
+  std::vector<Rec> vids;
   int best = -1, best_audio = -1;
   if (recs && recs->type == Json::Type::Array) {
     for (const Json& r : recs->items) {
@@ -1126,11 +1141,14 @@ VsVideoInfo ccc_parse_event(const Json& e) {
         const long long h = json_number(json_get(r, "height"));
         const int codec = starts_with(mime, "video/mp4") ? 2 : mime == "video/webm" ? 1 : 0;
         const int score = lang_score * 1000 + codec * 100 + (h >= 720 ? 10 : 0);
-        if (score > best) {
-          best = score;
-          o.stream_url = url;
-          o.stream_label = h > 0 ? std::to_string(h) + "p" : std::string();
-        }
+        std::string label = h > 0 ? std::to_string(h) + "p" : std::string();
+        const char* kind = starts_with(mime, "video/mp4") ? "MP4"
+                            : mime == "video/webm"        ? "WebM"
+                                                          : "";
+        if (*kind) label += (label.empty() ? "" : " ") + std::string(kind);
+        if (lang_score == 0 && !rlang.empty()) label += (label.empty() ? "" : " ") + rlang;
+        vids.push_back({url, label, static_cast<int>(h), score});
+        if (score > best) best = score;
       } else if (starts_with(mime, "audio/")) {
         const int score = lang_score * 10 + (mime == "audio/mpeg" ? 1 : 0);
         if (score > best_audio) {
@@ -1139,6 +1157,22 @@ VsVideoInfo ccc_parse_event(const Json& e) {
         }
       }
     }
+  }
+  const Rec* chosen = nullptr;
+  for (const Rec& r : vids)
+    if (r.score == best && (!chosen || r.height > chosen->height)) chosen = &r;
+  if (chosen) {
+    o.stream_url = chosen->url;
+    o.stream_label = chosen->label;
+    o.streams.push_back({chosen->url, chosen->label, chosen->height});
+  }
+  std::sort(vids.begin(), vids.end(), [](const Rec& a, const Rec& b) {
+    if (a.height != b.height) return a.height > b.height;
+    return a.score > b.score;
+  });
+  for (const Rec& r : vids) {
+    if (chosen && r.url == chosen->url) continue;
+    o.streams.push_back({r.url, r.label, r.height});
   }
   return o;
 }
@@ -1265,10 +1299,21 @@ Document vs_video_document(const VsVideoInfo& v, const VsComments& c, const VsRe
     // Play in the Media panel (plain links: the player takes them by name or
     // by the answer's Content-Type), then the site and mpv.
     std::vector<std::pair<std::string, std::string>> watch_links;
-    if (!v.stream_url.empty())
+    if (!v.streams.empty()) {
+      bool first = true;
+      for (const VsStream& s : v.streams) {
+        const std::string label = s.label.empty() ? v.stream_label : s.label;
+        watch_links.emplace_back(
+            first ? "\xE2\x96\xB6 Play" + (label.empty() ? std::string() : " (" + label + ")")
+                  : "\xE2\x96\xB6 " + (label.empty() ? std::string("Play") : label),
+            s.url);
+        first = false;
+      }
+    } else if (!v.stream_url.empty()) {
       watch_links.emplace_back(
           "\xE2\x96\xB6 Play" + (v.stream_label.empty() ? std::string() : " (" + v.stream_label + ")"),
           v.stream_url);
+    }
     if (!v.audio_url.empty())
       watch_links.emplace_back(v.stream_url.empty() ? "\xE2\x96\xB6 Play" : "\xE2\x99\xAA Sound only",
                                v.audio_url);

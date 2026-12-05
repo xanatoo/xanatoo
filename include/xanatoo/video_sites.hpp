@@ -77,6 +77,13 @@ struct VsComment {
   int replies = 0;
 };
 
+// One playable file of a video (a resolution, a container, or a language).
+struct VsStream {
+  std::string url;
+  std::string label;  // "1080p MP4", "720p"
+  int height = 0;     // 0 when the site does not say
+};
+
 struct VsVideoInfo {
   std::string title, owner, owner_ref, views, date, likes, duration;
   // The series the video belongs to (media.ccc.de: its conference).
@@ -85,6 +92,9 @@ struct VsVideoInfo {
   // The video itself for the Media panel (a file or an HLS playlist; empty:
   // none known), its quality ("720p"), and a sound-only file.
   std::string stream_url, stream_label, audio_url;
+  // Every picture file, best first (`stream_url`). One entry is just that
+  // file; more become the player's quality menu.
+  std::vector<VsStream> streams;
   int comment_count = 0;
   bool no_comments = false;  // the site has none: no Comments section
 };
@@ -141,7 +151,8 @@ VsListing ccc_parse_conferences(const Json& reply);
 // Title / description of a /public/conferences/ACRONYM reply into `l`.
 void ccc_parse_conference_header(const Json& reply, VsListing& l);
 // One /public/events/ID reply with its `recordings`: the video in the talk's
-// own language (H.264 HD first), and a sound-only file.
+// own language (H.264 HD first), every other picture file (SD, WebM, other
+// languages; not the slides folders), and a sound-only file.
 VsVideoInfo ccc_parse_event(const Json& reply);
 // Page `page` of a listing the site sends whole (`per_page` per page).
 void vs_slice_page(VsListing& l, int page, int per_page);

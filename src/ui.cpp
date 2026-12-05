@@ -4272,6 +4272,22 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       }
     }
   };
+  auto quality_menu = [&](bool automatic, int current, const std::vector<std::string>& labels) {
+    if (labels.size() < 2) return;
+    if (!ImGui::BeginMenu("Quality")) return;
+    if (ImGui::MenuItem("Auto", nullptr, automatic)) {
+      cmd = UiCommand::AudioQuality;
+      result.arg = "auto";
+    }
+    for (int i = 0; i < static_cast<int>(labels.size()); ++i) {
+      const std::string& label = labels[i].empty() ? std::string("Video") : labels[i];
+      if (ImGui::MenuItem(label.c_str(), nullptr, !automatic && i == current)) {
+        cmd = UiCommand::AudioQuality;
+        result.arg = std::to_string(i);
+      }
+    }
+    ImGui::EndMenu();
+  };
   auto speed_menu = [&](int current) {
     if (!ImGui::BeginMenu(("Speed " + xanatoo::media_speed_label(current)).c_str())) return;
     if (ImGui::MenuItem("Faster", "]", false, current < xanatoo::kMediaSpeeds[std::size(xanatoo::kMediaSpeeds) - 1])) {
@@ -4692,6 +4708,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         if (ImGui::MenuItem(state.audio_ab ? "Loop Section" : "Loop", nullptr, state.audio_loop))
           cmd = UiCommand::AudioLoop;
         speed_menu(state.audio_speed);
+        quality_menu(state.audio_auto_quality, state.audio_quality, state.audio_qualities);
         if (ImGui::MenuItem("Fullscreen Video", nullptr, state.audio_fullscreen,
                             state.audio_video))
           cmd = UiCommand::AudioFullscreen;
@@ -5187,6 +5204,19 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       }
     } else if (mm.speed_menu) {
       speed_items(mm.speed);
+    } else if (mm.quality_menu) {
+      if (ImGui::MenuItem("Auto", nullptr, mm.auto_quality)) {
+        cmd = UiCommand::AudioQuality;
+        result.arg = "auto";
+      }
+      ImGui::Separator();
+      for (int i = 0; i < static_cast<int>(mm.qualities.size()); ++i) {
+        const std::string& label = mm.qualities[i].empty() ? std::string("Video") : mm.qualities[i];
+        if (ImGui::MenuItem(label.c_str(), nullptr, !mm.auto_quality && i == mm.quality)) {
+          cmd = UiCommand::AudioQuality;
+          result.arg = std::to_string(i);
+        }
+      }
     } else if (mm.speech_voice_menu) {
       // Voice names never hold a newline: the toggle's action cannot clash.
       if (ImGui::MenuItem("Per-author voices", nullptr, mm.speech_author_voices)) {
@@ -5263,6 +5293,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem(mm.ab ? "Loop Section" : "Loop File", nullptr, mm.loop))
         cmd = UiCommand::AudioLoop;
       speed_menu(mm.speed);
+      quality_menu(mm.auto_quality, mm.quality, mm.qualities);
       if (mm.video &&
           ImGui::MenuItem(mm.fullscreen ? "Leave Fullscreen" : "Fullscreen", "F", mm.fullscreen))
         cmd = UiCommand::AudioFullscreen;

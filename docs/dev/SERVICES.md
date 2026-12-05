@@ -538,7 +538,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 - `src/video_sites.cpp`, gated by `XANATOO_VIDEO` (default ON; needs TLS).
   Read-only PeerTube / Odysee / Dailymotion / media.ccc.de clients over
   public JSON APIs: `peertube:HOST/w/ID`, `odysee:@chan:8/slug:e`,
-  `dailymotion:xID`, `mediaccc:c/38c3` / `mediaccc:v/SLUG`, plus
+  `dailymotion:xID`, `mediaccc:c/38c3` / `mediaccc:v/SLUG` (every recording,
+  not only the HD MP4), plus
   channel and search refs and comments. Parsers are pure and tested; no
   posting or login yet. See `docs/VIDEO_SITES.md`.
 - Odysee builds a video page after resolving the claim, probing the HLS

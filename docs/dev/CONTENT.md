@@ -792,7 +792,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   session key `media`, Panels → Media). `play_audio` opens it; closing it
   stops the sound (`close_media_panel`). Native-drawn in `app_audio.cpp`:
   title, format / progress / error line, seek bar, times, back 10 s /
-  play-pause / forward 30 s / stop, volume. `media_layout` places the
+  play-pause / forward 30 s / stop, volume. When the page listed more than
+  one picture file (PeerTube resolutions, media.ccc.de MP4 / WebM and SD),
+  a quality button sits after Speed: Auto plays the opened file and, after
+  five seconds stuck or a file that will not open, steps to the other
+  container at that size and then to the next smaller picture. `media_layout` places the
   parts; `media_part_at` is the one hit-test for `draw_media_panel`,
   `click_media_panel` and `media_panel_hover` (status text). Seek bar and
   volume drag: `AudioPlayer::drag`, followed in `update_audio` while

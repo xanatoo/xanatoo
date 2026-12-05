@@ -31,12 +31,17 @@ Code: `include/xanatoo/video_sites.hpp`, `src/video_sites.cpp`. Parsers
 Search-bar engines: `peertube` (`pt`), `odysee` (`od`), `dailymotion` (`dm`),
 `mediaccc` (`ccc`).
 Video pages carry "▶ Play (label)" (the stream itself, plays in the Media
-panel), "♪ Sound only" when the site has a separate audio file, "Watch on X"
-(`external:URL`) and "Watch with mpv" (`external:mpv:URL`) links.
+panel). When the site offers more than one picture file, each is a link
+("▶ 576p MP4", "▶ 1080p WebM", …). Opening any of them fills the Media
+panel's quality menu: Auto (the opened file, then a smaller picture or the
+other container when playback stalls or the file will not open) or one
+file. "♪ Sound only" when the site has a separate audio file, "Watch on X"
+(`external:URL`) and "Watch with mpv" (`external:mpv:URL`) links stay.
 
 - PeerTube (`pt_pick_stream`): files with picture and sound from `files[]`
   and `streamingPlaylists[].files[]` (web videos first); the highest ≤ 720p,
-  else the lowest above. The first sound-only file is "Sound only". When
+  else the lowest above, is "▶ Play". The other resolutions are links too.
+  The first sound-only file is "Sound only". When
   only split audio / video pieces exist, the HLS master (`playlistUrl`).
 - Odysee: `player.odycdn.com/v6/streams/{claim_id}/{sd_hash[:6]}.mp4` from the
   claim, replaced by the `get` RPC's `streaming_url` on the video page
@@ -50,9 +55,10 @@ panel), "♪ Sound only" when the site has a separate audio file, "Watch on X"
 - media.ccc.de (`ccc_parse_event`, voctoweb's `api.media.ccc.de/public`):
   the recording in the talk's `original_language` first (`deu-eng` files
   carry both tracks and rank after it), H.264 MP4 before WebM / AV1, HD
-  before SD, never the `*-slides` folders; MP3 before Opus for "Sound
-  only". The site has no comments (`VsVideoInfo::no_comments` drops the
-  section). Recent talks (100), the conference list and a conference's
+  before SD, is "▶ Play". Every other picture file is a link too (SD,
+  WebM, a translation), never the `*-slides` folders; MP3 before Opus for
+  "Sound only". The site has no comments (`VsVideoInfo::no_comments` drops
+  the section). Recent talks (100), the conference list and a conference's
   talks arrive whole and are cut into pages of 50 (`vs_slice_page`);
   search pages are the API's (25).
 - Dailymotion: no Play link (the metadata m3u8 answers 403,
