@@ -7,8 +7,10 @@ namespace xanatoo {
 
 std::string about_markdown(const AboutInfo& info) {
   std::string md = "# About xanatoo\n\n";
-  md += "Interactive document composition engine, version **" +
-        info.version + "**. This page is generated from the running build.\n";
+  md += "Interactive document composition engine, version **" + info.version +
+        "**";
+  if (!info.revised.empty()) md += ", revised **" + info.revised + "**";
+  md += ". This page is generated from the running build.\n";
   for (const AboutSection& s : info.sections) {
     md += "\n## " + s.title + "\n\n";
     if (!s.intro.empty()) md += s.intro + "\n\n";

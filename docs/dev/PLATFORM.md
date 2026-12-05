@@ -9,7 +9,9 @@ ports, the SDL3 transition and Android.
   `VERSION` file is the only place the version is written; on master it
   always ends in `-dev`. Nix builds report `<VERSION>.<revCount>+g<rev>`
   through `-DPROJECT_VERSION_FULL` → `XANATOO_VERSION` (`--version`,
-  `about:`, Android `versionName`). Never hard-code a version elsewhere.
+  `about:`, Android `versionName`). The flake also passes
+  `self.lastModified` as `-DXANATOO_REVISION_DATE` (`YYYY-MM-DD`, UTC),
+  shown next to the version on `about:`. Never hard-code a version elsewhere.
 
 ## Ports and SDL3
 

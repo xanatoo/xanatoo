@@ -8,7 +8,7 @@
 # nix build .#xanatoo-win64-zip   distributable zip
 # (replace win64 with win32 for 32-bit Windows)
 
-{ pkgs, version }:
+{ pkgs, version, revisionDate ? "" }:
 
 let
   lib = pkgs.lib;
@@ -32,6 +32,7 @@ let
         cmakeFlags = [
           "-DCMAKE_BUILD_TYPE=Release"
           "-DPROJECT_VERSION_FULL=${version}"
+          "-DXANATOO_REVISION_DATE=${revisionDate}"
           "-DXANATOO_SDL3=ON"
           "-DXANATOO_MINIMAL_PORT=ON"
           "-DXANATOO_TLS=mbedtls"

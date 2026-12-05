@@ -21,6 +21,13 @@
         if nixpkgs.lib.hasInfix "-dev" versionBase
         then "${versionBase}.${toString (self.revCount or 0)}+g${gitRev}"
         else versionBase;
+      # self.lastModifiedDate is lastModified as %Y%m%d%H%M%S (UTC).
+      revisionDate =
+        let d = self.lastModifiedDate or "";
+        in
+          if builtins.stringLength d >= 8
+          then "${builtins.substring 0 4 d}-${builtins.substring 4 2 d}-${builtins.substring 6 2 d}"
+          else "";
 
       # thumtoo's dependency list (libvips, libarchive, MuPDF pin, …) from the
       # vendored flake.nix: external/ is no flake input, so its outputs
@@ -71,6 +78,7 @@
           cmakeFlags = [
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
             "-DPROJECT_VERSION_FULL=${version}"
+            "-DXANATOO_REVISION_DATE=${revisionDate}"
             "-DXANATOO_SDL3=ON"
           ];
           # CTest unit tests (FLAKE-7); skipped automatically when cross.
@@ -175,7 +183,7 @@
             includeEmulator = false;
             includeSources = false;
           }).androidsdk;
-          inherit version;
+          inherit version revisionDate;
           # Last commit time: also set for dirty trees (revCount is not), so
           # local test builds install over committed ones; < 2^31 until 2036.
           versionCode = self.lastModified or 1;
@@ -204,6 +212,7 @@
             cmakeFlags = [
               "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
               "-DPROJECT_VERSION_FULL=${version}"
+              "-DXANATOO_REVISION_DATE=${revisionDate}"
               "-DXANATOO_SDL3=ON"
               "-DXANATOO_MINIMAL_PORT=ON"
               "-DBUILD_TESTING=OFF"
@@ -227,7 +236,7 @@
           # R36S / ArkOS PortMaster packages (Linux hosts only: cross to aarch64).
           if pkgs.stdenv.hostPlatform.isLinux then
             let
-              date = "1970-01-01";
+              date = revisionDate;
               r36s = import ./nix/r36s.nix { inherit pkgs version date; };
               android = androidFor system;
             in {
@@ -256,9 +265,9 @@
           # The CI workflow uses these same outputs, not separate CMake rules.
           if system == "x86_64-linux" then
             let
-              windows = import ./nix/windows.nix { inherit pkgs version; };
+              windows = import ./nix/windows.nix { inherit pkgs version revisionDate; };
               wasm = import ./nix/wasm.nix {
-                inherit pkgs version;
+                inherit pkgs version revisionDate;
               };
               aarch64 = xanatooAarch64Cross pkgs;
             in {
@@ -380,7 +389,7 @@
           (androidFor system).installApps // nixpkgs.lib.optionalAttrs (system == "x86_64-linux") {
           xanatoo-wasm = (import ./nix/wasm.nix {
             pkgs = import nixpkgs { inherit system; };
-            inherit version;
+            inherit version revisionDate;
           }).serveApp;
         } // (siteFor system).apps);
 
@@ -442,6 +451,7 @@
               configure_args=(-S "$XANATOO_SOURCE" -B "$XANATOO_BUILD_DIR" -G Ninja
                 -DCMAKE_BUILD_TYPE="''${CMAKE_BUILD_TYPE:-Debug}"
                 -DCMAKE_CXX_FLAGS_DEBUG="''${CMAKE_CXX_FLAGS_DEBUG:--g3 -Og -fno-omit-frame-pointer}"
+                -DXANATOO_REVISION_DATE="''${XANATOO_REVISION_DATE:-}"
                 "$@")
               _xanatoo_print_invocation cmake "''${configure_args[@]}"
               cmake "''${configure_args[@]}"
@@ -473,6 +483,13 @@
                   echo "  → re-running xanatoo-configure" >&2
                   xanatoo-configure || exit 1
                 fi
+              fi
+              cached_date=$(sed -n 's/^XANATOO_REVISION_DATE:STRING=//p' \
+                "$XANATOO_BUILD_DIR/CMakeCache.txt" | head -n1 || true)
+              want_date="''${XANATOO_REVISION_DATE:-}"
+              if [ "$cached_date" != "$want_date" ]; then
+                echo "xanatoo-build: revision date ''${cached_date:-<unset>} → ''${want_date:-<unset>} → reconfigure" >&2
+                xanatoo-configure || exit 1
               fi
               build_type=$(sed -n 's/^CMAKE_BUILD_TYPE:[^=]*=//p' "$XANATOO_BUILD_DIR/CMakeCache.txt")
               printf 'xanatoo-build: CMAKE_BUILD_TYPE=%s (CMake cache)\n' "''${build_type:-<unset>}" >&2
@@ -569,6 +586,7 @@ except Exception:
             shellHook = ''
               export XANATOO_SOURCE="$PWD"
               export XANATOO_BUILD_DIR="''${XANATOO_BUILD_DIR:-/tmp/xanatoo-build}"
+              export XANATOO_REVISION_DATE="${revisionDate}"
               export XANATOO_FONT="''${XANATOO_FONT:-${dejavuFont}}"
               export LD_LIBRARY_PATH="${pkgs.lib.makeLibraryPath (with pkgs; [
                 sdl3 libx11 libGL freetype fontconfig openssl sqlite

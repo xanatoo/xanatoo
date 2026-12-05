@@ -125,6 +125,7 @@ fi
   APP_BUILD_SCRIPT="$PWD/src/jni/Android.mk" \
   NDK_APPLICATION_MK="$PWD/src/jni/Application.mk" \
   XANATOO_VERSION="$APP_VERSION" \
+  XANATOO_REVISION_DATE="${APP_REVISION_DATE:-}" \
   -j"$jobs"
 
 # Recreate packaging inputs so deleted files and old ABIs cannot leak into

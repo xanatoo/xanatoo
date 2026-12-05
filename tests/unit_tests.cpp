@@ -9443,6 +9443,7 @@ void test_about_markdown() {
   using namespace xanatoo;
   AboutInfo info;
   info.version = "1.2.3";
+  info.revised = "2026-12-05";
   info.sections = {
       {"Services", "Read-only.",
        {{"Hacker News", true, "`hn:` lists", "hn:", "`-DXANATOO_HN=ON`"},
@@ -9451,6 +9452,7 @@ void test_about_markdown() {
       {"Platform", {}, {{"SDL", true, "2.30.0", {}, {}}}}};
   const std::string md = about_markdown(info);
   EXPECT(md.find("1.2.3") != std::string::npos);
+  EXPECT(md.find("revised **2026-12-05**") != std::string::npos);
   EXPECT(md.find("needs `-DXANATOO_REDDIT=ON`") != std::string::npos);
   EXPECT(md.find("-DXANATOO_HN") == std::string::npos);  // on: no switch
 

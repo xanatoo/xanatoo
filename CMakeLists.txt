@@ -7,6 +7,9 @@ cmake_minimum_required(VERSION 3.16)
 if(NOT DEFINED PROJECT_VERSION_FULL)
   file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" PROJECT_VERSION_FULL LIMIT_COUNT 1)
 endif()
+# UTC date of the source revision (flake lastModified), YYYY-MM-DD. Empty
+# when the build was not configured from the flake.
+set(XANATOO_REVISION_DATE "" CACHE STRING "UTC date of the source revision (YYYY-MM-DD)")
 # project() only accepts numeric versions
 string(REGEX MATCH "^[0-9]+(\\.[0-9]+)*" _version_numeric "${PROJECT_VERSION_FULL}")
 project(xanatoo VERSION ${_version_numeric} LANGUAGES CXX)
@@ -403,6 +406,7 @@ endif()
 endif()
 target_compile_definitions(xanatoo PRIVATE
   "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\""
   "XANATOO_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\""
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
   XANATOO_R36S=$<BOOL:${XANATOO_R36S}>
@@ -1043,6 +1047,7 @@ target_compile_definitions(xanatoo_tests PRIVATE
   "XANATOO_SITES_DIR=\"${CMAKE_CURRENT_SOURCE_DIR}/sites\""
   "XANATOO_TEST_DATA=\"${CMAKE_CURRENT_SOURCE_DIR}/tests/data\""
   "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\""
 )
 if(UNIX AND XANATOO_SQLITE AND XANATOO_NEED_OPENSSL AND NOT XANATOO_WASM_FETCH)
   target_sources(xanatoo_tests PRIVATE tests/http_cookie_tests.cpp src/http_cookies.cpp)
@@ -1248,7 +1253,8 @@ target_include_directories(xanatoo_youtube_tests PRIVATE include ${SDL2_INCLUDE_
 target_link_libraries(xanatoo_youtube_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_youtube_tests PRIVATE XANATOO_YOUTUBE=0
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
-  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\"")
+  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\"")
 add_test(NAME youtube_tests COMMAND xanatoo_youtube_tests)
 add_executable(xanatoo_video_sites_tests
   tests/video_sites_tests.cpp src/video_sites.cpp src/util.cpp src/paths.cpp
@@ -1257,7 +1263,8 @@ target_include_directories(xanatoo_video_sites_tests PRIVATE include ${SDL2_INCL
 target_link_libraries(xanatoo_video_sites_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_video_sites_tests PRIVATE XANATOO_VIDEO=0
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
-  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\"")
+  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\"")
 add_test(NAME video_sites_tests COMMAND xanatoo_video_sites_tests)
 add_executable(xanatoo_archive_tests
   tests/archive_tests.cpp src/archive.cpp src/util.cpp src/paths.cpp
@@ -1266,7 +1273,8 @@ target_include_directories(xanatoo_archive_tests PRIVATE include ${SDL2_INCLUDE_
 target_link_libraries(xanatoo_archive_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_archive_tests PRIVATE XANATOO_HTTPS=0
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
-  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\"")
+  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\"")
 add_test(NAME archive_tests COMMAND xanatoo_archive_tests)
 # MEGA refs, pages and decryption against the backend's AES.
 if(XANATOO_NEED_OPENSSL AND NOT XANATOO_WASM_FETCH)
@@ -1292,7 +1300,8 @@ target_include_directories(xanatoo_wayback_tests PRIVATE include ${SDL2_INCLUDE_
 target_link_libraries(xanatoo_wayback_tests PRIVATE ${SDL2_LIBRARIES})
 target_compile_definitions(xanatoo_wayback_tests PRIVATE
   XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
-  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\"")
+  "XANATOO_VERSION=\"${PROJECT_VERSION_FULL}\""
+  "XANATOO_REVISION_DATE=\"${XANATOO_REVISION_DATE}\"")
 add_test(NAME wayback_tests COMMAND xanatoo_wayback_tests)
 add_executable(xanatoo_ui_panel_imgui_tests
   tests/ui_panel_imgui_tests.cpp

@@ -222,6 +222,7 @@ let
       "-DCMAKE_STRIP=${binutils}/bin/${tp}-strip"
       "-DCMAKE_BUILD_TYPE=Release"
       "-DPROJECT_VERSION_FULL=${version}"
+      "-DXANATOO_REVISION_DATE=${date}"
       "-DCMAKE_SKIP_RPATH=ON"
       "-DCMAKE_CXX_STANDARD=20"
       "-DXANATOO_GEMINI=ON"

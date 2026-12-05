@@ -2,6 +2,13 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — About page revision date
+
+- `about:` shows the version and the UTC date of that revision
+  (`revision_date()`, flake `lastModified` as `YYYY-MM-DD` via
+  `-DXANATOO_REVISION_DATE`). Builds configured outside the flake leave
+  the date off.
+
 ## Status (2026-12-05) — Gallery icon in the address bar
 
 - When the focused view has pictures (`document_has_images`, the same

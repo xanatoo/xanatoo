@@ -27,6 +27,7 @@ struct AboutSection {
 
 struct AboutInfo {
   std::string version;
+  std::string revised;  // UTC "YYYY-MM-DD" of this revision, or empty
   std::vector<AboutSection> sections;
 };
 

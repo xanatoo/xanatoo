@@ -27,6 +27,7 @@
 , targetAbis
 , version
 , versionCode
+, revisionDate ? ""
 }:
 
 let
@@ -156,6 +157,7 @@ let
       SDL_PREBUILT_MK = sdlPrebuiltMk sdlLibs;
       SDL_ANDROID_LIBS = sdlLibs;
       APP_VERSION = version;
+      APP_REVISION_DATE = revisionDate;
       VERSION_CODE = toString versionCode;
     };
 

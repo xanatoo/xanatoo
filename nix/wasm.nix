@@ -7,7 +7,7 @@
 # nix build .#xanatoo-wasm   site at result/index.html
 # nix run .#xanatoo-wasm     serve the site locally
 
-{ pkgs, version }:
+{ pkgs, version, revisionDate ? "" }:
 
 let
   emscripten = pkgs.emscripten;
@@ -216,6 +216,7 @@ let
       emcmake cmake -S . -B build -G Ninja \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$out \
         -DPROJECT_VERSION_FULL=${version} \
+        -DXANATOO_REVISION_DATE=${revisionDate} \
         -DXANATOO_SDL3=ON -DXANATOO_MINIMAL_PORT=ON -DBUILD_TESTING=OFF \
         -DXANATOO_WASM_SDL3_ROOT=${sdl3Wasm} \
         -DXANATOO_WASM_FREETYPE_ROOT=${freetypeWasm} \

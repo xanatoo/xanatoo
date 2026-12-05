@@ -12,6 +12,10 @@ namespace xanatoo {
 
 const char* version_string();
 
+// UTC date of this source revision, "YYYY-MM-DD", or "" when the build
+// was not configured with the flake's lastModified.
+const char* revision_date();
+
 // HTTP User-Agent: "xanatoo/<version> (<purpose>; +<project URL>)".
 std::string user_agent(std::string_view purpose);
 

@@ -6,10 +6,15 @@
 #ifndef XANATOO_VERSION
 #error "XANATOO_VERSION must be defined by the build (VERSION file)"
 #endif
+#ifndef XANATOO_REVISION_DATE
+#define XANATOO_REVISION_DATE ""
+#endif
 
 namespace xanatoo {
 
 const char* version_string() { return XANATOO_VERSION; }
+
+const char* revision_date() { return XANATOO_REVISION_DATE; }
 
 std::string user_agent(std::string_view purpose) {
   return "xanatoo/" + std::string(XANATOO_VERSION) + " (" +
