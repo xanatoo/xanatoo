@@ -89,3 +89,8 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 path = "docs/screenshot-workspace.png"
 SPDX-FileCopyrightText = ["2026 Ingo Ruhnke <grumbel@gmail.com>", "Dgies (photo)", "Wikipedia contributors (article text)"]
 SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-3.0"
+
+[[annotations]]
+path = "website/images/screenshot-workspace.png"
+SPDX-FileCopyrightText = ["2026 Ingo Ruhnke <grumbel@gmail.com>", "Dgies (photo)", "Wikipedia contributors (article text)"]
+SPDX-License-Identifier = "GPL-3.0-or-later AND CC-BY-SA-3.0"

@@ -6,7 +6,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>xanatoo — read, write, follow the connections</title>
-<meta name="description" content="xanatoo is a lightweight hypertext workspace for live editing, passage links, books, feeds and text-oriented web reading. Try the WebAssembly preview or download Linux, Android, Windows and handheld builds.">
+<meta name="description" content="xanatoo is a lightweight hypertext workspace for live editing, passage links, books, journal articles, feeds, forums and text-oriented web reading, with a reading trail, text to speech and a media player. Try the WebAssembly preview or download Linux, Android, Windows and handheld builds.">
 <style>
 :root {
   --paper: #f6f1e6;
@@ -165,9 +165,11 @@ footer {
 and read the rest of the world in the same window.</p>
 <p>xanatoo is a lightweight, native hypertext workspace in the spirit of Xanadu,
 HyperCard and the Canon&nbsp;Cat. It edits Markdown, Org and structured
-documents in place; it also reads web pages, feeds, books and discussions
-through the same semantic layout system. Type, fold a section, or resize
-a pane, and the page reflows around you.</p>
+documents in place; it also reads web pages, feeds, books, journal articles,
+forums and the small net through the same semantic layout system. Type,
+fold a section, or resize a pane, and the page reflows around you. It
+remembers what you have read, reads aloud, and plays the audio and video
+it finds along the way.</p>
 
 <aside>
   <b>Latest build</b><br>
@@ -178,9 +180,13 @@ a pane, and the page reflows around you.</p>
 </aside>
 
 <figure class="shot">
-  <img src="images/screenshot.png" width="1032" height="796"
-       alt="The xanatoo window showing its own README: a toolbar, tabs, and set text with an embedded screenshot.">
-  <figcaption>xanatoo reading its own README. An editable document, not a rendered preview. Fig.&nbsp;1</figcaption>
+  <img src="images/screenshot-workspace.png" width="1440" height="900"
+       alt="The xanatoo window: the Outline panel docked on the left, the document tour in the middle pane and the Wikipedia article on Ted Nelson, with its infobox photo, in the right pane.">
+  <figcaption>The feature tour beside Wikipedia’s article on Ted Nelson, read
+  through its API as a native view; the outline is a docked panel.
+  Photo of Ted Nelson by Dgies,
+  <a href="https://creativecommons.org/licenses/by-sa/3.0/">CC&nbsp;BY-SA&nbsp;3.0</a>.
+  Fig.&nbsp;1</figcaption>
 </figure>
 
 <h2 id="download"><a class="sec" href="#download">§</a>Download</h2>
@@ -193,21 +199,23 @@ snapshot; @version-note@</p>
   <li><a class="row" href="downloads/r36s/xanatoo.zip">
     <span class="name">R36S &amp; ArkOS handhelds</span><span class="rev">@version-r36s@</span><span class="lead"></span><span class="what">PortMaster zip</span></a></li>
   <li><a class="row" href="downloads/@file-win64@">
-    <span class="name">Windows 64-bit</span><span class="rev">@version-win64@</span><span class="lead"></span><span class="what">ZIP · offline edition</span></a></li>
+    <span class="name">Windows 64-bit</span><span class="rev">@version-win64@</span><span class="lead"></span><span class="what">ZIP · minimal edition</span></a></li>
   <li><a class="row" href="downloads/@file-win32@">
-    <span class="name">Windows 32-bit</span><span class="rev">@version-win32@</span><span class="lead"></span><span class="what">ZIP · offline edition</span></a></li>
+    <span class="name">Windows 32-bit</span><span class="rev">@version-win32@</span><span class="lead"></span><span class="what">ZIP · minimal edition</span></a></li>
   <li><a class="row" href="wasm/">
     <span class="name">Try in your browser</span><span class="rev">@version-wasm@</span><span class="lead"></span><span class="what">WASM · limited online · open ↗</span></a></li>
   <li><div class="row">
     <span class="name">Linux &amp; macOS</span><span class="lead"></span><span class="what">with Nix, below</span></div></li>
 </ul>
 
-<p class="ver">The Windows versions are early <em>offline</em> editions: they
-include the editor, local document readers and passage links, but none of the
-in-app network services. The browser version reaches only the few services
-whose servers allow requests from other web pages (Wikipedia, Hacker News,
-some feeds, Nostr and a few forums); most web pages, Gemini and Reddit stay
-out of reach. Settings, bookmarks and drafts are kept in the browser.</p>
+<p class="ver">The Windows versions are early <em>minimal</em> editions: they
+include the editor, local document readers and passage links, and of the
+network services only Gopher, Finger, Spartan and Nex. The browser version
+reaches the services whose servers allow requests from other web pages
+(Wikipedia, Hacker News, Mastodon, Bluesky, Lemmy, Matrix, GitHub, the
+Internet Archive, video sites, some feeds and forums) and all of Nostr; most
+web pages, Gemini, Reddit and YouTube stay out of reach. Settings,
+bookmarks, history and drafts are kept in the browser.</p>
 
 <details open>
   <summary>Linux and macOS</summary>
@@ -217,7 +225,8 @@ out of reach. Settings, bookmarks and drafts are kept in the browser.</p>
   <p>or open a file or address:</p>
   <pre>nix run github:xanatoo/xanatoo -- notes.md
 nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
-  <p>Without Nix: use CMake with a C++20 compiler, SDL2, FreeType and the
+  <p>The flake builds for x86_64 and aarch64 Linux. Without Nix: use CMake
+  with a C++20 compiler, SDL3, FreeType and the
   dependencies of the enabled optional features. See the
   <a href="https://github.com/xanatoo/xanatoo#run-it">build instructions</a>.</p>
 </details>
@@ -225,7 +234,9 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   <summary>Android</summary>
   <p>Download the APK on the device and open it; Android will ask once to
   allow installs from your browser. Touch is first class: tap, drag and fling
-  to scroll, long-press to select, pinch to zoom.</p>
+  to scroll, long-press to select, pinch to zoom. Audio and video keep
+  playing in the background, and Text to Speech uses the system voices.
+  The Help menu installs newer snapshots.</p>
 </details>
 <details>
   <summary>R36S, ArkOS and other PortMaster devices</summary>
@@ -238,8 +249,9 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   <p>Download the ZIP matching your Windows architecture and extract the whole
   directory. Run <code>bin/xanatoo.exe</code>; the included libraries, styles,
   toolbar icons, examples and fonts must stay alongside it. These are initial
-  MinGW-w64 builds without the built-in HTTP, Gemini or social-site readers.
-  Ordinary web links can still open in your default browser.</p>
+  MinGW-w64 builds without the built-in HTTP, Gemini or social-site readers;
+  Gopher, Finger, Spartan and Nex work. Ordinary web links can still open in
+  your default browser.</p>
 </details>
 <details>
   <summary>WebAssembly — try it in a browser</summary>
@@ -249,8 +261,9 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   comic archive from your computer into the page (nothing is uploaded).</p>
   <p>Online access is limited by the browser: a page may only read another
   site that explicitly allows it (CORS). Wikipedia, Hacker News, Mastodon,
-  Bluesky, Stack Exchange, GitHub / GitLab, the Internet Archive, some feeds,
-  Lemmy instances and ebook hosts do. Ordinary web pages, archived snapshots,
+  Bluesky, Matrix, Stack Exchange, GitHub / GitLab, the Internet Archive,
+  PeerTube and other video sites, some feeds, Lemmy instances and ebook
+  hosts do. Ordinary web pages, archived snapshots,
   Reddit and YouTube do not, and fail with “request failed or blocked by the
   browser”. Nostr works fully, including signing in and posting. Gemini needs sockets a
   browser does not offer, and remote images do not load yet. For the full network features use the Linux, macOS
@@ -276,21 +289,32 @@ notes.md//id:introduction    show the section as its own view</pre>
 Switch from a flowing document to ebook-style pages, or change its appearance
 with a semantic style sheet. The document itself does not need to change.</p>
 <p>Editing is direct: no source/preview split, no stale rendering. Local
-unsaved edits are kept as drafts in a content-addressed revision store, and
-the last session's tabs and reading positions can be restored.</p>
+unsaved edits are kept as drafts in a content-addressed revision store whose
+history branches like a tree; any two revisions can be compared side by
+side. The last session’s tabs and reading positions can be restored.</p>
 
 <h2 id="reads"><a class="sec" href="#reads">§</a>What it reads</h2>
 <p>Different sources become a common, navigable document structure, with
 headings, links, figures and threads where the source supports them:</p>
 <ul class="cols">
-  <li>Markdown, Org, S-expression documents</li>
+  <li>Markdown, Org, XML and S-expression documents</li>
   <li>Semantic HTML and Wikipedia articles</li>
-  <li>RSS/Atom feeds and Gemini capsules</li>
-  <li>Hacker News, Reddit, Lemmy, Nostr</li>
-  <li>EPUB and books from Standard Ebooks/Gutenberg</li>
-  <li>DOCX, ODT, LaTeX and more through Pandoc</li>
-  <li>Images, figures, collections and a zoomable lightbox</li>
-  <li>Inline/display TeX math via OpenType MATH</li>
+  <li>RSS/Atom feeds, subscriptions with unread counts</li>
+  <li>Hacker News, Reddit, Lemmy, Mastodon, Bluesky, X</li>
+  <li>Nostr (with posting), Matrix rooms, Usenet</li>
+  <li>Discourse, Lobsters, Stack Exchange, LessWrong and more forums</li>
+  <li>GitHub and GitLab repositories</li>
+  <li>YouTube, PeerTube, Odysee and media.ccc.de</li>
+  <li>Internet Archive, Wayback Machine, public MEGA links</li>
+  <li>Gemini, Gopher, Finger, Spartan, Nex</li>
+  <li>EPUB, DOCX and ODT; Standard Ebooks and Gutenberg</li>
+  <li>Journal articles (JATS, PubMed Central) with figures</li>
+  <li>PDF, DjVu and comic archives in a page viewer</li>
+  <li>Audio and video, also as streams</li>
+  <li>Source code with highlighting and Go to Definition</li>
+  <li>LaTeX, reStructuredText and more through Pandoc</li>
+  <li>Images, figures, collections and a zoomable gallery</li>
+  <li>TeX and MathML formulas via OpenType MATH</li>
   <li>Website sitemaps and page navigation</li>
   <li>Search results from configurable engines</li>
 </ul>
@@ -311,8 +335,9 @@ plugins:</p>
   <summary><b>Read in parallel</b> — tabs, panes and windows</summary>
   <p>Split the centre view, open a link from the left into the right, compare
   two documents with diff marks, or tear a tab into a floating/dockable
-  document window. Outline, bookmarks, backlinks, and page navigation are
-  dockable panels rather than copies of the document.</p>
+  document window. Tabs can also stand in a vertical tree that keeps each
+  link under the page it came from. Outline, bookmarks, backlinks, and page
+  navigation are dockable panels rather than copies of the document.</p>
 </details>
 <details>
   <summary><b>Keep your place</b> — passages and bookmarks</summary>
@@ -320,6 +345,29 @@ plugins:</p>
   margin ribbons bring the passage back in context. Reader mode hides web
   navigation clutter; paged mode lays the text out in one to three columns.
   Both are choices of view, not changes to the document.</p>
+</details>
+<details>
+  <summary><b>Know what you have read</b> — the reading trail</summary>
+  <p>Without placing a single bookmark, xanatoo notices which passages you
+  actually read: they darken on the scrollbar, <em>Continue Reading</em>
+  brings you back to where you left off, and items that are new since your
+  last visit are marked. Listening, page views, images and video count
+  too. The trail can be paused, hidden or cleared.</p>
+</details>
+<details>
+  <summary><b>Listen and watch</b> — text to speech and media</summary>
+  <p>Text to Speech reads a document aloud from any sentence, highlights the
+  words as they are spoken and keeps them in view. The Media panel plays
+  sound and video while they download, with speed control, A–B loops,
+  fullscreen and bookmarks of a position.</p>
+</details>
+<details>
+  <summary><b>Look back</b> — history as a trail</summary>
+  <p>Every visit is kept as a branching trail rather than a flat list, and
+  each page is stored as it was seen, so a later change on the site does not
+  rewrite your history. Closed tabs come back with Ctrl+Shift+T, and the
+  Context panel previews a quote’s source or a link without leaving the
+  page.</p>
 </details>
 <details>
   <summary><b>Compose freely</b> — sections, columns and side notes</summary>
@@ -333,9 +381,12 @@ or read the <a href="https://github.com/xanatoo/xanatoo/blob/master/docs/PASSAGE
 to see where the hypertext model is heading.</p>
 
 <p class="ver"><b>Development status.</b> This is experimental software.
-The built-in OpenSSL and Mbed TLS clients currently do not verify peer
-certificates; do not use them for sensitive or authenticated browsing.
-Service APIs may also change.</p>
+HTTPS and Nostr connections require a trusted certificate and a matching
+host name; Gemini pins a server’s certificate on first use and warns when it
+changes (<a href="https://github.com/xanatoo/xanatoo/blob/master/docs/TLS.md">TLS
+notes</a>). Service APIs may change; the
+<a href="https://github.com/xanatoo/xanatoo/blob/master/docs/SERVICE_STATUS.md">service
+status</a> page lists what each one supports.</p>
 
 <h2 id="source"><a class="sec" href="#source">§</a>Source</h2>
 <p>xanatoo is free software under the GPL, version 3 or later. The code, the

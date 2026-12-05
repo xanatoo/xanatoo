@@ -13,6 +13,10 @@
   own REUSE annotation (`GPL-3.0-or-later AND CC-BY-SA-3.0`, photo by Dgies)
   and `LICENSES/CC-BY-SA-3.0.txt`. `docs/screenshot.png` stays for the
   PortMaster package (`nix/r36s.nix`).
+- Website (`website/index.html`) updated the same way: new screenshot
+  `website/images/screenshot-workspace.png` (replaces the old README shot),
+  feature lists, Windows "minimal edition" with the small-net clients, the
+  browser build's services, and the TLS note (certificates are verified now).
 - Still stale: the opening paragraphs of `docs/PORTS.md` call the ports
   "offline", which no longer holds for the browser build.
 
