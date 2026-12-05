@@ -1050,7 +1050,20 @@ Ogg Vorbis / WAV keep the built-in path above (also where a backend exists).
     highest variant within 1 Mbps for software decoding, falling back to
     the lowest advertised bandwidth when all variants exceed that budget.
     FFmpeg then reads ahead from the selected variant and its audio.
-  - Neither (Windows, WASM): `open_media` fails, nothing routes there.
+  - WebAssembly (`html_video.cpp`): no decoder. `media_backend_name()` is
+    "HTML video" and `play_audio` gives the file to one `<video>` element
+    over the canvas (`pointer-events: none`, `object-fit: contain`). An
+    http(s) address is the element's source; a virtual-filesystem path
+    (Open file…) becomes a blob URL. Each frame places the element on the
+    picture rect, in CSS pixels from the canvas size. Fullscreen controls
+    stay on the canvas: the element is clipped by their height so they
+    show through. Play, pause, seek, volume, rate (`preservesPitch` where
+    the browser has it) and loop are the panel's. Metadata sets the
+    duration and picture size (`fit_panel_to_video`). A file the browser
+    cannot decode fails in the panel. HLS and DASH are not claimed
+    (`media_backend_plays_hls` is false). Built-in MP3 / FLAC / Ogg Vorbis /
+    WAV stay on the existing decoder.
+  - Neither (Windows): `open_media` fails, nothing routes there.
 - Pipe (`MediaPlayback`, unit-tested with fake sources): a detached worker
   opens the source (`open_media`, or `MediaOptions::open`) and decodes ahead into `audio` (deque of floats) and
   `frames` (≤ `kMediaFramesMax`); it waits on a condition variable that

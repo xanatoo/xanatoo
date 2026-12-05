@@ -21,7 +21,10 @@ ports, the SDL3 transition and Android.
   clients; the flake's WebAssembly build gets SQLite, thumtoo and the
   CORS-capable services back through `XANATOO_WASM_DEPS_ROOT` /
   `XANATOO_WASM_CRYPTO_ROOT`.
-  The web main loop uses `emscripten_set_main_loop_arg` and preloaded `/data`;
+  The web main loop uses `emscripten_set_main_loop_arg` and preloaded `/data`.
+  Video and the audio types without a built-in decoder play in an HTML
+  `<video>` element over the canvas (`src/html_video.cpp`); MP3, FLAC, Ogg
+  Vorbis and WAV stay on the built-in player.
   Windows paths come from SDL. Maintain the feature guards and bundled font
   fallback. The authoritative cross-target packages are in `flake.nix` with
   `nix/windows.nix` and `nix/wasm.nix`. GitHub must build these exact flake

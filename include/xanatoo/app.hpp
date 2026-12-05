@@ -1157,6 +1157,9 @@ struct AudioPlayer {
   // Video and the formats only a backend decodes (media.hpp): the decoding
   // pipe, and with pictures their texture (I420, renderer-owned).
   std::shared_ptr<xanatoo::MediaPlayback> media;
+  // WebAssembly: the browser's <video> element plays this file (html_video.hpp).
+  bool html = false;
+  double html_buffered = -1;  // seconds, -1 unknown
   xanatoo::VideoFrame pending_video_frame;  // latest due picture while hidden
   SDL_Texture* video_tex = nullptr;
   int tex_w = 0, tex_h = 0;      // size of video_tex

@@ -198,7 +198,12 @@ cache directory is `/cache` in memory. Each page load starts a new session
 (`--new-session`), so the address decides what opens. Two tabs of the same
 site each load their own copy and the last one to write back wins. Files
 opened with "Open file…" stay in `/upload` in memory: a save goes there
-and is lost on reload, and there is no export yet. Native file dialogs,
+and is lost on reload, and there is no export yet. Video and audio the built-in decoders lack
+(MP4, WebM, M4A, …) play in one HTML `<video>` element laid over the
+canvas on the Media panel's picture (`src/html_video.cpp`). A remote file
+plays only when the browser will load that URL; a file opened from disk
+is read from the virtual filesystem into a blob URL. HLS and DASH are
+not played in the page. Native file dialogs,
 host-file imports and subprocesses are not available.
 
 ## Network in the browser

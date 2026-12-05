@@ -14,6 +14,8 @@
 // MediaPlayback instead: its worker decodes ahead, the same callback pulls
 // the sound, and update_audio shows the picture due at the sound's clock
 // (the wall clock without sound) in a texture above the controls.
+// WebAssembly plays those files in an HTML <video> element over the canvas
+// (html_video.hpp); the panel still draws the controls.
 
 #include <algorithm>
 #include <atomic>
@@ -33,6 +35,9 @@
 #include "speech_synthesis.hpp"
 #include "xanatoo/speech_cast.hpp"
 #include "xanatoo/app.hpp"
+#ifdef __EMSCRIPTEN__
+#include "xanatoo/html_video.hpp"
+#endif
 #include "xanatoo/audio.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/paths.hpp"
@@ -281,6 +286,10 @@ void close_player(AudioPlayer& a) {
   if (a.video_tex) SDL_DestroyTexture(a.video_tex);
   a.video_tex = nullptr;
   a.tex_w = a.tex_h = 0;
+#ifdef __EMSCRIPTEN__
+  if (a.html) xanatoo::html_video_close();
+  a.html = false;
+#endif
 }
 
 // The download a streamed built-in file plays from (null when there is
@@ -296,6 +305,9 @@ double loaded_fraction(int64_t got, int64_t total) {
 
 // Something is open: sound, pictures or both.
 bool have_media(const AudioPlayer& a) {
+  if (a.html && a.state != AudioState::Loading && a.state != AudioState::Failed &&
+      a.state != AudioState::Idle)
+    return true;
   return a.play || (a.media && a.media->opened.load() && a.state != AudioState::Loading &&
                     a.state != AudioState::Failed);
 }
@@ -1268,6 +1280,25 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
   if (backend && (xanatoo::is_hls_url(url) ||
                   (mime.empty() ? xanatoo::needs_media_backend(url)
                                 : xanatoo::type_needs_media_backend(mime)))) {
+#ifdef __EMSCRIPTEN__
+    std::string err;
+    if (!xanatoo::html_video_open(url, &err)) {
+      a.state = AudioState::Failed;
+      a.error = err;
+      app.media_panel_open = true;
+      flash_status(app, "Cannot play " + a.title + ": " + a.error);
+      return true;
+    }
+    a.html = true;
+    a.format = "browser";
+    xanatoo::html_video_set_volume(a.volume);
+    xanatoo::html_video_set_rate(a.speed / 100.0);
+    xanatoo::html_video_set_loop(a.loop && !a.ab);
+    app.media_panel_open = true;
+    flash_status(app, "Opening " + a.title);
+    std::cerr << "media: " << a.url << " (HTML video)\n";
+    return true;
+#else
     xanatoo::MediaOptions options;
     options.hls = xanatoo::is_hls_type(mime);
     options.user_agent = xanatoo::user_agent("video");
@@ -1281,6 +1312,7 @@ bool play_audio(App& app, const std::string& address, std::string_view mime,
     app.media_panel_open = true;
     flash_status(app, "Opening " + a.title);
     return true;
+#endif
   }
 #if !defined(__EMSCRIPTEN__) || defined(__EMSCRIPTEN_PTHREADS__)
   // A remote file of a built-in format plays while it downloads: the
@@ -1339,6 +1371,12 @@ void audio_pause(App& app, bool paused) {
     app.speech.playing = false;
   }
   if (a.media) xanatoo::media_set_paused(*a.media, paused, now_s());
+#ifdef __EMSCRIPTEN__
+  if (a.html) {
+    if (paused) xanatoo::html_video_pause();
+    else xanatoo::html_video_play();
+  }
+#endif
   a.state = paused ? AudioState::Paused : AudioState::Playing;
 }
 
@@ -1524,6 +1562,9 @@ void audio_toggle_ab(App& app) {
   if (a.ab) {
     a.ab = false;
     a.at_b = false;
+#ifdef __EMSCRIPTEN__
+    if (a.html) xanatoo::html_video_set_loop(a.loop);
+#endif
     return;
   }
   if (!seekable(a)) {
@@ -1538,6 +1579,9 @@ void audio_toggle_ab(App& app) {
     from = std::max(0.0, to - span);
   }
   set_section(a, from, to);
+#ifdef __EMSCRIPTEN__
+  if (a.html) xanatoo::html_video_set_loop(false);
+#endif
   a.last_pos = pos;
   flash_status(app, "A-B " + section_text(a.ab_a, a.ab_b) + ": drag A and B on the seek bar");
 }
@@ -1546,6 +1590,9 @@ void audio_toggle_loop(App& app) {
   if (!app.speech.sentences.empty()) return;
   AudioPlayer& a = app.audio;
   a.loop = !a.loop;
+#ifdef __EMSCRIPTEN__
+  if (a.html) xanatoo::html_video_set_loop(a.loop && !a.ab);
+#endif
   flash_status(app, !a.loop ? std::string("Loop off")
                     : a.ab  ? "Looping the section " + section_text(a.ab_a, a.ab_b)
                             : std::string("Looping the whole file"));
@@ -1555,6 +1602,9 @@ void audio_set_volume(App& app, float volume) {
   app.audio.volume = std::clamp(volume, 0.f, 1.f);
   if (app.speech.sentences.empty() && app.audio.play)
     app.audio.play->gain.store(gain_of(app.audio.volume));
+#ifdef __EMSCRIPTEN__
+  if (app.audio.html) xanatoo::html_video_set_volume(app.audio.volume);
+#endif
 }
 
 void audio_set_speed(App& app, int percent) {
@@ -1563,6 +1613,9 @@ void audio_set_speed(App& app, int percent) {
   const double tempo = a.speed / 100.0;
   if (a.media) xanatoo::media_set_tempo(*a.media, tempo, now_s());
   if (a.play && app.speech.sentences.empty()) a.play->tempo.store(tempo);
+#ifdef __EMSCRIPTEN__
+  if (a.html) xanatoo::html_video_set_rate(tempo);
+#endif
   flash_status(app, "Speed " + xanatoo::media_speed_label(a.speed) +
                         (a.speed == 100 ? "" : " (same pitch)"));
 }
@@ -1572,6 +1625,13 @@ void audio_seek(App& app, double seconds) {
   a.at_b = false;
   a.last_pos = seconds;  // a jump past B is not B reached
   a.step_to = -1;
+#ifdef __EMSCRIPTEN__
+  if (a.html && have_media(a)) {
+    xanatoo::html_video_seek(std::max(0.0, seconds));
+    if (a.state == AudioState::Ended) a.state = AudioState::Paused;
+    return;
+  }
+#endif
   if (a.media && have_media(a)) {
     xanatoo::media_seek(*a.media, seconds, now_s());
     if (a.play) xanatoo::sdl::flush_audio_out(a.play->out);
@@ -1599,6 +1659,19 @@ void audio_skip(App& app, double delta) {
 
 void audio_step_frame(App& app, int dir) {
   AudioPlayer& a = app.audio;
+#ifdef __EMSCRIPTEN__
+  if (a.html) {
+    if (!have_media(a) || a.video_w <= 0 || !seekable(a)) return;
+    if (a.state == AudioState::Playing) audio_toggle(app);
+    const double dt = 1.0 / 25;
+    const double at = a.step_to >= 0 ? a.step_to : audio_position(app);
+    const double want = std::max(0.0, at + (dir > 0 ? dt : -dt));
+    if (want >= a.duration) return;
+    audio_seek(app, want);
+    a.step_to = want;
+    return;
+  }
+#endif
   if (!a.media || !have_media(a) || a.video_w <= 0 || !seekable(a)) return;
   if (a.state == AudioState::Playing) audio_toggle(app);  // pause
   const double dt = a.frame_dt > 0 ? a.frame_dt : 1.0 / 25;
@@ -1613,6 +1686,13 @@ void audio_step_frame(App& app, int dir) {
 
 double audio_position(const App& app) {
   const AudioPlayer& a = app.audio;
+#ifdef __EMSCRIPTEN__
+  if (a.html) {
+    if (a.state == AudioState::Loading || a.state == AudioState::Failed) return 0;
+    const double t = xanatoo::html_video_position();
+    return a.duration > 0 ? std::min(t, a.duration) : t;
+  }
+#endif
   if (a.media) {
     if (!have_media(a)) return 0;
     const double t = xanatoo::media_clock(*a.media, now_s());
@@ -1642,6 +1722,71 @@ void follow_section(App& app) {
   }
 }
 }  // namespace
+
+#ifdef __EMSCRIPTEN__
+void place_html_video(App& app, bool visible) {
+  AudioPlayer& a = app.audio;
+  const bool show = visible && a.video_w > 0 && a.state != AudioState::Failed &&
+                    (app.media_full.on ||
+                     (app.media_panel_open && !float_shaded(app.media_win)));
+  if (!show) {
+    xanatoo::html_video_hide();
+    return;
+  }
+  const MediaLayout L = media_layout(app);
+  int clip = 0;
+  if (app.media_full.on && controls_shown(app, L) && L.controls.h > 0)
+    clip = L.controls.h;
+  xanatoo::html_video_place(L.video.x, L.video.y, L.video.w, L.video.h, clip);
+}
+
+void update_html_video(App& app, bool visible) {
+  AudioPlayer& a = app.audio;
+  const xanatoo::HtmlVideoStatus st = xanatoo::html_video_status();
+  if (st.ready < 0) {
+    if (a.state != AudioState::Failed) {
+      a.state = AudioState::Failed;
+      a.error = st.error.empty() ? "the browser cannot play this file" : st.error;
+      flash_status(app, "Cannot play " + a.title + ": " + a.error);
+    }
+    xanatoo::html_video_hide();
+    return;
+  }
+  a.html_buffered = st.buffered;
+  if (a.state == AudioState::Loading && st.ready > 0) {
+    a.duration = st.duration;
+    a.video_w = st.w;
+    a.video_h = st.h;
+    if (st.w > 0 && st.h > 0) {
+      a.format = "HTML video " + std::to_string(st.w) + "\xC3\x97" + std::to_string(st.h);
+      fit_panel_to_video(app);
+    } else {
+      a.format = "HTML audio";
+    }
+    if (a.start_at > 0) xanatoo::html_video_seek(a.start_at);
+    a.start_at = -1;
+    xanatoo::html_video_set_volume(a.volume);
+    xanatoo::html_video_set_rate(a.speed / 100.0);
+    xanatoo::html_video_set_loop(a.loop && !a.ab);
+    xanatoo::html_video_play();
+    a.state = AudioState::Playing;
+    std::cerr << "media: " << a.url << " (" << a.format << ", "
+              << xanatoo::format_audio_time(a.duration) << ", HTML video)\n";
+  } else if (st.duration > 0) {
+    a.duration = st.duration;
+  }
+  if (a.state == AudioState::Playing && st.ended) {
+    if (a.loop && !a.ab) {
+      audio_seek(app, 0);
+      xanatoo::html_video_play();
+    } else {
+      a.state = AudioState::Ended;
+    }
+  }
+  if (have_media(a)) follow_section(app);
+  place_html_video(app, visible);
+}
+#endif
 
 void update_audio(App& app, bool visible) {
   AudioPlayer& a = app.audio;
@@ -1673,6 +1818,14 @@ void update_audio(App& app, bool visible) {
       apply_drag(app, x);
     }
   }
+#ifdef __EMSCRIPTEN__
+  if (a.html) {
+    update_html_video(app, visible);
+    if (visible && app.media_full.on && a.video_w <= 0 && a.state != AudioState::Loading)
+      toggle_media_fullscreen(app);
+    return;
+  }
+#endif
   if (a.load && a.load->done.load(std::memory_order_acquire)) {
     if (a.load->dec) {
       start_playing(app);
@@ -2189,8 +2342,8 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       const int64_t total = a.load ? a.load->total.load() : feed ? feed->total.load() : -1;
       info = total > 0 ? "Downloading " + std::to_string(got * 100 / total) + "%"
              : got > 0 ? "Downloading " + std::to_string(got >> 10) + " KiB"
-             : a.media ? std::string("Opening\xE2\x80\xA6")
-                       : std::string("Loading\xE2\x80\xA6");
+             : a.media || a.html ? std::string("Opening\xE2\x80\xA6")
+                                 : std::string("Loading\xE2\x80\xA6");
       break;
     }
     case AudioState::Failed:
@@ -2275,6 +2428,8 @@ void draw_media_controls(App& app, const MediaLayout& L) {
   if (a.media && have_media(a) && a.duration > 0) {
     std::lock_guard lock(a.media->m);
     loaded = a.media->buffered / a.duration;
+  } else if (a.html && a.html_buffered >= 0 && a.duration > 0) {
+    loaded = a.html_buffered / a.duration;
   }
   th::Rgb fillc = a.load && !reading ? p.face_dark : p.accent;
   if (reading) {

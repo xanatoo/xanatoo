@@ -4,7 +4,9 @@
 // Video and the audio formats the built-in decoders (audio.hpp) lack, through
 // a platform backend: FFmpeg on desktop and for Android HLS
 // (media_ffmpeg.cpp), and AMediaExtractor + AMediaCodec for other Android
-// media (media_android.cpp). No SDL here: a MediaSource demuxes and decodes;
+// media (media_android.cpp). WebAssembly does not decode: a <video> element
+// plays the file (html_video.hpp) and media_backend_name() reports that.
+// No SDL here: a MediaSource demuxes and decodes;
 // MediaPlayback runs one on a worker thread and hands audio to the sound
 // callback and video frames to the main thread, with the audio as the
 // clock. The player and its panel are app_audio.cpp; see

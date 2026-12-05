@@ -347,6 +347,7 @@ add_executable(xanatoo
   src/app_scrollmarks.cpp
   src/speech_synthesis.cpp
   src/media.cpp
+  src/html_video.cpp
   src/audio_stream.cpp
   src/time_stretch.cpp
   src/media_ffmpeg.cpp

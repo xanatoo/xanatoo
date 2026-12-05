@@ -172,7 +172,20 @@ std::string media_range_address(std::string_view base, double start, double end)
   return std::string(base) + "#t=" + tenths_text(start) + "," + tenths_text(end);
 }
 
-#if !(defined(XANATOO_FFMPEG) && XANATOO_FFMPEG) && !defined(__ANDROID__)
+#if defined(__EMSCRIPTEN__)
+std::string media_backend_name() { return "HTML video"; }
+bool media_backend_reads_feeds() { return false; }
+// The <video> element plays a progressive file. HLS is left to the system
+// (Safari can play it; Chromium cannot without a script).
+bool media_backend_plays_hls() { return false; }
+bool media_backend_plays_dash() { return false; }
+
+std::unique_ptr<MediaSource> open_media(const std::string&, const MediaOptions&,
+                                        std::string* error) {
+  if (error) *error = "the browser plays this file in its own video element";
+  return nullptr;
+}
+#elif !(defined(XANATOO_FFMPEG) && XANATOO_FFMPEG) && !defined(__ANDROID__)
 std::string media_backend_name() { return {}; }
 bool media_backend_reads_feeds() { return false; }
 bool media_backend_plays_hls() { return false; }

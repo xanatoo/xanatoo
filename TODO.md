@@ -80,6 +80,20 @@
   and `GLOSSARY.md` no longer call the transition in progress. The
   website TLS note in PLATFORM.md is updated (certificates are verified).
 
+## Status (2026-12-05) — HTML video in the browser (WASM)
+
+- Feasible without a WASM decoder: one `<video>` element, created from
+  `src/html_video.cpp`, sits over the SDL canvas on the Media panel's
+  picture (fullscreen clips the control strip so the canvas controls show
+  through). Pointer events stay on the canvas. http(s) is the element
+  source; a virtual-filesystem file becomes a blob URL. The panel still
+  owns play, pause, seek, volume, speed and loop. `media_backend_name()`
+  is "HTML video", so video links route there. MP3 / FLAC / Ogg / WAV stay
+  on the built-in player. HLS / DASH are not claimed.
+- Not tried in a browser this session (no wasm rebuild here). A file the
+  browser cannot decode shows as a failure in the panel. Autoplay uses
+  `play()` during the opening click and again once metadata arrives.
+
 ## Status (2026-12-05) — SQLite, IndexedDB and secp256k1 in the browser (WASM)
 
 - `.#crypto-wasm` (`nix/wasm.nix`): Mbed TLS 3.6.7 + libsecp256k1 0.8.0,
