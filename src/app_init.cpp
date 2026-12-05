@@ -294,12 +294,16 @@ bool app_init(App& app) {
   // layout of the window's width, not of an unplaced (zero-width) view.
   place_windows(app);
   place_centre_rows(app);
-  // A remote URL or passage given on the command line loads through the navigator
-  // (the pane's buffer starts as a "Loading…" placeholder).
+  // A remote URL, an in-app page (about:, drafts:, documents:) or a passage
+  // given on the command line loads through the navigator (the pane's
+  // buffer starts as a "Loading…" placeholder); each of the two may.
+  auto in_app_page = [](const std::string& s) {
+    return s == kAboutPage || s == kDraftsPage || s == kDocumentsPage;
+  };
   for (int pi = 0; pi < (app.buffers.size() > 1 ? 2 : 1); ++pi) {
     DocBuffer& b = buf(app, app.panes[pi].buf);
     std::error_code ec;
-    if (!is_in_app_remote_url(b.path) &&
+    if (!is_in_app_remote_url(b.path) && !in_app_page(b.path) &&
         (fs::exists(b.path, ec) ||
          !xanatoo::parse_locator(b.path).has_selectors()))
       continue;
@@ -310,7 +314,6 @@ bool app_init(App& app) {
     app.visit_hint = xanatoo::VisitKind::External;
     navigate_to_url(app, std::move(u));
     app.visit_hint.reset();
-    break;
   }
   app.focus = 0;
   if (app.opt.file_path.empty() && !app.opt.new_session) restore_session(app);

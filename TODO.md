@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Browser edition opens `?url=`
+
+- `https://xanatoo.github.io/wasm/?url=ADDRESS` opens ADDRESS (a web
+  page, a service ref like `hn:`, `about:`) instead of the welcome page;
+  a second `url=` opens beside it (`mk/wasm/shell.html`, `docs/PORTS.md`).
+- Startup addresses: `about:`, `drafts:` and `documents:` on the command
+  line now open the page instead of a file placeholder, and two remote
+  addresses both load (only the first did).
+- Not yet: the page address does not follow navigation.
+
 ## Status (2026-12-05) — Middle-click menu entries into tabs
 
 - A middle click on a menu entry or tool button that goes to a page opens

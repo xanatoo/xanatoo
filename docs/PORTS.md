@@ -181,6 +181,11 @@ While `xanatoo.js`, `xanatoo.wasm` and `xanatoo.data` download and the
 runtime starts, `shell.html` covers the page with a loading screen. Its
 bar follows Emscripten's `setStatus` byte counts and sweeps when a phase
 has none. It goes away in `onRuntimeInitialized`.
+`?url=ADDRESS` on the page address (`wasm/?url=hn:`) opens that address
+instead of the welcome page, a second `url=` beside it: `shell.html` passes
+them as the command-line paths (`Module.arguments`, after `--`). Any
+address works that the command line takes; the service worker's reload
+keeps the query. A relative path is relative to `/`, not `/data`.
 The "Open file…" button and drops on
 the canvas copy a file into `/upload` of the virtual filesystem and open it
 (`xanatoo_web_open`, `main.cpp`); nothing is uploaded anywhere. Glib is

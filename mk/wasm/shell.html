@@ -98,8 +98,21 @@
       boot.classList.add('gone');
       setTimeout(function () { if (boot.parentNode) boot.remove(); }, 320);
     }
+    // ?url=ADDRESS opens that address (an https:// page, a service ref such
+    // as hn:, a path under /data) instead of the welcome page; a second
+    // url= opens beside it. They become the command-line paths, after "--"
+    // so an address can never be read as an option.
+    function startArguments() {
+      var urls = [];
+      try {
+        urls = new URLSearchParams(location.search).getAll('url')
+          .filter(function (u) { return u.trim() !== ''; }).slice(0, 2);
+      } catch (e) {}
+      return urls.length ? ['--'].concat(urls) : [];
+    }
     var Module = {
       canvas: canvas,
+      arguments: startArguments(),
       print: function (text) { console.log(text); },
       printErr: function (text) { console.error(text); },
       setStatus: function (text) { showStatus(text); },

@@ -262,6 +262,12 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   Video and audio the page can decode (MP4, WebM, and the same from a link
   the browser is allowed to load) play in the Media panel, over the
   document.</p>
+  <p>A link can open an address straight away:
+  <a href="wasm/?url=wikipedia:Project_Xanadu"><code>wasm/?url=wikipedia:Project_Xanadu</code></a>
+  (any address the address bar takes, e.g. <code>hn:</code>,
+  <code>https://…</code> or <code>about:</code>; percent-encode one that
+  contains <code>&amp;</code>, <code>#</code> or <code>+</code>). A second
+  <code>&amp;url=…</code> opens beside the first.</p>
   <p>Online access is limited by the browser: a page may only read another
   site that explicitly allows it (CORS). Wikipedia, Hacker News, Mastodon,
   Bluesky, Matrix, Stack Exchange, GitHub / GitLab, the Internet Archive,
