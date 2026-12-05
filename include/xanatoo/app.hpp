@@ -2203,9 +2203,11 @@ inline bool is_stored_revision_ref(std::string_view path) {
 }
 std::optional<xanatoo::Document> load_stored_revision_ref(std::string_view path);
 void open_drafts_page(App& app);
+std::string drafts_page_markdown();
 // "about:" page: services, formats and libraries of this build (app_about.cpp).
 inline constexpr const char* kAboutPage = "about:";
 void open_about_page(App& app);
+std::string about_page_markdown(App& app);
 // Startup report on stderr (app_report.cpp, gamepkgstd LOGGING.md): versions
 // at runtime, video / renderer / OpenGL, controllers, directories.
 void print_startup_report(App& app);
@@ -2214,6 +2216,7 @@ bool open_stored_document(App& app, int pi, const std::string& ref);
 void toggle_revision_snapshot(App& app);
 bool open_stored_original(App& app, int pi, const std::string& ref);
 void open_stored_documents_page(App& app);
+std::string stored_documents_markdown();
 
 // ---- buffers ----
 // The local file to read for `path`: the import's derived Markdown for
@@ -3723,6 +3726,10 @@ void run_frame(App& app);
 // Apply a menu/toolbar/shortcut command (shared by chrome and keyboard).
 void execute_command(App& app, xanatoo::UiCommand cmd,
                      const std::string& arg = {});
+// Address of the page `cmd` (with `arg`) would open, for a middle click
+// that opens it in a new tab instead; empty when `cmd` opens no page.
+std::string page_of_command(App& app, xanatoo::UiCommand cmd,
+                            const std::string& arg);
 bool app_init(App& app);
 void app_shutdown(App& app);
 

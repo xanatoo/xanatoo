@@ -1340,6 +1340,26 @@ std::string message_excerpt(const xanatoo::Document& d, xanatoo::NodeId msg) {
 
 }  // namespace
 
+std::string page_of_command(App& app, xanatoo::UiCommand cmd,
+                            const std::string& arg) {
+  using C = xanatoo::UiCommand;
+  switch (cmd) {
+    case C::NavigateUrl:
+    case C::NavigateHistoryUrl:
+      return arg;
+    case C::GoHome: return home_page(app);
+    case C::GoUp: return page_up_url(app);
+    case C::OpenAbout: return kAboutPage;
+    case C::OpenDrafts: return kDraftsPage;
+    case C::OpenStoredDocuments: return kDocumentsPage;
+    case C::OpenFormatDoc: return find_data_address(app, "FORMAT.md");
+    case C::OpenSemanticDoc: return find_data_address(app, "examples/semantic.xml");
+    case C::OpenExample:
+      return arg.empty() ? std::string() : find_data_address(app, arg.c_str());
+    default: return {};
+  }
+}
+
 void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
   using C = xanatoo::UiCommand;
   if (cmd != C::None) preview_style(app, std::nullopt);
@@ -3866,7 +3886,13 @@ void run_chrome(App& app) {
     focus_view(app, ui_frame.edit_bar_view);
     app.key_focus = KeyFocus::Document;
   }
-  execute_command(app, ui_frame.cmd, ui_frame.arg);
+  if (ui_frame.in_tab) {
+    // Middle click on a menu item or tool button: its page in a new tab.
+    const std::string page = page_of_command(app, ui_frame.cmd, ui_frame.arg);
+    if (!page.empty()) open_link_in_tab(app, app.focus, page);
+  } else {
+    execute_command(app, ui_frame.cmd, ui_frame.arg);
+  }
   if (ui_frame.cmd == xanatoo::UiCommand::None)
     preview_style(app, ui_frame.style_hover);
   // The find bar keeps the keys in its field.

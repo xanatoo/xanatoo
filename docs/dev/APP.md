@@ -84,6 +84,15 @@ active. Open it with a right click or a touch long press.
 
 Middle-clicking a source in the Subscriptions menu uses the same tab-opening
 path as History and Bookmarks, and marks the subscription read.
+Any other menu item or tool button that goes to a page opens that page in
+a background tab on a middle click: `middle_cmd` (ui.cpp) sets
+`UiFrameResult::in_tab`, and the frame hands `page_of_command` (Home, Up,
+About, Drafts, Local documents, FORMAT.md, examples and the Services
+guides under `docs/services/`, plain URLs) to `open_link_in_tab` instead of
+running the command. Commands without a page do nothing then.
+`open_link_in_tab` builds the generated pages (`about:`, `drafts:`,
+`documents:`) itself (`*_markdown` builders), since they have no file to
+resolve.
 New subscriptions check every six hours by default. Existing subscriptions use
 their saved intervals.
 

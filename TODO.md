@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Middle-click menu entries into tabs
+
+- A middle click on a menu entry or tool button that goes to a page opens
+  it in a background tab: Services guides (`docs/services/*.md`), Help →
+  Examples / Format Reference / About, Go → Home / Up, File → Drafts /
+  Local documents, the Home and Up toolbar buttons (`page_of_command`).
+- `open_link_in_tab` now builds `about:`, `drafts:` and `documents:`
+  itself; before, a middle-clicked `about:` (e.g. in the History menu)
+  resolved to a file beside the current page.
+
 ## Status (2026-12-05) — Site hints rank classed headings
 
 - New site-hint rule `(heading N SEL…)` reads an element as `<hN>`

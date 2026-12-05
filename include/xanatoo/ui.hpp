@@ -973,6 +973,9 @@ struct UiFrameResult {
   float bottom_reserved = 0.f;  // virtual keyboard, etc.
   // Optional payload (e.g. example filename for OpenExample).
   std::string arg;
+  // `cmd` came from a middle click on a menu item or tool button: open the
+  // page it goes to in a new tab (`page_of_command`); other commands drop.
+  bool in_tab = false;
   // A tab is being dragged away from the strip (the app shows where a drop
   // would dock it).
   bool tab_drag_out = false;

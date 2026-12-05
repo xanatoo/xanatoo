@@ -331,13 +331,17 @@ AboutSection libraries(App& app) {
 
 }  // namespace
 
-void open_about_page(App& app) {
+std::string about_page_markdown(App& app) {
   xanatoo::AboutInfo info;
   info.version = xanatoo::version_string();
   info.revised = xanatoo::revision_date();
   info.sections = {services(), formats(), images(), sound(), libraries(app)};
+  return xanatoo::about_markdown(info);
+}
+
+void open_about_page(App& app) {
   show_doc_in_pane(app, app.focus,
-                   xanatoo::parse_document(xanatoo::about_markdown(info), {}),
+                   xanatoo::parse_document(about_page_markdown(app), {}),
                    kAboutPage);
 }
 

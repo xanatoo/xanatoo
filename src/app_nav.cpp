@@ -1044,6 +1044,16 @@ void open_image_in_tab(App& app, int pi, const std::string& address) {
 
 BufferId open_link_in_tab(App& app, int pi, const std::string& href,
                           bool inherit_history, bool defer_fetch) {
+  // Generated pages (no file, not relative to the page): built right here.
+  const std::string md = href == kAboutPage      ? about_page_markdown(app)
+                         : href == kDraftsPage    ? drafts_page_markdown()
+                         : href == kDocumentsPage ? stored_documents_markdown()
+                                                  : std::string();
+  if (!md.empty()) {
+    const BufferId bi = add_buffer(app, xanatoo::parse_document(md, {}), href);
+    finish_open_tab(app, pi, bi, href, href, inherit_history);
+    return bi;
+  }
   const LinkTarget t = resolve_link(app, pi, href);
   BufferId bi = kNoBuffer;
   switch (t.kind) {

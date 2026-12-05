@@ -376,7 +376,7 @@ void revert_buffer(App& app, BufferId id) {
   b->dirty = false;
 }
 
-void open_drafts_page(App& app) {
+std::string drafts_page_markdown() {
   std::string md = "# Unsaved drafts\n\n";
   md += "Edits are kept here until they are saved (Ctrl+S) or dropped "
         "(File → Revert to Saved). Older versions stay in the revision "
@@ -391,7 +391,12 @@ void open_drafts_page(App& app) {
     md += file ? "`" + target + "`" : std::string("no file");
     md += ", " + format_time(d.time) + "\n";
   }
-  show_doc_in_pane(app, app.focus, parse_document(md, {}), kDraftsPage);
+  return md;
+}
+
+void open_drafts_page(App& app) {
+  show_doc_in_pane(app, app.focus, parse_document(drafts_page_markdown(), {}),
+                   kDraftsPage);
 }
 
 bool open_draft(App& app, int pi, const std::string& ref) {
@@ -421,7 +426,7 @@ bool open_draft(App& app, int pi, const std::string& ref) {
   return true;
 }
 
-void open_stored_documents_page(App& app) {
+std::string stored_documents_markdown() {
   std::string md = "# Local documents\n\n"
                    "Edits are saved automatically. Open Document Revisions "
                    "to move through a document’s history.\n\n";
@@ -440,7 +445,13 @@ void open_stored_documents_page(App& app) {
     md += " — " +
           format_time(d.time) + "\n";
   }
-  show_doc_in_pane(app, app.focus, parse_document(md, {}), kDocumentsPage);
+  return md;
+}
+
+void open_stored_documents_page(App& app) {
+  show_doc_in_pane(app, app.focus,
+                   parse_document(stored_documents_markdown(), {}),
+                   kDocumentsPage);
 }
 
 bool open_stored_document(App& app, int pi, const std::string& ref) {

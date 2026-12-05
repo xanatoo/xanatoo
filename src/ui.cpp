@@ -124,6 +124,19 @@ bool middle_open(UiCommand& cmd, std::string& arg, const std::string& addr,
   return true;
 }
 
+// Set by `middle_cmd` during a frame, copied to UiFrameResult::in_tab.
+bool frame_in_tab = false;
+
+// Middle-click on the item just drawn: run `c` in a new tab (the app opens
+// the page `c` goes to there; a command without a page does nothing).
+bool middle_cmd(UiCommand c, UiCommand& out) {
+  if (!ImGui::IsItemHovered() || !ImGui::IsMouseReleased(ImGuiMouseButton_Middle))
+    return false;
+  out = c;
+  frame_in_tab = true;
+  return true;
+}
+
 // First and last `keep` bytes (on character boundaries) around an ellipsis;
 // a string too short to gain from eliding comes back unchanged.
 std::string elide_middle(const std::string& s, size_t keep) {
@@ -925,6 +938,8 @@ bool Ui::tool_button(const char* id, const char* icon_name, const char* tip,
             ImVec4(1, 1, 1, enabled ? 1.f : 0.4f))) {
       pressed = true;
       out = c;
+    } else if (enabled) {
+      middle_cmd(c, out);
     }
     draw_toolbar_hover_face(latched && enabled);
     ImGui::PopStyleVar();
@@ -2306,14 +2321,14 @@ static bool menu_item_cmd(const char* label, UiCommand c, UiCommand& out,
     out = c;
     return true;
   }
-  return false;
+  return enabled && middle_cmd(c, out);
 }
 
 // Shared insert/format items used by Format menu and context menu.
 // Help → Examples: local pages under examples/ (OpenExample, arg = file).
 static void menu_example_items(UiCommand& cmd, std::string& arg) {
   auto ex = [&](const char* label, const char* file) {
-    if (ImGui::MenuItem(label)) {
+    if (ImGui::MenuItem(label) || middle_cmd(UiCommand::OpenExample, cmd)) {
       cmd = UiCommand::OpenExample;
       arg = file;
     }
@@ -4217,6 +4232,7 @@ void Ui::draw_url_suggestions(const UiState& state, UiFrameResult& result,
 
 UiFrameResult Ui::begin_frame(const UiState& state) {
   UiFrameResult result;
+  frame_in_tab = false;
   if (!ready_) return result;
   render_prepared_ = false;
   url_field_active_ = false;
@@ -4839,7 +4855,13 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           cmd = s.example ? UiCommand::OpenExample : UiCommand::NavigateUrl;
           result.arg = s.target;
         }
-        if (!s.example && s.enabled) middle_open(cmd, result.arg, s.target);
+        if (s.enabled) {
+          if (!s.example) {
+            middle_open(cmd, result.arg, s.target);
+          } else if (middle_cmd(UiCommand::OpenExample, cmd)) {
+            result.arg = s.target;
+          }
+        }
         if (!s.tip.empty() &&
             ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled |
                                  ImGuiHoveredFlags_DelayShort))
@@ -8427,6 +8449,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   // panel bodies, without stealing focus from the location text editor.
   draw_url_suggestions(state, result, cmd);
   result.cmd = cmd;
+  result.in_tab = frame_in_tab && cmd != UiCommand::None;
 
   // ---- On-screen keyboard (handheld / no physical keyboard) ----
   if (state.virtual_keyboard) {
