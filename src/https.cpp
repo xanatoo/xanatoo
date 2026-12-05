@@ -19,21 +19,18 @@
 #include <cerrno>
 #include <cstdlib>
 #include <cstring>
-#include <fcntl.h>
 #include <memory>
 #include <mutex>
-#include <pthread.h>
-#include <signal.h>
-#include <poll.h>
 #include <sstream>
 #include <string>
 #include <vector>
 
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <sys/socket.h>
-#include <sys/time.h>
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
+
+#ifndef _WIN32
+#include <pthread.h>
+#include <signal.h>
+#endif
 
 namespace xanatoo {
 namespace {
@@ -45,7 +42,7 @@ public:
   HttpConnection() = default;
   HttpConnection(const HttpConnection&) = delete;
   HttpConnection& operator=(const HttpConnection&) = delete;
-  ~HttpConnection() { if (plain_fd_ >= 0) ::close(plain_fd_); }
+  ~HttpConnection() { sock_close(plain_fd_); }
 
   bool open(const HttpUrl& url, std::string* err,
             HttpRequestSecurity security = {}) {
@@ -76,28 +73,15 @@ public:
 
   bool write_all(const void* data, size_t size) {
     if (secure_) return tls_.write_all(data, size);
-    const char* ptr = static_cast<const char*>(data);
-    while (size) {
-#ifdef MSG_NOSIGNAL
-      constexpr int flags = MSG_NOSIGNAL;
-#else
-      constexpr int flags = 0;
-#endif
-      const ssize_t n = ::send(plain_fd_, ptr, size, flags);
-      if (n < 0 && errno == EINTR) continue;
-      if (n <= 0) return false;
-      ptr += n;
-      size -= static_cast<size_t>(n);
-    }
-    return true;
+    return sock_send_all(plain_fd_, data, size);
   }
 
   int read(void* dst, size_t size) {
     if (secure_) return tls_.read(dst, size);
     for (;;) {
-      const ssize_t n = ::recv(plain_fd_, dst, size, 0);
-      if (n < 0 && errno == EINTR) continue;
-      if (n < 0) read_errno_ = errno;
+      const long n = sock_recv(plain_fd_, dst, size);
+      if (n < 0 && sock_error() == EINTR) continue;
+      if (n < 0) read_errno_ = sock_error();
       return static_cast<int>(n);
     }
   }
@@ -106,14 +90,13 @@ public:
   // read (a close or TLS close_notify would be readable).
   bool idle_alive() const {
     if (fd_ < 0 || (secure_ && !tls_.connected())) return false;
-    pollfd p{fd_, POLLIN, 0};
-    return ::poll(&p, 1, 0) == 0;
+    return sock_wait_readable(fd_, 0) == 0;
   }
 
   // Reason for the last failed read() (empty if unknown).
   std::string last_error() const {
     if (secure_) return tls_.last_error();
-    return std::strerror(read_errno_);
+    return sock_strerror(read_errno_);
   }
 
 private:
@@ -249,7 +232,9 @@ void put_idle(const std::string& key, std::unique_ptr<HttpConnection> conn) {
 
 // A write to a connection the server already closed raises SIGPIPE, which
 // would end the program; blocked, the write fails with EPIPE instead.
+// (Windows sockets raise no signal.)
 void block_sigpipe_in_this_thread() {
+#ifndef _WIN32
   thread_local bool blocked = false;
   if (blocked) return;
   blocked = true;
@@ -257,6 +242,7 @@ void block_sigpipe_in_this_thread() {
   sigemptyset(&set);
   sigaddset(&set, SIGPIPE);
   pthread_sigmask(SIG_BLOCK, &set, nullptr);
+#endif
 }
 
 struct Exchange {

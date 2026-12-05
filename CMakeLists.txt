@@ -28,9 +28,10 @@ else()
   add_compile_options(-Wall -Wextra -Wno-unused-parameter)
 endif()
 
-# The Windows / browser ports ship a dependency-light reader and editor:
-# Windows stays offline, the browser build brings the CORS-capable services
-# back (below). SDL3 is the common backend on every target.
+# The Windows / browser ports ship a dependency-light build without
+# FontConfig and (Windows) thumtoo. Windows keeps SQLite and every network
+# service (Winsock + Mbed TLS, src/socket.cpp); the browser build brings the
+# CORS-capable services back (below). SDL3 is the common backend everywhere.
 set(_minimal_port_default OFF)
 if(WIN32 OR EMSCRIPTEN)
   set(_minimal_port_default ON)
@@ -47,6 +48,11 @@ set(XANATOO_WASM_CRYPTO_ROOT "" CACHE PATH "Emscripten prefix with Mbed TLS and 
 if(XANATOO_MINIMAL_PORT)
   set(_minimal_off FONTCONFIG SQLITE THUMTOO GEMINI NOSTR REDDIT LEMMY MATRIX HN YOUTUBE VIDEO
                    FORUMS EBOOKS FEEDS WEB WIKIPEDIA)
+  if(WIN32)
+    # SQLite, Mbed TLS and libsecp256k1 come from nix/windows.nix (or the
+    # MSYS2 packages); sockets are Winsock.
+    set(_minimal_off FONTCONFIG THUMTOO)
+  endif()
   # Gopher/Spartan/Nex/Finger use plain TCP only (no TLS library). Keep them
   # available under MINIMAL_PORT except on Emscripten (no raw sockets).
   # Browser fetch (src/https_wasm.cpp) replaces sockets + TLS. Synchronous
@@ -80,9 +86,8 @@ if(XANATOO_MINIMAL_PORT)
   foreach(_feature ${_minimal_off})
     set(XANATOO_${_feature} OFF CACHE BOOL "Disabled by XANATOO_MINIMAL_PORT" FORCE)
   endforeach()
-  # Plain TCP (BSD sockets) is available on Unix-like hosts. Windows
-  # minimal builds stay offline; Emscripten has no raw TCP.
-  if(EMSCRIPTEN OR WIN32)
+  # Emscripten has no raw TCP.
+  if(EMSCRIPTEN)
     foreach(_feature GOPHER SPARTAN NEX FINGER NNTP)
       set(XANATOO_${_feature} OFF CACHE BOOL
           "Small-net TCP not enabled on this minimal target" FORCE)
@@ -491,12 +496,21 @@ if(XANATOO_NEED_OPENSSL OR XANATOO_GOPHER OR XANATOO_SPARTAN OR XANATOO_NEX OR
   set(XANATOO_NEED_TCP ON)
 endif()
 if(XANATOO_NEED_TCP AND NOT EMSCRIPTEN)
-  target_sources(xanatoo PRIVATE src/tcp.cpp)
+  target_sources(xanatoo PRIVATE src/tcp.cpp src/socket.cpp)
+  if(WIN32)
+    target_link_libraries(xanatoo PRIVATE ws2_32)
+  endif()
 endif()
 
 # TLS backend for the network clients (tls.hpp): OpenSSL, or the lighter
 # Mbed TLS (what the Android build uses).
-set(XANATOO_TLS "openssl" CACHE STRING "TLS backend: openssl or mbedtls")
+# Windows defaults to Mbed TLS: it reads the Windows root store, and
+# nixpkgs' OpenSSL does not cross-build for MinGW.
+set(_tls_default "openssl")
+if(WIN32)
+  set(_tls_default "mbedtls")
+endif()
+set(XANATOO_TLS "${_tls_default}" CACHE STRING "TLS backend: openssl or mbedtls")
 set_property(CACHE XANATOO_TLS PROPERTY STRINGS openssl mbedtls)
 if(XANATOO_NEED_OPENSSL AND XANATOO_WASM_FETCH)
   target_sources(xanatoo PRIVATE src/https_wasm.cpp)
@@ -505,7 +519,7 @@ if(XANATOO_NEED_OPENSSL AND XANATOO_WASM_FETCH)
   message(STATUS "HTTP transport: browser fetch (CORS applies)")
 elseif(XANATOO_NEED_OPENSSL)
   target_sources(xanatoo PRIVATE src/https.cpp)
-  if(UNIX AND XANATOO_SQLITE)
+  if(XANATOO_SQLITE)
     target_sources(xanatoo PRIVATE src/http_cookies.cpp)
     target_compile_definitions(xanatoo PRIVATE XANATOO_HTTP_COOKIES=1)
   endif()
@@ -516,6 +530,11 @@ elseif(XANATOO_NEED_OPENSSL)
     pkg_check_modules(MBEDTLS REQUIRED IMPORTED_TARGET mbedtls mbedx509 mbedcrypto)
     target_link_libraries(xanatoo PRIVATE PkgConfig::MBEDTLS)
     target_sources(xanatoo PRIVATE src/tls_mbedtls.cpp src/aes_mbedtls.cpp)
+    if(WIN32)
+      # Windows ROOT certificate store (tls_mbedtls.cpp); bcrypt for the
+      # system RNG (nostr_sign.cpp, Mbed TLS entropy).
+      target_link_libraries(xanatoo PRIVATE crypt32 bcrypt)
+    endif()
   elseif(XANATOO_TLS STREQUAL "openssl")
     find_package(OpenSSL REQUIRED)
     target_link_libraries(xanatoo PRIVATE OpenSSL::SSL OpenSSL::Crypto)
@@ -1088,7 +1107,7 @@ endif()
 if(UNIX AND XANATOO_NEED_OPENSSL AND XANATOO_TLS STREQUAL "openssl")
   find_package(Threads REQUIRED)
   add_executable(xanatoo_tls_peer_tests
-    tests/tls_peer_tests.cpp src/tls_openssl.cpp)
+    tests/tls_peer_tests.cpp src/tls_openssl.cpp src/socket.cpp)
   target_include_directories(xanatoo_tls_peer_tests PRIVATE include)
   target_link_libraries(xanatoo_tls_peer_tests PRIVATE
     OpenSSL::SSL OpenSSL::Crypto Threads::Threads)

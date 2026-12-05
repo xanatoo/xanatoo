@@ -20,7 +20,7 @@
 #include <cstdlib>
 #include <memory>
 
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 
 namespace xanatoo {
 
@@ -46,7 +46,7 @@ struct Conn {
       return;
     }
 #endif
-    if (fd >= 0) ::close(fd);
+    if (fd >= 0) sock_close(fd);
   }
 };
 
@@ -56,7 +56,7 @@ bool conn_write(Conn& c, const std::string& s) {
 #endif
   size_t off = 0;
   while (off < s.size()) {
-    const ssize_t w = ::write(c.fd, s.data() + off, s.size() - off);
+    const ssize_t w = sock_send(c.fd, s.data() + off, s.size() - off);
     if (w <= 0) return false;
     off += static_cast<size_t>(w);
   }
@@ -71,7 +71,7 @@ bool conn_fill(Conn& c) {
   if (c.tls) n = c.tls->read(tmp, sizeof(tmp));
   else
 #endif
-    n = ::read(c.fd, tmp, sizeof(tmp));
+    n = sock_recv(c.fd, tmp, sizeof(tmp));
   if (transfer_cancelled()) {
     c.error = transfer_cancelled_error();
     return false;

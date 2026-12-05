@@ -18,9 +18,11 @@
 #include <sstream>
 #include <tuple>
 
+#ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 namespace xanatoo {
 namespace {
@@ -47,6 +49,17 @@ sqlite::Db open_jar(bool write = false, bool create = false) {
   if (dir.empty()) return {};
   const auto path = (std::filesystem::path(dir) / "cookies.sqlite").string();
   if (create && !ensure_dir(dir)) return {};
+#ifdef _WIN32
+  // The per-user state directory's ACL keeps the jar private (as for the
+  // other credential files); refuse anything but a plain file.
+  std::error_code ec;
+  const auto status = std::filesystem::symlink_status(path, ec);
+  if (status.type() == std::filesystem::file_type::not_found && !create)
+    return {};
+  if (status.type() != std::filesystem::file_type::not_found &&
+      status.type() != std::filesystem::file_type::regular)
+    return {};
+#else
   const int fd = ::open(path.c_str(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK |
                         O_CLOEXEC | (create ? O_CREAT : 0), 0600);
   if (fd < 0) return {};
@@ -55,6 +68,7 @@ sqlite::Db open_jar(bool write = false, bool create = false) {
                             st.st_uid == ::geteuid() && (st.st_mode & 077) == 0;
   ::close(fd);
   if (!private_file) return {};
+#endif
   const auto mode = create ? sqlite::OpenMode::Create :
                     write ? sqlite::OpenMode::ReadWrite : sqlite::OpenMode::ReadOnly;
   sqlite::Db db(sqlite::open_store(path, {

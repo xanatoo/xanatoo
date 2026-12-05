@@ -29,8 +29,11 @@
 #include <ctime>
 #include <initializer_list>
 #include <string_view>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
+
+#ifdef _WIN32
+#include <wincrypt.h>
+#endif
 
 namespace xanatoo {
 
@@ -53,20 +56,22 @@ extern "C" int mbedtls_hardware_poll(void*, unsigned char* output, size_t len,
 
 int send_cb(void* ctx, const unsigned char* buf, size_t len) {
   const int fd = *static_cast<int*>(ctx);
-  const ssize_t n = ::send(fd, buf, len, MSG_NOSIGNAL);
+  const long n = sock_send(fd, buf, len);
   if (n >= 0) return static_cast<int>(n);
-  if (errno == EINTR) return MBEDTLS_ERR_SSL_WANT_WRITE;
-  if (errno == EAGAIN || errno == EWOULDBLOCK) return MBEDTLS_ERR_SSL_TIMEOUT;
+  const int e = sock_error();
+  if (e == EINTR) return MBEDTLS_ERR_SSL_WANT_WRITE;
+  if (e == EAGAIN) return MBEDTLS_ERR_SSL_TIMEOUT;
   return MBEDTLS_ERR_NET_SEND_FAILED;
 }
 
 int recv_cb(void* ctx, unsigned char* buf, size_t len) {
   const int fd = *static_cast<int*>(ctx);
-  const ssize_t n = ::recv(fd, buf, len, 0);
+  const long n = sock_recv(fd, buf, len);
   if (n >= 0) return static_cast<int>(n);  // 0 = peer closed
-  if (errno == EINTR) return MBEDTLS_ERR_SSL_WANT_READ;
+  const int e = sock_error();
+  if (e == EINTR) return MBEDTLS_ERR_SSL_WANT_READ;
   // SO_RCVTIMEO expired: fail like OpenSSL does instead of spinning.
-  if (errno == EAGAIN || errno == EWOULDBLOCK) return MBEDTLS_ERR_SSL_TIMEOUT;
+  if (e == EAGAIN) return MBEDTLS_ERR_SSL_TIMEOUT;
   return MBEDTLS_ERR_NET_RECV_FAILED;
 }
 
@@ -95,7 +100,8 @@ std::string certificate_time(const mbedtls_x509_time& time) {
 // and shared by all verified TLS connections.
 //
 // The system store comes first; the bundled Mozilla roots
-// (data_file("certs/ca-bundle.crt"), shipped in the APK) are added on top.
+// (data_file("certs/ca-bundle.crt"), shipped in the APK and the Windows
+// zip) are added on top.
 // Old Android releases froze their store years ago: Android 5 lacks ISRG
 // Root X1 (Let's Encrypt, added in 7.1.1) and Mbed TLS, unlike the platform
 // stack, rejects the expired DST Root CA X3 cross-sign.
@@ -115,8 +121,23 @@ struct SystemTrust {
   }
 
 #if defined(MBEDTLS_FS_IO)
-  // The first system store that parses (files, then hashed directories).
+  // The first system store that parses (files, then hashed directories;
+  // on Windows the "ROOT" certificate store).
   bool load_system() {
+#ifdef _WIN32
+    if (HCERTSTORE store = CertOpenSystemStoreW(0, L"ROOT")) {
+      bool any = false;
+      for (PCCERT_CONTEXT c = CertEnumCertificatesInStore(store, nullptr); c;
+           c = CertEnumCertificatesInStore(store, c)) {
+        if ((c->dwCertEncodingType & X509_ASN_ENCODING) &&
+            mbedtls_x509_crt_parse_der(&chain, c->pbCertEncoded,
+                                       c->cbCertEncoded) == 0)
+          any = true;
+      }
+      CertCloseStore(store, 0);
+      if (any) return true;
+    }
+#endif
     for (const char* variable : {"SSL_CERT_FILE", "NIX_SSL_CERT_FILE"}) {
       const char* path = std::getenv(variable);
       if (path && *path && mbedtls_x509_crt_parse_file(&chain, path) >= 0)
@@ -332,7 +353,11 @@ std::optional<TlsClientIdentity> tls_make_client_identity(
   char from[16];
   const std::time_t now = std::time(nullptr);
   std::tm utc{};
+#ifdef _WIN32
+  gmtime_s(&utc, &now);
+#else
   gmtime_r(&now, &utc);
+#endif
   std::strftime(from, sizeof from, "%Y%m%d%H%M%S", &utc);
   if ((rc = mbedtls_x509write_crt_set_validity(&crt, from,
                                                "99991231235959")) != 0)
@@ -606,7 +631,7 @@ void TlsStream::close() {
   }
   m.live = m.ok = false;
   if (m.fd >= 0) {
-    ::close(m.fd);
+    sock_close(m.fd);
     m.fd = -1;
   }
 }

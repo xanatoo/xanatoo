@@ -17,13 +17,6 @@
 #include <sstream>
 #include <string>
 
-#if defined(XANATOO_GEMINI) && XANATOO_GEMINI
-#include <arpa/inet.h>
-#include <netdb.h>
-#include <sys/socket.h>
-#include <unistd.h>
-#include <sys/time.h>
-#endif
 
 namespace xanatoo {
 

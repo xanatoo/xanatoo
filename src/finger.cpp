@@ -13,7 +13,7 @@
 #include <string>
 
 #if defined(XANATOO_FINGER) && XANATOO_FINGER
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 #endif
 
 namespace xanatoo {
@@ -102,9 +102,9 @@ std::optional<FingerResponse> finger_fetch(std::string_view url,
 
   // RFC 1288: send query + CRLF. Empty query is valid.
   std::string req = u->user + "\r\n";
-  ssize_t w = ::write(fd, req.data(), req.size());
+  ssize_t w = sock_send(fd, req.data(), req.size());
   if (w < 0 || static_cast<size_t>(w) != req.size()) {
-    ::close(fd);
+    sock_close(fd);
     if (err) *err = "finger write failed";
     return std::nullopt;
   }
@@ -112,10 +112,10 @@ std::optional<FingerResponse> finger_fetch(std::string_view url,
   std::string data;
   char buf[4096];
   for (;;) {
-    ssize_t n = ::read(fd, buf, sizeof(buf));
+    ssize_t n = sock_recv(fd, buf, sizeof(buf));
     if (n <= 0) break;
     if (transfer_cancelled()) {
-      ::close(fd);
+      sock_close(fd);
       if (err) *err = transfer_cancelled_error();
       return std::nullopt;
     }
@@ -123,7 +123,7 @@ std::optional<FingerResponse> finger_fetch(std::string_view url,
     meter_bytes(static_cast<size_t>(n));
     if (data.size() > 1 * 1024 * 1024) break;  // 1 MiB cap for finger
   }
-  ::close(fd);
+  sock_close(fd);
 
   FingerResponse resp;
   resp.final_url = u->canonical;

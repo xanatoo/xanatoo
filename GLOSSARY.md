@@ -828,7 +828,9 @@ browser preview.
 (optional) text shaping libraries.
 
 **Minimal port** — `XANATOO_MINIMAL_PORT`: Windows and WebAssembly builds
-without network services, SQLite, FontConfig and thumtoo (`docs/PORTS.md`).
+without FontConfig and (Windows) thumtoo; on WebAssembly also without the
+native network clients and SQLite, which the flake build brings back in
+browser form (`docs/PORTS.md`).
 
 **MinGW-w64** — The toolchain for the Windows builds.
 

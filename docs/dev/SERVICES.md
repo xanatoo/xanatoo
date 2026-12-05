@@ -9,6 +9,15 @@ step once the read-only side works.
 
 ## Shared network helpers
 
+- `include/xanatoo/socket.hpp` + `src/socket.cpp` — portable sockets (BSD on
+  Unix, Winsock 2 on Windows; a socket is an `int` everywhere). Every client
+  opens, sends, receives, polls and closes through `sock_open` / `sock_send` /
+  `sock_recv` / `sock_wait_readable` / `sock_close`, never `::read` /
+  `::write` / `::close` / `fcntl` on a socket (Windows sockets are not file
+  descriptors); `sock_connect_timeout`, `sock_set_timeouts`, `sock_error`
+  (errno values; Winsock codes pass through for `sock_strerror`). Call
+  `net_startup()` before a bare `getaddrinfo`. Windows TLS is Mbed TLS with
+  the `ROOT` store + bundled `certs/ca-bundle.crt` (`docs/PORTS.md`).
 - `include/xanatoo/tls.hpp` — `TlsStream` (connect over a socket fd with SNI, peer certificate SHA-256, write_all / read / pending; owns the fd). Backends `src/tls_openssl.cpp` (desktop default) and `src/tls_mbedtls.cpp` (Android; `-DXANATOO_TLS=mbedtls`). Certificate-chain/hostname verification defaults ON; Gemini explicitly opts out of CA verification and enforces `gemini_tofu.cpp` pins before sending URLs. Other code may use OpenSSL / Mbed TLS crypto directly (hashes, ciphers,
   signatures), but has to build with both backends, including the old OpenSSL
   of the R36S sysroot (below) and the Mbed TLS of the Android build; when one

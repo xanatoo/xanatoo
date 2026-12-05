@@ -13,9 +13,12 @@ ports, the SDL3 transition and Android.
 
 ## Ports and SDL3
 
-- Windows and Emscripten default to `XANATOO_MINIMAL_PORT=ON` (SDL3/FreeType
-  builds without FontConfig, SQLite, TLS clients or thumtoo). Windows is
-  offline; the flake's WebAssembly build gets SQLite, thumtoo and the
+- Windows and Emscripten default to `XANATOO_MINIMAL_PORT=ON` (no FontConfig
+  or thumtoo). On Windows that is all it removes: SQLite and every network
+  service stay, over Winsock (`socket.hpp`) and Mbed TLS with the Windows
+  root store plus the bundled `certs/ca-bundle.crt`; `nix/windows.nix` brings
+  SQLite, Mbed TLS and libsecp256k1. Emscripten also loses SQLite and the TLS
+  clients; the flake's WebAssembly build gets SQLite, thumtoo and the
   CORS-capable services back through `XANATOO_WASM_DEPS_ROOT` /
   `XANATOO_WASM_CRYPTO_ROOT`.
   The web main loop uses `emscripten_set_main_loop_arg` and preloaded `/data`;

@@ -6,9 +6,7 @@
 // localhost, local networks, or special-purpose IP ranges (including DNS
 // responses that resolve an otherwise public-looking hostname locally).
 
-#include <arpa/inet.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
+#include "xanatoo/socket.hpp"
 
 namespace xanatoo {
 

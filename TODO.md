@@ -2,6 +2,26 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Network services and SQLite on Windows
+
+- Windows was offline only because the socket code was POSIX-only. New
+  `socket.hpp` / `src/socket.cpp` (BSD / Winsock 2) now carries tcp.cpp,
+  https.cpp, both TLS backends, Nostr's WebSocket and the small-net clients.
+- `XANATOO_MINIMAL_PORT` on WIN32 now turns off only FontConfig and thumtoo;
+  TLS defaults to Mbed TLS there (nixpkgs' OpenSSL does not cross-build for
+  MinGW). `nix/windows.nix` adds Mbed TLS (threading off; mcfgthreads has no
+  pthread.h), SQLite and libsecp256k1, and ships Mozilla's roots as
+  `share/xanatoo/certs/ca-bundle.crt` next to the Windows `ROOT` store.
+  Nostr signing uses `BCryptGenRandom`; the cookie jar skips the POSIX
+  0600 check on Windows (AppData ACL).
+- Verified: both zips build with all services ON; a Winsock + Mbed TLS probe
+  under Wine did verified HTTPS, rejected self-signed.badssl.com, fetched
+  Gopher and reported "Connection refused". Not yet run on real Windows,
+  and the full GUI exe was not exercised under Wine.
+- Still off on Windows (platform-bound): thumtoo / libvips page viewer,
+  FontConfig, pandoc import, speech-dispatcher TTS (Unix socket),
+  `headless:` bot-wall and LSP subprocesses.
+
 ## Status (2026-12-05) — README refresh
 
 - README.md brought up to date with the work since mid-November (reading

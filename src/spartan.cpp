@@ -13,7 +13,7 @@
 #include <string>
 
 #if defined(XANATOO_SPARTAN) && XANATOO_SPARTAN
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 #endif
 
 namespace xanatoo {
@@ -138,9 +138,9 @@ static std::optional<SpartanResponse> spartan_fetch_once(const SpartanUrl& u,
   req << u.host << ' ' << u.path << ' ' << data.size() << "\r\n";
   if (!data.empty()) req << data;
   std::string reqs = req.str();
-  ssize_t w = ::write(fd, reqs.data(), reqs.size());
+  ssize_t w = sock_send(fd, reqs.data(), reqs.size());
   if (w < 0 || static_cast<size_t>(w) != reqs.size()) {
-    ::close(fd);
+    sock_close(fd);
     if (err) *err = "spartan write failed";
     return std::nullopt;
   }
@@ -148,10 +148,10 @@ static std::optional<SpartanResponse> spartan_fetch_once(const SpartanUrl& u,
   std::string raw;
   char buf[4096];
   for (;;) {
-    ssize_t n = ::read(fd, buf, sizeof(buf));
+    ssize_t n = sock_recv(fd, buf, sizeof(buf));
     if (n <= 0) break;
     if (transfer_cancelled()) {
-      ::close(fd);
+      sock_close(fd);
       if (err) *err = transfer_cancelled_error();
       return std::nullopt;
     }
@@ -159,7 +159,7 @@ static std::optional<SpartanResponse> spartan_fetch_once(const SpartanUrl& u,
     meter_bytes(static_cast<size_t>(n));
     if (raw.size() > 8 * 1024 * 1024) break;
   }
-  ::close(fd);
+  sock_close(fd);
 
   // Response: STATUS SP META\r\n BODY
   size_t line_end = raw.find("\r\n");

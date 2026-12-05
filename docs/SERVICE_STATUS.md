@@ -45,8 +45,9 @@ checked.
 
 "Browser build" means the WebAssembly edition. It reads only sites that
 send CORS headers and has no raw sockets (`docs/PORTS.md` "Network in the
-browser"). The minimal Windows port has no network clients at all (CMake turns
-the plain-TCP small-net clients off on Windows too).
+browser"). The Windows builds have every native client (Winsock + Mbed TLS,
+`docs/PORTS.md` "Network on Windows"), except what needs a subprocess: the
+`headless:` bot-wall fetch.
 Measured CORS (2026-12-05): Mastodon, GitHub / GitLab / Codeberg,
 archive.org, Stack Exchange and Bluesky send
 `Access-Control-Allow-Origin: *`. Discourse and Flarum depend on the

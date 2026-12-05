@@ -12,7 +12,7 @@
 #include <string>
 
 #if defined(XANATOO_NEX) && XANATOO_NEX
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 #endif
 
 namespace xanatoo {
@@ -161,9 +161,9 @@ std::optional<NexResponse> nex_fetch(std::string_view url, std::string* err) {
 
   // Spec: send the path (may be empty). CRLF is accepted by most servers.
   std::string req = u->path + "\r\n";
-  ssize_t w = ::write(fd, req.data(), req.size());
+  ssize_t w = sock_send(fd, req.data(), req.size());
   if (w < 0 || static_cast<size_t>(w) != req.size()) {
-    ::close(fd);
+    sock_close(fd);
     if (err) *err = "nex write failed";
     return std::nullopt;
   }
@@ -171,10 +171,10 @@ std::optional<NexResponse> nex_fetch(std::string_view url, std::string* err) {
   std::string data;
   char buf[4096];
   for (;;) {
-    ssize_t n = ::read(fd, buf, sizeof(buf));
+    ssize_t n = sock_recv(fd, buf, sizeof(buf));
     if (n <= 0) break;
     if (transfer_cancelled()) {
-      ::close(fd);
+      sock_close(fd);
       if (err) *err = transfer_cancelled_error();
       return std::nullopt;
     }
@@ -182,7 +182,7 @@ std::optional<NexResponse> nex_fetch(std::string_view url, std::string* err) {
     meter_bytes(static_cast<size_t>(n));
     if (data.size() > 8 * 1024 * 1024) break;
   }
-  ::close(fd);
+  sock_close(fd);
 
   NexResponse resp;
   resp.final_url = u->canonical;

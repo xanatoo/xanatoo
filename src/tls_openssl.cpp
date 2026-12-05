@@ -13,8 +13,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509v3.h>
 
-#include <arpa/inet.h>
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 
 #include <algorithm>
 #include <cerrno>
@@ -519,7 +518,7 @@ void TlsStream::close() {
     impl_->ctx = nullptr;
   }
   if (impl_->fd >= 0) {
-    ::close(impl_->fd);
+    sock_close(impl_->fd);
     impl_->fd = -1;
   }
 }

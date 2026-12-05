@@ -199,18 +199,19 @@ snapshot; @version-note@</p>
   <li><a class="row" href="downloads/r36s/xanatoo.zip">
     <span class="name">R36S &amp; ArkOS handhelds</span><span class="rev">@version-r36s@</span><span class="lead"></span><span class="what">PortMaster zip</span></a></li>
   <li><a class="row" href="downloads/@file-win64@">
-    <span class="name">Windows 64-bit</span><span class="rev">@version-win64@</span><span class="lead"></span><span class="what">ZIP · offline edition</span></a></li>
+    <span class="name">Windows 64-bit</span><span class="rev">@version-win64@</span><span class="lead"></span><span class="what">ZIP · early edition</span></a></li>
   <li><a class="row" href="downloads/@file-win32@">
-    <span class="name">Windows 32-bit</span><span class="rev">@version-win32@</span><span class="lead"></span><span class="what">ZIP · offline edition</span></a></li>
+    <span class="name">Windows 32-bit</span><span class="rev">@version-win32@</span><span class="lead"></span><span class="what">ZIP · early edition</span></a></li>
   <li><a class="row" href="wasm/">
     <span class="name">Try in your browser</span><span class="rev">@version-wasm@</span><span class="lead"></span><span class="what">WASM · limited online · open ↗</span></a></li>
   <li><div class="row">
     <span class="name">Linux &amp; macOS</span><span class="lead"></span><span class="what">with Nix, below</span></div></li>
 </ul>
 
-<p class="ver">The Windows versions are early <em>offline</em> editions: they
-include the editor, local document readers and passage links, but none of
-the in-app network services. The browser version
+<p class="ver">The Windows versions are early editions with the editor, the
+document readers, passage links and the network services (web pages, feeds,
+forums, Wikipedia, Nostr, Gemini, Gopher and more); the PDF / DjVu page
+viewer is not in them yet. The browser version
 reaches the services whose servers allow requests from other web pages
 (Wikipedia, Hacker News, Mastodon, Bluesky, Lemmy, Matrix, GitHub, the
 Internet Archive, video sites, some feeds and forums) and all of Nostr; most
@@ -248,9 +249,9 @@ nix run github:xanatoo/xanatoo -- wikipedia:Ted_Nelson</pre>
   <summary>Windows 32- and 64-bit</summary>
   <p>Download the ZIP matching your Windows architecture and extract the whole
   directory. Run <code>bin/xanatoo.exe</code>; the included libraries, styles,
-  toolbar icons, examples and fonts must stay alongside it. These are initial
-  MinGW-w64 builds without any of the built-in network readers. Ordinary
-  web links can still open in your default browser.</p>
+  toolbar icons, examples, fonts and certificates must stay alongside it.
+  These are initial MinGW-w64 builds; the network readers use Windows
+  sockets and check certificates against the Windows store.</p>
 </details>
 <details>
   <summary>WebAssembly — try it in a browser</summary>

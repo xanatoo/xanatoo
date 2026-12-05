@@ -35,14 +35,7 @@
 
 #if defined(XANATOO_NOSTR) && XANATOO_NOSTR
 #include "xanatoo/net_address.hpp"
-#include <arpa/inet.h>
-#include <fcntl.h>
-#include <poll.h>
-#include <errno.h>
-#include <netdb.h>
-#include <netinet/in.h>
-#include <sys/socket.h>
-#include <unistd.h>
+#include "xanatoo/socket.hpp"
 #if defined(__EMSCRIPTEN__)
 // Browser build: relays are reached through the browser's WebSocket
 // (TLS by the browser; no CORS for WebSockets). See ws_connect below.
@@ -747,39 +740,6 @@ bool parse_wss_url(std::string_view url, std::string& host, std::string& path,
   return !host.empty();
 }
 
-#if !defined(__EMSCRIPTEN__)
-bool tcp_connect_timeout(int fd, const sockaddr* addr, socklen_t len,
-                         int timeout_ms) {
-  int flags = fcntl(fd, F_GETFL, 0);
-  if (flags < 0) return false;
-  if (fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) return false;
-  int rc = ::connect(fd, addr, len);
-  if (rc == 0) {
-    fcntl(fd, F_SETFL, flags);
-    return true;
-  }
-  if (errno != EINPROGRESS) {
-    fcntl(fd, F_SETFL, flags);
-    return false;
-  }
-  pollfd pfd{};
-  pfd.fd = fd;
-  pfd.events = POLLOUT;
-  rc = ::poll(&pfd, 1, timeout_ms);
-  if (rc <= 0) {
-    fcntl(fd, F_SETFL, flags);
-    return false;
-  }
-  int soerr = 0;
-  socklen_t sl = sizeof(soerr);
-  if (getsockopt(fd, SOL_SOCKET, SO_ERROR, &soerr, &sl) < 0 || soerr != 0) {
-    fcntl(fd, F_SETFL, flags);
-    return false;
-  }
-  fcntl(fd, F_SETFL, flags);
-  return true;
-}
-#endif
 
 std::string normalize_relay_url(std::string r) {
   return nostr_normalize_relay(r);
@@ -798,6 +758,7 @@ bool ws_connect(WsConn& c, const std::string& url, std::string* err,
   }
   if (path.empty()) path = "/";
 
+  net_startup();
   addrinfo hints{};
   hints.ai_socktype = SOCK_STREAM;
   // Prefer IPv4 first: many handheld networks mishandle AAAA for relays.
@@ -819,15 +780,13 @@ bool ws_connect(WsConn& c, const std::string& url, std::string* err,
   for (addrinfo* p = res; p; p = p->ai_next) {
     if (public_only && !public_ip_address(p->ai_addr)) continue;
     attempted = true;
-    fd = ::socket(p->ai_family, p->ai_socktype, p->ai_protocol);
+    fd = sock_open(p->ai_family, p->ai_socktype, p->ai_protocol);
     if (fd < 0) continue;
-    timeval tv{};
-    tv.tv_sec = 5;
-    tv.tv_usec = 0;
-    setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
-    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
-    if (tcp_connect_timeout(fd, p->ai_addr, p->ai_addrlen, 4000)) break;
-    ::close(fd);
+    sock_set_timeouts(fd, 5);
+    if (sock_connect_timeout(fd, p->ai_addr,
+                             static_cast<socklen_t>(p->ai_addrlen), 4000))
+      break;
+    sock_close(fd);
     fd = -1;
   }
   freeaddrinfo(res);

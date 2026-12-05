@@ -2,37 +2,52 @@
 
 The Windows and WebAssembly packages use a reduced feature set. They run
 the same document model, SDL3 rendering, FreeType typography, editor, and
-hypertext navigation as the Linux application; network and storage backends
-come across one platform at a time.
+hypertext navigation as the Linux application. Windows has the native
+network clients and SQLite storage; the browser build brings what its fetch
+and IndexedDB allow.
 
 | | Windows (32/64-bit) | WebAssembly (flake build) |
 |---|---|---|
-| Network | none: offline | browser fetch + WebSocket, CORS-open services and Nostr ("Network in the browser") |
-| Storage | text files (settings, bookmarks); no revision store, visit graph or snapshots | SQLite in IndexedDB ("Storage") |
+| Network | every native service over Winsock + Mbed TLS ("Network on Windows") | browser fetch + WebSocket, CORS-open services and Nostr ("Network in the browser") |
+| Storage | SQLite (revisions, history, bookmarks, cookies, Nostr) | SQLite in IndexedDB ("Storage") |
 | PDF / DjVu / comics | no | page viewer through thumtoo |
-| Remote images, downloads | n/a | not yet |
+| Remote images, downloads | native HTTP client | not yet |
 | Pandoc, subprocesses, FontConfig | no | no |
 
 `XANATOO_MINIMAL_PORT` defaults to **ON** for Windows (32- and 64-bit) and
-Emscripten, and **OFF** elsewhere. It disables:
+Emscripten, and **OFF** elsewhere. On Windows it disables only FontConfig
+and thumtoo/libvips. Elsewhere (Emscripten, or a minimal build on a Unix
+host) it disables:
 
 - FontConfig, SQLite and thumtoo/libvips (the WebAssembly build brings thumtoo
   and SQLite back, see below);
 - the native TLS/HTTP clients (Gemini, Hacker News, Reddit, Lemmy, Nostr,
   feeds, Wikipedia, web pages, and remote ebooks; the WebAssembly build turns
   the CORS-capable ones back on over the browser's fetch);
-- the plain-TCP clients (Gopher, Finger, Spartan, Nex, NNTP) on Windows and
-  Emscripten. A minimal build on a Unix host keeps them.
+- on Emscripten also the plain-TCP clients (Gopher, Finger, Spartan, Nex,
+  NNTP). A minimal build on a Unix host keeps them.
 
-Without the WebAssembly prefixes this keeps the required third-party
-dependencies to SDL and FreeType. Fonts
+A minimal Unix build needs only SDL and FreeType. Fonts
 are loaded from `share/xanatoo/fonts/` (bundled DejaVu faces, Latin Modern
 Math for TeX formulas); images fall
 back to the built-in stb_image decoders. Local Markdown, Org, structured
 documents, simplified HTML, direct EPUB import, editing, links, and the
 document UI remain available. An external `http(s)` link can still open in
-the system browser via SDL3; it cannot open through xanatoo's native network
-reader in these builds. Pandoc subprocess imports are unavailable.
+the system browser via SDL3. Pandoc subprocess imports are unavailable on
+both ports.
+
+### Network on Windows
+
+All socket code goes through `xanatoo/socket.hpp` (`src/socket.cpp`): BSD
+sockets on Unix, Winsock 2 on Windows, with a socket kept as an `int`
+everywhere. TLS is Mbed TLS (`XANATOO_TLS` defaults to `mbedtls` on WIN32;
+nixpkgs' OpenSSL does not cross-build for MinGW). Certificates are verified
+against the Windows `ROOT` store plus the Mozilla bundle shipped as
+`share/xanatoo/certs/ca-bundle.crt`. Nostr signing takes its randomness from
+`BCryptGenRandom`. The HTTP cookie jar relies on the per-user AppData ACL
+(the POSIX owner / 0600 check does not apply). Still off on Windows: thumtoo,
+FontConfig, the pandoc import, speech-dispatcher text to speech (a Unix
+socket), and the `headless:` bot-wall and LSP subprocesses.
 
 ## Canonical Nix builds and CI
 
@@ -102,7 +117,8 @@ the regular toolbar/chrome scale to fit its 640×480 screen; Edit → Preference
 can change the saved UI scale.
 
 For an alternative local MINGW64 (or MINGW32) shell, install the corresponding
-`mingw-w64-...-gcc`, `cmake`, `ninja`, `SDL3`, and `freetype` packages and run:
+`mingw-w64-...-gcc`, `cmake`, `ninja`, `pkgconf`, `SDL3`, `freetype`,
+`sqlite3`, `mbedtls` and `libsecp256k1` packages and run:
 
 ```sh
 cmake -S . -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -249,7 +265,8 @@ the Windows or WebAssembly binaries will run.
 
 Next steps: run each artifact on its actual platform, fix any platform-specific
 compiler/runtime issues; implement browser file export, remote images and
-downloads in the browser; then bring a socket/TLS backend to Windows (the
-browser already has its fetch transport) before turning services on there. Do not
+downloads in the browser; try the Windows network services on real Windows
+(so far checked under Wine: HTTPS with verification, a refused self-signed
+host, Gopher). Do not
 disable `XANATOO_MINIMAL_PORT` on these targets unless their dependencies and
 platform implementations have been validated.

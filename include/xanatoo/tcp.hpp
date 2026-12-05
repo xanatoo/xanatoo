@@ -9,7 +9,8 @@
 
 namespace xanatoo {
 
-// Connected SOCK_STREAM fd, or -1. Caller owns the fd (close with ::close).
+// Connected SOCK_STREAM socket, or -1. Caller owns it (close with
+// sock_close, socket.hpp).
 // `public_only`: skip private / loopback addresses (untrusted discovery).
 int tcp_connect(const std::string& host, int port, std::string* err = nullptr,
                 bool public_only = false);

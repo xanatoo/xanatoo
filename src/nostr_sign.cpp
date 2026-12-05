@@ -26,7 +26,10 @@
 #include <secp256k1.h>
 #include <secp256k1_extrakeys.h>
 #include <secp256k1_schnorrsig.h>
-#if !defined(_WIN32)
+#if defined(_WIN32)
+#include <windows.h>
+#include <bcrypt.h>
+#else
 #include <cerrno>
 #include <fcntl.h>
 #include <unistd.h>
@@ -288,8 +291,8 @@ bool equal_ct(const unsigned char* a, const unsigned char* b, size_t n) {
 // kernels block getrandom() for a minute after boot (mk/android/mbedtls).
 bool random_bytes(unsigned char* p, size_t n) {
 #if defined(_WIN32)
-  (void)p; (void)n;
-  return false;
+  return BCryptGenRandom(nullptr, p, static_cast<ULONG>(n),
+                         BCRYPT_USE_SYSTEM_PREFERRED_RNG) == 0;
 #elif defined(__EMSCRIPTEN__)
   // crypto.getRandomValues, at most 256 bytes per call.
   for (size_t got = 0; got < n;) {
