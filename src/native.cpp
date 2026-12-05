@@ -136,6 +136,61 @@ std::string web_url_for(std::string_view ref) {
   return {};
 }
 
+std::string bare_service_address(std::string_view address) {
+  trim_ascii(address);
+  const size_t colon = address.find(':');
+  if (colon == std::string_view::npos || colon == 0) return {};
+  for (char c : address.substr(colon + 1))
+    if (c != '/') return {};  // a host, path or query: leave it alone
+  const std::string scheme = ascii_lower(address.substr(0, colon));
+  struct Landing {
+    const char* scheme;
+    const char* target;
+  };
+  // Live homes first. A guide is the installed page (datadir:), the same
+  // files the Services menu opens.
+  static constexpr Landing kLandings[] = {
+      {"twitter", "datadir:examples/directory/social.md"},
+      {"fxtwitter", "datadir:examples/directory/social.md"},
+      {"wikipedia", "wikipedia:Main_Page"},
+      {"ia", "ia:prelinger"},
+      {"nostr", "nostr:recent"},
+      {"matrix", "matrix:directory/matrix.org"},
+      {"youtube", "datadir:examples/services/youtube.md"},
+      {"odysee", "odysee:search?s=linux"},
+      {"dailymotion", "dailymotion:search?search=documentary"},
+      {"peertube", "datadir:examples/services/peertube.md"},
+      {"lemmy", "datadir:examples/services/lemmy.md"},
+      {"discourse", "datadir:examples/services/discourse.md"},
+      {"flarum", "datadir:examples/services/flarum.md"},
+      {"stackexchange", "datadir:examples/services/stackexchange.md"},
+      {"mastodon", "datadir:examples/services/mastodon.md"},
+      {"threads", "datadir:examples/services/threads.md"},
+      {"activitypub", "datadir:examples/services/activitypub.md"},
+      {"bluesky", "bsky:"},
+      {"gemini", "datadir:examples/services/gemini.md"},
+      {"gopher", "datadir:examples/services/gopher.md"},
+      {"spartan", "datadir:examples/services/spartan.md"},
+      {"nex", "datadir:examples/services/nex.md"},
+      {"finger", "datadir:examples/finger.md"},
+      {"news", "datadir:examples/usenet.md"},
+      {"nntp", "datadir:examples/usenet.md"},
+      {"nntps", "datadir:examples/usenet.md"},
+      {"snews", "datadir:examples/usenet.md"},
+      {"feed", "datadir:examples/feeds.md"},
+      {"search", "datadir:examples/directory/search.md"},
+      {"pmc", "datadir:examples/services.md"},
+      {"wayback", "datadir:examples/services.md"},
+      {"mega", "datadir:examples/services.md"},
+      {"headless", "datadir:examples/services.md"},
+      {"git", "datadir:examples/services.md"},
+      {"sitemap", "datadir:examples/services.md"},
+  };
+  for (const Landing& l : kLandings)
+    if (scheme == l.scheme) return l.target;
+  return {};
+}
+
 std::string page_web_url(std::string_view page) {
   trim_ascii(page);
   if (is_web_url(page)) return {};

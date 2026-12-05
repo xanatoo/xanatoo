@@ -798,6 +798,19 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   hub (more entry points per service), the host directories live in
   `examples/services/*.md` (sub-pages, so not in `kExamples`). Keep menu
   and hub in step when adding a client.
+- A scheme with nothing after it (`bare_service_address` in `native.cpp`,
+  applied in `navigate_pane`) opens a live home when the client has one
+  (`wikipedia:Main_Page`, `ia:prelinger`, `nostr:recent`,
+  `matrix:directory/matrix.org`, the Odysee and Dailymotion searches) and
+  otherwise the guide the menu already uses (`twitter:` and `fxtwitter:`
+  open `examples/directory/social.md`; `lemmy:`, `discourse:`, `youtube:`
+  and the other host directories open their `examples/services/*.md`;
+  `pmc:`, `wayback:`, `mega:`, `git:`, `sitemap:` and `headless:` open
+  `examples/services.md`). Schemes whose empty form already fetches
+  (`hn:`, `reddit:`, `lobsters:`, `digg:`, `lesswrong:`, `fourchan:`,
+  `bsky:`, `github:`, `gitlab:`, `mediaccc:`) are left as they are.
+  `gemini://host` and `news://host` are not bare: only slashes may follow
+  the colon.
 - The big host lists were generated once (2026-11-21) and are plain
   Markdown now; refresh them by hand or regenerate from the same sources:
   PeerTube from `instances.joinpeertube.org/api/v1/instances` (not NSFW,

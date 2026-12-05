@@ -9280,6 +9280,30 @@ void test_wikipedia() {
             "bsky:dps2004.bsky.social/post/3n344fvjuy22t");
   EXPECT_EQ(native_url_for("https://x.com/ID_AA_Carmack"), "twitter:ID_AA_Carmack");
   EXPECT_EQ(alternate_view_url("twitter:jack/status/20"), "https://x.com/jack/status/20");
+  // A bare scheme opens a live home or the service's guide. A real ref,
+  // and a scheme whose empty form already loads, stay put.
+  EXPECT_EQ(bare_service_address("twitter:"), "datadir:examples/directory/social.md");
+  EXPECT_EQ(bare_service_address("  FXTWITTER://  "),
+            "datadir:examples/directory/social.md");
+  EXPECT_EQ(bare_service_address("twitter:NASA"), "");
+  EXPECT_EQ(bare_service_address("wikipedia:"), "wikipedia:Main_Page");
+  EXPECT_EQ(bare_service_address("ia:"), "ia:prelinger");
+  EXPECT_EQ(bare_service_address("nostr:"), "nostr:recent");
+  EXPECT_EQ(bare_service_address("matrix:"), "matrix:directory/matrix.org");
+  EXPECT_EQ(bare_service_address("youtube:"), "datadir:examples/services/youtube.md");
+  EXPECT_EQ(bare_service_address("lemmy:"), "datadir:examples/services/lemmy.md");
+  EXPECT_EQ(bare_service_address("gemini://"), "datadir:examples/services/gemini.md");
+  EXPECT_EQ(bare_service_address("gemini://geminiprotocol.net/"), "");
+  EXPECT_EQ(bare_service_address("news:"), "datadir:examples/usenet.md");
+  EXPECT_EQ(bare_service_address("news://news.gmane.io/"), "");
+  EXPECT_EQ(bare_service_address("odysee:"), "odysee:search?s=linux");
+  EXPECT_EQ(bare_service_address("feed:"), "datadir:examples/feeds.md");
+  EXPECT_EQ(bare_service_address("pmc:"), "datadir:examples/services.md");
+  EXPECT_EQ(bare_service_address("hn:"), "");
+  EXPECT_EQ(bare_service_address("reddit:"), "");
+  EXPECT_EQ(bare_service_address("bsky:"), "");
+  EXPECT_EQ(bare_service_address("github:"), "");
+  EXPECT_EQ(bare_service_address("mediaccc:"), "");
   EXPECT_EQ(web_url_for("fourchan:g/thread/1"), "https://boards.4chan.org/g/thread/1");
   EXPECT_EQ(alternate_view_url("stackexchange:superuser.com/questions/5"),
             "https://superuser.com/questions/5");

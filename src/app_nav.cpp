@@ -1276,6 +1276,10 @@ bool navigate_pane(App& app, int pi, std::string target, bool record_history,
   while (!target.empty() && (target.back() == ' ' || target.back() == '\t'))
     target.pop_back();
   if (target.empty()) return false;
+  // `twitter:` and the other empty schemes are not fetches. Open the live
+  // home, or the service's guide, instead of a missing local file.
+  if (std::string home = xanatoo::bare_service_address(target); !home.empty())
+    target = std::move(home);
   // MEGA web links carry their key in the fragment, which would be cut off
   // as a passage selector, and mega.nz needs JavaScript: open them as mega:.
   if (std::string mega = xanatoo::mega_ref_from_web_url(target); !mega.empty())

@@ -45,6 +45,12 @@ std::string native_url_for(std::string_view url);
 // "" when the page has only one form.
 std::string alternate_view_url(std::string_view url);
 
+// A scheme typed with nothing after it (`twitter:`, `gemini://`, `news:`).
+// Schemes whose empty form already loads a front page (`hn:`, `reddit:`,
+// `github:`, …) return "". The others open a live home (trending, front
+// page, recent notes) or the bundled guide for that service.
+std::string bare_service_address(std::string_view address);
+
 // One level up the page hierarchy, "" at the top or when there is none:
 //   /a/b/c.md → /a/b/ → /a/ → /      (absolute local paths, dirs end in '/')
 //   https://h/a/b?q#f → https://h/a/ → https://h/   (also gemini:// etc.)

@@ -2,6 +2,16 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-05) — Bare service addresses
+
+- Typing a scheme with nothing after it (`twitter:`, `gemini://`, `news:`)
+  opens a live home where the client has one (`wikipedia:Main_Page`,
+  `nostr:recent`, `ia:prelinger`, the Matrix.org directory, Odysee and
+  Dailymotion search) and otherwise that service's bundled guide.
+  `bare_service_address` (`native.cpp`) runs from `navigate_pane`.
+  Schemes that already load when empty (`hn:`, `reddit:`, `bsky:`,
+  `github:`, `mediaccc:`, …) are unchanged.
+
 ## Status (2026-12-05) — Video quality
 
 - PeerTube, media.ccc.de, Odysee HLS renditions and Dailymotion
