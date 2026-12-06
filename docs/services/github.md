@@ -5,7 +5,8 @@
 Enter `github:owner/repo`. [xanatoo](github:xanatoo/xanatoo) is one.
 
 Search for projects in the service strip, or use it to switch between files,
-issues and pull requests. **About** shows the README and license.
+issues and pull requests. The project address opens **About**, the README
+and license. **Files** is the tree.
 **Releases** shows release notes and downloads, and **Tags** links to tagged
 file trees. Open a file to preview it, or choose **Download** to save it.
 

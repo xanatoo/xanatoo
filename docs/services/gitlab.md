@@ -6,7 +6,8 @@ Enter `gitlab:group/project`, including every subgroup.
 [GitLab itself](gitlab:gitlab-org/gitlab) is one.
 
 The service strip searches projects and switches between files, issues and
-merge requests. **About**, **Releases** and **Tags** work as on GitHub.
+merge requests. The project address opens **About**, as on GitHub.
+**Releases** and **Tags** work the same way.
 To browse a branch, tag or commit, append `/-/tree?ref=REVISION`. Encode a
 slash in a revision as `%2F`.
 

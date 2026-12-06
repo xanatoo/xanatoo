@@ -320,11 +320,13 @@ std::optional<ServiceBar> forge_service_bar(std::string_view url) {
   if (!ref->project.empty()) {
     const auto project = project_ref(*ref);
     const auto sep = route_separator(*ref);
-    auto files = project;
-    if (!ref->revision.empty()) files += sep + "tree?ref=" + forum::url_encode(ref->revision);
+    // The project address is About. Files is the tree, keeping a revision.
+    auto files = project + sep + "tree";
+    if (!ref->revision.empty()) files += "?ref=" + forum::url_encode(ref->revision);
+    const bool home_about = ref->view == View::Home && ref->revision.empty();
     bar.rows.push_back({{}, {
-      {"Files", files, ref->view == View::Home || file_view(ref->view)},
-      {"About", project + sep + "about", ref->view == View::About},
+      {"Files", files, file_view(ref->view) || (ref->view == View::Home && !home_about)},
+      {"About", project, ref->view == View::About || home_about},
       {"Releases", project + sep + "releases", ref->view == View::Releases},
       {"Tags", project + sep + "tags", ref->view == View::Tags},
       {"Issues", project + sep + "issues", ref->view == View::Issues || ref->view == View::Issue},
@@ -1157,7 +1159,8 @@ std::optional<Document> forge_fetch(const ForgeRef& ref, std::string* err) {
     case View::About: return about_page(ref, err);
     case View::Releases: return releases_page(ref, err);
     case View::Tags: return tags_page(ref, err);
-    case View::Home: case View::Tree: return tree_page(ref, err);
+    case View::Home: return ref.revision.empty() ? about_page(ref, err) : tree_page(ref, err);
+    case View::Tree: return tree_page(ref, err);
     case View::Blob: return file_page(ref, err);
     case View::Issues: case View::Changes: return item_list(ref, err);
     case View::Issue: case View::Change: case View::Reviews:

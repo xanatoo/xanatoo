@@ -607,8 +607,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 
 ## GitHub and GitLab (`forge.hpp`)
 
-- `github:owner/repo` and `gitlab:group[/subgroup]/project` open the
-  default-branch file tree. GitLab uses gitlab.com. Routes mirror the web
+- `github:owner/repo` and `gitlab:group[/subgroup]/project` open About
+  (the README). Files are `…/tree` and `…/-/tree`. A `?ref=` on the
+  project address still opens that revision's tree. GitLab uses gitlab.com. Routes mirror the web
   sections (`issues`, GitHub `pulls` / `pull/N`, GitLab
   `-/merge_requests[/N]`). Native file routes keep the revision in
   `?ref=`, so slash-containing branches can be percent-encoded without
@@ -623,7 +624,7 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 - The built-in GitHub and GitLab search engines put a project search field
   in each service strip. Their `search?q=` refs page through GitHub's
   repository search and GitLab's public project list. Result links open
-  the native file tree for the selected project.
+  the project, which shows About.
 - About renders the default-branch README and shows license metadata and a
   link to the license file when the host exposes it. GitHub supplies README
   HTML. GitLab supplies the README URL and license via project metadata,

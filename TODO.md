@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-06) — Forge project address is About
+
+- `github:owner/repo` and `gitlab:group/project` fetch the About page
+  (README). **Files** opens `…/tree` (`…/-/tree`). `?ref=` on the project
+  address still opens that revision's tree. `…/about` remains the same page.
+
 ## Status (2026-12-06) — Archive file links stay files
 
 - `archive.org/download/ID/NAME` is no longer rewritten to `ia:ID`.
