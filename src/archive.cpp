@@ -429,6 +429,14 @@ std::string ia_ref_from_web_url(std::string_view url) {
                              "https://www.archive.org/", "http://www.archive.org/"}) {
     if (!starts_with_ci(url, p)) continue;
     std::string_view rest = url.substr(p.size());
+    // download/ID is the item. download/ID/FILE is the file (mp3, pdf,
+    // video): rewriting it to ia:ID drops the file the click asked for.
+    const size_t cut = rest.find_first_of("?#");
+    const std::string_view path = cut == std::string_view::npos ? rest : rest.substr(0, cut);
+    if (starts_with(path, "download/")) {
+      const std::string_view after = path.substr(9);
+      if (after.find('/') != std::string_view::npos && !ends_with(after, "/")) return {};
+    }
     for (std::string_view d : {"details/", "download/", "stream/", "embed/"})
       if (starts_with(rest, d)) {
         auto r = parse_ia_ref(std::string("ia:") + std::string(rest));

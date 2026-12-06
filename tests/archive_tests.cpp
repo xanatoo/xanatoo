@@ -26,7 +26,10 @@ int main() {
   assert(!parse_ia_ref("https://archive.org/details/x"));
   assert(ia_ref_string({"x", 2}) == "ia:x?page=2");
   assert(ia_ref_from_web_url("https://archive.org/details/foo?q=1") == "ia:foo");
-  assert(ia_ref_from_web_url("https://archive.org/download/foo/a.pdf") == "ia:foo");
+  assert(ia_ref_from_web_url("https://archive.org/download/foo") == "ia:foo");
+  assert(ia_ref_from_web_url("https://archive.org/download/foo/") == "ia:foo");
+  assert(ia_ref_from_web_url("https://archive.org/download/foo/a.pdf").empty());
+  assert(ia_ref_from_web_url("https://archive.org/download/foo/a.mp3?cnt=0").empty());
   assert(ia_ref_from_web_url("https://archive.org/search?query=x").empty());
   assert(ia_ref_from_web_url("https://example.com/details/foo").empty());
   assert(ia_web_url({"foo", 1}) == "https://archive.org/details/foo");

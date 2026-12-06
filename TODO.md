@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-06) — Archive file links stay files
+
+- `archive.org/download/ID/NAME` is no longer rewritten to `ia:ID`.
+  Clicking an `.mp3`, a video or a PDF on an item page opens that file.
+  `download/ID` (no file name) still opens the item.
+
 ## Status (2026-12-06) — Forge and Archive homes keep the strip
 
 - `github:`, `gitlab:` and `ia:` are not rewritten. Their fetch shows

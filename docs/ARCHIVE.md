@@ -54,7 +54,10 @@ JSON → Markdown mapping (`ia_markdown`) are pure and tested offline in
   `is_playable_url` passed into `ia_markdown`; opens the Media panel) and a
   "Watch / listen with mpv" link (`external:mpv:URL`).
 - Web URLs `archive.org/details|download|stream|embed/ID` map to `ia:ID` (native
-  toggle); search, account and Wayback pages stay web pages.
+  toggle); search, account and Wayback pages stay web pages. A file URL
+  `archive.org/download/ID/NAME` stays that URL, so an `.mp3` or video opens
+  in the Media panel and a PDF / EPUB / image takes the usual viewer or
+  download path.
 - The `ia` search engine's results link to `ia:ID`.
 
 ## Limits
