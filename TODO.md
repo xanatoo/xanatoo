@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-07) — Continuous release publishing
+
+- Asset lookup reads through the full release asset list to avoid SIGPIPE
+  and aborts on API errors before uploading. CI uses Node.js 24 versions
+  of checkout and upload-artifact.
+
 ## Status (2026-12-06) — Forge project address is About
 
 - `github:owner/repo` and `gitlab:group/project` fetch the About page

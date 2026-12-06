@@ -180,7 +180,9 @@ The website <https://xanatoo.github.io/> is built from `website/`
   success runs `nix run .#publish-build -- continuous <target> dist`, which
   swaps that target's assets on the `continuous` prerelease (temporary
   upload, then delete + rename; skips if the release already holds a newer
-  revCount), then triggers the site's `pages.yml` with the secret
+  revCount). Release asset lookup consumes the full API output so the
+  producer can finish even when the match appears early. The workflow
+  then triggers the site's `pages.yml` with the secret
   `SITE_DISPATCH_TOKEN` (fine-grained, xanatoo.github.io, Actions read and
   write). A failed target keeps its previous assets and download.
 - `pages.yml` runs `nix run github:xanatoo/xanatoo#site-from-release -- site`:

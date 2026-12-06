@@ -41,7 +41,8 @@ different commits. <target>.json names the version of each." \
 fi
 
 assets() { gh api "repos/$repo/releases/tags/$tag" --jq '.assets[] | "\(.id) \(.name)"'; }
-asset_id() { assets | awk -v n="$1" '$2 == n { print $1; exit }'; }
+# Read through EOF so gh can finish writing even after a match.
+asset_id() { assets | awk -v n="$1" '$2 == n && !found { print $1; found = 1 }'; }
 
 # The old metadata lists the previously published files. Older records
 # used a fixed name for the main download.
@@ -53,7 +54,8 @@ legacy_file() {
   esac
 }
 old_files=
-if [ -n "$(asset_id "$target.json")" ]; then
+old_meta_id=$(asset_id "$target.json")
+if [ -n "$old_meta_id" ]; then
   old_meta=$(curl -fsSL "https://github.com/$repo/releases/download/$tag/$target.json") \
     || old_meta='{}'
   old_count=$(jq -r '.revCount // 0' <<<"$old_meta")
