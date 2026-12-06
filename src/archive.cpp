@@ -6,6 +6,7 @@
 
 #include "xanatoo/html_min.hpp"
 #include "xanatoo/json_dom.hpp"
+#include "xanatoo/native.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/search.hpp"
 #include "xanatoo/util.hpp"
@@ -392,6 +393,8 @@ std::optional<IaRef> parse_ia_ref(std::string_view ref) {
     }
   }
   if (const size_t h = rest.find('#'); h != std::string_view::npos) rest = rest.substr(0, h);
+  while (starts_with(rest, "/")) rest.remove_prefix(1);
+  if (rest.empty()) return r;
   if (starts_with(rest, "uploader:")) {
     rest.remove_prefix(9);
     if (!valid_uploader(rest)) return std::nullopt;
@@ -417,6 +420,7 @@ std::string ia_ref_string(const IaRef& r) {
 std::string ia_web_url(const IaRef& r) {
   if (!r.uploader.empty())
     return "https://archive.org/search?query=" + percent_encode("uploader:\"" + r.uploader + "\"");
+  if (r.id.empty()) return "https://archive.org/";
   return "https://archive.org/details/" + r.id;
 }
 
@@ -772,6 +776,8 @@ std::optional<Document> ia_fetch(std::string_view ref, std::string* err) {
     if (err) *err = "Not an Internet Archive ref: " + std::string(ref);
     return std::nullopt;
   }
+  if (r->id.empty() && r->uploader.empty())
+    return service_guide("docs/services/archive.md", err);
   if (!r->uploader.empty()) {
     auto members = get(ia_members_url(*r), err);
     if (!members) return std::nullopt;

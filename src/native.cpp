@@ -8,6 +8,10 @@
 #include "xanatoo/native.hpp"
 
 #include "xanatoo/feed.hpp"
+#include "xanatoo/file_url.hpp"
+#include "xanatoo/locator.hpp"
+#include "xanatoo/parse.hpp"
+#include "xanatoo/paths.hpp"
 #include "xanatoo/forums.hpp"
 #include "xanatoo/nntp.hpp"
 #include "xanatoo/hackernews.hpp"
@@ -26,7 +30,12 @@
 #include "xanatoo/wikipedia.hpp"
 #include "xanatoo/youtube.hpp"
 
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+
 namespace xanatoo {
+namespace fs = std::filesystem;
 
 namespace {
 
@@ -154,7 +163,6 @@ std::string bare_service_address(std::string_view address) {
       {"twitter", "datadir:docs/services/twitter.md"},
       {"fxtwitter", "datadir:docs/services/fxtwitter.md"},
       {"wikipedia", "wikipedia:Main_Page"},
-      {"ia", "ia:prelinger"},
       {"nostr", "nostr:recent"},
       {"matrix", "matrix:directory/matrix.org"},
       {"youtube", "datadir:docs/services/youtube.md"},
@@ -190,6 +198,33 @@ std::string bare_service_address(std::string_view address) {
   for (const Landing& l : kLandings)
     if (scheme == l.scheme) return l.target;
   return {};
+}
+
+std::optional<Document> service_guide(std::string_view relative, std::string* err) {
+  const std::string path = data_file(relative);
+  if (path.empty()) {
+    if (err) *err = "The service guide is not installed.";
+    return std::nullopt;
+  }
+  std::ifstream in(path);
+  if (!in) {
+    if (err) *err = "Could not read the service guide.";
+    return std::nullopt;
+  }
+  const std::string text((std::istreambuf_iterator<char>(in)), {});
+  Document doc = parse_document(text, path);
+  const fs::path parent = fs::path(std::string(relative)).parent_path();
+  for (Node& n : doc.nodes) {
+    for (InlineSpan& s : n.spans) {
+      if (s.href.empty() || s.href.front() == '#' || !looks_like_local_path(s.href))
+        continue;
+      auto target = parse_locator(s.href);
+      const fs::path joined = parent / target.base;
+      target.base = data_address(joined.generic_string());
+      if (!target.base.empty()) s.href = format_locator(target);
+    }
+  }
+  return doc;
 }
 
 std::string page_web_url(std::string_view page) {

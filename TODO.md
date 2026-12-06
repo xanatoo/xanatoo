@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-06) — Forge and Archive homes keep the strip
+
+- `github:`, `gitlab:` and `ia:` are not rewritten. Their fetch shows
+  `docs/services/github.md`, `gitlab.md` and `archive.md`
+  (`service_guide`) at that address, so the service strip stays.
+  Relative links in the guide still open the installed pages.
+
 ## Status (2026-12-06) — Service directory lists
 
 - `docs/services/github.md`, `gitlab.md` and `archive.md` now list

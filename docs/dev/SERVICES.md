@@ -818,7 +818,7 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   `kExamples`.
 - A scheme with nothing after it (`bare_service_address` in `native.cpp`,
   applied in `navigate_pane`) opens a live home when the client has one
-  (`wikipedia:Main_Page`, `ia:prelinger`, `nostr:recent`,
+  (`wikipedia:Main_Page`, `nostr:recent`,
   `matrix:directory/matrix.org`, the Odysee and Dailymotion searches) and
   otherwise that service's page (`twitter:` → `docs/services/twitter.md`,
   `fxtwitter:` → `fxtwitter.md`, `lemmy:` / `youtube:` / `gemini://` /
@@ -826,7 +826,11 @@ Edit → Credentials…); they are read on the main thread when a load starts.
   `pmc:` / `wayback:` / `mega:` / `git:` / `sitemap:` / `headless:`
   likewise). Schemes whose empty form already fetches
   (`hn:`, `reddit:`, `lobsters:`, `digg:`, `lesswrong:`, `fourchan:`,
-  `bsky:`, `github:`, `gitlab:`, `mediaccc:`) are left as they are.
+  `bsky:`, `github:`, `gitlab:`, `ia:`, `mediaccc:`) are left as they are.
+  `github:`, `gitlab:` and `ia:` stay on that address and show
+  `docs/services/github.md`, `gitlab.md` and `archive.md`
+  (`service_guide`), so the service strip is not replaced by a
+  `datadir:` page.
   `gemini://host` and `news://host` are not bare: only slashes may follow
   the colon.
 - The big host lists were generated once (2026-11-21) and are plain

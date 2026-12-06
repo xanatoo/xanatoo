@@ -9384,7 +9384,9 @@ void test_wikipedia() {
             "datadir:docs/services/fxtwitter.md");
   EXPECT_EQ(bare_service_address("twitter:NASA"), "");
   EXPECT_EQ(bare_service_address("wikipedia:"), "wikipedia:Main_Page");
-  EXPECT_EQ(bare_service_address("ia:"), "ia:prelinger");
+  EXPECT_EQ(bare_service_address("ia:"), "");
+  EXPECT_EQ(bare_service_address("github:"), "");
+  EXPECT_EQ(bare_service_address("gitlab:"), "");
   EXPECT_EQ(bare_service_address("nostr:"), "nostr:recent");
   EXPECT_EQ(bare_service_address("matrix:"), "matrix:directory/matrix.org");
   EXPECT_EQ(bare_service_address("youtube:"), "datadir:docs/services/youtube.md");
@@ -9400,8 +9402,23 @@ void test_wikipedia() {
   EXPECT_EQ(bare_service_address("hn:"), "");
   EXPECT_EQ(bare_service_address("reddit:"), "");
   EXPECT_EQ(bare_service_address("bsky:"), "");
-  EXPECT_EQ(bare_service_address("github:"), "");
   EXPECT_EQ(bare_service_address("mediaccc:"), "");
+  {
+    const auto guide = service_guide("docs/services/github.md");
+    EXPECT(guide.has_value());
+    std::string text;
+    if (guide)
+      for (const Node& n : guide->nodes)
+        for (const InlineSpan& s : n.spans) text += s.text;
+    EXPECT(text.find("xanatoo") != std::string::npos);
+    bool saw_index = false;
+    if (guide)
+      for (const Node& n : guide->nodes)
+        for (const InlineSpan& s : n.spans)
+          if (s.href.find("datadir:docs/services/index.md") != std::string::npos)
+            saw_index = true;
+    EXPECT(saw_index);
+  }
   EXPECT_EQ(web_url_for("fourchan:g/thread/1"), "https://boards.4chan.org/g/thread/1");
   EXPECT_EQ(alternate_view_url("stackexchange:superuser.com/questions/5"),
             "https://superuser.com/questions/5");

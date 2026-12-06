@@ -50,10 +50,18 @@ std::string preferred_native_url(std::string_view url);
 std::string alternate_view_url(std::string_view url);
 
 // A scheme typed with nothing after it (`twitter:`, `gemini://`, `news:`).
-// Schemes whose empty form already loads a front page (`hn:`, `reddit:`,
-// `github:`, …) return "". The others open a live home (trending, front
-// page, recent notes) or the bundled guide for that service.
+// Schemes whose empty form already loads (`hn:`, `reddit:`, `github:`,
+// `gitlab:`, `ia:`, …) return "". `github:`, `gitlab:` and `ia:` show
+// their guide through `service_guide` without changing the address.
+// The others open a live home (trending, front page, recent notes) or
+// the bundled guide for that service.
 std::string bare_service_address(std::string_view address);
+
+// The installed Markdown guide (`docs/services/github.md`, …) as a document.
+// Relative links stay inside the installed pages. The address that showed
+// the guide is unchanged, so its service strip stays.
+std::optional<Document> service_guide(std::string_view relative,
+                                      std::string* err = nullptr);
 
 // One level up the page hierarchy, "" at the top or when there is none:
 //   /a/b/c.md → /a/b/ → /a/ → /      (absolute local paths, dirs end in '/')

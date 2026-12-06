@@ -18,7 +18,10 @@ int main() {
   assert(parse_ia_ref("ia:prelinger")->id == "prelinger");
   assert(parse_ia_ref("ia:details/foo_bar-1.2")->id == "foo_bar-1.2");
   assert(parse_ia_ref("ia:foo?page=3")->page == 3);
-  assert(!parse_ia_ref("ia:"));
+  assert(parse_ia_ref("ia:") && parse_ia_ref("ia:")->id.empty());
+  assert(parse_ia_ref("ia:/") && parse_ia_ref("ia:/")->id.empty());
+  assert(ia_ref_string(*parse_ia_ref("ia:")) == "ia:");
+  assert(ia_web_url(*parse_ia_ref("ia:")) == "https://archive.org/");
   assert(!parse_ia_ref("ia:a b"));
   assert(!parse_ia_ref("https://archive.org/details/x"));
   assert(ia_ref_string({"x", 2}) == "ia:x?page=2");

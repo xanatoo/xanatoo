@@ -1193,7 +1193,10 @@ void test_service_bars() {
   EXPECT_EQ(bar_current("lemmy:lemmy.world/c/rust"), "c/rust|");
   EXPECT_EQ(service_bar("youtube:@GoogleDevelopers")->name, "YouTube");
   EXPECT_EQ(service_bar("mediaccc:")->name, "media.ccc.de");
+  EXPECT_EQ(service_bar("ia:")->home, "ia:");
   EXPECT(service_bar("ia:prelinger").has_value());
+  EXPECT_EQ(service_bar("github:")->home, "github:");
+  EXPECT_EQ(service_bar("gitlab:")->home, "gitlab:");
   EXPECT_EQ(service_bar("gemini://geminiprotocol.net/docs/")->home,
             "gemini://geminiprotocol.net/");
   EXPECT(service_bar("gemini://a.example/")->color != 0u);

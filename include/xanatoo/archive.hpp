@@ -6,6 +6,7 @@
 // pages cannot be shown). Public JSON APIs only; no account, no posting.
 // See docs/ARCHIVE.md.
 //
+//   ia:                    the guide (docs/services/archive.md), address unchanged
 //   ia:ID                  item (book, video, audio, …): details, description,
 //                          files to download; a collection lists its members
 //   ia:ID?page=N           page N of a collection's members

@@ -289,6 +289,7 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     ServiceBar bar;
     bar.id = "ia";
     bar.name = "Internet Archive";
+    bar.home = "ia:";
     bar.color = 0x3b6ea5;
     return bar;
   }

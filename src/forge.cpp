@@ -9,6 +9,7 @@
 #include "xanatoo/http_status.hpp"
 #include "xanatoo/http_url.hpp"
 #include "xanatoo/https.hpp"
+#include "xanatoo/native.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/text_escape.hpp"
 #include "xanatoo/util.hpp"
@@ -1147,16 +1148,10 @@ std::optional<Document> forge_fetch(const ForgeRef& ref, std::string* err) {
   std::string ignored;
   if (!err) err = &ignored;
   if (ref.view == View::Search) return project_search(ref, err);
-  if (ref.project.empty()) {
-    Document doc;
-    const auto root = start_page(doc, ref.github ? "GitHub" : "GitLab");
-    forum::add_note(doc, root, "Enter " + prefix(ref) + "owner/project in the address bar.");
-    if (!ref.github)
-      forum::add_note(doc, root, "Include every group in the project path on gitlab.com.");
-    link_line(doc, root, ref.github ? "xanatoo/xanatoo" : "gitlab-org/gitlab",
-              ref.github ? "github:xanatoo/xanatoo" : "gitlab:gitlab-org/gitlab");
-    return doc;
-  }
+  if (ref.project.empty())
+    return service_guide(ref.github ? "docs/services/github.md"
+                                    : "docs/services/gitlab.md",
+                         err);
   switch (ref.view) {
     case View::Search: break;
     case View::About: return about_page(ref, err);
