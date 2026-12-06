@@ -11,7 +11,9 @@ ports, the SDL3 transition and Android.
   through `-DPROJECT_VERSION_FULL`. CMake writes that into
   `generated/xanatoo/build_version.hpp`, which only `version.cpp`
   includes, so a new string rebuilds that file (`--version`,
-  `about:`, Android `versionName`). The dev shell exports that same
+  `about:`, Android `versionName`). The Android APK build writes the
+  same header in `mk/android/scripts/build-apk.sh` (ndk-build has no
+  CMake `configure_file`) and adds `generated/` to the include path. The dev shell exports that same
   string as `XANATOO_VERSION`; `xanatoo-configure` passes it and
   `xanatoo-build` reconfigures when the CMake cache disagrees, so
   `nix develop -c xanatoo-run` matches a package build of that tree.

@@ -2,6 +2,14 @@
 
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
+## Status (2026-12-06) — Android version header
+
+- `version.cpp` includes `xanatoo/build_version.hpp`. The APK build
+  writes that header from `APP_VERSION` / `APP_REVISION_DATE`
+  (`build-apk.sh`) and includes `generated/`. The old
+  `-DXANATOO_VERSION` flags are gone; a changed string still touches
+  `version.cpp` because ndk-build does not track the header as a source.
+
 ## Status (2026-12-06) — Native views by default
 
 - Web links to pages with a native view (Wikipedia, HN, Reddit, YouTube,
