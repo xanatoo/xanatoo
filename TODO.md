@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-06) — Service directory lists
+
+- `docs/services/github.md`, `gitlab.md` and `archive.md` now list
+  projects and collections by topic. Archive leads with the Ted Nelson
+  Archive, Computer Lib, Literary Machines and the Xanadu papers.
+  GitLab entries are gitlab.com only.
+
 > **Rename (2026-10-10):** project moved from `glyphtoo` to **xanatoo** (`https://github.com/xanatoo/xanatoo.git`). Namespace, includes, binary, env vars (`XANATOO_FONT`), and docs updated. Historical bundle names below still use the `glyphtoo-NNN` prefix from before the rename.
 
 ## Status (2026-12-06) — Android version header
