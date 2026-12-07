@@ -166,6 +166,16 @@ struct Frame {
   int em_add = 0;
 };
 
+bool list_tag(std::string_view tag) {
+  return tag == "ul" || tag == "ol";
+}
+
+void append_blocks(Document& doc, NodeId parent, std::string_view html,
+                   const HtmlOptions& opt, bool root_is_chrome);
+NodeId append_chrome(Document& doc, NodeId parent, std::string role,
+                     std::string_view html, const HtmlOptions& opt,
+                     bool root_is_chrome);
+
 // <img> with a declared edge up to this is an icon in the text.
 constexpr int kIconEdge = 48;
 
@@ -207,10 +217,11 @@ class Builder {
   // Page chrome `inner` as a Chrome node at block level (`role` = what it
   // is); dropped inside running text, list items or table cells.
   void chrome_region(std::string role, std::string_view inner,
-                     const HtmlOptions& opt) {
+                     const HtmlOptions& opt, bool root_is_chrome = false) {
     if (owner() != INVALID_NODE || in_container()) return;
     close_para();
-    html_append_chrome(doc_, container(), std::move(role), inner, opt);
+    append_chrome(doc_, container(), std::move(role), inner, opt,
+                  root_is_chrome);
   }
   // A site hint builds this element's nodes (a Thread, …) at block level;
   // false (nothing built) inside running text, list items or cells.
@@ -901,7 +912,7 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
   }
 
   // Lists.
-  if (tag == "ul" || tag == "ol") {
+  if (list_tag(tag)) {
     Frame f;
     f.tag = tag;
     NodeId host = owner();
@@ -935,10 +946,10 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
       return;
     }
     block_boundary();
-    emit("• ");
     Frame f;
     f.tag = "li";
     push(std::move(f));
+    emit("• ");
     return;
   }
 
@@ -1912,11 +1923,14 @@ std::string html_to_plain(std::string_view html) {
   return out;
 }
 
-NodeId html_append_chrome(Document& doc, NodeId parent, std::string role,
-                          std::string_view html, const HtmlOptions& opt) {
+namespace {
+
+NodeId append_chrome(Document& doc, NodeId parent, std::string role,
+                     std::string_view html, const HtmlOptions& opt,
+                     bool root_is_chrome) {
   NodeId c = doc.create(NodeKind::Chrome, parent);
   doc.get(c).summary = std::move(role);
-  html_append_blocks(doc, c, html, opt);
+  append_blocks(doc, c, html, opt, root_is_chrome);
   const std::vector<NodeId> inner = doc.get(c).children;
   if (inner.size() > 1 ||
       (inner.size() == 1 && doc.get(inner[0]).kind != NodeKind::Chrome))
@@ -1936,8 +1950,8 @@ NodeId html_append_chrome(Document& doc, NodeId parent, std::string role,
   return inner.empty() ? INVALID_NODE : inner[0];
 }
 
-void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
-                        const HtmlOptions& opt) {
+void append_blocks(Document& doc, NodeId parent, std::string_view html,
+                   const HtmlOptions& opt, bool root_is_chrome) {
   Builder b(doc, parent, opt);
   size_t i = 0;
   size_t text_start = 0;
@@ -2003,8 +2017,11 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
     const bool self_close = ends_self_closed(attrs);
     // Site hints (site_hints.hpp) come before every heuristic. A drop also
     // covers void tags written <img …/>, which have no end tag to skip to.
+    // The enclosing Chrome already represents this list's chrome role.
+    // Parse the list itself while still classifying its descendants.
+    const bool chrome_root = root_is_chrome && i == 0;
     bool hinted_content = false;
-    if (opt.hint) {
+    if (opt.hint && !chrome_root) {
       HtmlHint h = opt.hint(html.data() + i);
       const auto past = [&](const char* p) {
         return static_cast<size_t>(p - html.data());
@@ -2023,12 +2040,14 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
           i = text_start = end;
           continue;
         case HtmlHint::Kind::Chrome: {
-          const size_t in = e + 1;
+          const bool keep_list = list_tag(name);
+          const size_t in = keep_list ? i : e + 1;
           const size_t in_end =
-              h.inner_end ? std::clamp(past(h.inner_end), in, end) : end;
+              !keep_list && h.inner_end
+                  ? std::clamp(past(h.inner_end), in, end) : end;
           if (opt.chrome_nodes)
             b.chrome_region(h.role.empty() ? "page part" : h.role,
-                            html.substr(in, in_end - in), opt);
+                            html.substr(in, in_end - in), opt, keep_list);
           i = text_start = end;
           continue;
         }
@@ -2087,7 +2106,8 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
       text_start = i;
       continue;
     }
-    if (opt.drop_chrome && !self_close && !one_of(name, kVoidTags)) {
+    if (opt.drop_chrome && !chrome_root && !self_close &&
+        !one_of(name, kVoidTags)) {
       std::string_view role = is_hidden(attrs) || hinted_content
                                   ? std::string_view{}
                                   : chrome_role(name, attrs);
@@ -2113,6 +2133,8 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
           role = {};
       }
       if (is_hidden(attrs) || !role.empty()) {
+        const bool keep_list = list_tag(name);
+        const size_t start = keep_list ? i : e + 1;
         i = html_element_end(html, e + 1, name);
         text_start = i;
         // Keep an icon-only link usable when its SVG or icon font is skipped.
@@ -2130,8 +2152,8 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
             (one_of(name, kBlockTags) || one_of(name, kRegionTags) ||
              std::any_of(kChromeTags.begin(), kChromeTags.end(),
                          [&](const ChromeClass& c) { return c.token == name; })))
-          b.chrome_region(std::string(role), html.substr(e + 1, i - e - 1),
-                          opt);
+          b.chrome_region(std::string(role), html.substr(start, i - start),
+                          opt, keep_list);
         continue;
       }
     }
@@ -2168,6 +2190,18 @@ void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
   }
   flush_text(html.size());
   b.finish();
+}
+
+}  // namespace
+
+NodeId html_append_chrome(Document& doc, NodeId parent, std::string role,
+                          std::string_view html, const HtmlOptions& opt) {
+  return append_chrome(doc, parent, std::move(role), html, opt, false);
+}
+
+void html_append_blocks(Document& doc, NodeId parent, std::string_view html,
+                        const HtmlOptions& opt) {
+  append_blocks(doc, parent, html, opt, false);
 }
 
 }  // namespace xanatoo

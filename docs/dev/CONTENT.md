@@ -301,6 +301,8 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - `chrome_nodes` (with `drop_chrome`): chrome blocks become Chrome nodes
   (`html_append_chrome`); inside running text, list items or cells they are
   dropped. EPUB chapters pass `keep_chrome = false` to `parse_html_page`.
+  Lists classified as chrome (such as Bootstrap's `navbar-nav`) keep their
+  list structure inside the Chrome node.
 - Used by feeds and Hacker News (`gt_quotes` for HN's "> " convention)
   and web pages (page-mode options below); also `html_to_plain`,
   `html_attr`, `resolve_url`, `html_element_end`. A quote in a start tag

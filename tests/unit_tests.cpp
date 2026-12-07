@@ -8630,6 +8630,28 @@ void test_html_page_publishing_patterns() {
     return parse_html_page(html, base, true, nullptr);
   };
   {
+    const Document doc = convert(R"(<nav><div class="collapse navbar-collapse">
+      <ul class="navbar-nav mr-auto">
+        <li class="nav-item"><a class="nav-link" href="/news/">News</a></li>
+        <li class="nav-item"><a class="nav-link" href="/docs/">Docs</a></li>
+        <li hidden>Hidden link</li>
+      </ul></div></nav><main><p>Report</p></main>)");
+    const std::string xml = serialize_xml(doc);
+    EXPECT(xml.find("summary=\"navigation\"") != std::string::npos);
+    EXPECT(xml.find("<ul ") != std::string::npos);
+    EXPECT(xml.find("href=\"https://example.org/news/\">News</a></li>") !=
+           std::string::npos);
+    EXPECT(xml.find("href=\"https://example.org/docs/\">Docs</a></li>") !=
+           std::string::npos);
+    EXPECT(xml.find("Hidden link") == std::string::npos);
+    EXPECT(xml.find("•") == std::string::npos);
+  }
+  {
+    const Document doc = convert(R"(<main><li><a href="/news/">News</a></li></main>)");
+    EXPECT(serialize_xml(doc).find(">• <a href=\"https://example.org/news/\">News</a></p>") !=
+           std::string::npos);
+  }
+  {
     const Document doc = convert(R"(<main><ul>
       <li><a href="/social"><svg aria-hidden="true"><path/></svg>
         <span class="screen-reader-text">Follow &amp; share</span></a></li>
