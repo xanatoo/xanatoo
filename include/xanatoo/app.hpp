@@ -74,8 +74,9 @@ struct App;
 // apply_ui_scale multiply them by the effective display/user scale.
 inline int kSbW = 14;
 // Strip beside the scrollbar (on the text side) for document markers.
-inline int kSbMarkW = 7;
-inline int kSbLayoutGutter = kSbW + kSbMarkW + 3;
+inline int kSbMarkW = 14;
+inline int kSbMarkGap = 3;
+inline int kSbLayoutGutter = kSbW + kSbMarkGap + kSbMarkW + 3;
 constexpr float kBlockGripW = 18.f;
 constexpr int soft_snap_px = 16;
 constexpr int soft_dock_zone = 36;

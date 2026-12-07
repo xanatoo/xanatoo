@@ -6,6 +6,9 @@
   vertical lines beside the scrollbar. The selection has its own lane and
   disappears when collapsed. Half-triangle caps mark both selection endpoints.
   Range markers and selection caps support hover and click.
+- Leave a gap between the track and the marker strip, enlarge the caps,
+  and use distinct symbols for headings, new items, bookmarks, point
+  notes and the reply target.
 
 ## Status (2026-12-07) — Speech Follow scrollbar
 

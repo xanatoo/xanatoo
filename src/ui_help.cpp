@@ -681,8 +681,9 @@ const std::vector<UiHelpTopic> kTopics = {
      "off on the speech panel to leave the page where you put it."},
     {"@scroll-marker", "Scrollbar marker",
      "Vertical lines beside the scrollbar show the span of selected text, "
-     "saved highlights, notes with text ranges and find matches. Triangles "
-     "mark chapters, sections, bookmarks, new items and the reply target. "
+     "saved highlights, notes with text ranges and find matches. Half-triangles "
+     "cap the selection. Bars mark headings, sparks mark new items, ribbons mark "
+     "bookmarks, bubbles mark point notes, and a bent arrow marks the reply target. "
      "Hover over a marker to identify it or click to go there. "
      "View → Headings on the scrollbar hides the section markers."},
     {"@document", "Page",

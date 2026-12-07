@@ -21,9 +21,9 @@ keyboard/mouse behaviour. The dock/tile model is intentionally more flexible.
 - Vertical lines beside the scrollbar show how far selected text, saved
   highlights, notes with text ranges and find matches extend through the
   document. Half-triangles mark the start and end of the selection.
-  Triangles mark chapters and sections, bookmarks, items new since
-  the last visit and the reply target. Hover over a marker to identify it
-  or click it to jump there.
+  Bars mark chapters and sections, sparks mark new items, ribbons mark
+  bookmarks, bubbles mark point notes, and a bent arrow marks the reply target.
+  Hover over a marker to identify it or click it to jump there.
 - **View → Headings on the scrollbar** toggles the section markers
   (`ViewSettings::heading_ticks`); bookmark, annotation and search markers
   stay.
