@@ -1,12 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 //
-// Scrollbar markers: sections, bookmarks, notes, new items, find hits, the
-// caret and a reply target, each a small triangle in the strip beside the
-// scrollbar that points at the track. The track itself keeps only the
-// reading trail and the thumb. Hovering a triangle names it (tooltip, Help
-// panel), clicking it goes there. Drawing, hover and click share
-// scroll_markers + scroll_marker_at.
+// Scrollbar markers share placement between drawing and pointer interaction.
+// Point markers use triangles and text ranges use vertical lines.
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/editor.hpp"
@@ -15,7 +11,6 @@
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
-#include <span>
 #include <string>
 
 namespace xanatoo::app {
@@ -87,7 +82,7 @@ xanatoo::theme::Rgb marker_color(App& app, ScrollMarkKind k) {
     case ScrollMarkKind::Bookmark:
     case ScrollMarkKind::Annotation: return rgb(app.style.bookmark);
     case ScrollMarkKind::Search: return {200, 120, 40};
-    case ScrollMarkKind::Caret: return {40, 140, 70};
+    case ScrollMarkKind::Selection: return rgb(app.renderer.selection_color());
     case ScrollMarkKind::Reply: return {204, 94, 12};
   }
   return {0, 0, 0};
@@ -109,6 +104,19 @@ bool has_markers(App& app, int pi) {
 int marker_row(App& app, Pane& p, float y) {
   return p.y + xanatoo::scroll_mark_row(y, scroll_track_content_h(app, p),
                                         static_cast<float>(p.h));
+}
+
+// Leave room for the selection alongside overlapping highlights.
+SDL_Rect range_rect(App& app, Pane& p, const ScrollMarker& m) {
+  const int width = std::max(1, kSbMarkW / 3);
+  const int offset = m.kind == ScrollMarkKind::Selection
+                         ? 0 : std::min(width, kSbMarkW - width);
+  const int x = scroll_marker_strip_x(p) +
+                (p.sb_left ? offset : kSbMarkW - width - offset);
+  const int top = marker_row(app, p, m.y);
+  const int bottom = marker_row(app, p, *m.end_y);
+  const int height = std::min(p.y + p.h - top, std::max(2, bottom - top + 1));
+  return SDL_Rect{x, top, width, height};
 }
 
 // A filled triangle whose tip is at (tip_x, y), `w` wide, pointing right
@@ -175,32 +183,6 @@ std::vector<ScrollMarker> scroll_markers(App& app, int pi) {
           mark_doc_y(app, pane, pane.bookmark_marks.items[k].range.anchor);
       if (y >= 0.f) out.push_back({ScrollMarkKind::Bookmark, y, {}, k});
     }
-  if (annotation_marks_fresh(pane))
-    for (size_t k = 0; k < pane.annotation_marks.items.size(); ++k) {
-      const float y =
-          mark_doc_y(app, pane, pane.annotation_marks.items[k].range.anchor);
-      if (y >= 0.f) out.push_back({ScrollMarkKind::Annotation, y, {}, k});
-    }
-  const bool focused = &pane == &app.panes[app.focus];
-  // Find hits (while the find bar is open).
-  if (focused && prompt_is_search(app) && !app.prompt.text.empty()) {
-    const auto& hits = find_hits(app, pane);
-    const float lh =
-        static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
-    const size_t shown = std::min(hits.size(), kMaxSearchMarks);
-    for (size_t k = 0; k < shown; ++k) {
-      const auto cp = xanatoo::caret_screen_pos(pane.layout, hits[k].anchor,
-                                                0.f, lh);
-      if (cp.valid) out.push_back({ScrollMarkKind::Search, cp.y, {}, k});
-    }
-  }
-  if (focused) {
-    const float lh =
-        static_cast<float>(layout_fonts(app, pane.layout).regular.line_height());
-    const auto cp = xanatoo::caret_screen_pos(pane.layout, pane.sel.focus,
-                                              0.f, lh);
-    if (cp.valid) out.push_back({ScrollMarkKind::Caret, cp.y, {}, 0});
-  }
   // The comment a reply is written to; the block map approximates its
   // position outside the virtualised layout band.
   if (is_reply_target(app, pane)) {
@@ -215,6 +197,32 @@ std::vector<ScrollMarker> scroll_markers(App& app, int pi) {
     if (y >= 0.f)
       out.push_back({ScrollMarkKind::Reply, y, app.reply.node, 0});
   }
+  const auto add_range = [&](ScrollMarkKind kind,
+                             const xanatoo::Selection& range, size_t item) {
+    const float a = mark_doc_y(app, pane, range.anchor);
+    const float b = range.empty() ? a : mark_doc_y(app, pane, range.focus);
+    if (a < 0.f && b < 0.f) return;
+    if (range.empty()) {
+      out.push_back({kind, a, {}, item});
+    } else {
+      const float start = a < 0.f ? b : a;
+      const float end = b < 0.f ? a : b;
+      const auto [top, bottom] = std::minmax(start, end);
+      out.push_back({kind, top, {}, item, bottom});
+    }
+  };
+  if (annotation_marks_fresh(pane))
+    for (size_t k = 0; k < pane.annotation_marks.items.size(); ++k)
+      add_range(ScrollMarkKind::Annotation, pane.annotation_marks.items[k].range,
+                k);
+  if (pi == app.focus && prompt_is_search(app) && !app.prompt.text.empty()) {
+    const auto& hits = find_hits(app, pane);
+    const size_t shown = std::min(hits.size(), kMaxSearchMarks);
+    for (size_t k = 0; k < shown; ++k)
+      add_range(ScrollMarkKind::Search, hits[k], k);
+  }
+  if (!pane.sel.empty())
+    add_range(ScrollMarkKind::Selection, pane.sel, 0);
   return out;
 }
 
@@ -225,10 +233,20 @@ std::optional<ScrollMarker> scroll_marker_at(App& app, int pi, int x, int y) {
   if (x < sx - 1 || x > sx + kSbMarkW || y < p.y || y >= p.y + p.h)
     return std::nullopt;
   const std::vector<ScrollMarker> marks = scroll_markers(app, pi);
+  const int reach = kSbMarkW / 2 + 2;
   std::vector<int> rows;
   rows.reserve(marks.size());
-  for (const ScrollMarker& m : marks) rows.push_back(marker_row(app, p, m.y));
-  const int k = xanatoo::nearest_scroll_mark(rows, y, kSbMarkW / 2 + 2);
+  for (const ScrollMarker& m : marks) {
+    if (m.end_y) {
+      const SDL_Rect r = range_rect(app, p, m);
+      rows.push_back(x >= r.x && x < r.x + r.w
+                         ? std::clamp(y, r.y, r.y + r.h - 1)
+                         : p.y - reach - 1);
+    } else {
+      rows.push_back(marker_row(app, p, m.y));
+    }
+  }
+  const int k = xanatoo::nearest_scroll_mark(rows, y, reach);
   if (k < 0) return std::nullopt;
   return marks[static_cast<size_t>(k)];
 }
@@ -261,7 +279,10 @@ std::string scroll_marker_tip(App& app, int pi, const ScrollMarker& m) {
     case ScrollMarkKind::Annotation:
       if (m.item < p.annotation_marks.items.size()) {
         const AnnotationMark& a = p.annotation_marks.items[m.item];
-        tip = a.kind.empty() ? "Note" : "Note (" + a.kind + ")";
+        if (a.kind == "highlight")
+          tip = "Highlight";
+        else
+          tip = a.kind.empty() ? "Note" : "Note (" + a.kind + ")";
         if (!a.body.empty()) tip += ": " + excerpt(a.body);
       }
       break;
@@ -274,7 +295,7 @@ std::string scroll_marker_tip(App& app, int pi, const ScrollMarker& m) {
                "\xE2\x80\x9D";
       break;
     }
-    case ScrollMarkKind::Caret: tip = "Caret"; break;
+    case ScrollMarkKind::Selection: tip = "Selection"; break;
     case ScrollMarkKind::Reply:
       tip = app.reply.author.empty() ? "Replying to this comment"
                                      : "Replying to " + app.reply.author;
@@ -305,7 +326,7 @@ void jump_to_scroll_marker(App& app, int pi, const ScrollMarker& m) {
       reset_blink(app);
       return;
     }
-    case ScrollMarkKind::Caret:
+    case ScrollMarkKind::Selection:
       scroll_caret_into_view(app, p);
       return;
     case ScrollMarkKind::Section:
@@ -335,7 +356,13 @@ void draw_scroll_markers(App& app, int pi) {
   for (const ScrollMarker& m : marks) {
     const int y = marker_row(app, p, m.y);
     const xanatoo::theme::Rgb c = marker_color(app, m.kind);
-    if (m.kind == ScrollMarkKind::Subsection) {
+    if (m.end_y) {
+      const SDL_Rect r = range_rect(app, p, m);
+      const bool hot = app.hover.scroll_marker_pane == pi &&
+                       app.hover.scroll_marker.kind == m.kind &&
+                       app.hover.scroll_marker.item == m.item;
+      xanatoo::theme::fill(app.sdl, r, hot ? darker(c) : c);
+    } else if (m.kind == ScrollMarkKind::Subsection) {
       // Smaller, set back from the track: chapters stand out.
       const int sw = std::max(3, w * 2 / 3);
       triangle(app.sdl, tip_x, y, sw, std::max(1, half * 2 / 3), right, c);
@@ -343,10 +370,10 @@ void draw_scroll_markers(App& app, int pi) {
       triangle(app.sdl, tip_x, y, w, half, right, c);
     }
   }
-  // The hovered one: a line across the track ties it to its place, and it
-  // is drawn again on top.
+  // Draw the hovered point marker on top with a line across the track.
   if (app.hover.scroll_marker_pane == pi) {
     const ScrollMarker& m = app.hover.scroll_marker;
+    if (m.end_y) return;
     const int y = marker_row(app, p, m.y);
     const xanatoo::theme::Rgb c = marker_color(app, m.kind);
     const xanatoo::theme::Rgb e = darker(c);

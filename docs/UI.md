@@ -18,12 +18,11 @@ keyboard/mouse behaviour. The dock/tile model is intentionally more flexible.
   margins, text width, line spacing, justification and style sheets. **View**
   holds reading modes, document/source representations and viewing overlays;
   edit-only **Format** remains reserved for document formatting actions.
-- Scrollbar markers are small triangles in a strip beside the track that
-  point at it (the track itself keeps only the reading trail and the thumb):
-  chapters and sections, bookmarks and notes, items new since the last
-  visit, find matches, the caret and a reply target. Hovering one names it
-  (tooltip; the Help panel explains the colours) and draws its line across
-  the track; a click goes there.
+- Vertical lines beside the scrollbar show how far selected text, saved
+  highlights, notes with text ranges and find matches extend through the
+  document. Triangles mark chapters and sections, bookmarks, items new since
+  the last visit and the reply target. Hover over a marker to identify it
+  or click it to jump there.
 - **View → Headings on the scrollbar** toggles the section markers
   (`ViewSettings::heading_ticks`); bookmark, annotation and search markers
   stay.

@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-07) — Scrollbar text ranges
+
+- Show selected text, saved highlights, ranged notes and find matches as
+  vertical lines beside the scrollbar. The selection has its own lane and
+  disappears when collapsed. Range markers support hover and click.
+
 ## Status (2026-12-07) — Speech Follow scrollbar
 
 - Speech Follow uses the Speech panel's red on the bold hatched track and

@@ -73,7 +73,7 @@ struct App;
 // Chrome metrics in px at ui scale 1. Variables, not constants: app_init and
 // apply_ui_scale multiply them by the effective display/user scale.
 inline int kSbW = 14;
-// Strip beside the scrollbar (on the text side) for the marker triangles.
+// Strip beside the scrollbar (on the text side) for document markers.
 inline int kSbMarkW = 7;
 inline int kSbLayoutGutter = kSbW + kSbMarkW + 3;
 constexpr float kBlockGripW = 18.f;
@@ -278,9 +278,9 @@ struct SectionMark {
   xanatoo::NodeId node = xanatoo::INVALID_NODE;  // the Section or heading
 };
 
-// A marker beside a document scrollbar (app_scrollmarks.cpp): a small
-// triangle in the strip next to the track that points at it. Hovering names
-// it, clicking jumps there. Collected per frame by scroll_markers; `item`
+// A point or range beside a document scrollbar (app_scrollmarks.cpp).
+// Hovering names it, clicking jumps there. Collected per frame by
+// scroll_markers; `item`
 // indexes the pane's bookmark / annotation marks or the find hits.
 enum class ScrollMarkKind : uint8_t {
   Section,     // top-level section / heading
@@ -289,7 +289,7 @@ enum class ScrollMarkKind : uint8_t {
   Bookmark,
   Annotation,
   Search,      // find hit (while the find bar is open)
-  Caret,       // the focused view's caret
+  Selection,   // the pane's current text selection
   Reply,       // the comment a reply is being written to
 };
 struct ScrollMarker {
@@ -297,6 +297,7 @@ struct ScrollMarker {
   float y = 0.f;  // document space
   xanatoo::NodeId node = xanatoo::INVALID_NODE;
   size_t item = 0;
+  std::optional<float> end_y = std::nullopt;  // lower endpoint of a range
 };
 struct ScrollMarks {
   uint64_t layout_gen = 0;  // 0 = not built
@@ -865,7 +866,7 @@ struct Hover {
   int quote_pane = -1;
   std::string annotation;  // note id whose passage tab is hovered
   int annotation_pane = -1;
-  ScrollMarker scroll_marker;  // marker triangle beside a scrollbar
+  ScrollMarker scroll_marker;  // marker beside a scrollbar
   int scroll_marker_pane = -1;
   bool chrome_notice = false;  // reader mode notice ("Show all")
 };
@@ -3445,7 +3446,7 @@ std::optional<ScrollMarker> scroll_marker_at(App& app, int pi, int x, int y);
 std::string scroll_marker_tip(App& app, int pi, const ScrollMarker& m);
 // Go to the marker: section top, bookmark / note passage, find hit, …
 void jump_to_scroll_marker(App& app, int pi, const ScrollMarker& m);
-// The triangles of view `pi` (after its scrollbar).
+// The markers of view `pi` (after its scrollbar).
 void draw_scroll_markers(App& app, int pi);
 double speech_position(const App& app);
 double speech_duration(const App& app);
