@@ -91,6 +91,7 @@ void remove_subscription(App& app, const std::string& address) {
       app.subscriptions.end());
   if (app.subscriptions.size() != n) {
     save_subscriptions(app.subscriptions);
+    sync_subscription_pins(app);
     flash_status(app, "Removed subscription");
   }
 }
@@ -158,6 +159,19 @@ void poll_subscriptions(App& app) {
   }
 }
 
+void sync_subscription_pins(App& app) {
+  std::vector<std::string> ids;
+  ids.reserve(app.subscriptions.size());
+  for (auto& s : app.subscriptions) {
+    if (s.page_snapshot.empty()) {
+      const auto found = xanatoo::snapshots_of(s.address, 1);
+      if (!found.empty()) s.page_snapshot = found.front().id;
+    }
+    if (!s.page_snapshot.empty()) ids.push_back(s.page_snapshot);
+  }
+  xanatoo::snapshot_set_pins("subscription", ids);
+}
+
 void finish_subscription_fetch(App& app, const FetchJob& job) {
   Subscription* s = lookup(app, job.url);
   // Removing and readding a subscription must not let an old result overwrite
@@ -180,6 +194,19 @@ void finish_subscription_fetch(App& app, const FetchJob& job) {
     if (ids.empty()) {
       s->error = "Empty document";
     } else {
+      // Keep the page the check just built. The menu opens that copy
+      // (find_cached_page) instead of fetching it again.
+      if (!job.shared->sent_http_cookies) {
+        const std::string id = xanatoo::snapshot_store(
+            job.url, *job.shared->doc,
+            job.shared->raw_source ? &*job.shared->raw_source : nullptr,
+            job.shared->observed.content_type,
+            job.shared->service ? job.shared->service : "");
+        if (!id.empty()) {
+          s->page_snapshot = id;
+          sync_subscription_pins(app);
+        }
+      }
       const uint32_t new_count = subscription_update(*s, std::move(ids), s->checked_at);
       if (s->title == s->address && !job.shared->doc->meta.title.empty())
         s->title = job.shared->doc->meta.title.substr(0, 180);

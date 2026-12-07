@@ -61,6 +61,12 @@
 
 namespace xanatoo::app {
 
+void trim_page_cache(std::vector<CachedPage>& pages);
+
+constexpr size_t kPageCacheMax = 16;
+constexpr size_t kHeldPageCacheMax = 64;
+constexpr Uint32 kPageCacheTtl = 5 * 60 * 1000;
+
 namespace {
 
 // The page of an address that turned out to be sound or video (in place of
@@ -73,9 +79,6 @@ xanatoo::Document media_page(App& app, const std::string& url) {
                                      "\n\nPlays in the Media panel.\n\n`" + url + "`\n",
                                  {});
 }
-
-constexpr size_t kPageCacheMax = 16;
-constexpr Uint32 kPageCacheTtl = 5 * 60 * 1000;
 
 // A small-net answer that is a picture (by its bytes, whatever the MIME type
 // or item type says) goes into the remote image cache, so the page is that
@@ -933,16 +936,18 @@ std::string short_target(const std::string& url) {
 }
 
 void cache_page(App& app, const FetchJob& job) {
+  if (job.shared->sent_http_cookies) return;
   auto& c = app.page_cache;
   c.erase(std::remove_if(c.begin(), c.end(),
                          [&](const CachedPage& e) { return e.url == job.url; }),
           c.end());
-  if (job.shared->sent_http_cookies) return;
-  c.push_back({job.url, job.shared->final_url, job.shared->content_path,
-               *job.shared->doc,
-               job.shared->raw_source,
-               xanatoo::sdl::ticks(), job.shared->observed});
-  if (c.size() > kPageCacheMax) c.erase(c.begin());
+  CachedPage page{job.url, job.shared->final_url, job.shared->content_path,
+                  *job.shared->doc,
+                  job.shared->raw_source,
+                  xanatoo::sdl::ticks(), job.shared->observed,
+                  job.purpose == FetchPurpose::Subscription};
+  c.push_back(std::move(page));
+  trim_page_cache(c);
 }
 
 xanatoo::Document load_error_doc(const FetchJob& job) {
@@ -1701,6 +1706,8 @@ void poll_fetches(App& app) {
                                     xanatoo::DownloadPhase::Pending)
       job.shared->download->phase.store(xanatoo::DownloadPhase::Skipped);
     if (job.purpose == FetchPurpose::Subscription) {
+      if (job.shared->doc && job.shared->http_status == 0)
+        cache_page(app, job);
       finish_subscription_fetch(app, job);
     } else if (job.purpose == FetchPurpose::Navigate) {
       finish_navigate(app, job);
@@ -1873,13 +1880,33 @@ const FetchJob* pane_fetch(const App& app, int pi) {
   return preview;
 }
 
+void trim_page_cache(std::vector<CachedPage>& c) {
+  while (c.size() > kPageCacheMax) {
+    auto it = std::find_if(c.begin(), c.end(),
+                           [](const CachedPage& e) { return !e.held; });
+    if (it == c.end()) break;
+    c.erase(it);
+  }
+  size_t held = 0;
+  for (const CachedPage& e : c)
+    if (e.held) ++held;
+  while (held > kHeldPageCacheMax) {
+    auto it = std::find_if(c.begin(), c.end(),
+                           [](const CachedPage& e) { return e.held; });
+    if (it == c.end()) break;
+    c.erase(it);
+    --held;
+  }
+}
+
 const CachedPage* find_cached_page(App& app, const std::string& url) {
   const Uint32 now = xanatoo::sdl::ticks();
   // Asked for a snapshot: only that one will do (a live answer from a
   // moment ago may already differ).
   const std::string& want = app.open_snapshot;
   for (auto it = app.page_cache.rbegin(); it != app.page_cache.rend(); ++it) {
-    if (it->url != url || now - it->ticks >= kPageCacheTtl ||
+    if (it->url != url ||
+        (!it->held && now - it->ticks >= kPageCacheTtl) ||
         (!want.empty() && it->observed.snapshot != want)) continue;
 #if XANATOO_HTTP_COOKIES
     if (want.empty()) {
@@ -1895,7 +1922,45 @@ const CachedPage* find_cached_page(App& app, const std::string& url) {
 #endif
     return &*it;
   }
-  return nullptr;
+  // A subscription's last kept copy (this session's check, or an earlier
+  // snapshot). Signed-in pages stay off this path, same as the memory cache.
+  if (!want.empty()) return nullptr;
+#if XANATOO_HTTP_COOKIES
+  {
+    const auto uses_cookies = [](const std::string& address) {
+      const auto web = xanatoo::parse_http_url(address);
+      return web && xanatoo::http_cookie_site_enabled(*web);
+    };
+    if (uses_cookies(url) || uses_cookies(xanatoo::page_web_url(url)) ||
+        (xanatoo::is_reddit_ref(url) && uses_cookies("https://old.reddit.com/")))
+      return nullptr;
+  }
+#endif
+  const bool watched = std::any_of(
+      app.subscriptions.begin(), app.subscriptions.end(),
+      [&](const xanatoo::Subscription& s) { return s.address == url; });
+  if (!watched) return nullptr;
+  const auto found = xanatoo::snapshots_of(url, 1);
+  if (found.empty()) return nullptr;
+  auto loaded = xanatoo::snapshot_load(found.front().id);
+  if (!loaded) return nullptr;
+  CachedPage page;
+  page.url = url;
+  page.final_url = loaded->info.url.empty() ? url : loaded->info.url;
+  page.doc = std::move(loaded->doc);
+  page.raw_source = std::move(loaded->raw);
+  page.ticks = now;
+  page.observed.url = page.final_url;
+  page.observed.content_type = loaded->info.content_type;
+  page.observed.snapshot = loaded->info.id;
+  page.held = true;
+  auto& c = app.page_cache;
+  c.erase(std::remove_if(c.begin(), c.end(),
+                         [&](const CachedPage& e) { return e.url == url; }),
+          c.end());
+  c.push_back(std::move(page));
+  trim_page_cache(c);
+  return &c.back();
 }
 
 void forget_cached_page(App& app, const std::string& url) {

@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-07) — Subscription menu opens from cache
+
+- A subscription check keeps the page it fetched. Opening that source from
+  the Subscriptions menu or panel shows the copy (memory, or the newest
+  snapshot after a restart) instead of a new fetch. Reload still fetches.
+  Signed-in pages are not kept.
+
 ## Status (2026-12-07) — Scrollbar text ranges
 
 - Show selected text, saved highlights, ranged notes and find matches as

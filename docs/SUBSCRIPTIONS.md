@@ -12,6 +12,9 @@ follow API, notification server or posting rights are required.
   address the build can fetch, except an immutable `snapshot:`); alternatively paste a source address and choose **Add
   subscription**. The Bookmarks menu offers the current-source action too.
 - **Open** navigates to the watched source and clears its unread count.
+  A check keeps that page (in memory, and as a snapshot). Opening it from
+  the menu or the panel shows that copy at once. **Reload** fetches again.
+  A signed-in page is not kept.
 - Middle-click a source in the **Subscriptions** menu to open it in a new
   tab and clear its unread count.
 - In **Lemmy Explorer** and **Nostr Explorer**, right-click a discovered

@@ -190,6 +190,7 @@ bool app_init(App& app) {
       app.active_annotation_layer = layer.id;
   load_download_history(app);
   sync_bookmark_pins(app);  // before pruning: bookmarked snapshots stay
+  sync_subscription_pins(app);
   prune_image_caches();
 
   {

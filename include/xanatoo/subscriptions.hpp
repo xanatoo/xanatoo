@@ -34,6 +34,9 @@ struct Subscription {
   std::string error;
   uint64_t pending_job = 0;
   bool refresh_requested = false;
+  // Newest stored copy of the page (snapshot.hpp). Not written to
+  // subscriptions.txt; filled when a check is kept or when pins are synced.
+  std::string page_snapshot;
 };
 
 inline constexpr size_t kSubscriptionSnapshotLimit = 256;

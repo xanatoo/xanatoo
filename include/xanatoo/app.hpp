@@ -1070,6 +1070,9 @@ struct CachedPage {
   std::optional<std::string> raw_source;
   Uint32 ticks = 0;
   xanatoo::PageObservation observed;
+  // A subscription check: kept until a newer copy replaces it. Opening the
+  // source from the menu uses this instead of fetching again.
+  bool held = false;
 };
 
 // Sitemap panel (app_sitemap.cpp): the path tree of the focused page's
@@ -3007,6 +3010,9 @@ void request_subscription_refresh(App& app, const std::string& address = {});
 void set_subscription_interval(App& app, const std::string& address, int minutes);
 void poll_subscriptions(App& app);
 void finish_subscription_fetch(App& app, const FetchJob& job);
+// Pin each subscription's newest snapshot so cache pruning keeps the copy
+// the menu opens.
+void sync_subscription_pins(App& app);
 // Gemini certificates (app_certs.cpp): "host:port", the key of App::gemini_certs.
 std::string gemini_cert_key(std::string_view host, int port);
 // Record what a finished fetch met; a changed certificate opens the panel.
