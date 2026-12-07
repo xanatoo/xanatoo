@@ -7,6 +7,7 @@
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <tuple>
 
 namespace xanatoo::app {
@@ -432,6 +433,12 @@ bool speech_drives_view(const App& app, int pi) {
   if (!s.playing || pi < 0 || pi >= kMaxViews || s.view != pi) return false;
   if (!speech_following(app)) return false;
   return app.panes[pi].buf == s.buffer;
+}
+
+// Distance from the initial grab in units of one deliberate vertical pull.
+float speech_scroll_pull(const App& app) {
+  return std::abs(app.mouse_y - app.scroll_drag_start_y) /
+         (32.f * app.ui_scale);
 }
 
 void toggle_speech_follow(App& app) {

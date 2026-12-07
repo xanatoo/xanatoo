@@ -1726,6 +1726,7 @@ struct App {
   Uint32 page_turn_at = 0;    // SDL ticks of the last wheel page turn
   int scroll_drag_pane = 0;
   float scroll_drag_grab = 0.f;
+  float scroll_drag_start_y = 0.f;
   bool dragging_image = false;
   xanatoo::NodeId resize_image = xanatoo::INVALID_NODE;
   float resize_start_x = 0.f;
@@ -3364,6 +3365,7 @@ void toggle_speech_follow(App& app);
 bool speech_following(const App& app);
 // Playback is recentering view `pi` (Follow on, this page showing).
 bool speech_drives_view(const App& app, int pi);
+float speech_scroll_pull(const App& app);
 // Right-click on the Text to Speech panel: its menu (copy address / title,
 // show the page); `speech_action` runs one of its items.
 bool right_click_speech_panel(App& app, int mx, int my);

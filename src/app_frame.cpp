@@ -5179,40 +5179,40 @@ bool canvas_hover(App& app, const FloatWindow* owner) {
                                 float_layer_at(app, mx, my));
 }
 
-// Diagonal hatch on the trough: the track is being moved for the reader.
+// Paint thick diagonal bands inside the bevel, over the reading trail.
 static void draw_scroll_hatch(SDL_Renderer* r, const SDL_Rect& track,
                              xanatoo::theme::Rgb ink) {
-  if (track.w < 4 || track.h < 8) return;
-  SDL_Rect saved{};
-  const bool had = xanatoo::sdl::clip_enabled(r);
-  if (had) xanatoo::sdl::get_clip_rect(r, &saved);
-  const SDL_Rect inner{track.x + 2, track.y + 2, track.w - 4,
-                       std::max(0, track.h - 4)};
-  xanatoo::sdl::set_clip_rect(r, &inner);
-  SDL_BlendMode old = SDL_BLENDMODE_NONE;
-  SDL_GetRenderDrawBlendMode(r, &old);
-  SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
-  SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 150);
-  const int step = 6;
-  for (int y = inner.y - inner.w; y < inner.y + inner.h; y += step)
-    xanatoo::sdl::draw_line(r, inner.x, y, inner.x + inner.w, y + inner.w);
-  SDL_SetRenderDrawBlendMode(r, old);
-  xanatoo::sdl::set_clip_rect(r, had ? &saved : nullptr);
+  const int width = track.w - 2;
+  const int height = track.h - 2;
+  if (width <= 0 || height <= 0) return;
+  const int weight = std::max(2, track.w / 5);
+  const int spacing = weight * 3;
+  SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
+  for (int y = 1 - width; y < height; y += spacing) {
+    for (int stroke = y; stroke < y + weight; ++stroke) {
+      const int left = std::max(0, -stroke);
+      const int right = std::min(width - 1, height - 1 - stroke);
+      if (left > right) continue;
+      xanatoo::sdl::draw_line(r, track.x + 1 + left, track.y + 1 + stroke + left,
+                              track.x + 1 + right, track.y + 1 + stroke + right);
+    }
+  }
 }
 
-// Two small downward chevrons on the thumb (the page is scrolling itself).
-static void draw_follow_chevrons(SDL_Renderer* r, const SDL_Rect& thumb,
-                                xanatoo::theme::Rgb ink) {
-  if (thumb.w < 6 || thumb.h < 12) return;
-  SDL_SetRenderDrawColor(r, ink.r, ink.g, ink.b, 255);
-  const int cx = thumb.x + thumb.w / 2;
-  const int arm = std::min(3, thumb.w / 2 - 2);
-  if (arm < 2) return;
-  const int mid = thumb.y + thumb.h / 2;
-  for (int k = 0; k < 2; ++k) {
-    const int y = mid - 3 + k * 5;
-    xanatoo::sdl::draw_line(r, cx - arm, y, cx, y + arm);
-    xanatoo::sdl::draw_line(r, cx + arm, y, cx, y + arm);
+static void draw_follow_thumb(SDL_Renderer* r, const SDL_Rect& thumb,
+                              const xanatoo::theme::TitleTint& tint,
+                              bool hot) {
+  namespace th = xanatoo::theme;
+  const int depth = std::min((thumb.w - 1) / 2, (thumb.h - 1) / 3);
+  const int length = thumb.h - depth;
+  for (int x = 0; x < thumb.w; ++x) {
+    // Offset both ends to form a downward chevron within the usual grab area.
+    const int offset = std::min({x, thumb.w - 1 - x, depth});
+    const SDL_Rect column{thumb.x + x, thumb.y + offset, 1, length};
+    th::fill(r, column, tint.line);
+    if (x > 0 && x < thumb.w - 1 && length > 2)
+      th::fill(r, {column.x, column.y + 1, 1, length - 2},
+               hot ? tint.top : tint.bottom);
   }
 }
 
@@ -5244,20 +5244,24 @@ static void draw_pane_scrollbar(App& app, int i) {
     const bool pressed = app.dragging_scroll && app.scroll_drag_pane == i;
     const bool hover = !pressed && mx >= sx && mx < sx + kSbW && my >= top &&
                        my < top + vh && canvas_hover(app, owner);
+    const bool following = speech_drives_view(app, i);
+    const auto& speech_tint = th::title_tint(th::Tint::Red);
     th::fill(app.sdl, track_r,
-             hover || pressed ? pal.scroll_trough_hot : pal.scroll_trough);
+             following ? speech_tint.idle_top
+                       : (hover || pressed ? pal.scroll_trough_hot : pal.scroll_trough));
     th::bevel(app.sdl, track_r, th::Bevel::Sunken);
     // What was read, under every mark (docs/READING.md).
     draw_reading_strip(app, i, sx + 1, top, kSbW - 2, vh, content_h);
-    const bool following = speech_drives_view(app, i);
-    if (following) draw_scroll_hatch(app.sdl, track_r, pal.accent_dark);
+    if (following) draw_scroll_hatch(app.sdl, track_r, speech_tint.line);
 
     // Thumb
     SDL_Rect thumb{sx + 1, static_cast<int>(thumb_y), kSbW - 2,
                    std::max(1, static_cast<int>(geom.thumb_height))};
-    th::draw_scroll_thumb(app.sdl, thumb, pressed,
-                          hover && my >= thumb.y && my < thumb.y + thumb.h);
-    if (following) draw_follow_chevrons(app.sdl, thumb, pal.accent_dark);
+    const bool thumb_hot = hover && my >= thumb.y && my < thumb.y + thumb.h;
+    if (following)
+      draw_follow_thumb(app.sdl, thumb, speech_tint, pressed || thumb_hot);
+    else
+      th::draw_scroll_thumb(app.sdl, thumb, pressed, thumb_hot);
     // Grip ridges (BeOS-style) when the thumb is tall enough.
     if (!following && thumb.h >= 24) {
       const int gy = thumb.y + thumb.h / 2;
@@ -6343,13 +6347,35 @@ static std::string image_alt_tooltip(App& app) {
   return out;
 }
 
+static std::string speech_scroll_tip(App& app) {
+  if (app.dragging_scroll) {
+    if (!speech_drives_view(app, app.scroll_drag_pane)) return {};
+    const int percent = static_cast<int>(100.f * std::clamp(speech_scroll_pull(app), 0.f, 1.f));
+    return "Pull to release Speech Follow (" + std::to_string(percent) + "%)";
+  }
+  const int pi = pane_at(app, app.mouse_x, app.mouse_y);
+  if (!speech_drives_view(app, pi)) return {};
+  const Pane& p = app.panes[pi];
+  const int x = sb_x(p);
+  if (app.mouse_x < x || app.mouse_x >= x + kSbW ||
+      app.mouse_y < p.y || app.mouse_y >= p.y + p.h)
+    return {};
+  const FloatWindow* owner = nullptr;
+  for (const FloatWindow& w : app.soft_wins)
+    if (w.view == pi) owner = &w;
+  if (!canvas_hover(app, owner)) return {};
+  return "Following speech\nPull the thumb up or down to release";
+}
+
 void draw_hover_tooltip(App& app) {
   {
     const bool prompt = prompt_has_keys(app) || app.help_mode;
     std::string tip;
     if (!prompt) {
-      if (app.hover.stretch != xanatoo::INVALID_NODE ||
-          app.hover.list_fold != xanatoo::INVALID_NODE) {
+      if (std::string follow = speech_scroll_tip(app); !follow.empty()) {
+        tip = std::move(follow);
+      } else if (app.hover.stretch != xanatoo::INVALID_NODE ||
+                 app.hover.list_fold != xanatoo::INVALID_NODE) {
         const int hp = app.hover.stretch_pane;
         const xanatoo::NodeId sid = app.hover.stretch;
         tip = "Click to expand / collapse";

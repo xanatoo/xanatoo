@@ -488,7 +488,7 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
         Pane& sp = app.panes[pi];
         const float max_s = pane_max_scroll(app, sp);
         const auto geom = xanatoo::scrollbar_geometry(
-            view_h, std::max(view_h + max_s, sp.layout.content_height),
+            view_h, scroll_track_content_h(app, sp),
             sp.scroll_y, max_s);
         if (my < geom.thumb_top || my > geom.thumb_top + geom.thumb_height) {
           // Shift+click jumps; plain click pages toward the click.
@@ -506,6 +506,7 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
         app.dragging_scroll = true;
         app.scroll_drag_pane = pi;
         app.scroll_drag_grab = my - geom.thumb_top;
+        app.scroll_drag_start_y = static_cast<float>(y);
         return;
       }
     }
@@ -1183,13 +1184,23 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
     }
 
     if (app.dragging_scroll) {
-      float my = content_y(app, app.mouse_y, app.scroll_drag_pane);
-      Pane& sp = app.panes[app.scroll_drag_pane];
+      const int pi = app.scroll_drag_pane;
+      const float my = content_y(app, app.mouse_y, pi);
+      Pane& sp = app.panes[pi];
+      const bool release_follow = speech_drives_view(app, pi);
+      if (release_follow) {
+        if (speech_scroll_pull(app) < 1.f) return;
+        toggle_speech_follow(app);
+        flash_status(app, "Speech Follow off");
+      }
       const float view_h = static_cast<float>(sp.h);
       const float max_s = pane_max_scroll(app, sp);
       const auto geom = xanatoo::scrollbar_geometry(
-          view_h, std::max(view_h + max_s, sp.layout.content_height),
+          view_h, scroll_track_content_h(app, sp),
           sp.scroll_y, max_s);
+      // Follow changes the scroll range. Rebase the grab on the new thumb
+      // so crossing the release threshold keeps the current reading position.
+      if (release_follow) app.scroll_drag_grab = my - geom.thumb_top;
       sp.scroll_y = geom.scroll_for_thumb(my - app.scroll_drag_grab, max_s);
       ensure_virtual_layout(app, sp);
       return;

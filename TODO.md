@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-07) — Speech Follow scrollbar
+
+- Speech Follow uses the Speech panel's red on the bold hatched track and
+  chevron thumb. Pull the thumb vertically to release Follow. The tooltip
+  shows pull progress and the status line confirms release.
+
 ## Status (2026-12-07) — Navigation lists in imported HTML
 
 - HTML lists classified as chrome keep their list and item nodes.
