@@ -1,5 +1,15 @@
 # TODO — xanatoo
 
+## Status (2026-12-07) — Navigation lists in imported HTML
+
+- The Reproducible Builds report uses `<ul class="navbar-nav">`.
+  The chrome heuristic matches `navbar` and reparses only the list's
+  children. The orphan `<li>` fallback emits a bullet, then closes
+  its paragraph when it pushes the item frame. This leaves alternating
+  bullet and link paragraphs in the navigation block.
+- A fix should preserve the list element when it becomes chrome and
+  cover the orphan-list fallback separately.
+
 ## Status (2026-12-07) — Continuous release publishing
 
 - Asset lookup reads through the full release asset list to avoid SIGPIPE
