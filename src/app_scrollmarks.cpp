@@ -119,6 +119,27 @@ SDL_Rect range_rect(App& app, Pane& p, const ScrollMarker& m) {
   return SDL_Rect{x, top, width, height};
 }
 
+// Each cap flares toward the document, with its flat edge on the
+// endpoint row. Extend away from the range so short selections show both.
+int selection_cap_depth(const Pane& p, const SDL_Rect& r, int x) {
+  const int column = p.sb_left ? x - (r.x + r.w) : r.x - 1 - x;
+  const int width = kSbMarkW - r.w;
+  return column >= 0 && column < width ? width - 1 - column : -1;
+}
+
+void draw_selection_caps(App& app, const Pane& p, const SDL_Rect& r,
+                         xanatoo::theme::Rgb color) {
+  const int sx = scroll_marker_strip_x(p);
+  const int bottom = r.y + r.h - 1;
+  for (int x = sx; x < sx + kSbMarkW; ++x) {
+    const int depth = selection_cap_depth(p, r, x);
+    if (depth < 0) continue;
+    xanatoo::theme::vline(app.sdl, x, std::max(p.y, r.y - depth), r.y, color);
+    xanatoo::theme::vline(app.sdl, x, bottom,
+                         std::min(p.y + p.h - 1, bottom + depth), color);
+  }
+}
+
 // A filled triangle whose tip is at (tip_x, y), `w` wide, pointing right
 // (towards a scrollbar on the right) or left; `edge` outlines it.
 void triangle(SDL_Renderer* r, int tip_x, int y, int w, int half, bool right,
@@ -239,9 +260,17 @@ std::optional<ScrollMarker> scroll_marker_at(App& app, int pi, int x, int y) {
   for (const ScrollMarker& m : marks) {
     if (m.end_y) {
       const SDL_Rect r = range_rect(app, p, m);
-      rows.push_back(x >= r.x && x < r.x + r.w
-                         ? std::clamp(y, r.y, r.y + r.h - 1)
-                         : p.y - reach - 1);
+      const int bottom = r.y + r.h - 1;
+      int row = p.y - reach - 1;
+      if (x >= r.x && x < r.x + r.w) {
+        row = std::clamp(y, r.y, bottom);
+      } else if (m.kind == ScrollMarkKind::Selection) {
+        const int depth = selection_cap_depth(p, r, x);
+        if (depth >= 0 && ((y >= r.y - depth && y <= r.y) ||
+                           (y >= bottom && y <= bottom + depth)))
+          row = y;
+      }
+      rows.push_back(row);
     } else {
       rows.push_back(marker_row(app, p, m.y));
     }
@@ -361,7 +390,10 @@ void draw_scroll_markers(App& app, int pi) {
       const bool hot = app.hover.scroll_marker_pane == pi &&
                        app.hover.scroll_marker.kind == m.kind &&
                        app.hover.scroll_marker.item == m.item;
-      xanatoo::theme::fill(app.sdl, r, hot ? darker(c) : c);
+      const xanatoo::theme::Rgb ink = hot ? darker(c) : c;
+      xanatoo::theme::fill(app.sdl, r, ink);
+      if (m.kind == ScrollMarkKind::Selection)
+        draw_selection_caps(app, p, r, darker(ink));
     } else if (m.kind == ScrollMarkKind::Subsection) {
       // Smaller, set back from the track: chapters stand out.
       const int sw = std::max(3, w * 2 / 3);

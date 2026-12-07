@@ -4,7 +4,8 @@
 
 - Show selected text, saved highlights, ranged notes and find matches as
   vertical lines beside the scrollbar. The selection has its own lane and
-  disappears when collapsed. Range markers support hover and click.
+  disappears when collapsed. Half-triangle caps mark both selection endpoints.
+  Range markers and selection caps support hover and click.
 
 ## Status (2026-12-07) — Speech Follow scrollbar
 

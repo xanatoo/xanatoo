@@ -20,7 +20,8 @@ keyboard/mouse behaviour. The dock/tile model is intentionally more flexible.
   edit-only **Format** remains reserved for document formatting actions.
 - Vertical lines beside the scrollbar show how far selected text, saved
   highlights, notes with text ranges and find matches extend through the
-  document. Triangles mark chapters and sections, bookmarks, items new since
+  document. Half-triangles mark the start and end of the selection.
+  Triangles mark chapters and sections, bookmarks, items new since
   the last visit and the reply target. Hover over a marker to identify it
   or click it to jump there.
 - **View → Headings on the scrollbar** toggles the section markers
