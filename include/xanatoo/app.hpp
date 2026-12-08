@@ -44,6 +44,7 @@
 #include "xanatoo/nostr_store.hpp"
 #include "xanatoo/paginate.hpp"
 #include "xanatoo/quote_links.hpp"
+#include "xanatoo/speech_cues.hpp"
 #include "xanatoo/reading.hpp"
 #include "xanatoo/sheets.hpp"
 #include "xanatoo/render.hpp"
@@ -1107,6 +1108,9 @@ struct SpeechSentence {
   double start = 0;  // estimated start on the document timeline
   // Index into SpeechReader::speakers (its author), -1: no known author.
   int speaker = -1;
+  // Its place in the document structure: tones, pauses and tempo
+  // (speech_cues.hpp; sentence_cue gives the sound the settings allow).
+  xanatoo::SpeechCue cue;
 };
 
 struct SpeechReader {
@@ -3460,6 +3464,14 @@ double speech_duration(const App& app);
 // 0..1 through the current sentence, from the playing clip when it has a
 // duration and from the requested fraction while that clip is still loading.
 double speech_sentence_fraction(const App& app);
+// The structure cue sound of sentence `index` (none with cues off).
+xanatoo::SpeechCueSound sentence_cue(const App& app, size_t index);
+// Estimate the timeline again after the cue settings changed.
+void retime_speech(App& app);
+// Seconds into the current clip of a fraction of its sentence, past the
+// cue's lead-in tones and pauses (and back).
+double speech_clip_time(const App& app, double fraction);
+double speech_clip_fraction(const App& app, double seconds);
 // Deeper shade of the sentence highlight for the part already spoken.
 xanatoo::Rgba speech_read_color(xanatoo::Rgba base);
 xanatoo::Selection speech_highlight(App& app, int view);

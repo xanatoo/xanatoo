@@ -339,6 +339,7 @@ add_executable(xanatoo
   src/quote_links.cpp
   src/attribution.cpp
   src/speech_cast.cpp
+  src/speech_cues.cpp
   src/markdown_body.cpp
   src/native.cpp
   src/audio.cpp
@@ -893,6 +894,7 @@ add_executable(xanatoo_tests
   tests/unit_tests.cpp
   tests/attribution_tests.cpp
   tests/speech_cast_tests.cpp
+  tests/speech_cues_tests.cpp
   tests/forum_tests.cpp
   tests/nntp_tests.cpp
   tests/ui_help_tests.cpp
@@ -990,6 +992,7 @@ add_executable(xanatoo_tests
   src/quote_links.cpp
   src/attribution.cpp
   src/speech_cast.cpp
+  src/speech_cues.cpp
   src/native.cpp
   src/nostr.cpp
   src/nostr_verify.cpp

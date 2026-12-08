@@ -427,7 +427,7 @@ void start_playing(App& app) {
     return;
   }
   a.play = std::move(s);
-  if (speech) audio_seek(app, app.speech.fraction * a.duration);
+  if (speech) audio_seek(app, speech_clip_time(app, app.speech.fraction));
   else if (a.start_at > 0) audio_seek(app, a.start_at);
   a.start_at = -1;
   audio_pause(app, speech && !app.speech.playing);
@@ -1562,8 +1562,9 @@ std::string sentence_voice(const App& app, size_t index) {
   const auto& settings = app.view_settings;
   const auto& s = app.speech;
   const int speaker = s.sentences[index].speaker;
+  const bool heading = sentence_cue(app, index).other_voice;
   const auto& load = app.speech_cast_voices;
-  if (!settings.speech_author_voices || speaker <= 0 || !load ||
+  if ((!heading && (!settings.speech_author_voices || speaker <= 0)) || !load ||
       !load->done.load(std::memory_order_acquire))
     return settings.speech_voice;
   // With no voice chosen the engine's default stands in for it (its
@@ -1573,22 +1574,30 @@ std::string sentence_voice(const App& app, size_t index) {
   if (chosen.empty() && (s.lang.empty() || xanatoo::voice_language(load->default_voice) ==
                                                xanatoo::voice_language(s.lang)))
     chosen = load->default_voice;
-  return xanatoo::cast_voice(speaker, chosen, xanatoo::speech_cast(load->voices, chosen, s.lang));
+  const auto cast = xanatoo::speech_cast(load->voices, chosen, s.lang);
+  // Headings take the last voice of the cast, the one authors reach last.
+  if (heading) return cast.empty() ? settings.speech_voice : cast.back();
+  return xanatoo::cast_voice(speaker, chosen, cast);
 }
 
 std::shared_ptr<AudioLoad> begin_speech_load(const std::string& text,
-                                             const std::string& voice, int rate) {
+                                             const std::string& voice, int rate,
+                                             xanatoo::SpeechCueSound cue) {
   auto load = std::make_shared<AudioLoad>();
 #if defined(__EMSCRIPTEN__) && !defined(__EMSCRIPTEN_PTHREADS__)
   (void)text;
   (void)voice;
   (void)rate;
+  (void)cue;
   load->error = "Text to speech is available on Linux and Android";
   load->done.store(true, std::memory_order_release);
 #else
-  std::thread([text, load, voice, rate] {
-    auto wav = xanatoo::synthesize_speech(text, voice, rate, load->cancel, load->error);
+  std::thread([text, load, voice, rate, cue = std::move(cue)] {
+    // The cue's tempo is relative to the reading rate.
+    const int speed = std::clamp(rate * cue.rate / 100, 25, 400);
+    auto wav = xanatoo::synthesize_speech(text, voice, speed, load->cancel, load->error);
     if (!wav.empty() && !load->cancel.load()) {
+      xanatoo::splice_speech_cue(wav, cue);
       load->dec = xanatoo::open_audio(std::move(wav), &load->error);
       if (load->dec && xanatoo::audio_frames(*load->dec) == 0) {
         load->dec.reset();
@@ -1618,7 +1627,7 @@ void load_speech_clip(App& app) {
     if (s.prefetched) s.prefetched->cancel.store(true);
     s.prefetched.reset();
     a.load = begin_speech_load(s.sentences[s.current].text, sentence_voice(app, s.current),
-                               app.view_settings.speech_rate);
+                               app.view_settings.speech_rate, sentence_cue(app, s.current));
   }
 }
 
@@ -1632,12 +1641,19 @@ void prefetch_speech_clip(App& app) {
   s.prefetched_index = s.current + 1;
   s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text,
                                   sentence_voice(app, s.prefetched_index),
-                                  app.view_settings.speech_rate);
+                                  app.view_settings.speech_rate,
+                                  sentence_cue(app, s.prefetched_index));
 }
 
 void preload_speech_cast(App& app) {
   auto& load = app.speech_cast_voices;
-  if (!app.view_settings.speech_author_voices || app.speech.speakers.size() < 2) return;
+  const auto& settings = app.view_settings;
+  const bool authors = settings.speech_author_voices && app.speech.speakers.size() >= 2;
+  const bool headings = settings.speech_cues && settings.speech_heading_voice &&
+      std::any_of(app.speech.sentences.begin(), app.speech.sentences.end(), [](const auto& s) {
+        return s.cue.role == xanatoo::SpeechRole::Heading;
+      });
+  if (!authors && !headings) return;
   // A failed listing (engine not running yet) is tried again.
   if (load && (!load->done.load(std::memory_order_acquire) || load->error.empty())) return;
   load = start_voice_list();
@@ -2180,6 +2196,13 @@ void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& ac
   } else if (action == "\nauthor_voices") {
     settings.speech_author_voices = !settings.speech_author_voices;
     preload_speech_cast(app);
+  } else if (action == "\ncues") {
+    settings.speech_cues = !settings.speech_cues;
+    retime_speech(app);
+    preload_speech_cast(app);
+  } else if (action == "\nheading_voice") {
+    settings.speech_heading_voice = !settings.speech_heading_voice;
+    preload_speech_cast(app);
   } else {
     if (settings.speech_voice == action) return;
     const auto& result = menu.speech_voices;
@@ -2195,7 +2218,7 @@ void apply_speech_setting(App& app, const MediaMenu& menu, const std::string& ac
 
   // The current WAV and the prefetched one were made with the old options.
   if (app.audio.play && app.audio.duration > 0) {
-    s.fraction = std::clamp(audio_position(app) / app.audio.duration, 0.0, 0.999);
+    s.fraction = std::min(0.999, speech_clip_fraction(app, audio_position(app)));
   }
   if (s.prefetched) s.prefetched->cancel.store(true);
   s.prefetched.reset();

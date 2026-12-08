@@ -869,6 +869,8 @@ struct UiState {
     bool speech_voice_menu = false;
     bool speech_voices_loading = false;
     bool speech_author_voices = false;  // "Per-author voices" is checked
+    bool speech_cues = false;           // "Structure cues" is checked
+    bool speech_heading_voice = false;  // "Heading voice" is checked
     std::string speech_voice, speech_voice_error;
     std::vector<std::string> speech_voices;
     std::string title, time;     // the file, and the position as m:ss

@@ -1018,6 +1018,31 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   available voices and includes its default. Both preferences are saved in
   `view.conf`. Changing either regenerates audio at the current sentence
   and preserves the approximate position and play/pause state.
+- **Structure cues** (Voice menu, on by default; `speech_cues` in
+  `view.conf`) make the document structure audible. `speech_cues.hpp` gives
+  each sentence a role from its nearest structural ancestor
+  (`speech_cue_of`), the block of that role and the group around it, and
+  `mark_speech_cues` flags where blocks and groups start and end. The cue
+  sound (`speech_cue_sound`) is a list of sine tones and silences before and
+  after the sentence plus a tempo relative to the reading rate;
+  `splice_speech_cue` writes them into the engine's WAV (16 bit PCM or
+  float), so prefetching, pausing and seeking treat them as part of the clip.
+  - Headings: a pause, a rising two-note chime (one note below level 2),
+    85–92% tempo, a long pause after. **Heading voice** (on by default)
+    reads them with the last voice of the same-language cast when the
+    engine has one.
+  - List items: a short high tick before each item, a falling pair of ticks
+    and a pause after the list.
+  - Block quotes (95%) and code blocks (90%): a low tone at the start and
+    a lower one at the end.
+  - Tables: an arpeggio when the table starts, a pause before each cell,
+    header cells slower with a tick, a falling pair at the end.
+  - Definition terms: slower with pauses; notes, asides, captions and
+    infoboxes: a tone before.
+  The estimated timeline includes the cues' tempo and tones
+  (`time_sentences`); `speech_clip_fraction` / `speech_clip_time` map the
+  clip's clock past the lead-in so the spoken highlight starts with the voice.
+
 - On Linux start the sibling text2sprech project's Piper server, for example
   `nix run path:$HOME/projects/text2sprech/trunk#piper-server-full`.
   Xanatoo connects to `/tmp/text2sprech-piper.sock` by default. Use

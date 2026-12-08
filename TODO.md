@@ -1,5 +1,15 @@
 # TODO — xanatoo
 
+## Status (2026-12-08) — Audible structure in text to speech
+
+- Headings, list items, block quotes, code blocks, tables, definition terms
+  and notes sound different when read aloud: tones, pauses and tempo are
+  spliced into each sentence's WAV, and headings read in a second voice of
+  the same language when the engine has one. Voice menu: **Structure cues**
+  and **Heading voice** (both on, saved in `view.conf`).
+- Next: link and emphasis cues inside a sentence would need the clip split
+  at span boundaries (one synthesis per run); not done.
+
 ## Status (2026-12-07) — Subscription menu opens from cache
 
 - A subscription check keeps the page it fetched. Opening that source from

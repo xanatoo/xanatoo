@@ -5245,6 +5245,15 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         cmd = UiCommand::MediaAction;
         result.arg = "\nauthor_voices";
       }
+      if (ImGui::MenuItem("Structure cues", nullptr, mm.speech_cues)) {
+        cmd = UiCommand::MediaAction;
+        result.arg = "\ncues";
+      }
+      if (ImGui::MenuItem("Heading voice", nullptr, mm.speech_heading_voice,
+                          mm.speech_cues)) {
+        cmd = UiCommand::MediaAction;
+        result.arg = "\nheading_voice";
+      }
       ImGui::Separator();
       if (ImGui::MenuItem("Default voice", nullptr, mm.speech_voice.empty())) {
         cmd = UiCommand::MediaAction;

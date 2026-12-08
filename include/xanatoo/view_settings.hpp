@@ -72,6 +72,11 @@ struct ViewSettings {
   std::string speech_voice;  // empty uses the engine default
   // Each author of a thread reads with another voice (docs/AUTHORS.md).
   bool speech_author_voices = true;
+  // Headings, lists, quotes, code and tables sound different: tones,
+  // pauses and tempo (docs/dev/CONTENT.md "Structure cues").
+  bool speech_cues = true;
+  // Headings read in another voice of the same language, when there is one.
+  bool speech_heading_voice = true;
   // Android: check for new APKs on startup, only with the user’s consent.
   bool auto_updates = false;
   // Reader mode for views that were not switched themselves: web pages show

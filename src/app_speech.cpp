@@ -91,11 +91,9 @@ void append_sentences(SpeechReader& reader, const xanatoo::Node& node) {
     if (end - begin == max_chars && space > begin) end = space;
     size_t last = end;
     while (last > begin && whitespace(chars[last - 1].bytes)) --last;
-    SpeechSentence sentence{{chars[begin].first, chars[last - 1].last},
-                            {}, reader.duration};
+    SpeechSentence sentence;
+    sentence.range = {chars[begin].first, chars[last - 1].last};
     for (size_t i = begin; i < last; ++i) sentence.text += chars[i].bytes;
-    // A stable estimate lets users seek into text that has yet to be spoken.
-    reader.duration += std::max(0.4, static_cast<double>(last - begin) / 15.0);
     reader.sentences.push_back(std::move(sentence));
     begin = end;
   }
@@ -117,6 +115,47 @@ bool speech_node_visible(const App& app, const Document& doc,
     if (id == speech.cut) break;
   }
   return true;
+}
+
+size_t code_points(std::string_view text) {
+  return static_cast<size_t>(std::count_if(text.begin(), text.end(), [](char c) {
+    return (static_cast<unsigned char>(c) & 0xc0) != 0x80;
+  }));
+}
+
+xanatoo::SpeechCueSound reader_cue(const App& app, size_t index,
+                                   const SpeechReader& reader) {
+  const auto& settings = app.view_settings;
+  if (!settings.speech_cues || index >= reader.sentences.size()) return {};
+  auto sound = xanatoo::speech_cue_sound(reader.sentences[index].cue);
+  sound.other_voice = sound.other_voice && settings.speech_heading_voice;
+  return sound;
+}
+
+// The estimated starts of the sentences: a stable estimate lets users seek
+// into text that has yet to be spoken.
+void time_sentences(const App& app, SpeechReader& reader) {
+  reader.duration = 0;
+  for (size_t i = 0; i < reader.sentences.size(); ++i) {
+    auto& sentence = reader.sentences[i];
+    sentence.start = reader.duration;
+    const auto sound = reader_cue(app, i, reader);
+    reader.duration +=
+        std::max(0.4, static_cast<double>(code_points(sentence.text)) / 15.0) * 100.0 /
+            sound.rate +
+        (sound.lead() + sound.tail()) * app.view_settings.speech_rate / 100.0;
+  }
+}
+
+// The structure cues of the sentences, then their timing.
+void cue_sentences(const App& app, const xanatoo::Document& doc, SpeechReader& reader) {
+  std::vector<xanatoo::SpeechCue> cues;
+  cues.reserve(reader.sentences.size());
+  for (const auto& sentence : reader.sentences)
+    cues.push_back(xanatoo::speech_cue_of(doc, sentence.range.anchor.node, reader.cut));
+  xanatoo::mark_speech_cues(cues);
+  for (size_t i = 0; i < cues.size(); ++i) reader.sentences[i].cue = cues[i];
+  time_sentences(app, reader);
 }
 
 double clip_span(const SpeechReader& reader, size_t index) {
@@ -223,6 +262,7 @@ SpeechReader read_view(App& app, int pi, const Caret& origin, size_t& start) {
       }
     }
   }
+  cue_sentences(app, doc, next);
   start = next.sentences.empty()
       ? 0 : found.value_or(at_origin ? next.sentences.size() - 1 : 0);
   return next;
@@ -355,6 +395,32 @@ void place_speech_cursor(App& app, std::optional<Caret> at, bool play) {
   if (keep_playing) load_speech_clip(app);
 }
 
+xanatoo::SpeechCueSound sentence_cue(const App& app, size_t index) {
+  return reader_cue(app, index, app.speech);
+}
+
+void retime_speech(App& app) {
+  time_sentences(app, app.speech);
+}
+
+double speech_clip_fraction(const App& app, double seconds) {
+  const double duration = app.audio.duration;
+  if (duration <= 0) return 0;
+  const auto sound = sentence_cue(app, app.speech.current);
+  const double body = duration - sound.lead() - sound.tail();
+  if (body <= 0) return std::clamp(seconds / duration, 0.0, 1.0);
+  return std::clamp((seconds - sound.lead()) / body, 0.0, 1.0);
+}
+
+double speech_clip_time(const App& app, double fraction) {
+  const double duration = app.audio.duration;
+  const auto sound = sentence_cue(app, app.speech.current);
+  const double body = duration - sound.lead() - sound.tail();
+  if (body <= 0) return fraction * duration;
+  // A seek to the start of a sentence keeps its lead-in.
+  return fraction <= 0 ? 0 : sound.lead() + fraction * body;
+}
+
 double speech_duration(const App& app) {
   return app.speech.duration * 100.0 / app.view_settings.speech_rate;
 }
@@ -367,7 +433,7 @@ double speech_sentence_fraction(const App& app) {
   // clip is still being synthesized, the seek fraction is the estimate.
   if (app.audio.duration > 0 && app.audio.state != AudioState::Idle &&
       app.audio.state != AudioState::Loading && app.audio.state != AudioState::Failed)
-    return std::clamp(audio_position(app) / app.audio.duration, 0.0, 1.0);
+    return speech_clip_fraction(app, audio_position(app));
   return std::clamp(s.fraction, 0.0, 1.0);
 }
 
@@ -405,7 +471,7 @@ void speech_seek(App& app, double seconds) {
     if (s.playing) load_speech_clip(app);
     else clear_audio_clip(app);
   } else if (app.audio.duration > 0 && app.audio.play) {
-    audio_seek(app, s.fraction * app.audio.duration);
+    audio_seek(app, speech_clip_time(app, s.fraction));
   }
   show_cursor(app);
 }

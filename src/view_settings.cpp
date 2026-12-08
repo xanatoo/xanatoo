@@ -150,6 +150,10 @@ bool load_view_settings(ViewSettings& out) {
         out.speech_voice = val;
       else if (key == "speech_author_voices")
         out.speech_author_voices = (val == "1" || val == "true" || val == "yes");
+      else if (key == "speech_cues")
+        out.speech_cues = (val == "1" || val == "true" || val == "yes");
+      else if (key == "speech_heading_voice")
+        out.speech_heading_voice = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_updates")
         out.auto_updates = (val == "1" || val == "true" || val == "yes");
       else if (key == "reader_mode")
@@ -222,6 +226,8 @@ bool save_view_settings(const ViewSettings& in) {
   out << "speech_rate=" << v.speech_rate << "\n";
   out << "speech_voice=" << v.speech_voice << "\n";
   out << "speech_author_voices=" << (v.speech_author_voices ? "1" : "0") << "\n";
+  out << "speech_cues=" << (v.speech_cues ? "1" : "0") << "\n";
+  out << "speech_heading_voice=" << (v.speech_heading_voice ? "1" : "0") << "\n";
   out << "auto_list_columns=" << (v.auto_list_columns ? "1" : "0") << "\n";
   out << "auto_images=" << (v.auto_images ? "1" : "0") << "\n";
   out << "native_views=" << (v.native_views ? "1" : "0") << "\n";
