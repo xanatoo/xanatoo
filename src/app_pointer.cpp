@@ -142,6 +142,9 @@ void set_cursor(App& app, SDL_Cursor* c) {
                  : c == app.cursor_sizeall   ? K::Move
                                              : K::Arrow;
   app.ui.claim_cursor(kind);
+  // A cursor ImGui has no shape for (the link drag ones) stays put.
+  const bool own = kind == K::Arrow && c != app.cursor_arrow;
+  app.ui.hold_cursor(own ? c : nullptr);
   // ImGui's SDL backend also changes the cursor each frame. Our cached choice
   // alone cannot tell whether it replaced the native pane/panel cursor.
   if (c != app.cursor_current || SDL_GetCursor() != c) {

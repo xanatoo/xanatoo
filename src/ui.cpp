@@ -2099,6 +2099,14 @@ void Ui::claim_cursor(xanatoo::sdl::SystemCursor kind) {
   ImGui::SetMouseCursor(c);
 }
 
+void Ui::hold_cursor(SDL_Cursor* cursor) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  xanatoo::imgui_sdl3::hold_cursor(cursor);
+#else
+  (void)cursor;  // imgui_impl_sdl2 only sets a cursor when ImGui's changes
+#endif
+}
+
 void Ui::resolve_middle_click() {
   if (!std::exchange(middle_click_.pending, false)) return;
   ImGuiIO& io = ImGui::GetIO();

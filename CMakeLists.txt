@@ -342,6 +342,7 @@ add_executable(xanatoo
   src/speech_cast.cpp
   src/speech_cues.cpp
   src/drag_payload.cpp
+  src/drag_cursor.cpp
   src/drag_drop.cpp
   src/markdown_body.cpp
   src/native.cpp
@@ -913,6 +914,7 @@ add_executable(xanatoo_tests
   tests/speech_cast_tests.cpp
   tests/speech_cues_tests.cpp
   tests/drag_payload_tests.cpp
+  tests/drag_cursor_tests.cpp
   tests/forum_tests.cpp
   tests/nntp_tests.cpp
   tests/ui_help_tests.cpp
@@ -1012,6 +1014,7 @@ add_executable(xanatoo_tests
   src/speech_cast.cpp
   src/speech_cues.cpp
   src/drag_payload.cpp
+  src/drag_cursor.cpp
   src/native.cpp
   src/nostr.cpp
   src/nostr_verify.cpp

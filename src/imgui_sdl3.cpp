@@ -22,6 +22,7 @@ SDL_Texture* font_texture = nullptr;
 SDL_Cursor* arrow = nullptr;
 SDL_Cursor* hand = nullptr;
 SDL_Cursor* text_cursor = nullptr;
+SDL_Cursor* held_cursor = nullptr;  // hold_cursor: the app's own shape
 Uint64 last_counter = 0;
 char* clipboard_text = nullptr;
 
@@ -173,6 +174,7 @@ void shutdown() {
   SDL_free(clipboard_text);
   font_texture = nullptr;
   arrow = hand = text_cursor = nullptr;
+  held_cursor = nullptr;
   clipboard_text = nullptr;
   window = nullptr;
 }
@@ -249,13 +251,18 @@ void new_frame() {
   SDL_Cursor* desired = cursor == ImGuiMouseCursor_Hand ? hand
                         : cursor == ImGuiMouseCursor_TextInput ? text_cursor
                         : arrow;
-  if (io.MouseDrawCursor || cursor == ImGuiMouseCursor_None) {
+  if (held_cursor) {
+    SDL_ShowCursor();
+    if (SDL_GetCursor() != held_cursor) SDL_SetCursor(held_cursor);
+  } else if (io.MouseDrawCursor || cursor == ImGuiMouseCursor_None) {
     SDL_HideCursor();
   } else {
     SDL_ShowCursor();
     if (desired) SDL_SetCursor(desired);
   }
 }
+
+void hold_cursor(SDL_Cursor* cursor) { held_cursor = cursor; }
 
 void render(ImDrawData* data, SDL_Renderer* ren) {
   if (!data || data->DisplaySize.x <= 0 || data->DisplaySize.y <= 0) return;

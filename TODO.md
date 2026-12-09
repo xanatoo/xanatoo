@@ -8,10 +8,13 @@
   `application/x-xanatoo-address`). Other programs get the web URL as
   `text/x-moz-url`, `text/uri-list`, plain text and HTML. Tested under Xvfb
   between two instances and with a selection probe.
+- The pointer turns into an arrow carrying a link card while dragging. A
+  green plus badge means the place below takes the drop; a red no-entry
+  badge means it does not (another program answers through XDND). Checked
+  under Xvfb by reading the live cursor through XFixes.
 - Next: dragging out of the window works on X11 only. Wayland
   (`wl_data_source`), Windows (`DoDragDrop`) and macOS
-  (`NSDraggingSource`) still keep drags inside the window. A drag image
-  under the pointer is also not done.
+  (`NSDraggingSource`) still keep drags inside the window.
 
 ## Status (2026-12-08) — Audible structure in text to speech
 

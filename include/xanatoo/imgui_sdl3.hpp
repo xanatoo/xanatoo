@@ -15,6 +15,8 @@ bool init(SDL_Window* window, SDL_Renderer* renderer);
 void shutdown();
 void process_event(const SDL_Event& event);
 void new_frame();
+// Keep this cursor instead of ImGui's (null: ImGui chooses again).
+void hold_cursor(SDL_Cursor* cursor);
 void render(ImDrawData* data, SDL_Renderer* renderer);
 
 }  // namespace xanatoo::imgui_sdl3

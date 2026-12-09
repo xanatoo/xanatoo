@@ -5,6 +5,7 @@
 // any other program (drag_drop.hpp does the platform part).
 
 #include "xanatoo/app.hpp"
+#include "xanatoo/drag_cursor.hpp"
 #include "xanatoo/drag_drop.hpp"
 #include "xanatoo/util.hpp"
 
@@ -124,8 +125,52 @@ bool drag_motion(App& app, int x, int y) {
     }
     start_drag(app);
   }
-  d.outside = xanatoo::dnd::motion() == xanatoo::dnd::Over::Other;
+  const xanatoo::dnd::Over over = xanatoo::dnd::motion();
+  d.outside = over == xanatoo::dnd::Over::Other;
+  // Our own views take it unless it would change nothing (the page dropped
+  // back on its own view) or the spot has no view (a utility panel).
+  if (over == xanatoo::dnd::Over::Self) {
+    const int view = drop_view_at(app, x, y);
+    d.takes = view >= 0 && !(d.page && view == d.view);
+  } else {
+    d.takes = false;  // Other: the program's answer, read in drag_cursor
+  }
   return true;
+}
+
+SDL_Cursor* drag_cursor(App& app) {
+  const LinkDrag& d = app.link_drag;
+  xanatoo::DragCursor kind = d.takes ? xanatoo::DragCursor::Accept
+                                     : xanatoo::DragCursor::Refuse;
+  if (d.outside) {
+    switch (xanatoo::dnd::target_accepts()) {
+      case xanatoo::dnd::Accept::Yes: kind = xanatoo::DragCursor::Accept; break;
+      case xanatoo::dnd::Accept::No: kind = xanatoo::DragCursor::Refuse; break;
+      case xanatoo::dnd::Accept::Unknown:
+        kind = xanatoo::DragCursor::Carry;
+        break;
+    }
+  }
+  const float scale = std::max(1.f, app.ui_scale);
+  if (scale != app.cursor_drag_scale) {
+    destroy_drag_cursors(app);
+    app.cursor_drag_scale = scale;
+  }
+  SDL_Cursor*& slot = app.cursor_drag[static_cast<int>(kind)];
+  if (!slot) {
+    const xanatoo::CursorImage img = xanatoo::drag_cursor_image(kind, scale);
+    slot = xanatoo::sdl::create_color_cursor(img.argb.data(), img.size,
+                                             img.size, img.hot_x, img.hot_y);
+  }
+  return slot ? slot : app.cursor_hand;
+}
+
+void destroy_drag_cursors(App& app) {
+  for (SDL_Cursor*& c : app.cursor_drag) {
+    if (c) xanatoo::sdl::destroy_cursor(c);
+    c = nullptr;
+  }
+  app.cursor_drag_scale = 0.f;
 }
 
 void finish_drag(App& app, int x, int y) {

@@ -6528,7 +6528,7 @@ void present_frame(App& app) {
       }
     if (!edge) edge = float_resize_at(app, mx, my);
     if (link_dragging(app)) {
-      pointer = app.cursor_hand;
+      pointer = drag_cursor(app);
     } else if (app.dragging_split) {
       pointer = app.tile_axis == TileAxis::Rows
                     ? app.cursor_sizens : app.cursor_sizewe;

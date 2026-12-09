@@ -380,6 +380,25 @@ inline SDL_Cursor* create_system_cursor(SystemCursor kind) {
   return nullptr;
 }
 
+// A cursor from 0xAARRGGBB pixels (straight alpha); null when unsupported.
+inline SDL_Cursor* create_color_cursor(const uint32_t* argb, int w, int h,
+                                       int hot_x, int hot_y) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  SDL_Surface* surface = SDL_CreateSurfaceFrom(
+      w, h, SDL_PIXELFORMAT_ARGB8888, const_cast<uint32_t*>(argb), w * 4);
+  if (!surface) return nullptr;
+  SDL_Cursor* cursor = SDL_CreateColorCursor(surface, hot_x, hot_y);
+  SDL_DestroySurface(surface);
+#else
+  SDL_Surface* surface = SDL_CreateRGBSurfaceWithFormatFrom(
+      const_cast<uint32_t*>(argb), w, h, 32, w * 4, SDL_PIXELFORMAT_ARGB8888);
+  if (!surface) return nullptr;
+  SDL_Cursor* cursor = SDL_CreateColorCursor(surface, hot_x, hot_y);
+  SDL_FreeSurface(surface);
+#endif
+  return cursor;
+}
+
 inline void destroy_cursor(SDL_Cursor* cursor) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_DestroyCursor(cursor);

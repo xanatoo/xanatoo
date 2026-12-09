@@ -889,6 +889,7 @@ struct LinkDrag {
   xanatoo::LinkHit hit;      // Pressed: the link a click follows
   bool page = false;         // the page itself (the address bar's icon)
   bool outside = false;      // over another program
+  bool takes = false;        // the place below takes the drop (cursor badge)
   xanatoo::DragPayload payload;
 };
 
@@ -2017,6 +2018,10 @@ struct App {
   SDL_Cursor* cursor_size_se = nullptr;
   SDL_Cursor* cursor_sizeall = nullptr;
   SDL_Cursor* cursor_current = nullptr;
+  // Link drag cursors (drag_cursor.hpp), made on first use at drag_scale:
+  // carrying / accepted / refused.
+  SDL_Cursor* cursor_drag[3] = {nullptr, nullptr, nullptr};
+  float cursor_drag_scale = 0.f;
   Uint32 caret_blink_start = 0;
   FloatWindow help = make_float_panel(WindowRole::Help, 80, 100, 560, 480);
   FloatWindow bl = make_float_panel(WindowRole::Backlinks, 80, 120, 360, 320);
@@ -2739,6 +2744,10 @@ bool drag_motion(App& app, int x, int y);
 // below. Escape: cancel_drag.
 void finish_drag(App& app, int x, int y);
 void cancel_drag(App& app);
+// The pointer while dragging: an arrow with a link card, and a badge for
+// whether the place below takes it.
+SDL_Cursor* drag_cursor(App& app);
+void destroy_drag_cursors(App& app);
 // Drops from another xanatoo (its address type), once per frame.
 void poll_address_drops(App& app);
 int drop_view_at(App& app, int x, int y);

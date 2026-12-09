@@ -14,6 +14,7 @@
 #include <ctime>
 
 #include "xanatoo/app.hpp"
+#include "xanatoo/drag_drop.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/gemini.hpp"
 #include "xanatoo/ebooks.hpp"
@@ -434,8 +435,13 @@ StatusLine compute_status(App& app) {
     tone = StatusTone::Info;
   } else if (link_dragging(app)) {
     label = "Dragging " + app.link_drag.payload.url;
-    label += app.link_drag.outside ? "  ·  release to hand it to that program"
-                                   : "  ·  drop on a view to open it there";
+    if (app.link_drag.outside)
+      label += xanatoo::dnd::target_accepts() == xanatoo::dnd::Accept::No
+                   ? "  ·  that program does not take it"
+                   : "  ·  release to hand it to that program";
+    else
+      label += app.link_drag.takes ? "  ·  release to open it in this view"
+                                   : "  ·  nothing to drop on here";
     label += "  ·  Esc cancels";
     tone = StatusTone::Info;
   } else if (!app.status_notice.empty() &&

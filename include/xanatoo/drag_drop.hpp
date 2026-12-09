@@ -30,6 +30,10 @@ Over motion();
 // The button came up. Other: handed to that program (it fetches the data
 // from us later); Self: drop it on our own views; Nowhere: no taker.
 Over release();
+// Whether the program below (Over::Other) said it takes the drop. Its
+// answer comes back a little after each move: Unknown until then.
+enum class Accept { Unknown, Yes, No };
+Accept target_accepts();
 // Escape: the window below hears the drag leave.
 void cancel();
 

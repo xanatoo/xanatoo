@@ -361,6 +361,7 @@ void app_shutdown(App& app) {
     if (*c) xanatoo::sdl::destroy_cursor(*c);
     *c = nullptr;
   }
+  destroy_drag_cursors(app);
 }
 
 }  // namespace xanatoo::app

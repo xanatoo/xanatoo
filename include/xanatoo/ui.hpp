@@ -1040,6 +1040,9 @@ public:
   // backends apply ImGui's cursor in the next new_frame; telling ImGui the
   // same shape keeps them from flipping it back to an arrow every frame.
   void claim_cursor(xanatoo::sdl::SystemCursor kind);
+  // A cursor of the app's own (no ImGui shape, e.g. while dragging a link):
+  // the backend keeps it instead of applying ImGui's. Null releases it.
+  void hold_cursor(SDL_Cursor* cursor);
 
   // Open a top-level menu by name ("File", "Edit", …) for Alt+letter mnemonics.
   void request_menu(const char* name);

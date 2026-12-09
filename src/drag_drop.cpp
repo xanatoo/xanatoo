@@ -89,6 +89,7 @@ struct State {
   Window target_to = None;  // where messages go (its XdndProxy or itself)
   int version = 0;
   bool waiting_status = false, position_pending = false, accepted = false,
+       answered = false,
        drop_pending = false;
   int root_x = 0, root_y = 0;
 
@@ -163,6 +164,7 @@ void send_leave() {
   send_client(g->target_to, g->target, g->leave, static_cast<long>(g->win));
   g->target = g->target_to = None;
   g->waiting_status = g->position_pending = g->accepted = false;
+  g->answered = false;
 }
 
 void send_drop() {
@@ -170,6 +172,7 @@ void send_drop() {
               static_cast<long>(g->time));
   g->target = g->target_to = None;
   g->waiting_status = g->position_pending = g->accepted = false;
+  g->answered = false;
 }
 
 // The XdndAware window under the root point, our own window included; None
@@ -257,6 +260,7 @@ bool source_message(const XClientMessageEvent& m) {
   if (m.message_type == g->status) {
     if (static_cast<Window>(m.data.l[0]) != g->target) return false;
     g->accepted = (m.data.l[1] & 1) != 0;
+    g->answered = true;
     g->waiting_status = false;
     if (g->drop_pending) {
       g->drop_pending = false;
@@ -522,6 +526,12 @@ Over release() {
   return Over::Other;
 }
 
+Accept target_accepts() {
+  if (!g || !g->active || g->target == None || !g->answered)
+    return Accept::Unknown;
+  return g->accepted ? Accept::Yes : Accept::No;
+}
+
 void cancel() {
   g_self_only_active = false;
   if (!g) return;
@@ -549,6 +559,7 @@ Over release() {
   g_self_only_active = false;
   return over;
 }
+Accept target_accepts() { return Accept::Unknown; }
 void cancel() { g_self_only_active = false; }
 std::vector<AddressDrop> take_address_drops() { return {}; }
 
