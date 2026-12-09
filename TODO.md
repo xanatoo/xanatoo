@@ -1,5 +1,18 @@
 # TODO — xanatoo
 
+## Status (2026-12-09) — Drag and drop links and pages
+
+- Links drag on a move past ~6 px (a click still follows them). The address
+  bar's icon drags the page. Drops land on the view under the pointer, in
+  this window or in another xanatoo (which receives the native address via
+  `application/x-xanatoo-address`). Other programs get the web URL as
+  `text/x-moz-url`, `text/uri-list`, plain text and HTML. Tested under Xvfb
+  between two instances and with a selection probe.
+- Next: dragging out of the window works on X11 only. Wayland
+  (`wl_data_source`), Windows (`DoDragDrop`) and macOS
+  (`NSDraggingSource`) still keep drags inside the window. A drag image
+  under the pointer is also not done.
+
 ## Status (2026-12-08) — Audible structure in text to speech
 
 - Headings, list items, block quotes, code blocks, tables, definition terms

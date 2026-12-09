@@ -3886,6 +3886,9 @@ void run_chrome(App& app) {
             ? app.context_blocks[static_cast<size_t>(hot)]
             : xanatoo::INVALID_NODE;
   }
+  // The address bar's icon drags the page address.
+  if (ui_frame.page_drag && !link_dragging(app)) begin_page_drag(app);
+  poll_address_drops(app);
   if (ui_frame.tab_drag_out) {
     app.dock_preview = compute_dock_zone(app, static_cast<int>(app.mouse_x),
                                          static_cast<int>(app.mouse_y));
@@ -6495,7 +6498,7 @@ void present_frame(App& app) {
       [](const FloatWindow* w) { return w->resize != 0; });
   const bool native_drag = moving_float || resizing_float ||
       app.dock_split_drag.side != Dock::None || app.dragging_split ||
-      app.dragging_diff_overview;
+      app.dragging_diff_overview || link_dragging(app);
   // The menu bar, popups and embedded ImGui controls own their own cursors.
   // In particular, don't turn the text-edit I-beam back into an arrow. An
   // active native drag owns its pointer even when it leaves its starting area.
@@ -6524,7 +6527,9 @@ void present_frame(App& app) {
         break;
       }
     if (!edge) edge = float_resize_at(app, mx, my);
-    if (app.dragging_split) {
+    if (link_dragging(app)) {
+      pointer = app.cursor_hand;
+    } else if (app.dragging_split) {
       pointer = app.tile_axis == TileAxis::Rows
                     ? app.cursor_sizens : app.cursor_sizewe;
     } else if (app.dragging_diff_overview) {

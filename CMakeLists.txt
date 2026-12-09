@@ -217,6 +217,7 @@ add_executable(xanatoo
   src/app_passage.cpp
   src/app_tags.cpp
   src/app_zoom.cpp
+  src/app_dragdrop.cpp
   src/app_lsp.cpp
   src/lsp_client.cpp
   src/app_quotes.cpp
@@ -340,6 +341,8 @@ add_executable(xanatoo
   src/attribution.cpp
   src/speech_cast.cpp
   src/speech_cues.cpp
+  src/drag_payload.cpp
+  src/drag_drop.cpp
   src/markdown_body.cpp
   src/native.cpp
   src/audio.cpp
@@ -738,6 +741,20 @@ else()
   message(STATUS "Wikipedia articles: OFF")
 endif()
 
+# Dragging links out of the window on X11 (drag_drop.cpp): Xlib headers for
+# the event types only; the functions come from the libX11 SDL loaded.
+set(XANATOO_X11_DND OFF)
+if(XANATOO_SDL3 AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+  find_path(XANATOO_X11_INCLUDE_DIR X11/Xlib.h)
+  if(XANATOO_X11_INCLUDE_DIR)
+    set(XANATOO_X11_DND ON)
+    target_include_directories(xanatoo PRIVATE ${XANATOO_X11_INCLUDE_DIR})
+  endif()
+endif()
+target_compile_definitions(xanatoo PRIVATE
+  XANATOO_X11_DND=$<BOOL:${XANATOO_X11_DND}>)
+message(STATUS "X11 drag and drop out of the window: ${XANATOO_X11_DND}")
+
 if(UNIX AND NOT APPLE)
   # dlopen for the X11 error guard (platform.cpp); empty on glibc >= 2.34.
   target_link_libraries(xanatoo PRIVATE m ${CMAKE_DL_LIBS})
@@ -895,6 +912,7 @@ add_executable(xanatoo_tests
   tests/attribution_tests.cpp
   tests/speech_cast_tests.cpp
   tests/speech_cues_tests.cpp
+  tests/drag_payload_tests.cpp
   tests/forum_tests.cpp
   tests/nntp_tests.cpp
   tests/ui_help_tests.cpp
@@ -993,6 +1011,7 @@ add_executable(xanatoo_tests
   src/attribution.cpp
   src/speech_cast.cpp
   src/speech_cues.cpp
+  src/drag_payload.cpp
   src/native.cpp
   src/nostr.cpp
   src/nostr_verify.cpp

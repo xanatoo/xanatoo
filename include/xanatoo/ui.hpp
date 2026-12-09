@@ -983,6 +983,8 @@ struct UiFrameResult {
   // A tab is being dragged away from the strip (the app shows where a drop
   // would dock it).
   bool tab_drag_out = false;
+  // The address bar's icon is being dragged: the app drags the page address.
+  bool page_drag = false;
   // Index into UiState::context_blocks whose menu item is under the
   // pointer (the block is washed in the page), -1 = none.
   int context_block_hot = -1;
@@ -1175,6 +1177,7 @@ private:
   bool url_suggestions_open_ = false;
   bool url_suggestions_dismissed_ = false;  // Esc until next focus/edit
   bool url_field_active_ = false;
+  bool page_drag_sent_ = false;  // this press already started a page drag
   int url_suggestion_selected_ = -1;  // no suggestion: Enter uses typed URL
   std::string url_suggestion_query_;
   float url_suggestion_x_ = 0.f, url_suggestion_y_ = 0.f;

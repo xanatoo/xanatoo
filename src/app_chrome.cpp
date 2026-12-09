@@ -432,6 +432,12 @@ StatusLine compute_status(App& app) {
     if (app.split) label += job->pane == 0 ? "  (left pane)" : "  (right pane)";
     label += "  ·  Esc stops";
     tone = StatusTone::Info;
+  } else if (link_dragging(app)) {
+    label = "Dragging " + app.link_drag.payload.url;
+    label += app.link_drag.outside ? "  ·  release to hand it to that program"
+                                   : "  ·  drop on a view to open it there";
+    label += "  ·  Esc cancels";
+    tone = StatusTone::Info;
   } else if (!app.status_notice.empty() &&
              xanatoo::sdl::ticks() < app.status_notice_until) {
     label = app.status_notice;

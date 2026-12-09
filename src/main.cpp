@@ -9,6 +9,7 @@
 
 #include "xanatoo/app.hpp"
 #include "xanatoo/cli.hpp"
+#include "xanatoo/drag_drop.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/platform.hpp"
 
@@ -168,6 +169,8 @@ int main(int argc, char** argv) {
     SDL_Quit();
     return 1;
   }
+  // After the renderer: creating it may recreate the X11 window.
+  xanatoo::dnd::init(window);
 
 #ifdef __EMSCRIPTEN__
   auto runtime = std::make_unique<BrowserRuntime>();

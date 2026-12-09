@@ -22,6 +22,7 @@
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/cli.hpp"
 #include "xanatoo/download.hpp"
+#include "xanatoo/drag_payload.hpp"
 #include "xanatoo/editor.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/page_links.hpp"
@@ -877,6 +878,20 @@ struct Hover {
 // of the GUI element under the pointer, from the ui_help.hpp table. `key`
 // names what is shown (an ImGui label or an "@" canvas key); the document
 // is rebuilt only when it or the tooltip changes.
+// A link or the page address held for dragging (app_dragdrop.cpp). A
+// press on a link waits here: released in place it is a click, moved it
+// becomes a drag to another view or another program.
+struct LinkDrag {
+  enum class Phase { None, Pressed, Dragging };
+  Phase phase = Phase::None;
+  int x = 0, y = 0;          // where the button went down
+  int view = -1;             // the view the drag came from
+  xanatoo::LinkHit hit;      // Pressed: the link a click follows
+  bool page = false;         // the page itself (the address bar's icon)
+  bool outside = false;      // over another program
+  xanatoo::DragPayload payload;
+};
+
 struct HoverHelp {
   bool open = false;
   std::string key;
@@ -2056,6 +2071,7 @@ struct App {
   FloatWindow pg = make_float_panel(WindowRole::Page, 60, 110, 260, 420);
   PagePanel page;
   Hover hover;
+  LinkDrag link_drag;
   TagsFile tags;
   LspState lsp;
   // Right-clicked HN Message, not necessarily the current text selection.
@@ -2710,6 +2726,23 @@ void pointer_right_down(App& app, int x, int y, bool imgui_mouse);
 // the document and in ImGui, until the next motion. Off-window position:
 inline constexpr float kPointerAway = -100000.f;
 void pointer_leave(App& app);
+
+// Drag and drop (app_dragdrop.cpp). A link press waits for a click or a
+// drag; the address bar's icon drags the page. Drops land on the view under
+// (x, y) (window point); toolbar and tabs mean the focused view.
+void press_link(App& app, int view, int x, int y, xanatoo::LinkHit hit);
+void begin_page_drag(App& app);
+bool link_dragging(const App& app);
+// The pointer moved: a held link starts dragging. True: the drag took it.
+bool drag_motion(App& app, int x, int y);
+// Button up during a drag: drop on our views or hand it to the program
+// below. Escape: cancel_drag.
+void finish_drag(App& app, int x, int y);
+void cancel_drag(App& app);
+// Drops from another xanatoo (its address type), once per frame.
+void poll_address_drops(App& app);
+int drop_view_at(App& app, int x, int y);
+void open_dropped_at(App& app, int x, int y, const std::string& target);
 
 // ---- touch (app_touch.cpp) ----
 // Mouse events SDL synthesises from a touchscreen (which == SDL_TOUCH_MOUSEID).

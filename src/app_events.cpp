@@ -61,31 +61,10 @@ static void on_windowevent(App& app, SDL_Event& ev, bool imgui_mouse,
   return;
 }
 
-static int drop_view_at(App& app, const SDL_Event& ev) {
-  const auto [mx, my] = xanatoo::sdl::drop_position(ev);
-  if (mx < 0 || my < 0 || mx >= app.win_w || my >= app.win_h) return -1;
-  // Never navigate a hidden page through a utility panel. Document windows
-  // accept drops anywhere within their frame, including the title bar.
-  if (const FloatWindow* w = float_at(app, mx, my))
-    return w->role == WindowRole::Document ? w->view : -1;
-  // Within the document area, choose the tile under the drop, not the
-  // previously focused tile and not the right-hand Trail destination.
-  if (static_cast<float>(my) >= app.ui_top &&
-      my < app.win_h - status_bar_h)
-    return pane_at(app, static_cast<float>(mx), static_cast<float>(my));
-  // Drops on a toolbar/tab strip go to the currently focused view.
-  return view_live(app, app.focus) ? app.focus : app.centre_focus;
-}
-
 static void open_dropped_url(App& app, const SDL_Event& ev,
                              const std::string& target) {
-  const int pane = drop_view_at(app, ev);
-  if (pane < 0) return;
-  focus_view(app, pane);
-  // Unlike clicking a hyperlink in Trail mode, a drop explicitly names its
-  // destination view. Use pane-local navigation without trail redirection.
-  if (!navigate_pane(app, pane, target, /*record_history=*/true))
-    flash_status(app, "Could not open dropped URL: " + target);
+  const auto [mx, my] = xanatoo::sdl::drop_position(ev);
+  open_dropped_at(app, mx, my, target);
 }
 
 static void on_droptext(App& app, SDL_Event& ev, bool imgui_mouse,
@@ -624,7 +603,9 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
     if (auto hit = xanatoo::hit_test_link_ex(doc_of(app, p), p.layout, lx,
                                              my, p.scroll_y)) {
       app.quote_click = {};  // a link inside a quote follows the link
-      if (follow_link_hit(app, *hit)) return;
+      // Followed on release; moved first, the link is dragged instead.
+      press_link(app, app.focus, x, y, std::move(*hit));
+      return;
     }
     // Ctrl+click on a name in source code: its definition (ctags).
     if ((SDL_GetModState() & KMOD_CTRL) != 0)
@@ -1086,6 +1067,15 @@ static void on_mousebuttondown(App& app, SDL_Event& ev, bool imgui_mouse,
 }
 
 void pointer_left_up(App& app, int x, int y) {
+  if (app.link_drag.phase == LinkDrag::Phase::Pressed) {
+    const LinkDrag d = std::exchange(app.link_drag, LinkDrag{});
+    if (view_live(app, d.view)) {
+      focus_view(app, d.view);
+      follow_link_hit(app, d.hit);
+    }
+  } else if (link_dragging(app)) {
+    finish_drag(app, x, y);
+  }
   release_speech_seek(app, x);
   if (const App::QuoteClick qc = std::exchange(app.quote_click, {});
       qc.link >= 0 && qc.pane >= 0 && qc.pane < kMaxViews &&
@@ -1144,6 +1134,7 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
   app.pointer_away = false;
   app.mouse_x = static_cast<float>(x);
   app.mouse_y = static_cast<float>(y);
+  if (drag_motion(app, x, y)) return;
   {
     const int mx_i = static_cast<int>(app.mouse_x);
     const int my_i = static_cast<int>(app.mouse_y);
@@ -2260,6 +2251,13 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   Pane& p = focused_pane(app);
   xanatoo::Document& d = doc_of(app, p);
   app.eat_text_input = false;
+
+  // Esc lets go of a dragged link; the window below hears it leave.
+  if (link_dragging(app) && xanatoo::sdl::keycode(ev) == SDLK_ESCAPE) {
+    cancel_drag(app);
+    flash_status(app, "Drag cancelled");
+    return;
+  }
 
   // Bar shortcuts are global, including while another text field owns keys.
   // Dispatch before prompt and ImGui capture checks so focus can move between bars.

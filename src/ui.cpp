@@ -2988,8 +2988,9 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           ImGuiStyleVar_FramePadding,
           ImVec2((has_loc_icon ? 30.f : 6.f) * scale_,
                  std::max(0.f, (field_h - ImGui::GetFontSize()) * 0.5f)));
-      // The site button below overlaps the field's left padding.
-      if (site_button) ImGui::SetNextItemAllowOverlap();
+      // The icon (site button or page handle) below overlaps the field's
+      // left padding.
+      if (has_loc_icon) ImGui::SetNextItemAllowOverlap();
       ImGuiInputTextFlags flags = ImGuiInputTextFlags_EnterReturnsTrue;
       // Middle-click paste inserts at the click. Returning from the menu
       // keeps the caret and anchor of the existing selection.
@@ -3096,6 +3097,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       if (has_loc_icon) {
         const ImVec2 p = ImGui::GetItemRectMin();
         const float side = 20.f * scale_;
+        bool page_drag_held = false;
         const float x0 = p.x + 5.f * scale_;
         if (site_button) {
           // A button the size of the icon box: tap / click opens the
@@ -3120,8 +3122,33 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
                 ImGui::GetColorU32(held ? ImGuiCol_ButtonActive
                                         : ImGuiCol_ButtonHovered),
                 ImGui::GetStyle().FrameRounding);
-          if (hot) ImGui::SetTooltip("%s", state.site_identity_tip.c_str());
+          if (hot && !held)
+            ImGui::SetTooltip("%s", state.site_identity_tip.c_str());
+          page_drag_held = held;
+        } else {
+          // The icon is the page's drag handle (to another view or program).
+          // A click still edits the address, as on the field itself.
+          const float pad = 3.f * scale_;
+          const float by = p.y + (field_h - side) * 0.5f - pad;
+          const ImRect bb(ImVec2(x0 - pad, by),
+                          ImVec2(x0 + side + pad, by + side + 2 * pad));
+          const ImGuiID id = ImGui::GetID("##page_handle");
+          bool hot = false, held = false;
+          if (ImGui::ItemAdd(bb, id) &&
+              ImGui::ButtonBehavior(bb, id, &hot, &held) && !page_drag_sent_)
+            focus_url_bar_ = true;
+          if (hot || held) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+          if (hot && !held)
+            ImGui::SetTooltip("Drag the address to a view or another program");
+          page_drag_held = held;
         }
+        // Held and moved: the app takes over the drag (once per press).
+        if (page_drag_held && !page_drag_sent_ &&
+            ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+          result.page_drag = true;
+          page_drag_sent_ = true;
+        }
+        if (!ImGui::IsMouseDown(ImGuiMouseButton_Left)) page_drag_sent_ = false;
         if (loc_engine) {
           draw_engine_tile(ImGui::GetWindowDrawList(),
                            ImVec2(x0, p.y + (field_h - side) * 0.5f), side,
