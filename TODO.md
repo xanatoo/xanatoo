@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Internet Archive guide
+
+- Services → Internet Archive opens the installed guide. The expanded guide
+  keeps Prelinger alongside collections and individual items spanning
+  computing, film, broadcasting, print, sound, maps and science.
+
 ## Status (2026-12-10) — Quote hover without tree walks
 
 - Moving the pointer or dragging the scrollbar over a long HN thread could

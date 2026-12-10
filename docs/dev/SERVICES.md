@@ -654,6 +654,8 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 
 ## Internet Archive
 
+- Services → Internet Archive opens the installed `docs/services/archive.md`
+  guide locally. Bare `ia:` also opens the guide in HTTPS builds.
 - `src/archive.cpp`, no feature switch of its own (needs `XANATOO_HTTPS`).
   Read-only `ia:ID` items and collections over the public `/metadata` and
   `advancedsearch` JSON APIs; `ia_markdown` (pure, tested) writes Markdown that

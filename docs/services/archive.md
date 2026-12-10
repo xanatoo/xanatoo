@@ -2,7 +2,8 @@
 
 [← Services](index.md)
 
-Items and collections are `ia:ID`.
+Items and collections open in xanatoo as `ia:ID`. For snapshots of
+websites, see the [Wayback Machine guide](wayback.md).
 
 ## Ted Nelson and hypertext
 
@@ -17,6 +18,7 @@ sit beside it.
 - [The first Xanadu proposal, 1966](ia:TheFirstXanaduProposal1966)
 - [Project Xanadu](ia:projectxanadu00tedn)
 - [A file structure for the complex, the changing and the indeterminate](ia:nelson-file-structure) — the 1965 paper
+- [As We Will Think](ia:AsWeWillThinkbyTNx) — Nelson's response to Vannevar Bush's Memex
 - [JOT](ia:jot_0.53_ted_nelson) — his word-processing interface, 1970–72
 - [Xanadu patent application, about 1973](ia:XPPIX)
 - [Xanadu stand, 1983](ia:TNXanaduStandModel1983)
@@ -36,9 +38,11 @@ sit beside it.
 
 ## Computing history
 
+- [Doug Engelbart Video Collection](ia:dougengelbartarchives) — includes the 1968 demo of the mouse, NLS hypertext and collaborative editing
 - [Computer Chronicles](ia:computerchronicles) — the television series
 - [BITSAVERS](ia:bitsavers) — manuals, schematics and microcode
 - [Computer magazines](ia:computermagazines)
+- [BYTE](ia:byte-magazine) — personal computing through its features, listings and advertisements
 - [Folkscanomy: computers](ia:folkscanomy_computer) — books on computers and programming
 - [BBS: The Documentary](ia:bbsdocumentary) — Jason Scott’s bulletin-board history
 - [The Magazine Rack](ia:magazine_rack)
@@ -56,29 +60,61 @@ sit beside it.
 - [Internet Arcade](ia:internetarcade) — cabinet games
 - [Console Living Room](ia:consolelivingroom)
 - [TOSEC](ia:tosec) — old-school disk images
+- [Magazine cover discs](ia:coverdiscs) — the demos, utilities and shareware that came with magazines
 - [The demoscene](ia:demoscene)
 
-## Film, television and radio
+## Film and animation
 
-- [Prelinger](ia:prelinger) — ephemeral films
+- [Prelinger](ia:prelinger) — advertising, educational, industrial and amateur films
 - [Feature films](ia:feature_films)
 - [Silent films](ia:silent_films)
+- [The General](ia:TheGeneral) — Buster Keaton's 1926 railroad comedy
 - [Animation and cartoons](ia:animationandcartoons)
+- [Elephants Dream](ia:ElephantsDream) — the 2006 open movie made with Blender
 - [Classic TV](ia:classic_tv)
 - [Community video](ia:opensource_movies)
 - [A/V Geeks](ia:avgeeks) — classroom and industrial films
+
+## News and broadcasting
+
+- [Understanding 9/11](ia:911) — television coverage from the day of the attacks and the days that followed
+- [TV News Archive](ia:tv) — television news broadcasts and captions
+- [Democracy Now!](ia:democracy_now_vid) — independent news broadcasts and interviews
+- [Radio News Archive](ia:radio) — archived radio news
 - [Old-time radio](ia:oldtimeradio)
 - [Radio programs](ia:radioprograms)
 
-## Books, sound and the sciences
+## Books, zines and paper ephemera
 
 - [Project Gutenberg](ia:gutenberg)
 - [Folkscanomy](ia:folkscanomy) — scanned books
 - [American Libraries](ia:americana)
-- [Biodiversity Heritage Library](ia:biodiversity)
+- [International Children's Library](ia:iacl) — illustrated children's books and stories
+- [Zines](ia:zines) — independently published and photocopied magazines
+- [Ephemera](ia:ephemera) — everyday printed material that rarely makes it into libraries
+- [Smithsonian Libraries and Archives](ia:smithsonian) — books and periodicals on art, science and history
+- [Getty Research Institute](ia:getty) — art history, architecture and exhibition catalogs
+- [Digital Piranesi](ia:digital-piranesi-v17) — prints of Rome and imagined spaces
+- [Democracy's Library](ia:democracys-library) — government reports and public records
+- [FEDLINK](ia:fedlink) — digitized material from U.S. federal libraries
+
+## Music and spoken word
+
 - [LibriVox](ia:librivoxaudio) — public-domain audiobooks
 - [Community audio](ia:opensource_audio)
 - [78s and cylinders](ia:78rpm)
+- [Great 78 Project](ia:georgeblood) — digitized shellac records
 - [Netlabels](ia:netlabels) — freely released music
 - [Live Music Archive](ia:etree) — concert recordings
-- [NASA](ia:nasa)
+- [Grateful Dead](ia:GratefulDead) — audience tapes and soundboard recordings from across the band's touring years
+- [Cover Art Archive](ia:coverartarchive) — record sleeves and CD artwork linked to MusicBrainz releases
+
+## Maps, photography and science
+
+- [David Rumsey Map Collection](ia:david-rumsey-map-collection) — historical atlases, maps and views
+- [U.S. Geological Survey maps](ia:maps_usgs) — topographic maps
+- [Flickr Commons](ia:flickrcommons) — photographs shared by cultural institutions
+- [Cleveland Museum of Art](ia:clevelandart) — digitized artworks and objects
+- [Biodiversity Heritage Library](ia:biodiversity) — natural history literature and illustrated field guides
+- [NASA Images](ia:nasa) — imagery from the space program
+- [Ames Research Center Image Library](ia:amesresearchcenterimagelibrary) — aircraft, wind tunnels and space research
