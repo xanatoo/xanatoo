@@ -10609,6 +10609,30 @@ static void test_long_ordered_list_markers() {
 
 // List items hosting a list fold (fold.hpp): marker, cue, click area,
 // overrides on top of the markup.
+// caret_cmp orders carets by the document order of collect_text_nodes
+// (nested list items: a text-bearing item precedes its children).
+static void test_caret_cmp_document_order() {
+  using namespace xanatoo;
+  Document doc = parse_document(
+      "# Title\n\nintro\n\n- host\n  - a\n  - b\n    - deep\n- next\n\n"
+      "> quoted\n\nend\n",
+      "t.md");
+  std::vector<NodeId> order;
+  collect_text_nodes(doc, doc.root, order);
+  EXPECT(order.size() >= 6);
+  for (size_t i = 0; i < order.size(); ++i)
+    for (size_t j = 0; j < order.size(); ++j) {
+      const Caret a{order[i], 0, 0}, b{order[j], 0, 0};
+      const int want = i < j ? -1 : (i > j ? 1 : 0);
+      EXPECT_EQ(caret_cmp(doc, a, b), want);
+    }
+  const NodeId n = order[1];
+  EXPECT_EQ(caret_cmp(doc, {n, 0, 1}, {n, 0, 2}), -1);
+  EXPECT_EQ(caret_cmp(doc, {n, 1, 0}, {n, 0, 9}), 1);
+  // A node outside the tree sorts after every placed one.
+  EXPECT_EQ(caret_cmp(doc, {order.back(), 0, 0}, {INVALID_NODE, 0, 0}), -1);
+}
+
 static void test_list_folding() {
   using namespace xanatoo;
   Document doc = parse_document(
@@ -11457,6 +11481,7 @@ int main() {
   test_feed_urls();
   test_parse_feeds();
   test_long_ordered_list_markers();
+  test_caret_cmp_document_order();
   test_list_folding();
   test_two_body_stretch();
   test_long_footnote_keys();

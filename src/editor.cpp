@@ -77,7 +77,52 @@ static bool key_less(const CaretKey& a, const CaretKey& b) {
 
 // ---- Selection helpers ----
 
+namespace {
+
+// Child indices from doc.root down to the text node `id` (document order is
+// a pre-order walk). False when `id` is not a text node reachable from the
+// root, or a parent link does not match the children lists: the caller then
+// falls back to the full walk of make_key.
+bool tree_path(const Document& doc, NodeId id, std::vector<size_t>& out) {
+  out.clear();
+  if (doc.root == INVALID_NODE || id == INVALID_NODE) return false;
+  const Node& leaf = doc.get(id);
+  if (leaf.id != id || !is_text_node_kind(leaf.kind)) return false;
+  NodeId cur = id;
+  while (cur != doc.root) {
+    const Node& n = doc.get(cur);
+    if (n.id != cur || n.parent == INVALID_NODE) return false;
+    const Node& p = doc.get(n.parent);
+    if (p.id != n.parent) return false;
+    auto it = std::find(p.children.begin(), p.children.end(), cur);
+    if (it == p.children.end()) return false;
+    out.push_back(static_cast<size_t>(it - p.children.begin()));
+    if (out.size() > doc.nodes.size()) return false;  // parent cycle
+    cur = n.parent;
+  }
+  std::reverse(out.begin(), out.end());
+  return true;
+}
+
+}  // namespace
+
 int caret_cmp(const Document& doc, const Caret& a, const Caret& b) {
+  // Fast path: compare the nodes' positions in the tree instead of listing
+  // every text node of the document (hover tests compare carets against
+  // each linked quote on every mouse move; long threads have thousands).
+  if (a.node == b.node) {
+    CaretKey ka{0, a.span_index, a.char_index};
+    CaretKey kb{0, b.span_index, b.char_index};
+    if (key_less(ka, kb)) return -1;
+    if (key_less(kb, ka)) return 1;
+    return 0;
+  }
+  std::vector<size_t> pa, pb;
+  if (tree_path(doc, a.node, pa) && tree_path(doc, b.node, pb)) {
+    // Pre-order: an ancestor precedes its descendants.
+    return std::lexicographical_compare(pa.begin(), pa.end(), pb.begin(), pb.end())
+               ? -1 : 1;
+  }
   CaretKey ka = make_key(doc, a);
   CaretKey kb = make_key(doc, b);
   if (key_less(ka, kb)) return -1;
