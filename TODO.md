@@ -1,5 +1,14 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Fragment jumps far into long pages
+
+- `hn:item?id=…#COMMENT` (and any `#label` deep in a virtualized page)
+  landed on the wrong place: the scroll came from estimated block heights
+  and the relayout kept whatever line topped the estimate.
+  `scroll_caret_to_top` now holds the target itself through the relayout
+  and lines up the target's box (a comment with its header), not its first
+  paragraph. Checked under Xvfb on a 1277-comment thread.
+
 ## Status (2026-12-10) — X11 startup painting
 
 - Keep the window hidden through initialization and first-frame layout.

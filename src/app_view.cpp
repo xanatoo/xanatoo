@@ -894,7 +894,7 @@ void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret) {
   if (!padding) ensure_virtual_layout(app, p);
 }
 
-void scroll_caret_to_top(App& app, Pane& p) {
+void scroll_caret_to_top(App& app, Pane& p, xanatoo::NodeId top) {
   auto box_top_of = [&](xanatoo::NodeId id) -> std::optional<float> {
     if (id == xanatoo::INVALID_NODE) return std::nullopt;
     for (const auto& box : p.layout.boxes) {
@@ -905,7 +905,9 @@ void scroll_caret_to_top(App& app, Pane& p) {
 
   auto resolve_top = [&]() -> std::optional<float> {
     const auto& d = doc_of(app, p);
-    // Header/Heading box, then Section, then any ancestor box.
+    // The given box, the Header/Heading box, then Section, then any
+    // ancestor box.
+    if (auto y = box_top_of(top)) return y;
     if (auto y = box_top_of(p.sel.focus.node)) return y;
     xanatoo::NodeId sec = xanatoo::enclosing_section(d, p.sel.focus.node);
     if (auto y = box_top_of(sec)) return y;
@@ -943,6 +945,12 @@ void scroll_caret_to_top(App& app, Pane& p) {
   const float view_h = std::max(80.f, static_cast<float>(p.h));
   float max_s = std::max(0.f, p.layout.content_height - view_h + 40.f);
   p.scroll_y = std::max(0.f, std::min(max_s, *yopt - margin));
+  // Far into a virtualized page `yopt` comes from estimated block heights;
+  // once the blocks above are measured the target moves. Hold the target
+  // itself on its spot through the relayout, not the line that happens to
+  // be at the top of the estimate (keep_view in ensure_virtual_layout).
+  if (auto cy = caret_doc_y(app, p, p.sel.focus))
+    p.view_anchor = ViewAnchor{p.buf, p.sel.focus, *cy - (*yopt - margin)};
   app.needs_layout = true;
   ensure_virtual_layout(app, p);
 }

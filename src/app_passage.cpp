@@ -374,7 +374,7 @@ void apply_locator(App& app, int pi, xanatoo::Locator loc) {
         if (p.layout.boxes.empty()) force_full_pane_layout(app, p);
         p.sel = {dest, dest};
       }
-      scroll_caret_to_top(app, p);
+      scroll_caret_to_top(app, p, target);
       p.sel = valid;
     }
   }

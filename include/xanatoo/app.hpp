@@ -2489,7 +2489,10 @@ void context_author_action(App& app, const std::string& arg);
 // The view's Highlight by Author ranges (empty when off); switches the
 // highlight off once the view shows another buffer.
 const std::vector<xanatoo::Selection>& author_ranges(App& app, Pane& p);
-void scroll_caret_to_top(App& app, Pane& p);
+// Scroll so the caret's block (or `top`'s box, when it has one: the whole
+// passage a link points at, a message with its header) starts the view.
+void scroll_caret_to_top(App& app, Pane& p,
+                         xanatoo::NodeId top = xanatoo::INVALID_NODE);
 float pane_max_scroll(App& app, const Pane& p);
 // Base body/heading font size ± `steps` points: the shared zoom, which
 // every view and panel follows (their own zoom is relative to it).
