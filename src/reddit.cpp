@@ -500,6 +500,13 @@ Document posts_to_document(const std::string& title,
 
   for (const auto& p : posts)
     append_post_message(doc, thread, p, /*is_comment=*/false);
+  if (posts.size() == 1 && !comments.empty()) {
+    const auto count = std::max(posts.front().num_comments,
+                                static_cast<int64_t>(comments.size()));
+    NodeId heading = doc.create(NodeKind::Header, thread);
+    doc.append_text(heading, std::to_string(count) +
+                                (count == 1 ? " comment" : " comments"));
+  }
   for (const auto& c : comments)
     append_post_message(doc, thread, c, /*is_comment=*/true);
 

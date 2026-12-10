@@ -1347,6 +1347,16 @@ void test_lemmy_post_markup() {
   EXPECT(msgs.size() == 2);
   if (msgs.size() != 2) return;
   const Node& p = *msgs[0];
+  const auto& thread_children = doc.get(p.parent).children;
+  EXPECT(thread_children.size() == 4);
+  if (thread_children.size() == 4) {
+    EXPECT(thread_children[1] == p.id);
+    const Node& comments_heading = doc.get(thread_children[2]);
+    EXPECT(comments_heading.kind == NodeKind::Header);
+    EXPECT(comments_heading.spans.size() == 1 &&
+           comments_heading.spans.front().text == "1 comment");
+    EXPECT(thread_children[3] == msgs[1]->id);
+  }
   EXPECT(p.src == "alice");
   EXPECT(p.summary == "2024-01-15 12:34 UTC");  // date only, no score
   EXPECT(p.spans.size() == 3);

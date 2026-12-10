@@ -489,6 +489,7 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
   Document doc;
   NodeId root = doc.create(NodeKind::Document);
   NodeId thread = doc.create(NodeKind::Thread, root);
+  root_item.comments = count_comments(root_item);
   if (root_item.title.empty()) {
     // A comment permalink: show it as the head of its own subtree.
     doc.meta.title = "Hacker News comment";
@@ -505,13 +506,18 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
       append_link(doc, up, "parent", item_url(root_item.parent));
     }
   } else {
-    root_item.comments = count_comments(root_item);
     doc.meta.title = root_item.title;
     append_story(doc, thread, root_item, {}, true);
   }
+  const int64_t count = root_item.comments;
+  if (count > 0) {
+    NodeId heading = doc.create(NodeKind::Header, thread);
+    doc.append_text(heading, std::to_string(count) +
+                                (count == 1 ? " comment" : " comments"));
+  }
   append_comments(doc, thread, root_item);
   std::cerr << "HN: item " << root_item.id << ", "
-            << count_comments(root_item) << " comment(s)\n";
+            << count << " comment(s)\n";
   return doc;
 }
 

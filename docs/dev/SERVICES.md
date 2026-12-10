@@ -117,6 +117,11 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Service threads carry no `#label` decoration (it repeated the service
   name), and a thread with no title, summary or label has no subject line.
 
+Lemmy and PieFed post pages, Reddit post pages, and Hacker News item pages
+use a semantic heading with the comment count between the main message and
+the replies when comments are present. Lemmy, PieFed, and Reddit use the
+reported total when it exceeds the number of loaded replies.
+
 ## Hacker News
 
 - Read-only (`src/hackernews.cpp`), gated by `XANATOO_HN` (default ON).

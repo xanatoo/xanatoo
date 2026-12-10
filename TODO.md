@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Discussion comment headings
+
+- Separate the main message from its replies with a comment count heading
+  on Lemmy, PieFed, Reddit, and Hacker News discussion pages.
+
 ## Status (2026-12-10) — Federated Lemmy discussions
 
 - Open post and comment links using the serving instance's post ID. Recognize

@@ -343,6 +343,14 @@ Document build_document(const std::string& title,
 
   for (const auto& p : posts) append_message(doc, thread, p, origin, 0);
 
+  if (!profile && posts.size() == 1 && !comments.empty()) {
+    const auto count = std::max(posts.front().comments,
+                                static_cast<int64_t>(comments.size()));
+    NodeId heading = doc.create(NodeKind::Header, thread);
+    doc.append_text(heading, std::to_string(count) +
+                                (count == 1 ? " comment" : " comments"));
+  }
+
   // Tree order: Lemmy path sorts parents before children.
   std::sort(comments.begin(), comments.end(),
             [](const LemmyPost& a, const LemmyPost& b) {
