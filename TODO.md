@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Bluesky directory
+
+- Expanded the installed guide with public custom feeds, topical hashtags,
+  and accounts across more subjects and languages. Checked new feeds and
+  profiles through the public AppView.
+
 ## Status (2026-12-10) — Restore visible tabs from cache
 
 - Show the saved page snapshot and scroll position on the first frame.
