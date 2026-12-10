@@ -103,6 +103,11 @@ Attribution attribution_of(const Document& doc, NodeId node,
 Attribution attribution_at(const Document& doc, const Caret& at,
                            const std::vector<QuoteLink>& links,
                            const IncludeLoader& load = {});
+// The same with the links' document order (quote_order_of), for callers
+// that ask about many positions.
+Attribution attribution_at(const Document& doc, const TextOrder& order,
+                           const Caret& at, const std::vector<QuoteLink>& links,
+                           const IncludeLoader& load = {});
 
 // Who is speaking at `node` when it is an unattributed quotation: the
 // attribution around the quote (the BlockQuote's parent, repeated for

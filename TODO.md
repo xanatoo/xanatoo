@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Quote hover without tree walks
+
+- Moving the pointer or dragging the scrollbar over a long HN thread could
+  stall for seconds: an HN comment's header line (author · date · parent)
+  is laid out from the Message node, which is not a text node, so
+  `caret_cmp`'s tree-path shortcut failed and every comparison against
+  every quote link walked the whole document. Quote links now keep a
+  `TextOrder` (document order by node id, rebuilt with the links); the
+  hover test, `quote_span_at`, the Context quotes and `attribution_at`
+  (per spoken sentence) look carets up in it. The uncached fallback walks
+  once per call instead of twice.
+
 ## Status (2026-12-10) — Fragment jumps far into long pages
 
 - `hn:item?id=…#COMMENT` (and any `#label` deep in a virtualized page)

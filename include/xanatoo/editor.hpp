@@ -265,8 +265,27 @@ bool move_to_document_end(Document& doc, Caret& caret);
 
 void ensure_valid_caret(Document& doc, Caret& caret);
 
-// Document-order comparison of two carets (-1, 0, +1).
+// Document-order comparison of two carets (-1, 0, +1). A caret whose node is
+// not a text node reachable from the root sorts after every placed one.
 int caret_cmp(const Document& doc, const Caret& a, const Caret& b);
+
+// Each text node's place in document order (collect_text_nodes), indexed by
+// NodeId. caret_cmp on the document alone may have to walk the whole tree;
+// code that compares many carets of one document (hover tests against every
+// quote of a long thread) builds this once instead. Derived data: rebuild it
+// whenever the document changes.
+struct TextOrder {
+  std::vector<uint32_t> ord;  // [id]: position; `count` when not listed
+  uint32_t count = 0;         // number of listed text nodes
+  uint32_t of(NodeId id) const {
+    return id < ord.size() ? ord[static_cast<size_t>(id)] : count;
+  }
+};
+TextOrder text_order(const Document& doc);
+// Same result as caret_cmp(doc, a, b) for the document `order` was built from.
+int caret_cmp(const TextOrder& order, const Caret& a, const Caret& b);
+// Whether `c` lies inside `s` (anchor <= c <= focus).
+bool caret_in(const TextOrder& order, const Selection& s, const Caret& c);
 
 // Case-insensitive search starting after `from` (wraps around).
 // Returns the start caret of the match and sets match_len to codepoint length.

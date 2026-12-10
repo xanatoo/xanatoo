@@ -58,21 +58,16 @@ struct CaretKey {
   size_t ch = 0;
 };
 
-static CaretKey make_key(const Document& doc, const Caret& c) {
-  std::vector<NodeId> nodes;
-  if (doc.root != INVALID_NODE) collect_text_nodes(doc, doc.root, nodes);
-  CaretKey k;
-  auto it = std::find(nodes.begin(), nodes.end(), c.node);
-  k.node_ord = (it == nodes.end()) ? nodes.size() : static_cast<size_t>(it - nodes.begin());
-  k.span = c.span_index;
-  k.ch = c.char_index;
-  return k;
-}
-
 static bool key_less(const CaretKey& a, const CaretKey& b) {
   if (a.node_ord != b.node_ord) return a.node_ord < b.node_ord;
   if (a.span != b.span) return a.span < b.span;
   return a.ch < b.ch;
+}
+
+static int key_cmp(const CaretKey& a, const CaretKey& b) {
+  if (key_less(a, b)) return -1;
+  if (key_less(b, a)) return 1;
+  return 0;
 }
 
 // ---- Selection helpers ----
@@ -82,7 +77,7 @@ namespace {
 // Child indices from doc.root down to the text node `id` (document order is
 // a pre-order walk). False when `id` is not a text node reachable from the
 // root, or a parent link does not match the children lists: the caller then
-// falls back to the full walk of make_key.
+// falls back to one walk of the whole document.
 bool tree_path(const Document& doc, NodeId id, std::vector<size_t>& out) {
   out.clear();
   if (doc.root == INVALID_NODE || id == INVALID_NODE) return false;
@@ -123,11 +118,41 @@ int caret_cmp(const Document& doc, const Caret& a, const Caret& b) {
     return std::lexicographical_compare(pa.begin(), pa.end(), pb.begin(), pb.end())
                ? -1 : 1;
   }
-  CaretKey ka = make_key(doc, a);
-  CaretKey kb = make_key(doc, b);
-  if (key_less(ka, kb)) return -1;
-  if (key_less(kb, ka)) return 1;
-  return 0;
+  // A node outside the tree or a parent link that does not match the
+  // children lists: place both nodes with one walk of the document.
+  std::vector<NodeId> nodes;
+  if (doc.root != INVALID_NODE) collect_text_nodes(doc, doc.root, nodes);
+  auto ord = [&](NodeId id) {
+    auto it = std::find(nodes.begin(), nodes.end(), id);
+    return static_cast<size_t>(it - nodes.begin());
+  };
+  return key_cmp({ord(a.node), a.span_index, a.char_index},
+                 {ord(b.node), b.span_index, b.char_index});
+}
+
+TextOrder text_order(const Document& doc) {
+  std::vector<NodeId> nodes;
+  if (doc.root != INVALID_NODE) collect_text_nodes(doc, doc.root, nodes);
+  TextOrder o;
+  o.count = static_cast<uint32_t>(nodes.size());
+  o.ord.assign(static_cast<size_t>(doc.next_id), o.count);
+  for (size_t i = 0; i < nodes.size(); ++i) {
+    const auto id = static_cast<size_t>(nodes[i]);
+    if (id >= o.ord.size()) o.ord.resize(id + 1, o.count);
+    // A node listed twice (a corrupt tree) keeps its first place, as the
+    // search in caret_cmp finds it.
+    if (o.ord[id] == o.count) o.ord[id] = static_cast<uint32_t>(i);
+  }
+  return o;
+}
+
+int caret_cmp(const TextOrder& order, const Caret& a, const Caret& b) {
+  return key_cmp({order.of(a.node), a.span_index, a.char_index},
+                 {order.of(b.node), b.span_index, b.char_index});
+}
+
+bool caret_in(const TextOrder& order, const Selection& s, const Caret& c) {
+  return caret_cmp(order, s.anchor, c) <= 0 && caret_cmp(order, c, s.focus) <= 0;
 }
 
 // ---- Hit testing ----

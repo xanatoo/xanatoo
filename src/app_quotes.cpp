@@ -31,12 +31,6 @@ namespace xanatoo::app {
 
 namespace {
 
-bool in_range(const xanatoo::Document& d, const xanatoo::Selection& s,
-              const xanatoo::Caret& c) {
-  return xanatoo::caret_cmp(d, s.anchor, c) <= 0 &&
-         xanatoo::caret_cmp(d, c, s.focus) <= 0;
-}
-
 // Pane state the quote overlays work on: the buffer's own document only
 // (a source view projection has other nodes).
 DocBuffer* quote_buffer(App& app, Pane& p) {
@@ -86,12 +80,18 @@ const std::vector<xanatoo::QuoteLink>& quote_links_of(DocBuffer& b) {
         break;
       }
     if (thread) q.links = xanatoo::find_quote_links(b.doc);
+    q.order = q.links.empty() ? xanatoo::TextOrder{} : xanatoo::text_order(b.doc);
     q.valid = true;
     q.doc_gen = b.doc_gen;
     q.nodes = b.doc.nodes.size();
     q.next_id = b.doc.next_id;
   }
   return q.links;
+}
+
+const xanatoo::TextOrder& quote_order_of(DocBuffer& b) {
+  quote_links_of(b);
+  return b.quotes.order;
 }
 
 std::vector<QuoteIcon> quote_icons(App& app, Pane& p) {
@@ -143,15 +143,13 @@ long quote_span_at(App& app, Pane& p, float lx, float my) {
   DocBuffer* b = quote_buffer(app, p);
   if (!b) return -1;
   const auto& links = quote_links_of(*b);
-  const xanatoo::Document& d = b->doc;
+  const xanatoo::TextOrder& order = quote_order_of(*b);
   for (size_t qi = 0; qi < links.size(); ++qi) {
     const auto& ql = links[qi];
-    auto in = [&](const xanatoo::Selection& s) {
-      return xanatoo::caret_cmp(d, s.anchor, *hit) <= 0 &&
-             xanatoo::caret_cmp(d, *hit, s.focus) <= 0;
-    };
     // Prefer the quote body; source underline is also clickable.
-    if (in(ql.quote) || in(ql.source)) return static_cast<long>(qi);
+    if (xanatoo::caret_in(order, ql.quote, *hit) ||
+        xanatoo::caret_in(order, ql.source, *hit))
+      return static_cast<long>(qi);
   }
   return -1;
 }
@@ -182,6 +180,12 @@ const std::vector<xanatoo::QuoteLink>& view_quote_links(App& app, Pane& p) {
   return b ? quote_links_of(*b) : none;
 }
 
+const xanatoo::TextOrder& view_quote_order(App& app, Pane& p) {
+  static const xanatoo::TextOrder none;
+  DocBuffer* b = quote_buffer(app, p);
+  return b ? quote_order_of(*b) : none;
+}
+
 void collect_context_quotes(App& app, Pane& p,
                             std::optional<xanatoo::Caret> at) {
   app.context_quotes.clear();
@@ -189,18 +193,19 @@ void collect_context_quotes(App& app, Pane& p,
   DocBuffer* b = quote_buffer(app, p);
   if (!b || !at) return;
   const auto& links = quote_links_of(*b);
+  const xanatoo::TextOrder& order = quote_order_of(*b);
   const xanatoo::Document& d = b->doc;
   constexpr size_t kMaxReplies = 8;
   size_t replies = 0;
   for (size_t i = 0; i < links.size(); ++i) {
     const xanatoo::QuoteLink& l = links[i];
-    if (in_range(d, l.quote, *at)) {
+    if (xanatoo::caret_in(order, l.quote, *at)) {
       std::string label = "Go to Quoted Message (" +
                           author_of(d, l.source_msg) + ")";
       if (l.score < 1.f) label += " \xE2\x89\x88";  // ≈: approximate match
       app.context_quotes.push_back({std::move(label), i, true});
     }
-    if (in_range(d, l.source, *at) && replies < kMaxReplies) {
+    if (xanatoo::caret_in(order, l.source, *at) && replies < kMaxReplies) {
       ++replies;
       app.context_quotes.push_back(
           {"Go to Reply Quoting This (" + author_of(d, l.quoting_msg) + ")",

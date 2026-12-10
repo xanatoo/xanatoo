@@ -236,6 +236,7 @@ SpeechReader read_view(App& app, int pi, const Caret& origin, size_t& start) {
   std::vector<NodeId> nodes;
   collect_text_nodes(doc, next.cut == INVALID_NODE ? doc.root : next.cut, nodes);
   const auto& links = view_quote_links(app, pane);
+  const auto& link_order = view_quote_order(app, pane);
   std::optional<size_t> found;
   bool at_origin = false;
   for (NodeId id : nodes) {
@@ -248,7 +249,7 @@ SpeechReader read_view(App& app, int pi, const Caret& origin, size_t& start) {
     // the quoting one's.
     for (size_t i = first; i < next.sentences.size(); ++i) {
       const auto by = xanatoo::speaker_attribution(
-          doc, id, xanatoo::attribution_at(doc, next.sentences[i].range.anchor, links));
+          doc, id, xanatoo::attribution_at(doc, link_order, next.sentences[i].range.anchor, links));
       next.sentences[i].speaker = by.known()
           ? xanatoo::speaker_index(next.speakers, xanatoo::agent_key(by.authors[0])) : -1;
     }

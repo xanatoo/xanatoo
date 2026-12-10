@@ -1347,14 +1347,11 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
           DocBuffer* qb = find_buf(app, hp.buf);
           if (qb && !hp.source_doc && hp.layout_buf == hp.buf) {
             const auto& links = quote_links_of(*qb);
-            const xanatoo::Document& qd = qb->doc;
+            const xanatoo::TextOrder& order = quote_order_of(*qb);
             for (size_t qi = 0; qi < links.size(); ++qi) {
               const auto& ql = links[qi];
-              auto in = [&](const xanatoo::Selection& s) {
-                return xanatoo::caret_cmp(qd, s.anchor, *hit) <= 0 &&
-                       xanatoo::caret_cmp(qd, *hit, s.focus) <= 0;
-              };
-              if (in(ql.quote) || in(ql.source)) {
+              if (xanatoo::caret_in(order, ql.quote, *hit) ||
+                  xanatoo::caret_in(order, ql.source, *hit)) {
                 app.hover.quote = static_cast<long>(qi);
                 app.hover.quote_pane = hover_pane;
                 break;

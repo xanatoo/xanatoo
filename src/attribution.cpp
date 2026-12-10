@@ -201,20 +201,40 @@ Attribution attribution_of(const Document& doc, NodeId id, const IncludeLoader& 
   return out;
 }
 
-Attribution attribution_at(const Document& doc, const Caret& at,
-                           const std::vector<QuoteLink>& links, const IncludeLoader& load) {
+namespace {
+
+template <class Cmp>
+Attribution attribution_in_links(const Document& doc, const Caret& at,
+                                 const std::vector<QuoteLink>& links,
+                                 const IncludeLoader& load, Cmp cmp) {
   // The innermost linked quote around the position.
   const QuoteLink* best = nullptr;
   for (const QuoteLink& l : links) {
-    if (caret_cmp(doc, l.quote.anchor, at) > 0 || caret_cmp(doc, at, l.quote.focus) > 0)
-      continue;
-    if (!best || caret_cmp(doc, best->quote.anchor, l.quote.anchor) <= 0) best = &l;
+    if (cmp(l.quote.anchor, at) > 0 || cmp(at, l.quote.focus) > 0) continue;
+    if (!best || cmp(best->quote.anchor, l.quote.anchor) <= 0) best = &l;
   }
   if (!best) return attribution_of(doc, at.node, load);
   Attribution out;
   if (!best->via_quote) out = attribution_of(doc, best->source_msg);
   out.quoted = true;
   return out;
+}
+
+}  // namespace
+
+Attribution attribution_at(const Document& doc, const Caret& at,
+                           const std::vector<QuoteLink>& links, const IncludeLoader& load) {
+  return attribution_in_links(doc, at, links, load, [&](const Caret& a, const Caret& b) {
+    return caret_cmp(doc, a, b);
+  });
+}
+
+Attribution attribution_at(const Document& doc, const TextOrder& order,
+                           const Caret& at, const std::vector<QuoteLink>& links,
+                           const IncludeLoader& load) {
+  return attribution_in_links(doc, at, links, load, [&](const Caret& a, const Caret& b) {
+    return caret_cmp(order, a, b);
+  });
 }
 
 Attribution speaker_attribution(const Document& doc, NodeId node, Attribution by) {

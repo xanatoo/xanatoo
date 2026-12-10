@@ -127,6 +127,9 @@ struct QuoteLinks {
   size_t nodes = 0;
   xanatoo::NodeId next_id = 0;
   std::vector<xanatoo::QuoteLink> links;
+  // Document order of the same document version, so hover tests compare
+  // the pointer against every link without walking the tree per link.
+  xanatoo::TextOrder order;
 };
 
 // Identifies a buffer's document as of its last change.
@@ -2930,9 +2933,13 @@ std::vector<BookmarkIcon> bookmark_icons(App& app, Pane& p);
 const BookmarkMark* bookmark_icon_at(App& app, Pane& p, float lx, float my);
 // Quote links (app_quotes.cpp, docs/QUOTES.md).
 const std::vector<xanatoo::QuoteLink>& quote_links_of(DocBuffer& b);
+// The text order quote_links_of keeps with the links (empty without links).
+const xanatoo::TextOrder& quote_order_of(DocBuffer& b);
 // The quote links of the document a view shows (none for a source view or
 // a view laid out from another buffer).
 const std::vector<xanatoo::QuoteLink>& view_quote_links(App& app, Pane& p);
+// Their document order (quote_order_of); empty when the view has no links.
+const xanatoo::TextOrder& view_quote_order(App& app, Pane& p);
 std::vector<QuoteIcon> quote_icons(App& app, Pane& p);
 long quote_icon_at(App& app, Pane& p, float lx, float my);
 // Margin arrow, or a hit inside a linked quote / source span.

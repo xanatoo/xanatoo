@@ -10631,6 +10631,19 @@ static void test_caret_cmp_document_order() {
   EXPECT_EQ(caret_cmp(doc, {n, 1, 0}, {n, 0, 9}), 1);
   // A node outside the tree sorts after every placed one.
   EXPECT_EQ(caret_cmp(doc, {order.back(), 0, 0}, {INVALID_NODE, 0, 0}), -1);
+
+  // TextOrder gives the same answers for every node id, text or not
+  // (a hit on a container, a stale id past the end).
+  const TextOrder to = text_order(doc);
+  EXPECT_EQ(to.count, static_cast<uint32_t>(order.size()));
+  for (NodeId x = 0; x <= doc.next_id + 1; ++x)
+    for (NodeId y = 0; y <= doc.next_id + 1; ++y)
+      for (size_t ch : {0u, 3u}) {
+        const Caret a{x, 0, ch}, b{y, 0, 1};
+        EXPECT_EQ(caret_cmp(to, a, b), caret_cmp(doc, a, b));
+      }
+  EXPECT(caret_in(to, {{order[1], 0, 0}, {order[3], 0, 2}}, {order[2], 0, 5}));
+  EXPECT(!caret_in(to, {{order[1], 0, 0}, {order[3], 0, 2}}, {order[3], 0, 3}));
 }
 
 static void test_list_folding() {

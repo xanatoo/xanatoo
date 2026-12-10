@@ -1730,7 +1730,8 @@ void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at
       resolved = std::filesystem::path(file).parent_path() / resolved;
     return xanatoo::include_document(resolved.string());
   };
-  xanatoo::Attribution by = at ? xanatoo::attribution_at(doc, *at, view_quote_links(app, p), load)
+  xanatoo::Attribution by = at ? xanatoo::attribution_at(doc, view_quote_order(app, p), *at,
+                                                       view_quote_links(app, p), load)
                                : xanatoo::attribution_of(doc, fallback, load);
   if (!by.known()) return;
   // A long author list (a paper) gets menus for the first few.
