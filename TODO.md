@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Federated Lemmy discussions
+
+- Open post and comment links using the serving instance's post ID. Recognize
+  PieFed community-scoped post permalinks as discussions.
+
 ## Status (2026-12-10) — Lemmy community guide
 
 - Expanded the installed guide with popular and active Lemmy and PieFed

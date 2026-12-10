@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
@@ -179,12 +180,13 @@ LemmyPost parse_comment_view(std::string_view view_json) {
   return p;
 }
 
-// Prefer ActivityPub id; else synthesize https://host/post/id from origin.
+// Post IDs from the API are local to the serving instance.
 std::string post_permalink(const LemmyPost& post, const std::string& origin) {
-  if (!post.ap_id.empty() && post.ap_id.rfind("http", 0) == 0)
-    return post.ap_id;
   if (post.id > 0 && !origin.empty())
     return origin + "/post/" + std::to_string(post.id);
+  if (starts_with_ci(post.ap_id, "https://") ||
+      starts_with_ci(post.ap_id, "http://"))
+    return post.ap_id;
   return {};
 }
 
@@ -277,7 +279,8 @@ void append_message(Document& doc, NodeId thread, const LemmyPost& post,
     append_foreign_markdown(doc, msg, post.body,
                             origin.empty() ? std::string() : origin + "/");
   // Link posts: show external URL (may open in browser if not Lemmy).
-  if (!post.is_comment && !post.url.empty() && post.url != permalink) {
+  if (!post.is_comment && !post.url.empty() && post.url != permalink &&
+      post.url != post.ap_id) {
     NodeId para = doc.create(NodeKind::Paragraph, msg);
     InlineSpan link;
     link.kind = InlineKind::Link;
@@ -451,6 +454,18 @@ ParsedUrl parse_lemmy_url(std::string_view s) {
   if (ppos != std::string::npos) {
     size_t s0 = ppos + 6;
     out.post_id = std::strtoll(path.c_str() + s0, nullptr, 10);
+  } else if (starts_with(low, "/c/") && !out.community.empty()) {
+    // PieFed post permalinks use /c/community/p/id[/slug].
+    std::string_view suffix = std::string_view(low).substr(3 + out.community.size());
+    if (starts_with(suffix, "/p/")) {
+      suffix.remove_prefix(3);
+      const auto id = suffix.substr(0, suffix.find('/'));
+      int64_t post_id = 0;
+      const auto [end, ec] = std::from_chars(id.data(), id.data() + id.size(),
+                                             post_id);
+      if (ec == std::errc{} && end == id.data() + id.size() && post_id > 0)
+        out.post_id = post_id;
+    }
   }
 
   out.front_page = path == "/" || path.empty();

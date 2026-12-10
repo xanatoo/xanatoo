@@ -277,6 +277,9 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
 ## Lemmy
 
 - Read-only client via Lemmy **API v3** JSON (`/api/v3/post/list`, `/api/v3/post`).
+- Post titles, dates and comment counts link to the serving instance using
+  its API-local post ID. PieFed web permalinks of the form
+  `/c/<community>/p/<id>/<slug>` also open the post discussion.
 - Post comments come from `/api/v3/comment/list?post_id=…&type_=All`; without
   `type_=All` anonymous requests get the instance's default listing type
   (often `Local`) and comments from federated users vanish.

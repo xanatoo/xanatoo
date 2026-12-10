@@ -1329,7 +1329,7 @@ void test_federated_discovery() {
 void test_lemmy_post_markup() {
   using namespace xanatoo;
   const std::string post = R"({"post_view":{"post":{"id":7,"name":"Hello",
-    "body":"Text","ap_id":"https://lemmy.world/post/7",
+    "body":"Text","ap_id":"https://feddit.online/c/tech@lemmy.world/p/2181176/hello",
     "published":"2024-01-15T12:34:56.789Z"},
     "creator":{"name":"alice","actor_id":"https://lemmy.world/u/alice"},
     "community":{"name":"tech","actor_id":"https://lemmy.world/c/tech"},
@@ -1358,6 +1358,15 @@ void test_lemmy_post_markup() {
   EXPECT(!p.children.empty() &&
          doc.get(p.children.front()).kind == NodeKind::Header);
   EXPECT(doc.get(p.children.back()).kind == NodeKind::Caption);
+  const std::string discussion = "lemmy:lemmy.world/post/7";
+  EXPECT_EQ(p.spans[1].href, discussion);
+  if (!p.children.empty()) {
+    const auto& heading = doc.get(p.children.front()).spans;
+    const auto& caption = doc.get(p.children.back()).spans;
+    EXPECT(!heading.empty() && heading.front().href == discussion);
+    EXPECT(!caption.empty() && caption.back().text == "1 comment" &&
+           caption.back().href == discussion);
+  }
   const Node& c = *msgs[1];
   EXPECT(c.alt == "7");
   EXPECT(c.spans.size() == 3 && c.spans[0].href == "lemmy:lemmy.world/u/bob@feddit.org");
