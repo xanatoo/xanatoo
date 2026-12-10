@@ -6488,7 +6488,7 @@ void draw_hover_tooltip(App& app) {
   }
 }
 
-void present_frame(App& app) {
+static bool present_frame(App& app, bool show_on_present) {
   const int mx = static_cast<int>(app.mouse_x);
   const int my = static_cast<int>(app.mouse_y);
   const auto floats = float_stack(app);
@@ -6588,8 +6588,16 @@ void present_frame(App& app) {
                       static_cast<int>(app.stick_cy),
                       app.stick_lmb || app.stick_rmb);
   }
+  // X11 may discard a buffer swapped while the window is still unmapped.
+  // Show it once the first frame is ready to present.
+  if (show_on_present && app.running &&
+      !xanatoo::sdl::show_window(app.window)) {
+    std::cerr << "SDL_ShowWindow: " << SDL_GetError() << "\n";
+    return false;
+  }
   app.renderer.present();
   apply_ui_scale(app);
+  return true;
 }
 
 // Offer a selection the user just made in the focused view as the primary
@@ -6631,7 +6639,7 @@ static void sync_screen_saver(App& app) {
     SDL_EnableScreenSaver();
 }
 
-void run_frame(App& app) {
+bool run_frame(App& app, bool show_on_present) {
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
@@ -6650,7 +6658,7 @@ void run_frame(App& app) {
     handle_event(app, ev);
   }
 #if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
-  if (!app.running) return;
+  if (!app.running) return true;
   update_audio(app, !app.android_background);
   update_speech(app, !app.android_background);
   const bool active = app.audio.state == AudioState::Playing ||
@@ -6663,7 +6671,7 @@ void run_frame(App& app) {
   sync_screen_saver(app);
   if (app.android_background) {
     SDL_Delay(20);
-    return;
+    return true;
   }
 #endif
   update_touch(app);
@@ -6722,9 +6730,10 @@ void run_frame(App& app) {
   draw_dock_preview(app);
   draw_hover_tooltip(app);
   draw_media_fullscreen(app);  // over everything but ImGui's menus
-  present_frame(app);
+  if (!present_frame(app, show_on_present)) return false;
   poll_images(app);
   app.images.trim();
+  return true;
 }
 
 }  // namespace xanatoo::app

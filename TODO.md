@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — X11 startup painting
+
+- Keep the window hidden through initialization and first-frame layout.
+  Show it immediately before presenting the first frame.
+
 ## Status (2026-12-09) — Drag and drop links and pages
 
 - Links drag on a move past ~6 px (a click still follows them). The address

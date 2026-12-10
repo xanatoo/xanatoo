@@ -605,7 +605,7 @@ inline void enable_gamepad_events() {
 }
 
 inline SDL_Window* create_window(const char* title, int w, int h,
-                                 bool fullscreen) {
+                                 bool fullscreen, bool hidden = false) {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
 #ifndef __EMSCRIPTEN__
@@ -616,15 +616,26 @@ inline SDL_Window* create_window(const char* title, int w, int h,
   flags |= SDL_WINDOW_HIGH_PIXEL_DENSITY;
 #endif
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN;
+  if (hidden) flags |= SDL_WINDOW_HIDDEN;
   SDL_Window* window = SDL_CreateWindow(title, w, h, flags);
   if (window && !fullscreen)
     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
   return window;
 #else
-  Uint32 flags = SDL_WINDOW_RESIZABLE | SDL_WINDOW_SHOWN;
+  Uint32 flags = SDL_WINDOW_RESIZABLE |
+      (hidden ? SDL_WINDOW_HIDDEN : SDL_WINDOW_SHOWN);
   if (fullscreen) flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
   return SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED,
                           SDL_WINDOWPOS_CENTERED, w, h, flags);
+#endif
+}
+
+inline bool show_window(SDL_Window* window) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  return SDL_ShowWindow(window);
+#else
+  SDL_ShowWindow(window);
+  return (SDL_GetWindowFlags(window) & SDL_WINDOW_SHOWN) != 0;
 #endif
 }
 

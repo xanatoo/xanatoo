@@ -21,6 +21,7 @@
 #include <filesystem>
 #include <iostream>
 #include <memory>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -146,11 +147,16 @@ int main(int argc, char** argv) {
   xanatoo::sdl::enable_gamepad_events();
   xanatoo::platform_init();
 
+  // X11 can expose an unpainted client area during application startup.
+  const char* video_driver = SDL_GetCurrentVideoDriver();
+  const bool start_hidden =
+      video_driver && std::string_view(video_driver) == "x11";
+
   // Android: not fullscreen, so the activity's adjustResize shrinks the
   // surface when the on-screen keyboard opens (fullscreen windows ignore it)
   // and the caret stays visible.
   SDL_Window* window = xanatoo::sdl::create_window(
-      "xanatoo", opt.width, opt.height, opt.fullscreen);
+      "xanatoo", opt.width, opt.height, opt.fullscreen, start_hidden);
   if (!window) {
     std::cerr << "SDL_CreateWindow: " << SDL_GetError() << "\n";
     SDL_Quit();
@@ -193,7 +199,13 @@ int main(int argc, char** argv) {
     xanatoo::app::App app(window, sdl);
     app.opt = std::move(opt);
     if (xanatoo::app::app_init(app)) {
-      while (app.running) xanatoo::app::run_frame(app);
+      bool show_on_present = start_hidden;
+      while (app.running) {
+        if (!xanatoo::app::run_frame(app, std::exchange(show_on_present, false))) {
+          rc = 1;
+          break;
+        }
+      }
       xanatoo::app::app_shutdown(app);
     } else {
       rc = 1;

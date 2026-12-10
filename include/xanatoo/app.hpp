@@ -3793,9 +3793,8 @@ const FloatWindow* float_resize_window_at(App& app, int x, int y);
 void draw_floats(App& app);  // all floating windows, back→front
 void draw_dock_preview(App& app);
 void draw_hover_tooltip(App& app);
-void present_frame(App& app);
 void handle_event(App& app, SDL_Event& ev);
-void run_frame(App& app);
+bool run_frame(App& app, bool show_on_present = false);
 // Apply a menu/toolbar/shortcut command (shared by chrome and keyboard).
 void execute_command(App& app, xanatoo::UiCommand cmd,
                      const std::string& arg = {});

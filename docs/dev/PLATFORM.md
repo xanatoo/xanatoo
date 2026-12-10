@@ -71,6 +71,9 @@ ports, the SDL3 transition and Android.
   its hierarchy event; when it is already gone (USB hub power cycling) Xlib's
   default handler would exit. All other errors chain to the previous handler.
   Upstream report: `docs/bugreports/sdl3-x11-xi-baddevice.md`.
+- X11 startup: create the SDL window hidden and show it immediately before
+  presenting the first frame. This keeps the unpainted client area offscreen
+  during initialization and first-frame layout.
 - HiDPI (SDL3, not Emscripten): the window has `SDL_WINDOW_HIGH_PIXEL_DENSITY`
   and the app works in drawable pixels. `win_w` / `win_h` come from
   `sdl::window_pixel_size`, `run_frame` scales mouse / wheel / drop events
