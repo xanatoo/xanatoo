@@ -4,7 +4,8 @@
 
 - Services → Internet Archive opens the installed guide. The expanded guide
   keeps Prelinger alongside collections and individual items spanning
-  computing, film, broadcasting, print, sound, maps and science.
+  computing, film, broadcasting, print, sound, maps and science. The
+  counterculture section covers Mondo 2000, underground papers and zines.
 
 ## Status (2026-12-10) — Quote hover without tree walks
 

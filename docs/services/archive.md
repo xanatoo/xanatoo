@@ -46,7 +46,6 @@ sit beside it.
 - [Folkscanomy: computers](ia:folkscanomy_computer) — books on computers and programming
 - [BBS: The Documentary](ia:bbsdocumentary) — Jason Scott’s bulletin-board history
 - [The Magazine Rack](ia:magazine_rack)
-- [Whole Earth](ia:wholeearth) — the catalogs and the related papers
 - [Software Library](ia:softwarelibrary) — programs you can run in the browser
 - [MS-DOS](ia:softwarelibrary_msdos)
 - [MS-DOS games](ia:softwarelibrary_msdos_games)
@@ -83,6 +82,19 @@ sit beside it.
 - [Radio News Archive](ia:radio) — archived radio news
 - [Old-time radio](ia:oldtimeradio)
 - [Radio programs](ia:radioprograms)
+
+## Counterculture magazines
+
+- [Mondo 2000 History Project](ia:mondohistory) — the cyberculture magazine and its predecessors, *High Frontiers* and *Reality Hackers*
+- [Mondo 2000, issue 1 (1989)](ia:Mondo.2000.Issue.01.1989) — also numbered *Reality Hackers* issue 7
+- [Mondo 2000, issue 4 (1991)](ia:Mondo.2000.Issue.04.1991) and [issue 15 (1996)](ia:mondo-2000-issue-15) — two points in the magazine's run
+- [San Francisco Oracle, no. 12](ia:SanFranciscoOracleVol.1No.12D.D.TeoliJr.A.C.1) — psychedelic graphics from the Haight-Ashbury underground press
+- [Whole Earth](ia:wholeearth) — the catalogs and the related papers
+- [CoEvolution Quarterly, summer 1977](ia:coevolutionquart00unse_11) — the Whole Earth offshoot on ecology, tools and alternative ways of living
+- [Radical Software, inaugural issue (1970)](ia:radsoft-0101) — portable video and community media
+- [Processed World](ia:processedworld) — San Francisco office workers on temping, automation and the daily grind
+- [Maximum Rocknroll](ia:maximumrnr) — punk interviews, record reviews and scene reports
+- [The Factsheet Five Zine Reader](ia:factsheetfivezin00frie) — an anthology drawn from the underground press
 
 ## Books, zines and paper ephemera
 
