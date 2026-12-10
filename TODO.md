@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Lemmy community guide
+
+- Expanded the installed guide with popular and active Lemmy and PieFed
+  communities, with broader regional and non-English coverage. Used the
+  December 10 Lemmyverse snapshot and public APIs to check community
+  handles and find federated copies where needed.
+
 ## Status (2026-12-10) — Internet Archive guide
 
 - Services → Internet Archive opens the installed guide. The expanded guide
