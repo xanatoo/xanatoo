@@ -218,6 +218,16 @@ bool LayoutEngine::try_skip_block(NodeId id, float x, float& y, float max_width,
   if (it == height_hints_->end()) return false;
   const float h = it->second;
   if (h < 1.f) return false;
+  // Measure nearby flow even offscreen so the aside decision does not
+  // depend on cached heights from a different wrapping width.
+  if (remeasure_blocks_.contains(id)) return false;
+  for (const FloatBox& f : floats_) {
+    if (f.aside_index && f.bottom > y && f.right > x &&
+        f.left < x + max_width) {
+      remeasure_blocks_.insert(id);
+      return false;
+    }
+  }
   const float y0 = y;
   const float y1 = y + h;
   const float band0 = viewport_.top - viewport_.overscan;
@@ -927,6 +937,9 @@ LayoutResult LayoutEngine::layout(
   focus_section_ = focus_section;
   skipped_any_ = false;
   floats_.clear();
+  floating_asides_.clear();
+  flow_asides_.clear();
+  remeasure_blocks_.clear();
   if (viewport_.active()) {
     result.materialised_top = viewport_.top - viewport_.overscan;
     result.materialised_bottom = viewport_.bottom + viewport_.overscan;
@@ -956,6 +969,34 @@ LayoutResult LayoutEngine::layout(
     result.page_w = content_w + 2.f * pad;
   }
   layout_node(doc, doc.root, mx, y, content_w, result);
+
+  // A short tail is normal. Pull a box into flow when most of its height
+  // would face a blank column and that blank tail is at least four em tall.
+  const float min_tail = 4.f * fonts_->regular.pixel_size();
+  for (const FloatingAside& aside : floating_asides_) {
+    const float tail = aside.bottom - aside.text_bottom;
+    if (tail >= min_tail && tail > (aside.bottom - aside.top) * 0.5f)
+      flow_asides_.insert(aside.node);
+  }
+  if (!flow_asides_.empty()) {
+    // Reflow once so line breaks and all derived geometry use the new widths.
+    LayoutResult adjusted;
+    adjusted.fonts = result.fonts;
+    adjusted.generation = result.generation;
+    adjusted.materialised_top = result.materialised_top;
+    adjusted.materialised_bottom = result.materialised_bottom;
+    adjusted.page_x = result.page_x;
+    adjusted.page_w = result.page_w;
+    adjusted.glyphs.reserve(result.glyphs.size());
+    adjusted.boxes.reserve(result.boxes.size());
+    result = std::move(adjusted);
+    y = options_.margin_y;
+    floats_.clear();
+    floating_asides_.clear();
+    skipped_any_ = false;
+    setup_margins(doc, mx, content_w, max_width);
+    layout_node(doc, doc.root, mx, y, content_w, result);
+  }
   if (!result.page_gaps.empty()) {
     // A gap at the very top / bottom of the page is the margin itself.
     LayoutBox& first = result.page_gaps.front();
@@ -3046,10 +3087,20 @@ void LayoutEngine::layout_aside(const Document& doc, const Node& node,
   const BlockRole was_ctx = ctx_role_;
   small_ = is_small_role(bs.font);
   ctx_role_ = role;
+  // The box can be laid out at two widths within one call.
+  auto* hints = height_hints_;
+  height_hints_ = nullptr;
   struct Restore {
-    bool& s; BlockRole& c; bool sv; BlockRole cv;
-    ~Restore() { s = sv; c = cv; }
-  } restore{small_, ctx_role_, was_small, was_ctx};
+    LayoutEngine& engine;
+    bool small;
+    BlockRole role;
+    const std::unordered_map<NodeId, float>* hints;
+    ~Restore() {
+      engine.small_ = small;
+      engine.ctx_role_ = role;
+      engine.height_hints_ = hints;
+    }
+  } restore{*this, was_small, was_ctx, hints};
   float want = bs.width.px(em, dp);
   if (want < 1.f) want = 16.f * em;
   const float aw = std::min(want, max_width * 0.45f);
@@ -3059,7 +3110,8 @@ void LayoutEngine::layout_aside(const Document& doc, const Node& node,
   const bool floating = (bs.placement == Placement::Float ||
                          bs.placement == Placement::Margin) &&
                         side != FloatSide::None && !in_margin_ &&
-                        aw >= 6.f * em && max_width - aw - gap >= 10.f * em;
+                        aw >= 6.f * em && max_width - aw - gap >= 10.f * em &&
+                        !flow_asides_.contains(node.id);
 
   auto frame = [&](float bx, float top, float w, float bottom) {
     const LayoutBox box{node.id, bx, top, w, bottom - top};
@@ -3114,6 +3166,11 @@ void LayoutEngine::layout_aside(const Document& doc, const Node& node,
   fb.side = side;
   fb.left = side == FloatSide::Right ? bx - gap : bx;
   fb.right = side == FloatSide::Right ? bx + aw : bx + aw + gap;
+  if (flow_asides_.empty() && node.kind == NodeKind::Aside && !in_cell_ &&
+      was_ctx != BlockRole::Aside && was_ctx != BlockRole::Infobox) {
+    floating_asides_.push_back({node.id, top, bottom, top});
+    fb.aside_index = floating_asides_.size();
+  }
   floats_.push_back(fb);
   out.boxes.push_back({node.id, bx, top, aw, bottom - top});
   // y stays: the following blocks run beside the box.
@@ -4003,8 +4060,23 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
     baseline += img_up;
     const float line_advance =
         metrics.line_height() * options_.line_spacing + img_down;
-    if (!in_band(baseline - static_cast<float>(metrics.ascender()) - img_up,
-                 baseline + line_advance)) {
+    const float line_top = baseline - metrics.ascender() - img_up;
+    if (natural > 0.f) {
+      for (const FloatBox& f : floats_) {
+        if (!f.aside_index || f.top >= line_top + metrics.line_height() ||
+            f.bottom <= line_top || f.left >= x + max_width || f.right <= x)
+          continue;
+        const bool beside = f.side == FloatSide::Right
+                                ? lx0 + lw <= f.left + 0.5f
+                                : lx0 >= f.right - 0.5f;
+        if (beside) {
+          FloatingAside& aside = floating_asides_[f.aside_index - 1];
+          aside.text_bottom = std::max(aside.text_bottom,
+                                       line_top + line_advance + img_up);
+        }
+      }
+    }
+    if (!in_band(line_top, baseline + line_advance)) {
       skip_line(chars[lo], lx0);
       baseline += line_advance;
       return false;

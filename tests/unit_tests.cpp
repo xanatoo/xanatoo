@@ -7186,6 +7186,48 @@ void test_inline_images_and_asides() {
   }
   engine.set_style(nullptr);
 
+  // A tall HTML sidebar after the story would leave most of the text
+  // column blank even if a short footer line follows it.
+  for (const char* side : {"left", "right"}) {
+    std::string html = "<main><p>End of story.</p><aside><ul>";
+    for (int i = 0; i < 20; ++i)
+      html += "<li><a href='/story'>Another story by the author</a></li>";
+    html += "</ul></aside><p>Copyright</p></main>";
+    Document page = parse_html_page(html, "https://example.org/");
+    NodeId sidebar = INVALID_NODE;
+    NodeId footer = INVALID_NODE;
+    for (Node& node : page.nodes) {
+      if (node.kind == NodeKind::Aside) {
+        sidebar = node.id;
+        node.src = side;
+      }
+      if (node.kind == NodeKind::Paragraph && node.spans.size() == 1 &&
+          node.spans[0].text == "Copyright")
+        footer = node.id;
+    }
+    EXPECT(sidebar != INVALID_NODE);
+    EXPECT(footer != INVALID_NODE);
+    if (sidebar == INVALID_NODE || footer == INVALID_NODE) continue;
+    const auto full = engine.layout(page, 1000.f, {}, {}, nullptr, nullptr,
+                                    INVALID_NODE, true);
+    const auto box = box_of(full, sidebar);
+    EXPECT_EQ(box.width, 1000.f);
+    EXPECT(box_of(full, footer).y >= box.y + box.height);
+
+    std::unordered_map<NodeId, float> hints;
+    for (const LayoutBox& b : full.boxes) hints[b.node] = b.height;
+    const auto scrolled = engine.layout(page, 1000.f, {}, {900.f, 950.f, 0.f},
+                                        &hints, nullptr, INVALID_NODE, true);
+    EXPECT_EQ(box_of(scrolled, sidebar).width, box.width);
+    EXPECT_EQ(box_of(scrolled, footer).y, box_of(full, footer).y);
+
+    // Enough following text to fill the band keeps the same box floating.
+    page.get(footer).spans[0].text.clear();
+    for (int i = 0; i < 10; ++i) page.get(footer).spans[0].text += words;
+    const auto accompanied = engine.layout(page, 1000.f);
+    EXPECT(box_of(accompanied, sidebar).width < box.width);
+  }
+
   // Navigation chrome stays in the flow, unless the Page panel shows it
   // (then the panes leave it out); reader mode hides it, too.
   Document nav = parse_html_page(

@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Aside whitespace
+
+- Measure the unused tail beside in-column asides and reflow tall,
+  mostly unaccompanied boxes across the text column. Cover trailing
+  HTML sidebars and offscreen layout in the offline tests.
+
 ## Status (2026-12-10) — Science fiction directory
 
 - Added nine authors with complete short fiction on their own sites.

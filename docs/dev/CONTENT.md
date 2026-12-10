@@ -499,6 +499,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   CSS `display: flow-root`): they grow to the picture's bottom and the
   float ends with them; Sections do not (an infobox floats on past them).
   Never let a block that draws a full-width fill run under a float.
+  After the first layout, an in-column Aside whose blank tail exceeds half
+  its height and is at least four body em tall moves into full-width flow.
+  The trial measures the lines alongside the box even outside the viewport.
+  A single reflow updates the line breaks and geometry for the wider box.
 - Side box text uses `LayoutEngine::small_` (`FontRole::Small*`,
   `small_role`) and `ctx_role_` (the box role's text colour); never
   hard-code a smaller size or colour for margin content.

@@ -408,8 +408,17 @@ private:
     float top = 0.f, bottom = 0.f;  // incl. the gap below
     float left = 0.f, right = 0.f;  // incl. the gap towards the text
     FloatSide side = FloatSide::Right;
+    size_t aside_index = 0;  // 1-based index into floating_asides_, if scored
   };
   std::vector<FloatBox> floats_;
+  struct FloatingAside {
+    NodeId node;
+    float top, bottom;
+    float text_bottom;  // last line alongside the box
+  };
+  std::vector<FloatingAside> floating_asides_;
+  std::unordered_set<NodeId> flow_asides_;
+  std::unordered_set<NodeId> remeasure_blocks_;
   // Set by layout_children_sequential for the CodeBlock it lays out next, in
   // a Document::meta.lines document: the neighbouring sibling is a chunk of
   // the same text (one box, a blank line between). Read and cleared by the
