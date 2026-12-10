@@ -1,5 +1,11 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Nostr directory
+
+- Expanded the installed guide with native room timelines, curated feeds,
+  profiles and individual notes. Checked public group metadata, messages
+  and profile events on live relays.
+
 ## Status (2026-12-10) — List marker spacing
 
 - Use a body-font-relative default list indent so bullets and their text

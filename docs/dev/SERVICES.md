@@ -378,8 +378,9 @@ reported total when it exceeds the number of loaded replies.
 ## Nostr
 
 - Services → **Nostr** opens the bundled `docs/services/nostr.md` directory,
-  also linked from All services. It includes native links to recent notes,
-  profiles and public relay groups alongside web links to ecosystem projects.
+  also linked from All services. Native links cover the recent-note sample,
+  profiles and their kind-1 feeds, individual threads and public NIP-29 room
+  timelines. The room links use the same relay-and-group address as discovery.
 
 - WSS over `TlsStream` (`tls.hpp`). In the WASM build, `WsConn` /
   `ws_connect` / `ws_send_text` / `ws_read_text` use the browser's WebSocket
