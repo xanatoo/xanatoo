@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Science fiction directory
+
+- Added nine authors with complete short fiction on their own sites.
+  Linked reading copies and labeled PDF and plain-text downloads.
+
 ## Status (2026-12-10) — Nostr directory
 
 - Expanded the installed guide with native room timelines, curated feeds,

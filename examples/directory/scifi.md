@@ -2,6 +2,20 @@
 
 [← Directory](../directory.md)
 
+## Short fiction on authors' sites
+
+Read complete stories for free on the web or download them where indicated.
+
+- [Terry Bisson](https://terrybisson.com/theyre-made-out-of-meat-2/) — “They’re Made Out of Meat,” an alien scouting report on humanity
+- [Cory Doctorow](https://craphound.com/place/download/) — six stories from *A Place So Foreign and Eight More*, including “Craphound” (plain text)
+- [Greg Egan](https://gregegan.net/BIBLIOGRAPHY/Online.html) — hard SF including [“Crystal Nights”](https://gregegan.net/MISC/CRYSTAL/Crystal.html), about speeding up evolution inside a simulation
+- [Mary Robinette Kowal](https://maryrobinettekowal.com/wp-content/uploads/2013/02/ladyastronaut.pdf) — “The Lady Astronaut of Mars” (PDF), an alternate-history story about one last mission
+- [qntm (Sam Hughes)](https://qntm.org/fiction) — [“Lena” (first draft)](https://qntm.org/lena) and [“Valuable Humans in Transit”](https://qntm.org/transi), two stories about digitized minds
+- [Rudy Rucker](https://www.rudyrucker.com/completestories/completestories.html) — *Complete Stories*, a full collection of his short fiction in HTML
+- [Charles Stross](https://www.antipope.org/charlie/blog-static/fiction/online-fiction-by-charles-stro.html) — online fiction including the complete *Toast* collection
+- [Peter Watts](https://www.rifters.com/real/shorts.htm) — the Rifters backlist, including [“The Island”](https://www.rifters.com/real/shorts/PeterWatts_TheIsland.pdf) (PDF), about a starship crew encountering an alien intelligence
+- [Andy Weir](https://www.galactanet.com/writing.html) — standalone stories including [“Meeting Sarah”](https://www.galactanet.com/oneoff/meetingsarah.html), a time-travel story
+
 ## Magazines (feeds)
 
 New stories as they appear; most carry the full text of the story or the
