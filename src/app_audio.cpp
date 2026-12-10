@@ -1558,14 +1558,19 @@ std::shared_ptr<SpeechVoiceLoad> start_voice_list() {
 
 // The voice for sentence `index`: per author from the cast, else (and while
 // the voice list is loading) the chosen voice.
+bool wants_cast(const App& app, size_t index) {
+  const int speaker = app.speech.sentences[index].speaker;
+  return sentence_cue(app, index).other_voice ||
+         (app.view_settings.speech_author_voices && speaker > 0);
+}
+
 std::string sentence_voice(const App& app, size_t index) {
   const auto& settings = app.view_settings;
   const auto& s = app.speech;
   const int speaker = s.sentences[index].speaker;
   const bool heading = sentence_cue(app, index).other_voice;
   const auto& load = app.speech_cast_voices;
-  if ((!heading && (!settings.speech_author_voices || speaker <= 0)) || !load ||
-      !load->done.load(std::memory_order_acquire))
+  if (!wants_cast(app, index) || !load || !load->done.load(std::memory_order_acquire))
     return settings.speech_voice;
   // With no voice chosen the engine's default stands in for it (its
   // language, never cast to another author), unless the page names a
@@ -1621,11 +1626,18 @@ void load_speech_clip(App& app) {
   a.drag_x = drag_x;
   a.state = AudioState::Loading;
   a.title = "Text to Speech";
+  s.awaiting_cast = false;
   if (s.prefetched && s.prefetched_index == s.current) {
     a.load = std::move(s.prefetched);
   } else {
     if (s.prefetched) s.prefetched->cancel.store(true);
     s.prefetched.reset();
+    // Synthesized now, the first sentence of a reading would take the
+    // chosen voice in place of its author's.
+    if (speech_cast_pending(app, s.current)) {
+      s.awaiting_cast = true;
+      return;
+    }
     a.load = begin_speech_load(s.sentences[s.current].text, sentence_voice(app, s.current),
                                app.view_settings.speech_rate, sentence_cue(app, s.current));
   }
@@ -1637,12 +1649,20 @@ void cancel_speech_load(const std::shared_ptr<AudioLoad>& load) {
 
 void prefetch_speech_clip(App& app) {
   auto& s = app.speech;
-  if (s.prefetched || s.current + 1 >= s.sentences.size()) return;
+  if (s.prefetched || s.current + 1 >= s.sentences.size() ||
+      speech_cast_pending(app, s.current + 1))
+    return;
   s.prefetched_index = s.current + 1;
   s.prefetched = begin_speech_load(s.sentences[s.prefetched_index].text,
                                   sentence_voice(app, s.prefetched_index),
                                   app.view_settings.speech_rate,
                                   sentence_cue(app, s.prefetched_index));
+}
+
+bool speech_cast_pending(const App& app, size_t index) {
+  const auto& load = app.speech_cast_voices;
+  return index < app.speech.sentences.size() && load &&
+         !load->done.load(std::memory_order_acquire) && wants_cast(app, index);
 }
 
 void preload_speech_cast(App& app) {

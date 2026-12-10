@@ -579,6 +579,10 @@ void update_speech(App& app, bool visible) {
       }
     }
   }
+  // The voice list arrived: synthesize the clip that waited for it.
+  if (s.awaiting_cast && app.audio.state == AudioState::Loading && !app.audio.load &&
+      !speech_cast_pending(app, s.current))
+    load_speech_clip(app);
   if (app.audio.state == AudioState::Failed) s.playing = false;
   if (app.audio.state == AudioState::Playing) prefetch_speech_clip(app);
   if (app.audio.state == AudioState::Ended && s.playing) {

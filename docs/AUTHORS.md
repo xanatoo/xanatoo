@@ -332,8 +332,10 @@ added.
   default (Piper's `ready` "voice") stands in for it, unless the
   document's language (`DocumentMeta::lang`) differs: then the cast is
   that language's voices.
-  Until the engine's voice list has loaded, every sentence reads with
-  the chosen voice. Later: pin a voice to an agent
+  A sentence that needs a cast voice waits for the engine's voice list
+  (`SpeechReader::awaiting_cast`) instead of reading with the chosen
+  voice, so the first sentence of a reading has its author's voice too;
+  a failed listing falls back to the chosen voice. Later: pin a voice to an agent
   (stored in `state_dir()` by ref), and an optional spoken "Alice:" on
   speaker change.
 - Piper: switching voices loads a model; keep the per-sentence

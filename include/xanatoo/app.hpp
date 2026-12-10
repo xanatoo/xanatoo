@@ -1161,6 +1161,9 @@ struct SpeechReader {
   bool finished = false;
   size_t prefetched_index = 0;
   std::shared_ptr<AudioLoad> prefetched;
+  // The current clip is not synthesized yet: its author's voice comes from
+  // the voice list, which is still loading (update_speech starts it).
+  bool awaiting_cast = false;
 };
 
 struct AudioShared;  // decoder + sound device, shared with SDL's audio thread
@@ -3543,6 +3546,9 @@ void cancel_speech_load(const std::shared_ptr<AudioLoad>& load);
 void prefetch_speech_clip(App& app);
 // Start listing the engine's voices when the reader has several authors.
 void preload_speech_cast(App& app);
+// Sentence `index` reads with a cast voice and the voice list is still
+// loading: its clip waits for it (SpeechReader::awaiting_cast).
+bool speech_cast_pending(const App& app, size_t index);
 void release_speech_seek(App& app, int x);
 void clear_audio_clip(App& app);
 void audio_pause(App& app, bool paused);
