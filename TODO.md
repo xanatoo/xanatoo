@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — Restore visible tabs from cache
+
+- Show the saved page snapshot and scroll position on the first frame.
+  On a cache miss, show a loading page for the saved address.
+
 ## Status (2026-12-10) — Discussion comment headings
 
 - Separate the main message from its replies with a comment count heading

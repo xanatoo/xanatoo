@@ -2984,7 +2984,8 @@ const xanatoo::Bookmark* find_bookmark(App& app, const std::string& address);
 bool navigate_to_url(App& app, std::string target, bool record_history = true,
                      NavLink via = {});
 bool navigate_pane(App& app, int pi, std::string target,
-                   bool record_history = true, NavLink via = {});
+                   bool record_history = true, NavLink via = {},
+                   bool restoring_session = false);
 // Same-document #anchor as a new history stop, retaining the source link.
 bool navigate_anchor_link(App& app, int pi, const std::string& href,
                           NavLink via = {});

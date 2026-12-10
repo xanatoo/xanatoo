@@ -6732,6 +6732,7 @@ bool run_frame(App& app, bool show_on_present) {
   poll_gamepad_axes(app);
   relayout_if_needed(app);
   apply_pending_scroll(app);
+  relayout_if_needed(app);
   update_reading(app);  // what is on screen now, after the scroll
   publish_primary_selection(app);  // after menu / toolbar commands
   pump_page_tiles(app);

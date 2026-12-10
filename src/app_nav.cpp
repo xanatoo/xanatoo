@@ -937,13 +937,14 @@ LinkTarget resolve_link(App& app, int pi, const std::string& href) {
 }
 
 // Buffer pane `pi` loads a new page into: its own (unsaved edits go to a
-// draft first), unless the other visible pane shows the same buffer or the
-// draft could not be written (then a new tab).
+// draft first). A shared page or a failed draft write gets a new tab.
+// A loading placeholder belongs to all views waiting for that page.
 static BufferId page_buffer(App& app, int pi) {
   Pane& p = app.panes[pi];
   const bool shared = shown_anywhere_else(app, p.buf, pi);
   const DocBuffer* b = find_buf(app, p.buf);
-  if (b && !shared && stash_draft(app, p.buf)) return p.buf;
+  if (b && (!shared || b->placeholder) && stash_draft(app, p.buf))
+    return p.buf;
   return add_buffer(app, xanatoo::parse_document("", {}), {});
 }
 
@@ -1284,9 +1285,9 @@ bool navigate_anchor_link(App& app, int pi, const std::string& href,
 }
 
 static bool open_page(App& app, int pi, std::string target,
-                      bool record_history);
+                      bool record_history, bool restoring_session = false);
 static bool open_at(App& app, int pi, xanatoo::Locator loc,
-                    bool record_history);
+                    bool record_history, bool restoring_session = false);
 
 void refetch_page(App& app, int pi) {
   xanatoo::Locator loc =
@@ -1300,7 +1301,7 @@ void refetch_page(App& app, int pi) {
 
 // Pipes and fragment are view state: only the base gets opened or fetched.
 bool navigate_pane(App& app, int pi, std::string target, bool record_history,
-                   NavLink via) {
+                   NavLink via, bool restoring_session) {
   std::optional<xanatoo::VisitKind> hint;
   std::swap(hint, app.visit_hint);  // only ever for this navigation
   const int64_t from = std::exchange(app.visit_from, 0);
@@ -1379,18 +1380,19 @@ bool navigate_pane(App& app, int pi, std::string target, bool record_history,
     if (record_history) push_nav_history(app, pi, pane_address(app, p));
     return true;
   }
-  if (!selectors) {
-    return open_page(app, pi, std::move(target), record_history);
-  }
-  return open_at(app, pi, std::move(loc), record_history);
+  if (!selectors)
+    return open_page(app, pi, std::move(target), record_history,
+                     restoring_session);
+  return open_at(app, pi, std::move(loc), record_history, restoring_session);
 }
 
 // Load `loc.base` and show the selectors once it is there.
 static bool open_at(App& app, int pi, xanatoo::Locator loc,
-                    bool record_history) {
+                    bool record_history, bool restoring_session) {
   Pane& p = app.panes[pi];
   const std::string base = loc.base;
-  if (!open_page(app, pi, base, /*record_history=*/false)) return false;
+  if (!open_page(app, pi, base, /*record_history=*/false, restoring_session))
+    return false;
   for (FetchJob& job : app.fetches)
     if (job.pane == pi && job.purpose == FetchPurpose::Navigate &&
         job.url == base) {
@@ -1404,8 +1406,16 @@ static bool open_at(App& app, int pi, xanatoo::Locator loc,
 }
 
 static bool open_page(App& app, int pi, std::string target,
-                      bool record_history) {
+                      bool record_history, bool restoring_session) {
   Pane& p = app.panes[pi];
+  auto fetch_page = [&](const std::string& address) {
+    if (restoring_session) {
+      show_doc_in_pane(app, pi, xanatoo::parse_document("# Loading…\n", {}),
+                       address);
+      buf(app, p.buf).placeholder = true;
+    }
+    start_fetch(app, FetchPurpose::Navigate, pi, address, record_history);
+  };
 
   if (target == kDraftsPage) {
     const int saved = app.focus;
@@ -1500,7 +1510,7 @@ static bool open_page(App& app, int pi, std::string target,
         flash_status(app, "Opened " + final_url);
         return true;
       }
-      start_fetch(app, FetchPurpose::Navigate, pi, target, record_history);
+      fetch_page(target);
       return true;
     }
     flash_status(app, why);
@@ -1569,7 +1579,7 @@ static bool open_page(App& app, int pi, std::string target,
   // PDF / DjVu / comics: page sizes come from thumtoo on a worker, which may
   // take a while (docs/FIXED_LAYOUT.md); poll_fetches shows the result.
   if (xanatoo::is_fixed_layout_path(path)) {
-    start_fetch(app, FetchPurpose::Navigate, pi, path, record_history);
+    fetch_page(path);
     return true;
   }
   {

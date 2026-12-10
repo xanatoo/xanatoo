@@ -16,6 +16,7 @@
 #include <sstream>
 
 #include "xanatoo/app.hpp"
+#include "xanatoo/gemini.hpp"
 #include "xanatoo/snapshot.hpp"
 #include "xanatoo/lemmy_directory.hpp"
 #include "xanatoo/matrix_directory.hpp"
@@ -102,7 +103,11 @@ std::string session_text(App& app) {
   for (int pi = 0; pi < kCentreViews; ++pi) {
     if (!view_live(app, pi) || !find_buf(app, app.panes[pi].buf)) continue;
     Pane& p = app.panes[pi];
-    std::string addr = pane_address(app, p);
+    const DocBuffer& b = buf(app, p.buf);
+    const FetchJob* job = b.placeholder ? pane_fetch(app, pi) : nullptr;
+    const bool loading = job && job->purpose == FetchPurpose::Navigate;
+    std::string addr = loading && job->locator.has_selectors()
+        ? xanatoo::format_locator(job->locator) : pane_address(app, p);
     {  // a local file, from wherever xanatoo is started next time
       const std::string base = parse_locator(addr).base;
       std::error_code ec;
@@ -112,7 +117,10 @@ std::string session_text(App& app) {
     }
     if (addr.empty() || addr.find('\n') != std::string::npos) continue;
     out << "pane" << pi << "=" << addr << "\n";
-    out << "scroll" << pi << "=" << p.scroll_y << "\n";
+    const float pending = app.pending_scroll[pi].y;
+    out << "scroll" << pi << "="
+        << (b.placeholder && pending >= 0.f ? pending : p.scroll_y) << "\n";
+    out << "panesnap" << pi << "=" << b.observed.snapshot << "\n";
     if (p.reader) out << "reader" << pi << "=" << (*p.reader ? 1 : 0) << "\n";
     if (p.paged) out << "paged" << pi << "=" << (*p.paged ? 1 : 0) << "\n";
   }
@@ -294,6 +302,37 @@ void restore_session(App& app) {
       }
       return index;
     };
+    auto open_saved_page = [&](int pi, const std::string& address,
+                               size_t index) {
+      auto loc = xanatoo::parse_locator(address);
+      const auto ref = xanatoo::parse_snapshot_ref(loc.base);
+      const std::string& url = ref ? ref->url : loc.base;
+      const std::string* snapshot = ref ? &ref->id
+          : get("panesnap" + std::to_string(pi));
+      if (!snapshot && index < restored.size()) {
+        // Older sessions kept the snapshot only in the tab's current entry.
+        const std::string tab = std::to_string(index);
+        const auto* pos = get("tabnavpos" + tab);
+        if (pos) snapshot = get("tabnavsnap" + tab + "." + *pos);
+      }
+      if (snapshot && xanatoo::is_snapshot_id(*snapshot)) {
+        auto saved = xanatoo::snapshot_load(*snapshot);
+        if (saved && saved->info.url == url) {
+          xanatoo::PageObservation observed;
+          observed.url = loc.base;
+          observed.content_type = saved->info.content_type;
+          observed.snapshot = saved->info.id;
+          show_doc_in_pane(app, pi, std::move(saved->doc), loc.base,
+                           std::move(saved->raw), {}, std::move(observed));
+          if (xanatoo::is_gemini_url(loc.base)) app.gemini_current_url = loc.base;
+          if (loc.has_selectors()) apply_locator(app, pi, std::move(loc));
+          push_nav_history(app, pi, pane_address(app, app.panes[pi]));
+          return true;
+        }
+      }
+      return navigate_pane(app, pi, address, /*record_history=*/true, {},
+                           /*restoring_session=*/true);
+    };
     for (int pi = 0; pi < kCentreViews; ++pi) {
       const std::string* a = get("pane" + std::to_string(pi));
       if (!a || (pi == 1 && !split)) continue;
@@ -314,7 +353,7 @@ void restore_session(App& app) {
           p.buf = add_buffer(app, xanatoo::parse_document("", {}), {});
         view_nav(app, pi) = {};
         const bool record_visits = std::exchange(app.record_visits, false);
-        const bool opened = navigate_pane(app, pi, *a);
+        const bool opened = open_saved_page(pi, *a, index);
         app.record_visits = record_visits;
         if (!opened) continue;
         if (index < restored.size()) restored[index] = p.buf;
@@ -513,17 +552,21 @@ void restore_session(App& app) {
 }
 
 void apply_pending_scroll(App& app) {
+  if (app.needs_layout) return;
   for (int pi = 0; pi < kCentreViews; ++pi) {
     PendingScroll& ps = app.pending_scroll[pi];
     if (ps.y < 0.f) continue;
-    bool loading = false;
-    for (const FetchJob& j : app.fetches)
-      if (j.pane == pi && j.purpose == FetchPurpose::Navigate) loading = true;
-    if (loading) continue;
     Pane& p = app.panes[pi];
-    if (find_buf(app, p.buf) && same_page(path_of(app, p), ps.base) &&
-        !app.needs_layout) {
+    const DocBuffer* b = find_buf(app, p.buf);
+    const bool loading = std::any_of(
+        app.fetches.begin(), app.fetches.end(), [&](const FetchJob& j) {
+          return j.purpose == FetchPurpose::Navigate &&
+                 (j.pane == pi || (b && b->placeholder && j.buf == p.buf));
+        });
+    if (loading) continue;
+    if (b && same_page(path_of(app, p), ps.base)) {
       p.scroll_y = std::clamp(ps.y, 0.f, std::max(0.f, pane_max_scroll(app, p)));
+      p.view_anchor.reset();
       app.needs_layout = true;
     }
     ps = PendingScroll{};

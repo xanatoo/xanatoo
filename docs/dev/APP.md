@@ -246,7 +246,11 @@ shows visits owned by the active tab and visits it inherited at opening. Without
 it shows the active tab’s Back / Forward entries. Session files store the
 identity and trail for each tab, including background tabs. Older session
 files have view-level trails with no tab ownership, so tabs open with fresh
-trails and existing visits remain in the full History panel.
+trails and existing visits remain in the full History panel. Visible tabs
+save the snapshot IDs of the pages they show. Startup reads those snapshots
+from disk before presenting the first frame, then restores selectors and scroll.
+When the saved copy is unavailable, the tab shows a loading page for its
+address while the normal fetch runs. Background tabs still load on demand.
 `history_trail.hpp` collapses
 in-page runs and assigns lanes, `history_changed` marks it stale (after
 `record_visit`, and when `poll_shared_state` sees another process write).
