@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-10) — List marker spacing
+
+- Use a body-font-relative default list indent so bullets and their text
+  keep proportional spacing as the font size changes.
+
 ## Status (2026-12-10) — Bluesky directory
 
 - Expanded the installed guide with public custom feeds, topical hashtags,

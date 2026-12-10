@@ -2847,7 +2847,7 @@ void test_style_sheet_parse() {
   EXPECT(!st[InlineKind::Link].underline);
   EXPECT(!st[InlineKind::Code].background.visible());
   // Untouched roles keep the built-in values.
-  EXPECT(st[BlockRole::ListItem].indent.px(10.f) == 28.f);
+  EXPECT(st[BlockRole::ListItem].indent.px(10.f) == 16.5f);
   EXPECT_EQ(st.variants.size(), 2u);
   DocStyle scoped = st;
   EXPECT(apply_style_variant(scoped, "warning"));
@@ -3354,6 +3354,28 @@ void test_layout_automatic_list_columns() {
   expect_single_column(layout(1400.f));
   options.auto_list_columns = true;
   engine.set_options(options);
+
+  for (int body_px : {12, 36}) {
+    FontSet scaled_fonts;
+    const bool loaded = scaled_fonts.load(nullptr, path, body_px, 48);
+    EXPECT(loaded);
+    if (!loaded) continue;
+    LayoutEngine scaled_engine(scaled_fonts, nullptr);
+    for (bool web : {false, true}) {
+      const LayoutResult scaled = scaled_engine.layout(
+          doc, 1400.f, url, {}, nullptr, nullptr, INVALID_NODE, web);
+      const LayoutBox item = box(scaled, items.front());
+      const auto label = std::find_if(
+          scaled.glyphs.begin(), scaled.glyphs.end(),
+          [&](const PositionedGlyph& g) {
+            return g.node == items.front() && g.kind == InlineKind::Link;
+          });
+      EXPECT(label != scaled.glyphs.end());
+      if (label == scaled.glyphs.end()) continue;
+      const float bearing = scaled_fonts.regular.glyph('G').bearing_x;
+      EXPECT(std::abs(label->x - bearing - item.x - 1.65f * body_px) < 0.01f);
+    }
+  }
 
   doc.get(list_id).level = 1;
   expect_single_column(layout(1400.f));

@@ -37,7 +37,7 @@
   (role heading     (font heading) (space-before 10) (space-after 12))
   (role section     (space-before 6) (space-after 8) (indent 8))
   (role list        (space-after 8))
-  (role list-item   (indent 28) (space-after 8))
+  (role list-item   (indent 1.65em) (space-after 8))
   (role block-quote (indent 14) (space-after 12) (border "#8c9bb4"))
   (role note        (indent 14) (space-after 12) (border "#c88c28"))
   (role code-block  (font code) (indent 8) (space-after 10)

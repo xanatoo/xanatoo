@@ -134,6 +134,9 @@ HTML mapping, tables, images, collections, imports and style sheet details.
 
 ## Automatic list columns
 
+- The default list-item indent is 1.65em, so the marker column and
+  hanging indent follow the body font size in regular and column layouts.
+
 - Layout → Automatic list columns is enabled by default and saved in
   `view.conf`. Continuous web views can balance flat bullet lists of eight
   or more items into up to four columns, with at least four items per

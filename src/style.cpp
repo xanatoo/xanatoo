@@ -593,7 +593,7 @@ DocStyle builtin_style() {
     b.indent = px(8);
   }
   blk(BlockRole::List).space_after = px(8);
-  blk(BlockRole::ListItem).indent = px(28);
+  blk(BlockRole::ListItem).indent = Length{1.65f, true};
   blk(BlockRole::ListItem).space_after = px(8);
   {
     BlockStyle& b = blk(BlockRole::BlockQuote);
