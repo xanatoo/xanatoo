@@ -292,7 +292,9 @@ void draw_quote_marks(App& app, int pi, float ox, float py,
       static_cast<size_t>(app.quote_focus) < links.size()) {
     bool marked = false;
     for (int v : live_views(app))
-      if (app.panes[v].buf == p.buf && !app.panes[v].marks.empty())
+      if (app.panes[v].buf == p.buf &&
+          (!app.panes[v].marks.empty() ||
+           app.panes[v].mark_box != xanatoo::INVALID_NODE))
         marked = true;
     if (marked) {
       const xanatoo::QuoteLink& l = links[static_cast<size_t>(app.quote_focus)];

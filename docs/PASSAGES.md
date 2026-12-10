@@ -283,9 +283,12 @@ Back returns to the cut through the normal per-view `nav` history.
 
 **Mark / overlay.** `Pane::marks`: text ranges drawn over the page like the
 selection, in the `mark` colour of the page style. A `#text:` point marks its
-range, a `#id:` point the whole text of the node. A `//text:` pipe cuts to the
+range. A `#id:` / `#label` / `#path:` point names a block, not text: its box is
+framed and lightly washed (`Pane::mark_box`, `mark_box_rect`; a message's card
+with its header), as a browser styles `:target`. A `//text:` pipe cuts to the
 smallest block holding the range and marks the range in it, until slice 4
-clips the cut.
+clips the cut. A click in the view drops the text wash (`dismiss_text_marks`);
+the address keeps its `#…` and a framed block stays framed.
 
 Bookmarks inside the page are drawn the same way, in the style's `bookmark`
 colour (`Pane::bookmark_marks`, `update_bookmark_marks`): ranges washed, a

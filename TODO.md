@@ -8,6 +8,9 @@
   `scroll_caret_to_top` now holds the target itself through the relayout
   and lines up the target's box (a comment with its header), not its first
   paragraph. Checked under Xvfb on a 1277-comment thread.
+- A `#label` / `#id:` point frames the block's box (the comment card with
+  its header) instead of washing its letters. A click no longer drops the
+  `#…` from the address; it only clears `#text:` washes.
 
 ## Status (2026-12-10) — X11 startup painting
 

@@ -574,6 +574,9 @@ struct Pane {
   BufferId source_buf = kNoBuffer;
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;  // what the pipes selected
   std::vector<xanatoo::Selection> marks;        // the `#` passage
+  // The `#` point names a block (`#label`, `#path:…`), not text: its box is
+  // framed instead of washing the letters (a comment with its header).
+  xanatoo::NodeId mark_box = xanatoo::INVALID_NODE;
   GalleryView gallery;                          // `//gallery` (source_doc)
   BookmarkMarks bookmark_marks;
   AnnotationMarks annotation_marks;
@@ -2897,8 +2900,13 @@ void open_context_block(App& app, size_t index, bool new_window);
 xanatoo::Bookmark bookmark_for_view(App& app, Pane& p, bool position);
 // Forget the passage, for a view that gets another document.
 void reset_pane_locator(Pane& p);
-// Drop the `#` passage: address and mark, the view stays.
-void clear_pane_point(App& app, Pane& p);
+// A click: the text wash of the `#` passage goes, the address keeps its
+// `#…` and a framed block (`#label`) stays framed, as a browser's :target.
+void dismiss_text_marks(Pane& p);
+// The block the view's `#` point frames (Pane::mark_box) while it is still
+// in this view's document, else INVALID_NODE; and its laid-out box.
+xanatoo::NodeId pane_mark_box(App& app, const Pane& p);
+std::optional<xanatoo::LayoutBox> mark_box_rect(App& app, const Pane& p);
 // The document of `p` was replaced: find the passage in the new one.
 void refresh_pane_locator(App& app, Pane& p);
 // Find the bookmarks inside the page `p` shows again, when the page, its

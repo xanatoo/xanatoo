@@ -4309,6 +4309,11 @@ static void draw_pane_overlays(App& app, int i) {
     // Not drawn while an edit waits for them to be found again: the old
     // offsets would wash the wrong text.
     const bool bm_fresh = bookmark_marks_fresh(pane);
+    // A bookmark of the block the address frames is that frame.
+    std::optional<xanatoo::Selection> box_range;
+    if (const xanatoo::NodeId mb = pane_mark_box(app, pane);
+        mb != xanatoo::INVALID_NODE)
+      box_range = xanatoo::node_range(doc_of(app, pane), mb);
     for (const BookmarkMark& bm : pane.bookmark_marks.items) {
       if (!bm_fresh) break;
       const xanatoo::Selection& m = bm.range;
@@ -4317,6 +4322,9 @@ static void draw_pane_overlays(App& app, int i) {
                        [&](const xanatoo::Selection& o) {
                          return o.anchor == m.anchor && o.focus == m.focus;
                        }) != pane.marks.end())
+        continue;
+      if (box_range && box_range->anchor == m.anchor &&
+          box_range->focus == m.focus)
         continue;
       const xanatoo::Rgba& c = app.style.bookmark;
       const auto rects = xanatoo::selection_rects(
@@ -4400,6 +4408,23 @@ static void draw_pane_overlays(App& app, int i) {
       const auto rects = xanatoo::selection_rects(
           pane.layout, m, draw_scroll, app.renderer.glyph_extents(pane.layout));
       app.renderer.draw_selection(rects, ox, c.r, c.g, c.b, c.a);
+    }
+    // ... or the block it names, as a whole: a light wash and a frame.
+    if (const auto box = mark_box_rect(app, pane)) {
+      const xanatoo::Rgba& c = app.style.mark;
+      SDL_Rect r{static_cast<int>(box->x + ox) - 3,
+                 static_cast<int>(box->y - draw_scroll) - 3,
+                 static_cast<int>(box->width) + 6,
+                 static_cast<int>(box->height) + 6};
+      SDL_SetRenderDrawBlendMode(app.sdl, SDL_BLENDMODE_BLEND);
+      SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b, c.a / 2);
+      xanatoo::sdl::fill_rect(app.sdl, &r);
+      SDL_SetRenderDrawColor(app.sdl, c.r, c.g, c.b,
+                             static_cast<Uint8>(std::min(255, c.a * 3)));
+      for (int k = 0; k < 2; ++k) {
+        xanatoo::sdl::draw_rect(app.sdl, &r);
+        r = {r.x + 1, r.y + 1, r.w - 2, r.h - 2};
+      }
     }
     // Quote links: underlined originals, margin arrows, the jumped link.
     draw_quote_marks(app, i, ox, py, draw_scroll);

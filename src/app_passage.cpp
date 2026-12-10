@@ -57,6 +57,7 @@ struct Resolved {
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;
   xanatoo::NodeId target = xanatoo::INVALID_NODE;  // where to scroll
   std::optional<xanatoo::Selection> mark;          // the `#` passage
+  xanatoo::NodeId box = xanatoo::INVALID_NODE;     // a `#` block, not text
   std::optional<xanatoo::Selection> cut_text;      // a text pipe, marked too
 };
 
@@ -108,6 +109,7 @@ Resolved resolve_locator(const xanatoo::Document& d, xanatoo::Locator& loc,
     std::optional<xanatoo::Selection> text;
     if (resolve_one(d, r.cut, *loc.point, r.target, text)) {
       r.mark = text ? *text : xanatoo::node_range(d, r.target);
+      if (!text) r.box = r.target;
     } else {
       lost = loc.point->value;
       loc.point.reset();
@@ -122,7 +124,8 @@ Resolved resolve_locator(const xanatoo::Document& d, xanatoo::Locator& loc,
 
 void set_marks(Pane& p, const Resolved& r) {
   p.marks.clear();
-  if (r.mark) p.marks.push_back(*r.mark);
+  p.mark_box = r.box;
+  if (r.mark && r.box == xanatoo::INVALID_NODE) p.marks.push_back(*r.mark);
 }
 
 // First text of `node`, where a caret can sit.
@@ -214,6 +217,7 @@ void reset_pane_locator(Pane& p) {
   p.source_buf = kNoBuffer;
   p.cut = xanatoo::INVALID_NODE;
   p.marks.clear();
+  p.mark_box = xanatoo::INVALID_NODE;
   p.section_focus = false;
   p.gallery = {};
 }
@@ -296,6 +300,7 @@ void apply_locator(App& app, int pi, xanatoo::Locator loc) {
     p.locator_buf = p.buf;
     p.cut = xanatoo::INVALID_NODE;
     p.marks.clear();
+    p.mark_box = xanatoo::INVALID_NODE;
     p.section_focus = false;
     p.sel = {};
     xanatoo::ensure_valid_caret(*p.source_doc, p.sel.focus);
@@ -464,6 +469,7 @@ void apply_gallery_locator(App& app, int pi, xanatoo::Locator loc, bool keep) {
   p.locator_buf = p.buf;
   p.cut = xanatoo::INVALID_NODE;
   p.marks.clear();
+  p.mark_box = xanatoo::INVALID_NODE;
   p.section_focus = false;
   app.needs_layout = true;
   if (same_view) return;  // the grid keeps its scroll position
@@ -491,6 +497,7 @@ void set_pane_cut(App& app, Pane& p, xanatoo::NodeId node) {
   p.source_buf = kNoBuffer;
   p.gallery = {};
   p.marks.clear();
+  p.mark_box = xanatoo::INVALID_NODE;
   p.locator = {};
   p.cut = node;
   p.locator_buf = node == xanatoo::INVALID_NODE ? kNoBuffer : p.buf;
@@ -507,11 +514,24 @@ std::string block_address(App& app, Pane& p, xanatoo::NodeId node) {
   return xanatoo::format_locator(loc);
 }
 
-void clear_pane_point(App& app, Pane& p) {
-  if (!locator_live(p) || !p.locator.point) return;
-  p.locator.point.reset();
-  p.marks.clear();
-  if (p.locator.pipes.empty()) p.locator_buf = kNoBuffer;
+void dismiss_text_marks(Pane& p) { p.marks.clear(); }
+
+xanatoo::NodeId pane_mark_box(App& app, const Pane& p) {
+  if (!locator_live(p) || !find_buf(app, p.buf) || p.source_doc) return xanatoo::INVALID_NODE;
+  const xanatoo::Document& d = buf(app, p.buf).doc;
+  return node_alive(d, p.mark_box) ? p.mark_box : xanatoo::INVALID_NODE;
+}
+
+std::optional<xanatoo::LayoutBox> mark_box_rect(App& app, const Pane& p) {
+  const xanatoo::NodeId node = pane_mark_box(app, p);
+  if (node == xanatoo::INVALID_NODE || p.layout_buf != p.buf)
+    return std::nullopt;
+  // A message's card is its drawn edge (header and bar included).
+  for (const xanatoo::MessageCard& mc : p.layout.message_cards)
+    if (mc.box.node == node) return mc.box;
+  for (const xanatoo::LayoutBox& b : p.layout.boxes)
+    if (b.node == node && b.height > 0.f) return b;
+  return std::nullopt;
 }
 
 void refresh_pane_locator(App& app, Pane& p) {
@@ -526,6 +546,7 @@ void refresh_pane_locator(App& app, Pane& p) {
     p.source_buf = p.buf;
     p.cut = xanatoo::INVALID_NODE;
     p.marks.clear();
+    p.mark_box = xanatoo::INVALID_NODE;
     p.sel = {};
     xanatoo::ensure_valid_caret(*p.source_doc, p.sel.focus);
     p.sel.anchor = p.sel.focus;

@@ -394,10 +394,10 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
       return;
     }
 
-    // A click dismisses the `#` mark.
+    // A click dismisses the `#` text wash; the address keeps its `#…`.
     if (const int hit = pane_at(app, static_cast<float>(x), static_cast<float>(y));
         hit >= 0)
-      clear_pane_point(app, app.panes[hit]);
+      dismiss_text_marks(app.panes[hit]);
     app.key_focus = KeyFocus::Document;
 
     // Clicking the document dismisses status-bar prompts (Esc also works).

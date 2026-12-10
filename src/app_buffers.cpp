@@ -876,6 +876,7 @@ void pop_out_focused(App& app) {
   v.gallery = p.gallery;
   v.cut = p.cut;
   v.marks = p.marks;
+  v.mark_box = p.mark_box;
   v.section_focus = p.section_focus;
   v.reader = p.reader;
   v.paged = p.paged;
@@ -937,6 +938,7 @@ void tear_tab(App& app, BufferId bi, int mx, int my) {
   const xanatoo::NodeId cut = from ? from->cut : xanatoo::INVALID_NODE;
   const std::vector<xanatoo::Selection> marks =
       from ? from->marks : std::vector<xanatoo::Selection>{};
+  const xanatoo::NodeId mark_box = from ? from->mark_box : xanatoo::INVALID_NODE;
   const bool section_focus = from && from->section_focus;
   const std::optional<bool> reader = from ? from->reader : std::nullopt;
   const std::optional<bool> paged = from ? from->paged : std::nullopt;
@@ -957,6 +959,7 @@ void tear_tab(App& app, BufferId bi, int mx, int my) {
   v.gallery = gallery;
   v.cut = cut;
   v.marks = marks;
+  v.mark_box = mark_box;
   v.section_focus = section_focus;
   v.reader = reader;
   v.paged = paged;
@@ -995,6 +998,7 @@ void pop_in_soft(App& app, size_t si) {
     c.gallery = std::move(v.gallery);
     c.cut = v.cut;
     c.marks = std::move(v.marks);
+    c.mark_box = v.mark_box;
     c.section_focus = v.section_focus;
     c.reader = v.reader;
     c.paged = v.paged;
