@@ -29,9 +29,9 @@ Source: [Public calendars](https://pblcty.com/live/calendars/).
 
 ### Clusterflick — cinema screenings
 
-Source: [Calendar dataset](https://github.com/clusterflick/data-calendar/). The filename has no .ics extension; this is the published iCalendar dataset.
+Source: [Calendar dataset](https://github.com/clusterflick/data-calendar/). The filename has no .ics extension and GitHub serves it as a download, so the link uses the `webcal://` calendar scheme.
 
-- [Prince Charles Cinema, London](https://github.com/clusterflick/data-calendar/releases/latest/download/princecharlescinema.com)
+- [Prince Charles Cinema, London](webcal://github.com/clusterflick/data-calendar/releases/latest/download/princecharlescinema.com)
 
 ## Games, esports and gaming events
 

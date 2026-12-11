@@ -4,6 +4,7 @@
 // Background page fetches: remote documents are fetched and parsed on a
 // detached worker thread; the frame loop picks up finished jobs.
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/forge.hpp"
 
 #include <algorithm>
@@ -602,7 +603,12 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
     return;
   }
   // Feeds first: /.rss, /feeds/… and /rss on Reddit / Lemmy / HN are feeds.
-  if (xanatoo::is_feed_url(url)) {
+  if (xanatoo::is_webcal_url(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    out->service = "Calendar";
+    out->doc = xanatoo::calendar_fetch(url, &out->error);
+#endif
+  } else if (xanatoo::is_feed_url(url)) {
 #if defined(XANATOO_FEEDS) && XANATOO_FEEDS
     out->service = "Feed";
     out->doc = xanatoo::feed_fetch(url, &out->error);
@@ -1367,6 +1373,13 @@ bool remote_fetch_supported(std::string_view url, std::string* why) {
     return true;
 #else
     return no("media records require HTTPS support");
+#endif
+  }
+  if (xanatoo::is_webcal_url(url)) {
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+    return true;
+#else
+    return no("webcal:// calendars need HTTPS support");
 #endif
   }
   if (xanatoo::is_feed_url(url)) {

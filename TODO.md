@@ -7,6 +7,11 @@
   after them (`src/icalendar.cpp`, docs/dev/SERVICES.md "Calendars").
   Checked under Xvfb with the FilmCalendar feed
   (`filmcalendar.app/api/calendar?region=DE&type=all`).
+- `.ics` paths served as application/octet-stream are read, not offered
+  as downloads; `webcal://` always reads the body as a calendar (the type
+  override, used for Clusterflick's GitHub asset in the ical directory).
+  A general content-type override (`//type:` would break "only the base
+  reaches fetches") is not done.
 - Open: no time zone conversion (TZID times are shown as written), RRULE
   is not expanded, no VTODO / VJOURNAL. Movie listings: a `movie:` service
   merging FilmCalendar with Simkl's JSON (`data.simkl.in/calendar/

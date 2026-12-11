@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
 #include "xanatoo/download.hpp"
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/util.hpp"
 
@@ -131,6 +132,8 @@ bool download_response(std::string_view url, std::string_view content_type,
   if (type == "application/octet-stream" || type == "binary/octet-stream") {
     const std::string path(url.substr(0, url.find_first_of("?#")));
     if (path_ends_with_ci(path, ".xml") || path_ends_with_ci(path, ".nxml")) return false;
+    // Calendar files served as plain bytes (aieventlist.ai): read them.
+    if (path_uses_icalendar(path)) return false;
   }
   return true;
 }

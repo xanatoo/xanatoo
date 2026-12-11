@@ -22,8 +22,9 @@ bool path_uses_icalendar(std::string_view path);
 // The body starts (after a BOM / blank lines) with BEGIN:VCALENDAR.
 bool looks_like_icalendar(std::string_view body);
 
-// `webcal://host/…` (the subscription scheme) and `webcals://` are plain
-// HTTPS; true when `s` uses one of them.
+// `webcal://host/…` (the subscription scheme) and `webcals://`: fetched
+// over HTTPS and always read as a calendar, whatever the Content-Type
+// (GitHub release assets are application/octet-stream attachments).
 bool is_webcal_url(std::string_view s);
 // The https:// URL of a webcal address; other addresses unchanged.
 std::string webcal_http_url(std::string_view s);
@@ -80,5 +81,12 @@ std::optional<Document> parse_icalendar(std::string_view text,
 
 // Today's local date as "YYYYMMDD", for parse_icalendar.
 std::string icalendar_today();
+
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+// GET the https:// form of a webcal address and read the body as a
+// calendar (redirects followed, Content-Type ignored).
+std::optional<Document> calendar_fetch(std::string_view url,
+                                       std::string* err = nullptr);
+#endif
 
 }  // namespace xanatoo

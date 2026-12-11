@@ -9,6 +9,14 @@
 
 #include "xanatoo/util.hpp"
 
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+#include "xanatoo/http_status.hpp"
+#include "xanatoo/https.hpp"
+#include "xanatoo/version.hpp"
+
+#include <iostream>
+#endif
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -553,5 +561,25 @@ std::string icalendar_today() {
                 tm.tm_mday);
   return buf;
 }
+
+#if defined(XANATOO_HTTPS) && XANATOO_HTTPS
+
+std::optional<Document> calendar_fetch(std::string_view url_in, std::string* err) {
+  static const std::string kUserAgent = user_agent("calendar reader");
+  const std::string url = webcal_http_url(url_in);
+  std::cerr << "Calendar: GET " << url << "\n";
+  auto resp = https_get_follow(url, kUserAgent, err);
+  if (!resp) return std::nullopt;
+  if (resp->status != 200) {
+    if (err) *err = http_status_error(resp->status);
+    return std::nullopt;
+  }
+  // Charset from the header, else UTF-8 (RFC 5545's default).
+  const std::string charset = detect_charset(resp->content_type, resp->body);
+  std::string body = to_utf8(std::move(resp->body), charset);
+  return parse_icalendar(body, url_in, err, icalendar_today());
+}
+
+#endif  // XANATOO_HTTPS
 
 }  // namespace xanatoo

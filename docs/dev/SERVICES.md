@@ -187,12 +187,15 @@ reported total when it exceeds the number of loaded replies.
   one come first; earlier months follow under "Earlier events" (label
   `earlier`), undated events under "Without a date".
 - Entry points: `web_fetch` reads any `text/calendar` body (or one that
-  starts with BEGIN:VCALENDAR); `download_response` no longer offers
-  `text/calendar` attachments as downloads (calendar feeds such as
-  FilmCalendar are served `Content-Disposition: attachment`).
-  `parse_document` reads local `.ics` / `.ical` / `.ifb` files (read-only
-  via `is_foreign_path`). `navigate_pane` rewrites `webcal://` /
-  `webcals://` to `https://`.
+  starts with BEGIN:VCALENDAR); `download_response` does not offer
+  `text/calendar` attachments (FilmCalendar) or `application/octet-stream`
+  with a `.ics` path (aieventlist.ai) as downloads. `parse_document` reads
+  local `.ics` / `.ical` / `.ifb` files (read-only via `is_foreign_path`).
+- `webcal://` / `webcals://` is the type override: the address stays
+  webcal (an in-app remote URL, "Calendar: " on hover), `calendar_fetch`
+  GETs its https:// form and reads the body as a calendar whatever the
+  Content-Type or disposition. Use it in link lists for calendars without
+  an `.ics` name or `text/calendar` type (GitHub release assets).
 - Example: `https://filmcalendar.app/api/calendar?region=DE&type=all`
   (~700 film releases). A later `movie:` service may merge it with
   Simkl's JSON feeds (`data.simkl.in/calendar/…`).

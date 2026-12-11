@@ -13,6 +13,7 @@
 #include <cstdio>
 #include <ctime>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/drag_drop.hpp"
 #include "xanatoo/audio.hpp"
@@ -568,6 +569,8 @@ StatusLine compute_status(App& app) {
       label = "System browser: ";
     else if (xanatoo::is_feed_url(app.hover.href))
       label = "Feed: ";
+    else if (xanatoo::is_webcal_url(app.hover.href))
+      label = "Calendar: ";
     else if (xanatoo::is_gemini_url(app.hover.href))
       label = "Gemini: ";
     else if (xanatoo::is_reddit_ref(app.hover.href))

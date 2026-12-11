@@ -103,6 +103,11 @@ void test_predicates() {
                                      "attachment; filename=\"film.ics\""));
   EXPECT(xanatoo::download_response("https://x.org/a", "text/plain",
                                     "attachment; filename=\"a.txt\""));
+  // A .ics path served as plain bytes (aieventlist.ai) is read too.
+  EXPECT(!xanatoo::download_response("https://aieventlist.ai/cities/belgrade/events.ics",
+                                     "application/octet-stream", ""));
+  EXPECT(xanatoo::download_response("https://x.org/a.bin",
+                                    "application/octet-stream", ""));
 }
 
 void test_read() {
