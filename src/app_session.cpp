@@ -42,7 +42,7 @@ struct PanelRef {
   bool open;
 };
 
-std::array<PanelRef, 25> panels(App& app) {
+std::array<PanelRef, 26> panels(App& app) {
   return {{{"help", &app.help, app.help_mode},
            {"outline", &app.ol, app.outline_mode},
            {"backlinks", &app.bl, app.backlinks_mode},
@@ -68,6 +68,7 @@ std::array<PanelRef, 25> panels(App& app) {
            {"cookies", &app.cookies_win, app.cookies_open},
            {"identities", &app.identities_win, app.identities.open},
            {"related-sites", &app.related_win, app.related.open},
+           {"menu", &app.menu_win, !app.menu_panel.empty()},
            {"hover-help", &app.hover_help_win, app.hover_help.open}}};
 }
 
@@ -186,6 +187,7 @@ std::string session_text(App& app) {
   out << "matrix.server=" << app.matrix_server << "\n";
   out << "matrix.tab=" << app.matrix_tab << "\n";
   out << "tab-bar.visible=" << (app.tab_bar_visible ? 1 : 0) << "\n";
+  out << "menu.name=" << app.menu_panel << "\n";
   out << "related-sites.follow=" << (app.related.follow ? 1 : 0) << "\n";
   for (const PanelRef& r : panels(app)) {
     const FloatWindow& w = *r.win;
@@ -541,6 +543,8 @@ void restore_session(App& app) {
     // "recommendations" is the panel's first name (migration alias).
     for (const char* key : {"related-sites.open", "recommendations.open"})
       if (get(key) && *get(key) == "1") app.related.open = true;
+    if (get("menu.open") && *get("menu.open") == "1" && get("menu.name"))
+      app.menu_panel = *get("menu.name");
     // The Nostr Accounts panel became the Identities panel's Nostr tab.
     if (get("nostr-accounts.open") && *get("nostr-accounts.open") == "1")
       show_identities(app, xanatoo::IdentitySection::Nostr);

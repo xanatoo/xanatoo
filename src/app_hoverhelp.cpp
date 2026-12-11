@@ -44,6 +44,7 @@ const char* role_key(WindowRole role) {
     case WindowRole::Identities: return "identities";
     case WindowRole::RelatedSites: return "related-sites";
     case WindowRole::MatrixExplorer: return "matrix-explorer";
+    case WindowRole::Menu: return "menu";
     case WindowRole::HoverHelp: return "hover-help";
     case WindowRole::Document: return "document";
   }

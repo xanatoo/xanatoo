@@ -103,6 +103,7 @@ enum class UiCommand {
   IdentityRename,      // arg = sha256 "\n" new name
   IdentityDelete,      // arg = sha256 (the panel asked first)
   ToggleRelatedSites, // similar websites of the focused page's site
+  TearOffMenu,       // arg = main menu name: show it as a panel (tear_* rect)
   RelatedOpen,       // arg = https://domain/: open in the focused view
   RelatedOpenTab,    // arg = https://domain/: open in a new tab
   RelatedRefresh,    // ask the services again for the shown site
@@ -596,6 +597,9 @@ struct UiState {
     std::string domain, title, description, category, source;
     float score = 0.f;  // 0..1, 0 = unknown
   };
+  // Torn-off main menu panel: menu name ("" = closed) and client rect.
+  std::string menu_panel;
+  int menu_x = 0, menu_y = 0, menu_w = 0, menu_h = 0;
   bool related_open = false;
   int related_x = 0, related_y = 0, related_w = 0, related_h = 0;
   std::string related_host;    // the page's site, "" = no web page
@@ -992,6 +996,9 @@ struct UiFrameResult {
   // before the command runs.
   int edit_bar_view = -1;
   std::optional<std::pair<UiCommand, std::string>> style_hover;
+  // TearOffMenu: screen rect of the menu's popup, so the panel opens where
+  // the menu was (w = 0: no popup; x/y is then below the menu title).
+  int tear_x = 0, tear_y = 0, tear_w = 0, tear_h = 0;
 };
 
 class Ui {

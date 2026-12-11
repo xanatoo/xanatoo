@@ -64,6 +64,8 @@ std::pair<int, int> min_size(const FloatWindow& w) {
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
       return {300, 240};
+    case WindowRole::Menu:
+      return {160, 120};
     case WindowRole::Help:
     case WindowRole::Document:
       break;
@@ -108,6 +110,7 @@ bool imgui_scrolls(const App& app, const FloatWindow& w) {
     case WindowRole::Certificates:
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
+    case WindowRole::Menu:
       return true;
     default:
       return false;
@@ -210,6 +213,9 @@ void close_window(App& app, FloatWindow& w) {
       break;
     case WindowRole::RelatedSites:
       app.related.open = false;
+      break;
+    case WindowRole::Menu:
+      app.menu_panel.clear();
       break;
     case WindowRole::HoverHelp:
       app.hover_help.open = false;
@@ -643,6 +649,7 @@ void press_client(App& app, FloatWindow& w, int mx, int my) {
     case WindowRole::Certificates:
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
+    case WindowRole::Menu:
       break;  // ImGui supplies controls inside the native dockable panels.
     case WindowRole::Revisions:
       click_revision_panel(app, mx, my);
@@ -728,6 +735,7 @@ std::vector<FloatWindow*> float_stack(App& app, bool include_hidden) {
   if (app.certs.open) st.push_back(&app.certs_win);
   if (app.identities.open) st.push_back(&app.identities_win);
   if (app.related.open) st.push_back(&app.related_win);
+  if (!app.menu_panel.empty()) st.push_back(&app.menu_win);
   if (app.styles_panel_open) st.push_back(&app.styles_win);
   if (app.styles_manager_panel_open) st.push_back(&app.styles_manager_win);
   if (app.bookmarks_panel_open) st.push_back(&app.bookmarks_win);
@@ -760,6 +768,33 @@ std::vector<FloatWindow*> float_stack(App& app, bool include_hidden) {
 
 void raise_float(App& app, FloatWindow& w) {
   w.z = ++app.float_z_top;
+}
+
+void tear_off_menu(App& app, const std::string& name, const SDL_Rect* at) {
+  FloatWindow& win = app.menu_win;
+  const bool same = app.menu_panel == name;
+  app.menu_panel = name;
+  focus_panel(app, WindowRole::Menu);
+  raise_float(app, win);
+  if (!at || same || win.dock != Dock::None) return;  // where the user put it
+  const auto [x, y, w, h] = *at;
+  // Inverse of window_client_rect plus begin_panel's 3 px inset: the items
+  // stay where the popup showed them.
+  constexpr int inset = 3;
+  const int left = 4 + help_pad - 4 + inset;
+  const int top = help_title_h + 5 + inset;
+  if (w > 0 && h > 0) {
+    const auto [min_w, min_h] = min_size(win);
+    win.w = std::max(min_w, w + left + 5 + inset);
+    win.h = std::max(min_h, h + top + help_grip_h + 1 + inset);
+  }
+  win.x = std::clamp(x - left, 0, std::max(0, app.win_w - win.w));
+  const int top_min = static_cast<int>(app.ui_top);  // below the toolbars
+  win.y = std::clamp(y - top, top_min, std::max(top_min, app.win_h - win.h));
+  win.restore_x = win.x;
+  win.restore_y = win.y;
+  win.restore_w = win.w;
+  win.restore_h = win.h;
 }
 
 void lower_float(App& app, FloatWindow& w) {
@@ -888,6 +923,7 @@ std::tuple<int, int, int, int> float_client_rect(App& app,
     case WindowRole::Certificates:
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
+    case WindowRole::Menu:
       return window_client_rect(w);
     case WindowRole::Document:
       return soft_client_rect(app, w);
@@ -959,6 +995,7 @@ float float_max_scroll(App& app, const FloatWindow& w) {
     case WindowRole::Certificates:
     case WindowRole::Identities:
     case WindowRole::RelatedSites:
+    case WindowRole::Menu:
     case WindowRole::Media:
     case WindowRole::Speech:
       return 0.f;
@@ -1414,6 +1451,10 @@ void draw_floats(App& app) {
       case WindowRole::RelatedSites:
         if (draw_floating_frame(app, *w, "Related Sites", float_active(app, *w)))
           app.ui.render_embedded_panel(app.sdl, xanatoo::UiPanelLayer::RelatedSites);
+        break;
+      case WindowRole::Menu:
+        if (draw_floating_frame(app, *w, app.menu_panel, float_active(app, *w)))
+          app.ui.render_embedded_panel(app.sdl, xanatoo::UiPanelLayer::Menu);
         break;
       case WindowRole::Help:
         draw_help_window(app);

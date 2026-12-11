@@ -16,7 +16,7 @@ namespace xanatoo {
 enum class UiPanelLayer { Chrome, FindBar, EditBar, Reply, Bookmarks, Subscriptions, Styles, StyleManager,
                           Annotations, Context,
                           NostrExplorer, LemmyExplorer, Certificates, Cookies,
-                          Identities, RelatedSites, MatrixExplorer };
+                          Identities, RelatedSites, MatrixExplorer, Menu };
 
 // Bit of `layer` in a set of embedded panels (UiState::shaded_panels).
 inline unsigned ui_panel_bit(UiPanelLayer layer) {
@@ -41,6 +41,7 @@ inline const char* ui_panel_root(UiPanelLayer layer) {
     case UiPanelLayer::Identities: return "##identities_body";
     case UiPanelLayer::RelatedSites: return "##related_sites_body";
     case UiPanelLayer::MatrixExplorer: return "##matrix_explorer_body";
+    case UiPanelLayer::Menu: return "##menu_panel_body";
     case UiPanelLayer::Chrome: return nullptr;
   }
   return nullptr;
@@ -63,6 +64,7 @@ inline UiPanelLayer ui_panel_layer(std::string_view owner) {
     UiPanelLayer::NostrExplorer,
     UiPanelLayer::LemmyExplorer, UiPanelLayer::Certificates, UiPanelLayer::Cookies,
     UiPanelLayer::Identities, UiPanelLayer::RelatedSites, UiPanelLayer::MatrixExplorer,
+    UiPanelLayer::Menu,
   };
   for (const auto layer : panels) {
     const std::string_view prefix(ui_panel_root(layer));

@@ -639,7 +639,7 @@ enum class Dock : uint8_t { None = 0, Left, Right, Top, Bottom, Max };
 enum class WindowRole : uint8_t {
   Help, Outline, Backlinks, Sitemap, Page, History, VerticalTabs, Styles, StyleManager, Bookmarks, Downloads, Reply,
   Annotations, Context, Revisions, NostrExplorer, LemmyExplorer,
-  Subscriptions, Certificates, Cookies, Identities, RelatedSites, MatrixExplorer, HoverHelp, Media, Speech,
+  Subscriptions, Certificates, Cookies, Identities, RelatedSites, MatrixExplorer, Menu, HoverHelp, Media, Speech,
   Document
 };
 
@@ -659,6 +659,7 @@ inline UiPanelLayer embedded_panel_layer(WindowRole role) {
     case WindowRole::Identities: return UiPanelLayer::Identities;
     case WindowRole::RelatedSites: return UiPanelLayer::RelatedSites;
     case WindowRole::MatrixExplorer: return UiPanelLayer::MatrixExplorer;
+    case WindowRole::Menu: return UiPanelLayer::Menu;
     default: return UiPanelLayer::Chrome;
   }
 }
@@ -2059,6 +2060,10 @@ struct App {
   FloatWindow certs_win = make_float_panel(WindowRole::Certificates, 160, 120, 520, 460);
   FloatWindow identities_win = make_float_panel(WindowRole::Identities, 180, 140, 520, 480);
   FloatWindow related_win = make_float_panel(WindowRole::RelatedSites, 150, 120, 380, 480);
+  // Torn-off main menu (File, Edit, …): its name, empty while closed. The
+  // panel shows the same items as the menu bar's popup.
+  std::string menu_panel;
+  FloatWindow menu_win = make_float_panel(WindowRole::Menu, 160, 120, 280, 440);
   // Help panel (Shift+F1): explains the GUI element under the pointer.
   HoverHelp hover_help;
   FloatWindow hover_help_win = make_float_panel(WindowRole::HoverHelp, 200, 160, 360, 300);
@@ -3677,6 +3682,11 @@ std::vector<FloatWindow*> float_stack(App& app, bool include_hidden = false);
 // (title middle-click). Document windows also move within soft_wins.
 void raise_float(App& app, FloatWindow& w);
 void lower_float(App& app, FloatWindow& w);
+// Show main menu `name` in the menu panel. Given `at`, a free panel that
+// opens or changes menu moves so its client area covers that screen rect,
+// the menu's popup (w = 0: only its top-left corner goes there).
+void tear_off_menu(App& app, const std::string& name,
+                   const SDL_Rect* at = nullptr);
 FloatWindow* float_at(App& app, int x, int y);  // topmost window under (x,y)
 // nullopt = no native frame; Chrome = a native-only panel, which covers any
 // embedded ImGui form belonging to a different window.

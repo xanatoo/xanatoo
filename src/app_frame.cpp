@@ -1105,6 +1105,14 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
 #endif
   identity_ui_state(app, ui_state);
   related_ui_state(app, ui_state);
+  ui_state.menu_panel = app.menu_panel;
+  if (!app.menu_panel.empty()) {
+    auto [x, y, w, h] = imgui_panel_rect(app, app.menu_win);
+    ui_state.menu_x = x;
+    ui_state.menu_y = y;
+    ui_state.menu_w = w;
+    ui_state.menu_h = h;
+  }
   // Imported EPUBs are stored as content.md beside their extracted media.
   // Use the first image in that document as its cover when present.
   const std::string current = path_of(app, focused_pane(app));
@@ -2104,6 +2112,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       break;
     case C::ToggleRelatedSites:
       toggle_related_sites(app);
+      break;
+    case C::TearOffMenu:  // the menu bar passes its popup's rect directly
+      if (!arg.empty()) tear_off_menu(app, arg);
       break;
     case C::RelatedOpen:
       if (!arg.empty()) open_address(app, arg);
@@ -3906,6 +3917,10 @@ void run_chrome(App& app) {
     // Middle click on a menu item or tool button: its page in a new tab.
     const std::string page = page_of_command(app, ui_frame.cmd, ui_frame.arg);
     if (!page.empty()) open_link_in_tab(app, app.focus, page);
+  } else if (ui_frame.cmd == xanatoo::UiCommand::TearOffMenu) {
+    const SDL_Rect at{ui_frame.tear_x, ui_frame.tear_y, ui_frame.tear_w,
+                      ui_frame.tear_h};
+    tear_off_menu(app, ui_frame.arg, &at);
   } else {
     execute_command(app, ui_frame.cmd, ui_frame.arg);
   }

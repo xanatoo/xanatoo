@@ -113,6 +113,16 @@ namespace {
 // menus. Keep their current renderer's icon textures available for the frame.
 std::unordered_map<std::string, SDL_Texture*> menu_icon_textures;
 
+// The menu bar's menus, left to right (also the torn-off menu panel's names).
+constexpr const char* kMainMenus[] = {
+    "File", "Edit", "Format", "Insert", "View", "Layout", "Panels", "Go",
+    "Bookmarks", "History", "Subscriptions", "Services", "Help"};
+
+// Menus that only edit: hidden from the bar while browsing.
+bool main_menu_edits(std::string_view name) {
+  return name == "Format" || name == "Insert";
+}
+
 // Middle-click on the item just drawn: open `addr` in a new tab instead.
 bool middle_open(UiCommand& cmd, std::string& arg, const std::string& addr,
                  UiCommand open_cmd = UiCommand::OpenLinkInTab) {
@@ -4354,49 +4364,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     ImGui::EndMenu();
   };
 
-  // ---- Main menu bar ----
-  if (!state.chrome_hidden && ImGui::BeginMainMenuBar()) {
-    // Alt+letter: OpenPopup must run inside the menu-bar window so IDs match
-    // BeginMenu()'s GetID(label). Consume the request this frame.
-    auto force_menu = [&](const char* name) {
-      if (menu_request_ == name) {
-        ImGui::OpenPopup(name);
-        menu_request_.clear();
-      }
-    };
-    // Fitts's law: the menu titles reach the screen edge. ImGui clips the
-    // bar half a border below its top (rounded to a whole pixel) and a title
-    // only covers its label plus half the item spacing, which leaves dead
-    // rows above (and below) the titles — the pointer pushed against the top
-    // edge, mouse or gamepad stick, hit nothing. Clip to the full bar and
-    // grow each title's spacing to the bar height; popped again before the
-    // menu's own items, so the popups keep the normal spacing. The bar also
-    // starts max(WindowPadding.x, ItemSpacing.x) in, which left the corner
-    // dead: start "File" so its box (label minus ItemSpacing.x / 2) begins at
-    // the left edge.
-    const ImVec2 bar_min = ImGui::GetWindowPos();
-    const ImVec2 bar_max(bar_min.x + ImGui::GetWindowWidth(),
-                         bar_min.y + ImGui::GetFrameHeight());
-    ImGui::PushClipRect(bar_min, bar_max, false);
-    {
-      const float sx = ImGui::GetStyle().ItemSpacing.x;
-      const ImVec2 cur = ImGui::GetCursorScreenPos();
-      const float edge_x = bar_min.x + sx - std::floor(sx * 0.5f);
-      if (cur.x > edge_x) ImGui::SetCursorScreenPos(ImVec2(edge_x, cur.y));
-    }
-    const float title_gap = ImGui::GetStyle().FramePadding.y -
-                            std::floor(ImGui::GetStyle().ItemSpacing.y * 0.5f);
-    auto bar_menu = [&](const char* label, bool enabled = true) {
-      ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
-                          ImVec2(ImGui::GetStyle().ItemSpacing.x,
-                                 2.f * ImGui::GetStyle().FramePadding.y));
-      const bool open = ImGui::BeginMenu(label, enabled);
-      ImGui::PopStyleVar();
-      return open;
-    };
-
-    force_menu("File");
-    if (bar_menu("File")) {
+  // Main menu bodies, shared by the menu bar popups and the torn-off menu
+  // panel (WindowRole::Menu): one list of items for both.
+  auto menu_body = [&](std::string_view name) {
+    if (name == "File") {
       menu_item_cmd("New Document", UiCommand::NewDocument, cmd, true, "Ctrl+N");
       menu_item_cmd("Open…", UiCommand::OpenDocument, cmd, true, "Ctrl+O");
       menu_item_cmd("Open URL…", UiCommand::OpenUrlBar, cmd, true, "Ctrl+L");
@@ -4435,10 +4406,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                     cmd, state.can_show_revisions);
       ImGui::Separator();
       menu_item_cmd("Quit", UiCommand::Quit, cmd, true, "Ctrl+Q");
-      ImGui::EndMenu();
-    }
-    force_menu("Edit");
-    if (bar_menu("Edit")) {
+    } else if (name == "Edit") {
       menu_item_cmd("Undo", UiCommand::Undo, cmd, true, "Ctrl+Z");
       menu_item_cmd("Redo", UiCommand::Redo, cmd, true, "Ctrl+Y");
       ImGui::Separator();
@@ -4465,11 +4433,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::Separator();
       menu_item_cmd("Preferences…", UiCommand::TogglePreferences, cmd);
       menu_item_cmd("Credentials…", UiCommand::ToggleCredentials, cmd);
-      ImGui::EndMenu();
-    }
-    // Format / Insert only edit: not shown while browsing.
-    if (!state.browse) force_menu("Format");
-    if (!state.browse && bar_menu("Format")) {
+    } else if (name == "Format") {
       menu_item_cmd("Bold", UiCommand::Bold, cmd, state.selection, "Ctrl+B");
       menu_item_cmd("Italic", UiCommand::Italic, cmd, state.selection, "Ctrl+I");
       menu_item_cmd("Strikethrough", UiCommand::Strike, cmd, state.selection,
@@ -4483,15 +4447,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         menu_structure_items(state, cmd);
         ImGui::EndMenu();
       }
-      ImGui::EndMenu();
-    }
-    if (!state.browse) force_menu("Insert");
-    if (!state.browse && bar_menu("Insert")) {
+    } else if (name == "Insert") {
       menu_insert_items(cmd);
-      ImGui::EndMenu();
-    }
-    force_menu("View");
-    if (bar_menu("View")) {
+    } else if (name == "View") {
       if (ImGui::MenuItem("Tab Bar", nullptr, state.tab_bar_visible))
         cmd = UiCommand::ToggleTabBar;
       menu_item_cmd(state.native_view ? "Web Page View" : "Native View",
@@ -4563,10 +4521,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Show images of image addresses", nullptr,
                           state.auto_images))
         cmd = UiCommand::ToggleAutoImages;
-      ImGui::EndMenu();
-    }
-    force_menu("Layout");
-    if (bar_menu("Layout")) {
+    } else if (name == "Layout") {
       if (ImGui::MenuItem("Paged Reading", "F8", state.paged))
         cmd = UiCommand::TogglePaged;
       if (ImGui::BeginMenu("Page columns", state.paged)) {
@@ -4627,10 +4582,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Justify lines", nullptr, state.justify))
         cmd = UiCommand::ToggleJustify;
       fill_style_menus(state, cmd, result);
-      ImGui::EndMenu();
-    }
-    force_menu("Panels");
-    if (bar_menu("Panels")) {
+    } else if (name == "Panels") {
       if (ImGui::MenuItem("Vertical Tabs", nullptr, state.vertical_tabs_open))
         cmd = UiCommand::ToggleVerticalTabs;
       if (menu_item_with_icon("Keyboard Reference", "keyboard", "F1", state.help))
@@ -4692,11 +4644,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                           state.identities_open &&
                           state.identity_section == IdentitySection::Nostr))
         cmd = UiCommand::ToggleNostrAccounts;
-      ImGui::EndMenu();
-    }
-    // Go: moving through and between pages, plus the panels that do so.
-    force_menu("Go");
-    if (bar_menu("Go")) {
+    } else if (name == "Go") {
       menu_item_cmd("Back", UiCommand::NavBack, cmd, state.can_nav_back, "Alt+Left");
       menu_item_cmd("Forward", UiCommand::NavForward, cmd, state.can_nav_forward,
                     "Alt+Right");
@@ -4770,10 +4718,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         if (ImGui::MenuItem("Stop")) cmd = UiCommand::AudioStop;
         ImGui::EndMenu();
       }
-      ImGui::EndMenu();
-    }
-    force_menu("Bookmarks");
-    if (bar_menu("Bookmarks")) {
+    } else if (name == "Bookmarks") {
       const char* add_label = state.current_bookmarked ? "Remove Bookmark"
                               : state.selection        ? "Bookmark Selection"
                                                        : "Bookmark This Page";
@@ -4790,10 +4735,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::Separator();
         bookmark_menu_level(state, {}, cmd, result.arg);
       }
-      ImGui::EndMenu();
-    }
-    force_menu("History");
-    if (bar_menu("History")) {
+    } else if (name == "History") {
       menu_item_cmd("Back", UiCommand::NavBack, cmd, state.can_nav_back, "Alt+Left");
       menu_item_cmd("Forward", UiCommand::NavForward, cmd, state.can_nav_forward,
                     "Alt+Right");
@@ -4831,20 +4773,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           ImGui::PopID();
         }
       }
-      ImGui::EndMenu();
-    }
-    force_menu("Subscriptions");
-    uint32_t subs_unread = 0;
-    for (const auto& sub : state.subscriptions) subs_unread += sub.unread;
-    // New-items marker: an orange dot after the menu title.
-    const bool subs_open = bar_menu("Subscriptions");
-    if (subs_unread) {
-      const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
-      ImGui::GetWindowDrawList()->AddCircleFilled(
-          ImVec2(b.x - 3.0f, a.y + title_gap + 5.0f), 3.5f,
-          IM_COL32(240, 130, 20, 255));
-    }
-    if (subs_open) {
+    } else if (name == "Subscriptions") {
       if (ImGui::MenuItem(state.current_subscribed ? "Unsubscribe current page" :
                           "Subscribe to current page", nullptr, false,
                           state.current_subscribed || state.current_subscribable)) {
@@ -4879,10 +4808,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           ImGui::PopID();
         }
       }
-      ImGui::EndMenu();
-    }
-    force_menu("Services");
-    if (bar_menu("Services")) {
+    } else if (name == "Services") {
       for (const UiService& s : state.services) {
         if (!s.group.empty()) ImGui::SeparatorText(s.group.c_str());
         if (menu_item_with_icon(s.label.c_str(), s.icon.c_str(), nullptr,
@@ -4905,10 +4831,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::Separator();
       if (menu_item_with_icon("Open URL…", "site-web", "Ctrl+L", false))
         cmd = UiCommand::OpenUrlBar;
-      ImGui::EndMenu();
-    }
-    force_menu("Help");
-    if (bar_menu("Help")) {
+    } else if (name == "Help") {
       if (ImGui::MenuItem("Keyboard Reference", "F1", state.help))
         cmd = UiCommand::ToggleHelp;
       if (ImGui::MenuItem("Help Panel", "Shift+F1", state.hover_help))
@@ -4925,6 +4848,123 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       menu_item_cmd("Check for Updates", UiCommand::CheckForUpdate, cmd);
 #endif
       menu_item_cmd("About xanatoo", UiCommand::OpenAbout, cmd);
+    } else {
+      ImGui::TextDisabled("No menu \"%.*s\"", static_cast<int>(name.size()),
+                          name.data());
+    }
+  };
+
+  // ---- Main menu bar ----
+  if (!state.chrome_hidden && ImGui::BeginMainMenuBar()) {
+    // Alt+letter: OpenPopup must run inside the menu-bar window so IDs match
+    // BeginMenu()'s GetID(label). Consume the request this frame.
+    auto force_menu = [&](const char* name) {
+      if (menu_request_ == name) {
+        ImGui::OpenPopup(name);
+        menu_request_.clear();
+      }
+    };
+    // Fitts's law: the menu titles reach the screen edge. ImGui clips the
+    // bar half a border below its top (rounded to a whole pixel) and a title
+    // only covers its label plus half the item spacing, which leaves dead
+    // rows above (and below) the titles — the pointer pushed against the top
+    // edge, mouse or gamepad stick, hit nothing. Clip to the full bar and
+    // grow each title's spacing to the bar height; popped again before the
+    // menu's own items, so the popups keep the normal spacing. The bar also
+    // starts max(WindowPadding.x, ItemSpacing.x) in, which left the corner
+    // dead: start "File" so its box (label minus ItemSpacing.x / 2) begins at
+    // the left edge.
+    const ImVec2 bar_min = ImGui::GetWindowPos();
+    const ImVec2 bar_max(bar_min.x + ImGui::GetWindowWidth(),
+                         bar_min.y + ImGui::GetFrameHeight());
+    ImGui::PushClipRect(bar_min, bar_max, false);
+    {
+      const float sx = ImGui::GetStyle().ItemSpacing.x;
+      const ImVec2 cur = ImGui::GetCursorScreenPos();
+      const float edge_x = bar_min.x + sx - std::floor(sx * 0.5f);
+      if (cur.x > edge_x) ImGui::SetCursorScreenPos(ImVec2(edge_x, cur.y));
+    }
+    const float title_gap = ImGui::GetStyle().FramePadding.y -
+                            std::floor(ImGui::GetStyle().ItemSpacing.y * 0.5f);
+    auto bar_menu = [&](const char* label, bool enabled = true) {
+      ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing,
+                          ImVec2(ImGui::GetStyle().ItemSpacing.x,
+                                 2.f * ImGui::GetStyle().FramePadding.y));
+      const bool open = ImGui::BeginMenu(label, enabled);
+      ImGui::PopStyleVar();
+      return open;
+    };
+    // The last row of each menu: a dashed tear-off line. A click keeps the
+    // menu as a panel (WindowRole::Menu) right where the popup is.
+    const float strip_h = std::round(ImGui::GetFontSize() * 0.75f);
+    // Inside a menu's popup: tear it off, the panel where the popup is.
+    auto tear_off_popup = [&](const char* name) {
+      cmd = UiCommand::TearOffMenu;
+      result.arg = name;
+      const ImVec2 at = ImGui::GetWindowPos(), size = ImGui::GetWindowSize();
+      result.tear_x = static_cast<int>(at.x);
+      result.tear_y = static_cast<int>(at.y);
+      result.tear_w = static_cast<int>(size.x);
+      // Without the strip: the panel has none.
+      result.tear_h = static_cast<int>(size.y - strip_h -
+                                       ImGui::GetStyle().ItemSpacing.y);
+      ImGui::CloseCurrentPopup();
+    };
+    auto tear_off_strip = [&](const char* name) {
+      const float h = strip_h;
+      const float w = std::max(ImGui::GetContentRegionAvail().x, 1.f);
+      const ImVec2 p = ImGui::GetCursorScreenPos();
+      const bool clicked = ImGui::InvisibleButton("##tear_off", ImVec2(w, h));
+      const bool hot = ImGui::IsItemHovered();
+      ImDrawList* draw = ImGui::GetWindowDrawList();
+      if (hot)
+        draw->AddRectFilled(p, ImVec2(p.x + w, p.y + h),
+                            ImGui::GetColorU32(ImGuiCol_HeaderHovered));
+      const ImU32 ink = ImGui::GetColorU32(hot ? ImGuiCol_Text
+                                               : ImGuiCol_TextDisabled);
+      const float y = std::floor(p.y + h * 0.5f) + 0.5f;
+      const float dash = std::max(2.f, std::round(4.f * scale_));
+      const float gap = std::max(2.f, std::round(3.f * scale_));
+      for (float x = p.x; x < p.x + w; x += dash + gap)
+        draw->AddLine(ImVec2(x, y), ImVec2(std::min(x + dash, p.x + w), y),
+                      ink, std::max(1.f, std::round(scale_)));
+      if (hot && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+        ImGui::SetTooltip("Tear off: keep this menu open as a panel");
+      if (clicked) tear_off_popup(name);
+    };
+    uint32_t subs_unread = 0;
+    for (const auto& sub : state.subscriptions) subs_unread += sub.unread;
+
+    for (const char* name : kMainMenus) {
+      const std::string_view n(name);
+      // Format / Insert only edit: not shown while browsing.
+      if (state.browse && main_menu_edits(n)) continue;
+      force_menu(name);
+      const bool open = bar_menu(name);
+      if (n == "Subscriptions" && subs_unread) {
+        // New-items marker: an orange dot after the menu title.
+        const ImVec2 a = ImGui::GetItemRectMin(), b = ImGui::GetItemRectMax();
+        ImGui::GetWindowDrawList()->AddCircleFilled(
+            ImVec2(b.x - 3.0f, a.y + title_gap + 5.0f), 3.5f,
+            IM_COL32(240, 130, 20, 255));
+      }
+      // Middle click on the title tears the menu off: where its popup is,
+      // or (closed) below the title.
+      if (ImGui::IsItemHovered() &&
+          ImGui::IsMouseReleased(ImGuiMouseButton_Middle)) {
+        if (open) {
+          tear_off_popup(name);
+        } else {
+          cmd = UiCommand::TearOffMenu;
+          result.arg = name;
+          result.tear_x = static_cast<int>(ImGui::GetItemRectMin().x);
+          result.tear_y = static_cast<int>(bar_max.y);
+          result.tear_w = result.tear_h = 0;
+        }
+      }
+      if (!open) continue;
+      menu_body(n);
+      tear_off_strip(name);
       ImGui::EndMenu();
     }
 
@@ -8358,6 +8398,20 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   }
 
   // ---- Related Sites: similar websites of the focused page's site ----
+  // ---- Torn-off main menu: the bar's items in a dockable panel ----
+  if (!state.menu_panel.empty() &&
+      !(state.shaded_panels & ui_panel_bit(UiPanelLayer::Menu))) {
+    if (begin_panel(state, UiPanelLayer::Menu, "##menu_panel_body",
+                    embedded_panel_flags, state.menu_x, state.menu_y,
+                    state.menu_w, state.menu_h)) {
+      if (state.browse && main_menu_edits(state.menu_panel))
+        ImGui::TextWrapped("Only while editing: unlock the document (F2).");
+      else
+        menu_body(state.menu_panel);
+    }
+    ImGui::End();
+  }
+
   if (state.related_open &&
       !(state.shaded_panels & ui_panel_bit(UiPanelLayer::RelatedSites))) {
     if (begin_panel(state, UiPanelLayer::RelatedSites, "##related_sites_body",

@@ -275,6 +275,12 @@ view.
 - Preferences is an application settings **dialog**, not a dockable work panel.
   Main menus, toolbars, context menus, tooltips, and the virtual keyboard are
   also ImGui chrome rather than `FloatWindow`s.
+- A main menu can be **torn off** into the Menu panel (`WindowRole::Menu`):
+  click the dashed strip at the bottom of the menu, or middle-click its title
+  in the bar. The panel opens where the popup was (clamped below the
+  toolbars) and docks like any other panel. It holds one menu at a time;
+  tearing off another menu swaps the contents and keeps a docked panel where
+  it is. Format / Insert show a hint while browsing.
 - Native mouse/touch routing consults `Ui::captures_point` with the frontmost
   `FloatWindow` at the pointer. A hidden embedded widget cannot intercept a
   frame/title click on a native-only panel or on another embedded panel.
