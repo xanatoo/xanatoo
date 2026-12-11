@@ -10,6 +10,7 @@
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/feed.hpp"
 #include "xanatoo/http_status.hpp"
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/media.hpp"  // is_playable_type
 #include "xanatoo/util.hpp"
 
@@ -905,6 +906,7 @@ bool is_feed_url(std::string_view s) {
   auto u = http_path(s);
   if (!u) return false;
   const std::string& p = u->path;
+  if (path_uses_icalendar(p)) return false;
   if (ends_with(p, ".rss") || ends_with(p, ".atom") || ends_with(p, ".rdf"))
     return true;
   if (ends_with(p, ".xml")) return p.find("sitemap") == std::string::npos;

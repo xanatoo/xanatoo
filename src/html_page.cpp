@@ -1105,9 +1105,11 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
   std::string body = to_utf8(std::move(body_bytes), charset);
   if (raw_source) *raw_source = body;  // decoded text, before semantic parsing
 
+  if (type == "text/calendar" || looks_like_icalendar(body)) {
+    if (failed) return std::nullopt;
+    return parse_icalendar(body, fin, err, icalendar_today());
+  }
   if (!failed && looks_like_feed(body)) return parse_feed(body, fin, err);
-  if (!failed && (type == "text/calendar" || looks_like_icalendar(body)))
-    if (auto cal = parse_icalendar(body, fin, nullptr, icalendar_today())) return cal;
   if (!failed && looks_like_jats(body)) return jats_document(body, fin);
   if (type.empty() || type == "text/html" || type == "application/xhtml+xml") {
     Document doc = parse_html_page(body, fin, html_change_key == nullptr);

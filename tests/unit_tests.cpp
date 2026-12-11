@@ -7803,6 +7803,9 @@ void test_feed_urls() {
   EXPECT(is_feed_url("https://www.reddit.com/r/linux/.rss"));
   EXPECT(is_feed_url("https://blog.example/?feed=rss2"));
   EXPECT(is_feed_url("https://www.youtube.com/feeds/videos.xml?channel_id=x"));
+  EXPECT(!is_feed_url("https://globalschoolcalendar.com/feeds/universities/imperial.ics"));
+  EXPECT(!is_feed_url("https://example.org/feed/events.ICAL?format=rss"));
+  EXPECT(!is_feed_url("https://example.org/feeds/availability.ifb"));
   EXPECT(is_feed_url("feed:https://jvns.ca/"));
   EXPECT(!is_feed_url("https://example.org/sitemap.xml"));
   EXPECT(!is_feed_url("https://example.org/feedback"));

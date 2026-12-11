@@ -10,6 +10,8 @@
 
 ## Status (2026-12-11) — iCalendar
 
+- Calendar filenames under `/feeds/` use web fetching. Calendar
+  responses show HTTP failures or iCalendar parse errors as appropriate.
 - `text/calendar` pages, `webcal://` links and local `.ics` files open as
   a calendar document: months of events, upcoming first, earlier months
   after them (`src/icalendar.cpp`, docs/dev/SERVICES.md "Calendars").

@@ -187,7 +187,8 @@ reported total when it exceeds the number of loaded replies.
   one come first; earlier months follow under "Earlier events" (label
   `earlier`), undated events under "Without a date".
 - Entry points: `web_fetch` reads any `text/calendar` body (or one that
-  starts with BEGIN:VCALENDAR); `download_response` does not offer
+  starts with BEGIN:VCALENDAR) and reports the HTTP error for failed
+  calendar responses. `download_response` does not offer
   `text/calendar` attachments (FilmCalendar) or `application/octet-stream`
   with a `.ics` path (aieventlist.ai) as downloads. `parse_document` reads
   local `.ics` / `.ical` / `.ifb` files (read-only via `is_foreign_path`).
@@ -220,7 +221,9 @@ reported total when it exceeds the number of loaded replies.
   (`thr:in-reply-to`) is not read.
 - `is_feed_url`: `feed:` prefix (HTML pages autodiscover via
   `<link rel=alternate>`), *.rss / .atom / .rdf / .xml, /feed, /rss,
-  /feeds/…, ?feed=rss2. Checked before the other services in dispatch.
+  /feeds/…, ?feed=rss2. The HTTP(S) URL heuristics exclude calendar paths
+  ending in .ics, .ical or .ifb. Checked before the other services in
+  dispatch.
 - URL-bar feed button: `feed_links` reads the `<link rel=alternate>`
   RSS / Atom feeds from the `<head>` of the focused web page's raw source;
   `focused_page_info` (app_sitemap.cpp, `App::page_info`, see CONTENT.md
