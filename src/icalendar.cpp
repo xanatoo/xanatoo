@@ -488,10 +488,13 @@ std::optional<Document> parse_icalendar(std::string_view text, std::string_view 
                     InlineKind::Emphasis);
   if (cal->events.empty())
     doc.append_text(doc.create(NodeKind::Paragraph, sec), "This calendar has no events.");
-  else if (!dated.empty())
+  else if (!dated.empty()) {
+    const std::string& first = dated.front()->start.date;
+    const std::string& last = dated.back()->start.date;
     doc.append_text(doc.create(NodeKind::Paragraph, sec),
-                    format_day(dated.front()->start.date) + " – " +
-                        format_day(dated.back()->start.date));
+                    first == last ? format_day(first)
+                                  : format_day(first) + " – " + format_day(last));
+  }
 
   // Upcoming months first, then the earlier ones (each in date order).
   const std::string this_month =
