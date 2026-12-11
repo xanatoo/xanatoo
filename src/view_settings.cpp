@@ -130,6 +130,8 @@ bool load_view_settings(ViewSettings& out) {
         out.reading_learn = (val == "1" || val == "true" || val == "yes");
       else if (key == "reading_margin")
         out.reading_margin = (val == "1" || val == "true" || val == "yes");
+      else if (key == "message_order")
+        out.message_orders = parse_message_orders(val);
       else if (key == "hover_preview")
         out.hover_preview = (val == "1" || val == "true" || val == "yes");
       else if (key == "history_rewinds")
@@ -220,6 +222,8 @@ bool save_view_settings(const ViewSettings& in) {
   out << "reading_learn=" << (v.reading_learn ? "1" : "0") << "\n";
   out << "reading_margin=" << (v.reading_margin ? "1" : "0") << "\n";
   out << "hover_preview=" << (v.hover_preview ? "1" : "0") << "\n";
+  if (!v.message_orders.empty())
+    out << "message_order=" << format_message_orders(v.message_orders) << "\n";
   out << "history_rewinds=" << (v.history_rewinds ? "1" : "0") << "\n";
   out << "auto_links=" << (v.auto_links ? "1" : "0") << "\n";
   out << "speech_follow=" << (v.speech_follow ? "1" : "0") << "\n";

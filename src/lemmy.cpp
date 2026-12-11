@@ -110,6 +110,7 @@ struct LemmyPost {
   int64_t score = 0;
   int64_t comments = 0;
   bool is_comment = false;
+  bool featured = false;     // pinned in its community or on the instance
   int64_t source_post_id = 0; // post containing this comment
   int64_t parent_id = 0;  // parent comment id (0 = under post)
   std::string path;      // Lemmy comment path for sort/order
@@ -137,6 +138,9 @@ LemmyPost parse_post_view(std::string_view view_json) {
   p.community_url = json_str_field(community, "actor_id");
   p.score = json_int_field(counts, "score");
   p.comments = json_int_field(counts, "comments");
+  p.featured = json_bool_field(post, "featured_community") ||
+               json_bool_field(post, "featured_local") ||
+               json_bool_field(post, "sticky");  // PieFed
   return p;
 }
 
@@ -243,6 +247,13 @@ void append_message(Document& doc, NodeId thread, const LemmyPost& post,
     score.text = std::to_string(post.score) +
                  (post.score == 1 || post.score == -1 ? " point" : " points");
     n.spans.push_back(std::move(score));
+  }
+  if (post.featured) {
+    InlineSpan pin;
+    pin.role = InlineRole::Metadata;
+    pin.rel = std::string(kRelPinned);
+    pin.text = "pinned";
+    n.spans.push_back(std::move(pin));
   }
 
   // Threading: Message layout walks alt → parent Message.label for indent.

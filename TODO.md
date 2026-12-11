@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-11) — Message order
+
+- Threads and listings can be ordered As Served / Newest / Oldest / Top
+  Score / By Author: combo on the service strip, View → Message Order,
+  context menu "Order Messages". Remembered per service (view.conf
+  `message_order=`), reply trees stay intact, pinned posts stay on top and
+  are now marked (Reddit, Lemmy / PieFed, Bluesky, Discourse).
+- Open: HN, Mastodon, Matrix and forum backends do not all set ISO
+  `datetime` / score fields yet (their orders are disabled where keys are
+  missing); a mixed-service thread page would want its own order key.
+- Not checked in the GUI against live services (offline tests only).
+
 ## Status (2026-12-11) — Tear-off menus
 
 - A main menu becomes a dockable Menu panel: click the raised handle at the

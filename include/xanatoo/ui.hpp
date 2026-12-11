@@ -372,6 +372,7 @@ enum class UiCommand {
   ToggleAutoImages,         // view: image URLs in text show the picture
   ToggleNativeViews,        // web links with a native view open in it
   ToggleHoverPreview,       // split view: preview hovered links on the right
+  SetMessageOrder,          // arg = message_order_name: the page's service
   ToggleHistoryRewinds,     // History panel: a click steps Back / Forward
   ToggleReaderDefault,      // Preferences: reader mode for new views
   TogglePreferences,        // Edit → Preferences window
@@ -451,6 +452,10 @@ struct UiServiceBar {
   std::vector<ServiceRow> rows;
   std::string search_engine;  // engine id; "" = no search field
   std::string search_name;
+  // Message order of the page (message_order.hpp): the chosen one and a
+  // bit per MessageOrder the page offers; 0 = no order button.
+  uint8_t order = 0;
+  uint8_t order_allows = 0;
 };
 
 // The page strip of a view showing a page document (docs/FIXED_LAYOUT.md
@@ -724,6 +729,10 @@ struct UiState {
   std::string context_comment_native;  // passage address for a right-clicked HN comment
   std::string context_comment_web;     // external HN per-comment permalink
   bool context_can_reply = false;
+  // Message order of the focused page (View menu, context menu): the
+  // chosen MessageOrder and a bit per order it offers (0 = none).
+  uint8_t message_order = 0;
+  uint8_t message_order_allows = 0;
   std::vector<std::string> context_quote_items;  // "Go to Quoted Message (…)"
   std::string context_image_address;
   bool context_save_pdf = false;

@@ -987,6 +987,7 @@ void show_doc_in_pane(App& app, int pi, xanatoo::Document doc,
   b.dirty = false;
   b.placeholder = false;
   b.blank_tab = false;
+  order_new_page(app, b);
   attach_draft(app, p.buf);
   xanatoo::Document& nd = b.doc;
   p.sel = {};

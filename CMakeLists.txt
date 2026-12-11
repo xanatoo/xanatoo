@@ -218,6 +218,7 @@ add_executable(xanatoo
   src/app_passage.cpp
   src/app_tags.cpp
   src/app_zoom.cpp
+  src/app_message_order.cpp
   src/app_dragdrop.cpp
   src/app_lsp.cpp
   src/lsp_client.cpp
@@ -307,6 +308,7 @@ add_executable(xanatoo
   src/forum_digg.cpp
   src/forum_x.cpp
   src/service_bar.cpp
+  src/message_order.cpp
   src/forum_fetch.cpp
   src/nntp.cpp
   src/nntp_fetch.cpp
@@ -938,6 +940,7 @@ add_executable(xanatoo_tests
   tests/time_stretch_tests.cpp
   tests/code_highlight_tests.cpp
   tests/zoom_tests.cpp
+  tests/message_order_tests.cpp
   tests/sheets_tests.cpp
   tests/jats_tests.cpp
   tests/reading_tests.cpp
@@ -991,6 +994,7 @@ add_executable(xanatoo_tests
   src/forum_digg.cpp
   src/forum_x.cpp
   src/service_bar.cpp
+  src/message_order.cpp
   src/youtube.cpp
   src/video_sites.cpp
   src/archive.cpp

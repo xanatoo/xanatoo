@@ -110,6 +110,7 @@ void test_audio(int& passed, int& failed);
 void test_time_stretch(int& passed, int& failed);
 void test_code_highlight(int& passed, int& failed);
 void test_zoom(int& passed, int& failed);
+void test_message_order(int& passed, int& failed);
 void test_sheets(int& passed, int& failed);
 void test_jats(int& passed, int& failed);
 void test_reading(int& passed, int& failed);
@@ -11721,6 +11722,7 @@ int main() {
   test_time_stretch(g_passed, g_failed);
   test_code_highlight(g_passed, g_failed);
   test_zoom(g_passed, g_failed);
+  test_message_order(g_passed, g_failed);
   test_sheets(g_passed, g_failed);
   test_jats(g_passed, g_failed);
   test_reading(g_passed, g_failed);

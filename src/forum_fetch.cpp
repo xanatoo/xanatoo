@@ -260,7 +260,8 @@ std::optional<Document> bsky_fetch(const ForumRef& ref, std::string* err) {
                        : api + "app.bsky.feed.getAuthorFeed?limit=30&" + actor + "&filter=" +
                              (tab == "replies" ? "posts_with_replies"
                               : tab == "media" ? "posts_with_media"
-                                               : "posts_and_author_threads");
+                                               : "posts_and_author_threads") +
+                             (seg.size() == 1 && ref.cursor.empty() ? "&includePins=true" : "");
     auto reply = get_json(with_cursor(url), err);
     if (!reply) return std::nullopt;
     // The profile only heads the first page; without it the posts still show.

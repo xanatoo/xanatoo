@@ -1046,6 +1046,20 @@ std::string profile_display_name(std::string_view content,
   return short_npub(pubkey_hex);
 }
 
+// Unix seconds → "2024-01-15T12:34:56Z" (hovers, message order).
+std::string iso_time(int64_t ts) {
+  if (ts <= 0) return {};
+  time_t t = static_cast<time_t>(ts);
+  char buf[32];
+  struct tm tm {};
+#if defined(_WIN32)
+  gmtime_s(&tm, &t);
+#else
+  gmtime_r(&t, &tm);
+#endif
+  return std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm) ? buf : "";
+}
+
 std::string format_time(int64_t ts) {
   if (ts <= 0) return {};
   time_t t = static_cast<time_t>(ts);
@@ -1095,6 +1109,7 @@ void add_note_message(Document& doc, NodeId thread, const NostrEvent& e,
         InlineSpan d;
         d.kind = InlineKind::Link;
         d.text = n.summary;
+        d.datetime = iso_time(e.created_at);
         d.href = "nostr:" + note;
         n.spans.push_back(std::move(d));
         // "parent" (header field 2): the parent's card when it is on

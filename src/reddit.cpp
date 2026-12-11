@@ -345,6 +345,20 @@ std::string reddit_oauth_token(std::string* err) {
   return {};
 }
 
+// Unix seconds → "2024-01-15T12:34:56Z"; "" for 0.
+std::string iso_time(int64_t ts) {
+  if (ts <= 0) return {};
+  time_t t = static_cast<time_t>(ts);
+  char buf[32];
+  struct tm tm {};
+#if defined(_WIN32)
+  gmtime_s(&tm, &t);
+#else
+  gmtime_r(&t, &tm);
+#endif
+  return std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%SZ", &tm) ? buf : "";
+}
+
 std::string format_time(int64_t ts) {
   if (ts <= 0) return {};
   time_t t = static_cast<time_t>(ts);
@@ -375,6 +389,7 @@ struct RedditPost {
   int64_t score = 0;
   int64_t num_comments = 0;
   bool is_self = false;
+  bool stickied = false;  // pinned by the subreddit's moderators
   RedditVideo video;  // a v.redd.it post's own video
   std::string kind;  // t3 / t1
   std::string parent_id;
@@ -400,6 +415,7 @@ RedditPost parse_thing_data(std::string_view thing_json) {
   p.score = json_int_field(data, "score");
   p.num_comments = json_int_field(data, "num_comments");
   p.is_self = json_bool_field(data, "is_self");
+  p.stickied = json_bool_field(data, "stickied");
   p.parent_id = json_str_field(data, "parent_id");
   if (p.kind != "t1") p.video = reddit_video(data);
   return p;
@@ -411,22 +427,38 @@ void append_post_message(Document& doc, NodeId thread, const RedditPost& post,
   Node& n = doc.get(msg);
   n.label = post.name.empty() ? post.id : post.name;
   n.src = post.author.empty() ? "[deleted]" : post.author;
-  std::string meta = format_time(post.created);
-  if (post.score != 0) {
-    if (!meta.empty()) meta += " · ";
-    meta += std::to_string(post.score) + " pts";
-  }
-  if (!is_comment && post.num_comments > 0) {
-    if (!meta.empty()) meta += " · ";
-    meta += std::to_string(post.num_comments) + " comments";
-  }
-  if (!post.flair.empty()) {
-    if (!meta.empty()) meta += " · ";
-    meta += post.flair;
-  }
-  n.summary = meta;
+  n.summary = format_time(post.created);
   if (is_comment && !post.parent_id.empty())
     n.alt = post.parent_id;
+  // Header slots (types.hpp, Message): author, date with its instant, the
+  // parent; then score, comments, flair and pinned as metadata fields.
+  InlineSpan author;
+  author.kind = InlineKind::Strong;
+  author.text = n.src;
+  n.spans.push_back(std::move(author));
+  InlineSpan date;
+  date.kind = InlineKind::Strong;
+  date.text = n.summary;
+  date.datetime = iso_time(post.created);
+  n.spans.push_back(std::move(date));
+  if (!n.alt.empty()) {
+    InlineSpan reply;
+    reply.kind = InlineKind::Link;
+    reply.href = "#id:" + n.alt;
+    n.spans.push_back(std::move(reply));
+  }
+  auto field = [&](std::string text, std::string_view rel) {
+    InlineSpan f;
+    f.role = InlineRole::Metadata;
+    f.text = std::move(text);
+    f.rel = std::string(rel);
+    doc.get(msg).spans.push_back(std::move(f));
+  };
+  if (post.score != 0) field(std::to_string(post.score) + " pts", kRelScore);
+  if (!is_comment && post.num_comments > 0)
+    field(std::to_string(post.num_comments) + " comments", "replies");
+  if (!post.flair.empty()) field(post.flair, "flair");
+  if (post.stickied) field("pinned", kRelPinned);
 
   // Title line for link posts / submissions
   if (!is_comment && !post.title.empty()) {

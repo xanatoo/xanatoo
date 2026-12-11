@@ -145,6 +145,12 @@ navigation rows any more.
   selected face (`shade_tab_fade`, ui.cpp). Inactive tabs fade the
   other way, from their face down to a darker foot (towards
   `Palette::shadow`), like the active tab's shadow falling on them.
+- Message order: a page with messages or listing entries to order gets a
+  combo left of the search field (As Served, Newest First, Oldest First,
+  Top Score, By Author; those the page has no keys for are disabled). The
+  same choice is in View → Message Order and the document's context menu
+  ("Order Messages"). It is remembered per service, not per page; see
+  docs/dev/CONTENT.md "Message order".
 - Layers as for edit strips: centre tiles draw `##edit_bar/svc<view>`
   (EditBar), a focused document window `##find_bar/service_strip`; an
   unfocused window paints a tinted band. A link or search on another view's

@@ -316,6 +316,8 @@ Document bsky_feed_document(const Json& reply, const ForumRef& ref, const Json* 
     NodeId msg = add_post(doc, thread, *post, {}, false, true);
     ++posts;
     const Json* reason = json_get(item, "reason");
+    if (reason && str(*reason, "$type") == "app.bsky.feed.defs#reasonPin")
+      add_field(doc, msg, "pinned", kRelPinned);
     if (reason && str(*reason, "$type") == "app.bsky.feed.defs#reasonRepost") {
       NodeId cap = doc.create(NodeKind::Caption, msg);
       add_meta(doc, cap, "Reposted by ");

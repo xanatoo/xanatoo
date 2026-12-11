@@ -65,6 +65,7 @@ struct MsgHead {
   std::string reply_to;  // label of the message answered ("" = none)
   bool indent = false;   // thread under reply_to (alt), not only link it
   std::string score;     // "42 points" (extra metadata field)
+  bool pinned = false;   // kept on top by the service (rel pinned field)
 };
 NodeId add_message(Document& doc, NodeId parent, const MsgHead& h);
 

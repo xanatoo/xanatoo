@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "xanatoo/message_order.hpp"
+
 namespace xanatoo {
 
 // User preferences (view.conf) — not part of the document format. Mostly
@@ -112,6 +114,9 @@ struct ViewSettings {
   // base size (they follow the shared zoom).
   int context_zoom = 0;
   int help_zoom = 0;
+  // Message order per service (message_order.hpp); one not listed is As
+  // Served. view.conf: message_order=nostr:newest,reddit:score.
+  MessageOrders message_orders;
 
   static constexpr float kLineTight = 1.10f;
   static constexpr float kLineNormal = 1.30f;

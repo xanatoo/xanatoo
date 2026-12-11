@@ -414,6 +414,14 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.context_can_reply =
       app.context_reply_buffer != kNoBuffer &&
       app.context_reply_node != xanatoo::INVALID_NODE;
+  {
+    ui_state.message_order = 0;
+    ui_state.message_order_allows = 0;
+    if (DocBuffer* ob = find_buf(app, focused_pane(app).buf)) {
+      ui_state.message_order_allows = message_order_bits(app, *ob);
+      ui_state.message_order = static_cast<uint8_t>(message_order_for(app, ob->path));
+    }
+  }
   ui_state.context_quote_items.clear();
   for (const auto& q : app.context_quotes)
     ui_state.context_quote_items.push_back(q.label);
@@ -467,6 +475,10 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.search_engine = xanatoo::engine_for_address(target, app.search.active);
     for (const auto& e : app.search.active)
       if (e.id == bar.search_engine) bar.search_name = e.name;
+    if (DocBuffer* ob = find_buf(app, sp.buf)) {
+      bar.order_allows = message_order_bits(app, *ob);
+      bar.order = static_cast<uint8_t>(message_order_for(app, ob->path));
+    }
     ui_state.service_bars.push_back(std::move(bar));
   }
   // Page strips: under the others, for page documents.
@@ -3761,6 +3773,9 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       flash_status(app, app.view_settings.native_views
                             ? "Service links open in native views"
                             : "Service links open as web pages");
+      break;
+    case C::SetMessageOrder:
+      set_message_order(app, arg);
       break;
     case C::ToggleHoverPreview:
       app.view_settings.hover_preview = !app.view_settings.hover_preview;

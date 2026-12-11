@@ -4,6 +4,7 @@
 #include "xanatoo/examples.hpp"
 #include "xanatoo/ui.hpp"
 #include "xanatoo/edit_bar.hpp"
+#include "xanatoo/message_order.hpp"
 #include "xanatoo/snapshot.hpp"
 #include "xanatoo/locator.hpp"
 #include "xanatoo/media.hpp"
@@ -80,6 +81,22 @@ const char* ImGuiTestEngine_FindItemDebugLabel(ImGuiContext*, ImGuiID) {
 namespace xanatoo {
 
 namespace {
+// The message orders as radio items (service strip, View and context
+// menus): those the page does not offer are disabled. A pick answers
+// UiCommand::SetMessageOrder with the order's name.
+void message_order_items(uint8_t current, uint8_t allows, UiCommand& cmd,
+                         std::string& arg) {
+  for (const MessageOrder o : kMessageOrders) {
+    const auto bit = static_cast<uint8_t>(1u << static_cast<unsigned>(o));
+    const std::string label(message_order_label(o));
+    if (ImGui::MenuItem(label.c_str(), nullptr,
+                        current == static_cast<uint8_t>(o), (allows & bit) != 0)) {
+      cmd = UiCommand::SetMessageOrder;
+      arg = message_order_name(o);
+    }
+  }
+}
+
 // A widget whose label says little (icon buttons): its help key and live
 // tooltip, when it is the hovered item.
 void note_hover_help(const char* key, const char* tip) {
@@ -1380,6 +1397,18 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
               : std::min(220.f * scale_, std::max(90.f * scale_, width * 0.28f));
       const float more_w = ImGui::CalcTextSize("\xC2\xBB").x +
                            2.f * style.FramePadding.x + style.ItemSpacing.x;
+      // Message order (a combo left of the search field) when the page
+      // has messages to order.
+      float order_w = 0.f;
+      if (bar.order_allows != 0) {
+        for (const MessageOrder o : kMessageOrders)
+          order_w = std::max(order_w,
+                             ImGui::CalcTextSize(std::string(message_order_label(o)).c_str()).x);
+        order_w += 2.f * style.FramePadding.x + ImGui::GetFrameHeight();
+      }
+      const float tail_w =
+          (search_w > 0.f ? search_w + style.ItemSpacing.x : 0.f) +
+          (order_w > 0.f ? order_w + style.ItemSpacing.x : 0.f);
       for (size_t r = 0; r < std::max<size_t>(1, bar.rows.size()); ++r) {
         const float row_y = kServiceBarPadY + static_cast<float>(r) * row_h;
         // Center in the strip above the accent rule.
@@ -1416,9 +1445,7 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
         if (r < bar.rows.size() && !bar.rows[r].links.empty()) {
           if (r == 0 || bar.rows[r].label.empty()) separator();
           const auto& links = bar.rows[r].links;
-          const float right = width - kServiceBarPadX -
-                              (r == 0 && search_w > 0.f ? search_w + style.ItemSpacing.x
-                                                        : 0.f);
+          const float right = width - kServiceBarPadX - (r == 0 ? tail_w : 0.f);
           // How many fit, keeping room for "»" when some do not.
           float x = ImGui::GetCursorPosX();
           size_t fit = 0;
@@ -1447,6 +1474,21 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
             }
             ImGui::SameLine();
           }
+        }
+        if (r == 0 && order_w > 0.f) {
+          ImGui::SetCursorPos(ImVec2(width - kServiceBarPadX - tail_w, control_y));
+          ImGui::SetNextItemWidth(order_w);
+          ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+          const MessageOrder cur = static_cast<MessageOrder>(bar.order);
+          const std::string label(message_order_label(cur));
+          if (ImGui::BeginCombo("##order", label.c_str())) {
+            message_order_items(bar.order, bar.order_allows, cmd, result.arg);
+            ImGui::EndCombo();
+          }
+          if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Order of the messages (for every %s page)",
+                              bar.name.c_str());
+          ImGui::PopStyleVar();
         }
         if (r == 0 && search_w > 0.f) {
           ImGui::SetCursorPos(ImVec2(width - kServiceBarPadX - search_w, control_y));
@@ -4459,6 +4501,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Reader Mode", "F9", state.reader,
                           state.has_chrome || state.reader))
         cmd = UiCommand::ToggleReader;
+      if (ImGui::BeginMenu("Message Order", state.message_order_allows != 0)) {
+        message_order_items(state.message_order, state.message_order_allows,
+                            cmd, result.arg);
+        ImGui::EndMenu();
+      }
       if (ImGui::BeginMenu("Summaries", state.has_summaries)) {
         if (ImGui::MenuItem("All Full Texts")) {
           cmd = UiCommand::StretchFold;
@@ -5698,6 +5745,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     if (!state.browse)
       menu_item_cmd("Replace…", UiCommand::Replace, cmd, true, "Ctrl+H");
     ImGui::Separator();
+    if (state.message_order_allows != 0 && ImGui::BeginMenu("Order Messages")) {
+      message_order_items(state.message_order, state.message_order_allows, cmd,
+                          result.arg);
+      ImGui::EndMenu();
+    }
     if (ImGui::BeginMenu("Zoom")) {
       zoom_items("view", state.zoom_percent, cmd, result.arg);
       ImGui::Separator();

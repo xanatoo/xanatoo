@@ -117,6 +117,13 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   Service threads carry no `#label` decoration (it repeated the service
   name), and a thread with no title, summary or label has no subject line.
 
+Message order (docs/dev/CONTENT.md "Message order"): backends emit posts as
+served and only describe them. Pinned posts carry a `rel pinned` field:
+Reddit (`stickied`), Lemmy (`featured_community` / `featured_local`),
+PieFed (`sticky`), Bluesky author feeds (`includePins=true`,
+`reasonPin`), Discourse (topic `pinned`). Reddit and Nostr date spans
+carry an ISO `datetime` so time orders need no text parsing.
+
 Lemmy and PieFed post pages, Reddit post pages, and Hacker News item pages
 use a semantic heading with the comment count between the main message and
 the replies when comments are present. Lemmy, PieFed, and Reddit use the

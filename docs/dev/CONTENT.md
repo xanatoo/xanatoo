@@ -149,6 +149,46 @@ HTML mapping, tables, images, collections, imports and style sheet details.
   targets are the same in every width, and the list's tallest column sets
   the position of the following block.
 
+## Message order (`message_order.hpp`, `app_message_order.cpp`)
+
+Who orders what:
+
+- **Backends choose which posts arrive.** Server-side sorts (Reddit Hot /
+  New / Top, Lemmy Active, Digg sort rows …) stay links on the service
+  strip; they change which posts are fetched, and nothing local can replace
+  them. A backend emits its posts in the order the service served them;
+  that order is "As Served" (`MessageOrder::Source`, node-id order).
+- **Backends describe each post** in the shared keys: the author (header
+  span 0 / `src`, or a `rel author` field), the time (a span `datetime` in
+  ISO 8601, `rel published` preferred; else `summary` as
+  `YYYY-MM-DD HH:MM[:SS] UTC`), `rel score` ("1.2K pts", "−3"), and
+  `rel pinned` (`kRelPinned`) for posts the community pinned. A backend
+  never sorts on the client's behalf.
+- **One pure system reorders** (`apply_message_order`): the item children
+  of each `Thread` (Messages, listing Articles) are put in order as reply
+  forests: roots are sorted, and so is each group of replies under its
+  parent, so a reply never leaves its parent (layout derives depth from the
+  `alt` chain). Children that are not items (the "N comments" heading of a
+  post page) keep their slots. Pinned roots stay on top except in As Served;
+  posts without the key sort last; ties fall back to node id. Reply cycles
+  are appended in source order rather than dropped.
+- **The app remembers one order per service** (`message_order_key`: the
+  service strip id before ':', else the address scheme) in view.conf
+  `message_order=nostr:newest,reddit:score`, and applies it when a foreign
+  page loads (`order_new_page` from `finish_tab` / `show_doc_in_pane`);
+  `set_message_order` re-orders the open pages of that service with
+  `keep_views`. Editable documents are never reordered (it would change the
+  file). `message_order_support` says which orders the page has keys for;
+  the UI disables the rest.
+
+Mixed threads (posts of several services in one Thread) need nothing new:
+items from any backend carry the same keys, so one comparator orders them;
+"As Served" there is the order they were merged in. Their key falls back
+to the address scheme of the page holding them.
+
+Known gap: a session snapshot restores the nodes in the order they were
+saved, so its "As Served" is the order the page had then until a reload.
+
 ## Section tree (structure)
 
 - Org stars and Markdown ATX/setext always normalize into nested `Section`

@@ -84,7 +84,6 @@ Document discourse_list_document(const Json& reply, const ForumRef& ref) {
     doc.get(art).label = std::to_string(num(t, "id"));
     NodeId head = doc.create(NodeKind::Header, art);
     add_link(doc, head, html_decode_entities(str(t, "title")), ref_for(ref, topic_path(t)));
-    if (json_get(t, "pinned") && json_get(t, "pinned")->b) add_meta(doc, head, " (pinned)");
     std::string excerpt = html_decode_entities(str(t, "excerpt"));
     for (char& c : excerpt)
       if (c == '\n') c = ' ';
@@ -92,6 +91,8 @@ Document discourse_list_document(const Json& reply, const ForumRef& ref) {
     // A byline record; the original poster is the first of "posters" and
     // leads, so the counts after it do not read as "N likes by them".
     NodeId cap = doc.create(NodeKind::Metadata, art);
+    if (const Json* pin = json_get(t, "pinned"); pin && pin->b)
+      add_field(doc, cap, "pinned", kRelPinned);
     const std::vector<Json>& posters = arr(t, "posters");
     if (!posters.empty()) {
       auto it = users.find(num(posters[0], "user_id"));

@@ -1179,6 +1179,7 @@ void finish_tab(App& app, const FetchJob& job) {
   b->placeholder = false;
   b->blank_tab = false;
   b->dirty = false;
+  if (r.doc) order_new_page(app, *b);
   const std::string path = b->path;
   attach_draft(app, job.buf);
   DocBuffer& nb = buf(app, job.buf);

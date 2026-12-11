@@ -128,9 +128,13 @@ struct InlineSpan {
 //   tag:     a Link to a hashtag (href = that service's tag feed)
 //   score:   a Metadata text span counting likes / points / replies, a
 //            snapshot from when the page was fetched
+//   pinned:  a Metadata text span ("pinned") on a Message or list entry the
+//            service keeps on top (sticky / featured / pinned post); message
+//            ordering (message_order.hpp) keeps it there in every order
 inline constexpr std::string_view kRelMention = "mention";
 inline constexpr std::string_view kRelTag = "tag";
 inline constexpr std::string_view kRelScore = "score";
+inline constexpr std::string_view kRelPinned = "pinned";
 
 // True when `rel` (space-separated tokens, as in HTML) holds `token`.
 bool rel_has(std::string_view rel, std::string_view token);

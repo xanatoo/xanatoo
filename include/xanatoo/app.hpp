@@ -38,6 +38,7 @@
 #include "xanatoo/locator.hpp"
 #include "xanatoo/lsp.hpp"
 #include "xanatoo/lsp_client.hpp"
+#include "xanatoo/message_order.hpp"
 #include "xanatoo/minibuffer.hpp"
 #include "xanatoo/nav_history.hpp"
 #include "xanatoo/nostr.hpp"
@@ -194,6 +195,10 @@ struct DocBuffer {
   bool lock_choice = false;
   // Text zoom of this tab in steps over the base size (ZoomScope::Tab).
   int zoom = 0;
+  // Message order (app_message_order.cpp): what the page offers, cached
+  // for `order_gen` (doc_gen + 1; 0 = not computed yet).
+  uint64_t order_gen = 0;
+  xanatoo::MessageOrderSupport order_support;
 };
 
 struct ClosedTab {
@@ -2511,6 +2516,21 @@ float pane_max_scroll(App& app, const Pane& p);
 // Base body/heading font size ± `steps` points: the shared zoom, which
 // every view and panel follows (their own zoom is relative to it).
 void zoom_by(App& app, int steps);
+
+// ---- message order (app_message_order.cpp, message_order.hpp) ----
+// The order the reader chose for the service of `path` (view.conf
+// message_order; As Served when none).
+xanatoo::MessageOrder message_order_for(const App& app, std::string_view path);
+// Which orders buffer `b`'s page offers (cached per doc_gen); none for
+// pages that take edits: reordering them would change the file.
+const xanatoo::MessageOrderSupport& message_order_support(App& app, DocBuffer& b);
+// The same as a bit per MessageOrder (UiState::message_order_allows).
+uint8_t message_order_bits(App& app, DocBuffer& b);
+// A page just loaded into `b`: put its threads in the remembered order.
+void order_new_page(App& app, DocBuffer& b);
+// UiCommand::SetMessageOrder: `name` for the focused page's service,
+// remembered and applied to its open pages; the views keep their place.
+void set_message_order(App& app, std::string_view name);
 
 // ---- text zoom (app_zoom.cpp, docs/ZOOM.md) ----
 // Pages zoom by ViewSettings::zoom_scope (together, per site or per tab);

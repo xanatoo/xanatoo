@@ -668,6 +668,7 @@ NodeId add_message(Document& doc, NodeId parent, const MsgHead& h) {
     score.text = h.score;
     n.spans.push_back(std::move(score));
   }
+  if (h.pinned) add_field(doc, msg, "pinned", kRelPinned);
   return msg;
 }
 
