@@ -655,7 +655,7 @@ const std::vector<UiHelpTopic> kTopics = {
      "Sites similar to the focused page's site. Click to open, middle-click "
      "for a new tab. *Follow page* off keeps the list while you explore."},
     {"@panel:menu", "Menu panel",
-     "A main menu kept open: click the dashed line at the bottom of a menu, "
+     "A main menu kept open: click the raised handle at the bottom of a menu, "
      "or middle-click its title, to tear it off. Tearing off another menu "
      "shows that one here instead."},
 

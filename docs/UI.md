@@ -276,7 +276,7 @@ view.
   Main menus, toolbars, context menus, tooltips, and the virtual keyboard are
   also ImGui chrome rather than `FloatWindow`s.
 - A main menu can be **torn off** into the Menu panel (`WindowRole::Menu`):
-  click the dashed strip at the bottom of the menu, or middle-click its title
+  click the raised handle along the bottom of the menu, or middle-click its title
   in the bar. The panel opens where the popup was (clamped below the
   toolbars) and docks like any other panel. It holds one menu at a time;
   tearing off another menu swaps the contents and keeps a docked panel where

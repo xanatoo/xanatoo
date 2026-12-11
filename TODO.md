@@ -2,7 +2,7 @@
 
 ## Status (2026-12-11) — Tear-off menus
 
-- A main menu becomes a dockable Menu panel: click the dashed strip at the
+- A main menu becomes a dockable Menu panel: click the raised handle at the
   bottom of the menu or middle-click its title. One torn-off menu at a time;
   several at once would need per-instance panel layers.
 - Seen while testing (not from this change): with a panel docked right the

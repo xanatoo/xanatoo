@@ -4894,9 +4894,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::PopStyleVar();
       return open;
     };
-    // The last row of each menu: a dashed tear-off line. A click keeps the
-    // menu as a panel (WindowRole::Menu) right where the popup is.
-    const float strip_h = std::round(ImGui::GetFontSize() * 0.75f);
+    // The last row of each menu: a thin raised handle across the popup's
+    // full width, flush with its bottom edge. A click keeps the menu as a
+    // panel (WindowRole::Menu) right where the popup is.
+    const float strip_h = std::round(ImGui::GetFontSize() * 0.6f);
     // Inside a menu's popup: tear it off, the panel where the popup is.
     auto tear_off_popup = [&](const char* name) {
       cmd = UiCommand::TearOffMenu;
@@ -4905,30 +4906,60 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       result.tear_x = static_cast<int>(at.x);
       result.tear_y = static_cast<int>(at.y);
       result.tear_w = static_cast<int>(size.x);
-      // Without the strip: the panel has none.
+      // Without the handle: the panel has none.
       result.tear_h = static_cast<int>(size.y - strip_h -
                                        ImGui::GetStyle().ItemSpacing.y);
       ImGui::CloseCurrentPopup();
     };
     auto tear_off_strip = [&](const char* name) {
-      const float h = strip_h;
-      const float w = std::max(ImGui::GetContentRegionAvail().x, 1.f);
-      const ImVec2 p = ImGui::GetCursorScreenPos();
-      const bool clicked = ImGui::InvisibleButton("##tear_off", ImVec2(w, h));
-      const bool hot = ImGui::IsItemHovered();
+      const ImGuiStyle& st = ImGui::GetStyle();
+      ImGuiWindow* win = ImGui::GetCurrentWindow();
+      const float border = std::max(1.f, st.PopupBorderSize);
+      const ImVec2 cur = ImGui::GetCursorScreenPos();
+      ImGui::Dummy(ImVec2(1.f, strip_h));  // layout only: the popup's height
+      // The handle reaches into the window padding, edge to edge.
+      const ImRect bb(ImVec2(win->Pos.x + border, cur.y + 2.f),
+                      ImVec2(win->Pos.x + win->Size.x - border,
+                             cur.y + strip_h + st.WindowPadding.y - border));
+      ImGui::PushClipRect(win->Rect().Min, win->Rect().Max, false);
+      const ImGuiID id = ImGui::GetID("##tear_off");
+      bool hot = false, held = false, clicked = false;
+      if (ImGui::ItemAdd(bb, id))
+        clicked = ImGui::ButtonBehavior(bb, id, &hot, &held);
+      const theme::Palette& p = theme::palette();
+      auto col = [](theme::Rgb c) { return IM_COL32(c.r, c.g, c.b, 255); };
       ImDrawList* draw = ImGui::GetWindowDrawList();
-      if (hot)
-        draw->AddRectFilled(p, ImVec2(p.x + w, p.y + h),
-                            ImGui::GetColorU32(ImGuiCol_HeaderHovered));
-      const ImU32 ink = ImGui::GetColorU32(hot ? ImGuiCol_Text
-                                               : ImGuiCol_TextDisabled);
-      const float y = std::floor(p.y + h * 0.5f) + 0.5f;
-      const float dash = std::max(2.f, std::round(4.f * scale_));
-      const float gap = std::max(2.f, std::round(3.f * scale_));
-      for (float x = p.x; x < p.x + w; x += dash + gap)
-        draw->AddLine(ImVec2(x, y), ImVec2(std::min(x + dash, p.x + w), y),
-                      ink, std::max(1.f, std::round(scale_)));
-      if (hot && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
+      const float x0 = bb.Min.x, x1 = bb.Max.x, y0 = bb.Min.y, y1 = bb.Max.y;
+      // Face: the button gradient, lit while hovered, darker while held.
+      const theme::Rgb top = held ? p.face_dark : hot ? p.highlight
+                                                      : p.face_light;
+      const theme::Rgb bottom = held ? p.face_light : hot ? p.gutter_hot
+                                                          : p.face_dark;
+      draw->AddRectFilledMultiColor(bb.Min, bb.Max, col(top), col(top),
+                                    col(bottom), col(bottom));
+      // Raised bevel (sunken while held) under a frame line on top.
+      const ImU32 lit = col(held ? p.shadow : p.highlight);
+      const ImU32 dim = col(held ? p.highlight : p.shadow);
+      draw->AddLine(ImVec2(x0, y0 + 0.5f), ImVec2(x1, y0 + 0.5f), col(p.frame));
+      draw->AddLine(ImVec2(x0, y0 + 1.5f), ImVec2(x1, y0 + 1.5f), lit);
+      draw->AddLine(ImVec2(x0 + 0.5f, y0 + 1.f), ImVec2(x0 + 0.5f, y1), lit);
+      draw->AddLine(ImVec2(x0, y1 - 0.5f), ImVec2(x1, y1 - 0.5f), dim);
+      draw->AddLine(ImVec2(x1 - 0.5f, y0 + 1.f), ImVec2(x1 - 0.5f, y1), dim);
+      // Grip: a short row of raised ridges in the middle.
+      const float cy = std::floor((y0 + 2.f + y1) * 0.5f);
+      const float ridge = std::max(2.f, std::round(2.f * scale_));
+      const float step = std::max(4.f, std::round(5.f * scale_));
+      const int ridges = 7;
+      const float gx = std::floor((x0 + x1) * 0.5f - step * (ridges - 1) * 0.5f);
+      for (int i = 0; i < ridges; ++i) {
+        const float x = gx + step * static_cast<float>(i);
+        draw->AddRectFilled(ImVec2(x, cy - ridge), ImVec2(x + 1.f, cy + ridge),
+                            col(p.highlight));
+        draw->AddRectFilled(ImVec2(x + 1.f, cy - ridge),
+                            ImVec2(x + 2.f, cy + ridge), col(p.dark));
+      }
+      ImGui::PopClipRect();
+      if (hot && !held && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayShort))
         ImGui::SetTooltip("Tear off: keep this menu open as a panel");
       if (clicked) tear_off_popup(name);
     };
