@@ -22,6 +22,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(XANATOO_SDL3 "Use the native SDL3 window, input and renderer backend" ON)
+option(XANATOO_ENABLE_X11_DND "Enable X11 drag and drop when Xlib headers are usable" ON)
 option(XANATOO_R36S "Use compact default UI scale for 640x480 R36S" OFF)
 
 # Catch common mistakes; ImGui is vendored and not under our control.
@@ -745,11 +746,21 @@ endif()
 # Dragging links out of the window on X11 (drag_drop.cpp): Xlib headers for
 # the event types only; the functions come from the libX11 SDL loaded.
 set(XANATOO_X11_DND OFF)
-if(XANATOO_SDL3 AND UNIX AND NOT APPLE AND NOT ANDROID AND NOT EMSCRIPTEN)
+if(XANATOO_ENABLE_X11_DND AND XANATOO_SDL3 AND UNIX AND NOT APPLE
+   AND NOT ANDROID AND NOT EMSCRIPTEN)
   find_path(XANATOO_X11_INCLUDE_DIR X11/Xlib.h)
   if(XANATOO_X11_INCLUDE_DIR)
-    set(XANATOO_X11_DND ON)
-    target_include_directories(xanatoo PRIVATE ${XANATOO_X11_INCLUDE_DIR})
+    include(CMakePushCheckState)
+    include(CheckIncludeFiles)
+    cmake_push_check_state(RESET)
+    set(CMAKE_REQUIRED_INCLUDES "${XANATOO_X11_INCLUDE_DIR}")
+    check_include_files("X11/Xatom.h;X11/Xlib.h" XANATOO_HAVE_X11_DND_HEADERS
+                        LANGUAGE CXX)
+    cmake_pop_check_state()
+    if(XANATOO_HAVE_X11_DND_HEADERS)
+      set(XANATOO_X11_DND ON)
+      target_include_directories(xanatoo PRIVATE "${XANATOO_X11_INCLUDE_DIR}")
+    endif()
   endif()
 endif()
 target_compile_definitions(xanatoo PRIVATE

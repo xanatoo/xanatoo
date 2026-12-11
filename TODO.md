@@ -1,5 +1,10 @@
 # TODO — xanatoo
 
+## Status (2026-12-11) — R36S build
+
+- Disable X11 drag-and-drop in ArkOS packages and check that both Xlib
+  headers compile before enabling the integration in other builds.
+
 ## Status (2026-12-10) — Aside whitespace
 
 - Measure the unused tail beside in-column asides and reflow tall,

@@ -190,6 +190,8 @@ Plain text comes before uri-list because SDL drops non-file URIs from uri-lists.
 part. On X11 (SDL3, `XANATOO_X11_DND`) it is an XDND source: it owns
 `XdndSelection` and talks to the window under the pointer. Xlib comes from
 SDL's already loaded libX11 via `dlsym`, so there is no link dependency.
+The build checks that the Xlib headers compile together. Set
+`-DXANATOO_ENABLE_X11_DND=OFF` for SDL3 builds without an X11 backend.
 `SDL_SetX11EventHook` answers `SelectionRequest` / `XdndStatus` /
 `XdndFinished`. As a receiver, the hook takes an incoming drop that offers
 the xanatoo type: it fetches that type and turns the drop into `XdndLeave`

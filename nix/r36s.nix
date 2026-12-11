@@ -232,6 +232,8 @@ let
       "-DXANATOO_FINGER=ON"
       "-DXANATOO_NNTP=ON"
       "-DXANATOO_R36S=ON"
+      # The ArkOS port uses KMS/DRM and its sysroot has no Xlib headers.
+      "-DXANATOO_ENABLE_X11_DND=OFF"
       # No libvips in the ArkOS sysroot: stb_image decodes, BMP thumbnails.
       "-DXANATOO_THUMTOO=OFF"
       "-DFREETYPE_INCLUDE_DIRS=${sysroot}/usr/include/freetype2"

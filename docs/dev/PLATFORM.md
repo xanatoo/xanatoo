@@ -65,6 +65,8 @@ ports, the SDL3 transition and Android.
   and its target runtimes are built against the arm64 eoan sysroot so the
   app can use current C++ headers while keeping glibc 2.30 as the dynamic
   baseline. The driver links libstdc++ and libgcc statically.
+  The SDL3 build uses KMS/DRM with X11 disabled, and both app variants
+  disable the optional X11 drag-and-drop integration.
 - X11 (Linux, SDL3): `platform_window_ready` installs an Xlib error handler,
   resolved with `dlopen(RTLD_NOLOAD)` from SDL's libX11 (no X11 headers or
   link), that drops XInput `BadDevice` errors. SDL 3.4 queries a device after
