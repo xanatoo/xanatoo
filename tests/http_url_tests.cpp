@@ -22,6 +22,21 @@ int main() {
   using xanatoo::resolve_http_redirect;
   using xanatoo::http_redirect_keeps_security;
   using xanatoo::secure_redirect_target;
+  using xanatoo::http_image_referer;
+  constexpr std::string_view page = "https://Example.org/gallery?view=1#photo";
+  check(http_image_referer(page, "https://example.org:443/picture.png") ==
+            "https://Example.org/gallery?view=1",
+        "same-origin image receives the page URL without its fragment");
+  check(http_image_referer(page, "https://example.org:444/picture.png") ==
+            "https://Example.org/",
+        "cross-origin image receives only the page origin");
+  check(http_image_referer(page, "http://example.org/picture.png").empty(),
+        "no referrer on an HTTPS to HTTP request");
+  check(http_image_referer("/tmp/private.md", "https://example.org/p.png").empty(),
+        "no referrer from a local document");
+  check(http_image_referer("https://example.org/a\r\nInjected: yes",
+                          "https://example.org/p.png").empty(),
+        "invalid referring page cannot inject headers");
   auto plain = parse_http_url("http://localhost:8080/a/b?x=1#ignored");
   check(plain.has_value(), "http URL accepted");
   if (plain) {

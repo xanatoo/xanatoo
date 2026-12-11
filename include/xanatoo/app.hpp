@@ -1050,11 +1050,13 @@ struct ImageFetchDone {
   std::string url;
   bool ok = false;
   std::string error;
+  bool referer_enabled = false;
 };
 
 struct ImageFetchShared {
   std::mutex mutex;
-  std::deque<std::string> queue;
+  std::deque<xanatoo::ImageRequest> queue;
+  bool send_referer = true;
   std::vector<ImageFetchDone> done;
   // Of those, the ones that answered with something other than a picture
   // (a web page): views showing them switch to the page (poll_images).

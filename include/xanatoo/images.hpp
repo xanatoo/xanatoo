@@ -8,6 +8,7 @@
 #include <string_view>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <cstdint>
 #include <vector>
 
@@ -61,6 +62,11 @@ bool build_thumb_file(const std::string& resolved, int edge);
 void prune_cache_dir(const std::string& dir, uint64_t max_bytes,
                      const std::unordered_set<std::string>& keep = {});
 
+struct ImageRequest {
+  std::string url;
+  std::string referring_page;
+};
+
 // Loads and caches images by path. Paths are resolved relative to a base
 // directory (typically the document's parent folder).
 class ImageCache {
@@ -98,7 +104,9 @@ public:
   std::string copy_to_clipboard(const std::string& address) const;
 
   // Remote URLs requested since the last call (each URL once).
-  std::vector<std::string> take_requests();
+  std::vector<ImageRequest> take_requests();
+  void set_referring_page(std::string page) { referring_page_ = std::move(page); }
+  void retry_failed_downloads();
   // Drop a queued preview when no renderer asked for it this frame.
   bool discard_stale_preview(const std::string& url);
   void reset_preview_demand();
@@ -139,7 +147,8 @@ private:
   void store(Entry& entry, Image image);
   std::unordered_set<std::string> pending_;  // remote URLs being fetched
   std::unordered_map<std::string, Image> failed_;  // remote URL → reason
-  std::vector<std::string> requests_;
+  std::vector<ImageRequest> requests_;
+  std::string referring_page_;
   std::unordered_set<std::string> preview_only_;
   std::unordered_set<std::string> preview_demand_;
 

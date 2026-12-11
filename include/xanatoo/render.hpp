@@ -26,6 +26,7 @@ public:
   // Decoration colours (bars, rules, code fills, selection); glyph colours
   // are already resolved by layout. Must outlive the renderer.
   void set_style(const DocStyle* style) { style_ = style; }
+  void set_show_failed_images(bool show) { show_failed_images_ = show; }
 
   void clear(uint8_t r, uint8_t g, uint8_t b);
   // Page behind the text inside `area` (screen coordinates): the margin
@@ -70,6 +71,7 @@ private:
   FontSet* fonts_;
   ImageCache* images_;
   const DocStyle* style_ = nullptr;
+  bool show_failed_images_ = true;
 };
 
 }  // namespace xanatoo

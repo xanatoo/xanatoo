@@ -298,6 +298,7 @@ struct LayoutOptions {
   bool auto_links = false;
   // Image addresses in text show their picture (ViewSettings::auto_images).
   bool auto_images = false;
+  bool show_failed_images = true;
   bool auto_list_columns = true;
   // Display scale for px lengths (style sheet px, margins).
   float px_scale = 1.f;
@@ -313,6 +314,7 @@ struct LayoutOptions {
     o.justify = v.justify;
     o.auto_links = v.auto_links;
     o.auto_images = v.auto_images;
+    o.show_failed_images = v.show_failed_images;
     o.auto_list_columns = v.auto_list_columns;
     o.px_scale = px_scale;
     return o;

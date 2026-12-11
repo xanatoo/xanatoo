@@ -4568,6 +4568,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (ImGui::MenuItem("Show images of image addresses", nullptr,
                           state.auto_images))
         cmd = UiCommand::ToggleAutoImages;
+      if (ImGui::MenuItem("Send Referer for remote images", nullptr,
+                          state.image_referer))
+        cmd = UiCommand::ToggleImageReferer;
+      if (ImGui::MenuItem("Show failed images", nullptr, state.show_failed_images))
+        cmd = UiCommand::ToggleFailedImages;
     } else if (name == "Layout") {
       if (ImGui::MenuItem("Paged Reading", "F8", state.paged))
         cmd = UiCommand::TogglePaged;
@@ -6079,6 +6084,12 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       toggle("Show images of image addresses", state.auto_images,
              UiCommand::ToggleAutoImages,
              "A picture under text that is the address of an image file");
+      toggle("Send Referer for remote images", state.image_referer,
+             UiCommand::ToggleImageReferer,
+             "Send the page address to its own site and only the origin to other sites");
+      toggle("Show failed images", state.show_failed_images,
+             UiCommand::ToggleFailedImages,
+             "Show a placeholder when an image cannot be loaded");
       toggle("Open services in native views", state.native_views,
              UiCommand::ToggleNativeViews,
              "Links to Wikipedia, Hacker News, Reddit, YouTube, GitHub, … open "

@@ -353,8 +353,12 @@ void prune_cache_dir(const std::string& dir, uint64_t max_bytes,
   }
 }
 
-std::vector<std::string> ImageCache::take_requests() {
+std::vector<ImageRequest> ImageCache::take_requests() {
   return std::exchange(requests_, {});
+}
+
+void ImageCache::retry_failed_downloads() {
+  failed_.clear();
 }
 
 bool ImageCache::discard_stale_preview(const std::string& url) {
@@ -379,22 +383,25 @@ void ImageCache::remote_done(const std::string& url, bool ok,
 
 const Image* ImageCache::remote_placeholder(const std::string& url, bool preview) {
   static const Image kPending{nullptr, 0, 0, false, true, {}};
-  static const Image kNoCache{nullptr, 0, 0, false, false,
-                              "no cache directory to download into"};
   // unordered_map keeps element addresses across rehashing.
   if (auto it = failed_.find(url); it != failed_.end()) return &it->second;
   if (!preview) preview_only_.erase(url);
   if (pending_.count(url)) return &kPending;
   std::error_code ec;
   const std::string p = remote_image_path(url);
-  if (p.empty()) return &kNoCache;
+  if (p.empty()) {
+    sync_image_arrived_ = true;
+    Image& failure = failed_[url];
+    failure.error = "no cache directory to download into";
+    return &failure;
+  }
   if (fs::exists(p, ec)) return nullptr;
 #ifdef __EMSCRIPTEN__
   if (snapshot_restore_body(url, p)) return nullptr;
 #endif
   pending_.insert(url);
   if (preview) preview_only_.insert(url);
-  requests_.push_back(url);
+  requests_.push_back({url, referring_page_});
   return &kPending;
 }
 
@@ -652,7 +659,7 @@ const Image& ImageCache::get(const std::string& path, const std::string& base) {
   Entry& entry = cache_[key];
   const bool known = entry.ok;
   store(entry, load(remote ? remote_image_path(path) : key));
-  if (entry.ok && !known) sync_image_arrived_ = true;
+  if (!known) sync_image_arrived_ = true;
   return entry;
 }
 

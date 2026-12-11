@@ -25,6 +25,8 @@ namespace xanatoo {
 
 namespace {
 
+constexpr float kFailedImageHeight = 44.f;
+
 // True if `id` is `root` or nested under `root`.
 bool is_section_kind(NodeKind kind) {
   return kind == NodeKind::Section || kind == NodeKind::Article;
@@ -560,8 +562,11 @@ void LayoutEngine::layout_remote_image(const Document& doc, const Node& node,
   if (images_) {
     const Image& img = images_->thumb_info(node.src, image_base_, kRemoteThumbEdge);
     if (!img.ok && !img.pending) {
-      out.boxes.push_back({node.id, x, y, max_width, 0.f});
-      return;
+      if (!options_.show_failed_images) {
+        out.boxes.push_back({node.id, x, y, max_width, 0.f});
+        return;
+      }
+      h = kFailedImageHeight * dp;
     }
     if (img.ok && img.width > 0 && img.height > 0) {
       // Thumbnail size at most: never blown up past what was downloaded.
@@ -599,15 +604,21 @@ bool LayoutEngine::figure_image_size(const Document& doc, const Node& fig,
         const float sc = std::min({dp, limit / img.width, 480.f * dp / img.height});
         w = img.width * sc;
         h = img.height * sc;
-      } else if (img.pending) {
+      } else if (img.pending || options_.show_failed_images) {
         w = std::min(limit, 320.f * dp);
-        h = 180.f * dp;
+        h = (img.pending ? 180.f : kFailedImageHeight) * dp;
       }
       return true;
     }
     // Mirrors the local Image case: never scaled up past its own size.
     const Image& img = images_->get(image.src, image_base_);
-    if (!img.ok || img.width <= 0 || img.height <= 0) return true;
+    if (!img.ok || img.width <= 0 || img.height <= 0) {
+      if (options_.show_failed_images) {
+        w = limit;
+        h = kFailedImageHeight * dp;
+      }
+      return true;
+    }
     float scale = std::min({1.f, limit / img.width, 480.f / img.height});
     scale *= image.display_scale > 0.05f ? image.display_scale : 1.f;
     scale = std::min(scale, limit / img.width);
@@ -2853,6 +2864,13 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       float disp_h = 120.f;
       if (images_ && !node.src.empty()) {
         const Image& img = images_->get(node.src, image_base_);
+        if (!img.ok && !img.pending) {
+          if (!options_.show_failed_images) {
+            out.boxes.push_back({id, x, y, max_width, 0.f});
+            break;
+          }
+          disp_h = kFailedImageHeight * options_.px_scale;
+        }
         if (img.ok && img.width > 0) {
           float scale = 1.f;
           if (static_cast<float>(img.width) > max_width) {
@@ -3344,6 +3362,10 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
     const Image& img = remote
                            ? images_->thumb_info(sp.src, image_base_, kInlineThumbEdge)
                            : images_->get(sp.src, image_base_);
+    if (!img.ok && !img.pending && !options_.show_failed_images) {
+      w = h = 0.f;
+      return;
+    }
     if (img.ok && img.width > 0 && img.height > 0) {
       nat_w = static_cast<float>(img.width);
       nat_h = static_cast<float>(img.height);
@@ -3356,8 +3378,7 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
 }
 
 // Pictures for text_image_urls under their paragraph: remote thumbnails
-// side by side, wrapping at the column edge; ones that failed to load are
-// left out (the address stays a link). A click follows the address.
+// side by side, wrapping at the column edge. A click follows the address.
 void LayoutEngine::layout_text_images(const std::vector<TextImageUrl>& urls,
                                       const Node& node, float x, float& y,
                                       float max_width, LayoutResult& out) {
@@ -3372,7 +3393,10 @@ void LayoutEngine::layout_text_images(const std::vector<TextImageUrl>& urls,
     float h = 180.f * dp;
     if (images_) {
       const Image& img = images_->thumb_info(t.url, image_base_, kInlineThumbEdge);
-      if (!img.ok && !img.pending) continue;
+      if (!img.ok && !img.pending) {
+        if (!options_.show_failed_images) continue;
+        h = kFailedImageHeight * dp;
+      }
       if (img.ok && img.width > 0 && img.height > 0) {
         const float sc = std::min({dp, max_width / img.width,
                                    max_h / img.height});
@@ -3715,8 +3739,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
   auto atom_of = [&](const CharInfo& c) -> const Atom* {
     return c.atom ? &atoms[c.atom - 1] : nullptr;
   };
-  // Advance of an atom; 0 for text (and for an image without a size,
-  // which is laid out as its placeholder glyph).
+  // Advance of an atom; 0 for text and hidden images.
   auto atom_w = [&](const CharInfo& c) {
     return c.atom ? atoms[c.atom - 1].w : 0.f;
   };
@@ -3982,7 +4005,7 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
   place_line();
 
   auto char_adv = [&](const CharInfo& c) -> float {
-    if (const float w = atom_w(c); w > 0.f) return w;
+    if (const Atom* atom = atom_of(c)) return atom->w;
     return fonts_->pick(c.role).glyph(c.cp).advance_px();
   };
 
@@ -4160,7 +4183,13 @@ void LayoutEngine::layout_paragraph(const Document& doc, const Node& node,
         lx += atom->w;
         continue;
       }
-      if (atom && atom->w > 0.f) {
+      if (atom) {
+        if (atom->w == 0.f) {
+          pg.x = lx;
+          pg.caret_only = true;
+          out.glyphs.push_back(pg);
+          continue;
+        }
         // Inline image: sits on the baseline; the glyph is its caret slot.
         pg.x = lx;
         pg.advance = atom->w;

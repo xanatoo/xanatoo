@@ -607,6 +607,7 @@ std::vector<std::string> wrap_words(xanatoo::Font& font,
 // address and the reason.
 void draw_image_wait(App& app, const SDL_Rect& box, const std::string& src,
                      const xanatoo::Image& img) {
+  if (!img.pending && !app.view_settings.show_failed_images) return;
   xanatoo::Font& font = app.ui_font;
   const int line = font.line_height();
   const int gap = std::max(2, static_cast<int>(6.f * app.ui_scale));

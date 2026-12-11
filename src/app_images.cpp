@@ -116,7 +116,8 @@ bool fetch_smallnet_image(const std::string& url, std::string& body,
 // `page`: the answer was not a picture (an HTML page named like one,
 // "/wiki/File:X.jpg"); the URL cache remembers it either way. `why`: the
 // reason when it fails, for the placeholder.
-bool download_image(const std::string& requested, bool& page,
+bool download_image(const std::string& requested,
+                    [[maybe_unused]] std::string_view referring_page, bool& page,
                     std::string& why) {
   page = false;
   // A snapshot's picture that was not kept: the live one, stored under its
@@ -138,7 +139,7 @@ bool download_image(const std::string& requested, bool& page,
     // handshake per thumbnail costs more than the thumbnail.
     std::string final_url;
     auto r = xanatoo::https_get_follow_pooled(
-        url, xanatoo::user_agent("image fetch"), &err, &final_url);
+        url, xanatoo::user_agent("image fetch"), &err, &final_url, referring_page);
     auto cache_entry = [&](const std::string& u, const std::string& fu,
                            const xanatoo::HttpResult& res) {
       xanatoo::UrlCacheEntry e;
@@ -217,7 +218,8 @@ bool download_image(const std::string& requested, bool& page,
 
 void image_worker(std::shared_ptr<ImageFetchShared> sh) {
   for (;;) {
-    std::string url;
+    ImageRequest request;
+    bool send_referer;
     std::shared_ptr<xanatoo::TransferMeter> meter;
     {
       std::lock_guard<std::mutex> lock(sh->mutex);
@@ -225,11 +227,13 @@ void image_worker(std::shared_ptr<ImageFetchShared> sh) {
         --sh->workers;
         return;
       }
-      url = std::move(sh->queue.front());
+      request = std::move(sh->queue.front());
+      send_referer = sh->send_referer;
       sh->queue.pop_front();
       meter = std::make_shared<xanatoo::TransferMeter>();
-      sh->active[url] = meter;
+      sh->active[request.url] = meter;
     }
+    const std::string& url = request.url;
     bool ok = false;
     bool page = false;
     std::string why;
@@ -240,9 +244,11 @@ void image_worker(std::shared_ptr<ImageFetchShared> sh) {
         // and restore can touch SQLite and disk, like the download.
         const std::string path = xanatoo::remote_image_path(url);
         std::error_code ec;
+        const std::string_view referring_page = send_referer
+            ? std::string_view(request.referring_page) : std::string_view{};
         ok = (!path.empty() && fs::exists(path, ec)) ||
              xanatoo::snapshot_restore_body(url, path) ||
-             download_image(url, page, why);
+             download_image(url, referring_page, page, why);
       } catch (const std::exception& ex) {
         why = ex.what();
         std::cerr << "image: " << url << ": " << why << "\n";
@@ -255,7 +261,7 @@ void image_worker(std::shared_ptr<ImageFetchShared> sh) {
     std::lock_guard<std::mutex> lock(sh->mutex);
     sh->active.erase(url);
     if (page) sh->pages.push_back(url);
-    sh->done.push_back({std::move(url), ok, std::move(why)});
+    sh->done.push_back({std::move(request.url), ok, std::move(why), send_referer});
   }
 }
 #endif
@@ -273,24 +279,28 @@ void poll_images(App& app) {
   // Remote images are not fetched in the web edition yet (docs/PORTS.md).
   // Complete queued remote requests as unavailable without scheduling
   // any workers.
-  for (std::string& url : app.images.take_requests())
-    done.push_back({std::move(url), false, "no network in the web edition"});
+  for (ImageRequest& request : app.images.take_requests())
+    done.push_back({std::move(request.url), false, "no network in the web edition",
+                    app.view_settings.image_referer});
   app.images_on_screen.clear();
 #else
   ImageFetchShared& sh = *app.image_fetch;
   {
     std::lock_guard<std::mutex> lock(sh.mutex);
-    for (std::string& url : app.images.take_requests())
-      sh.queue.push_back(std::move(url));
-    std::erase_if(sh.queue, [&](const std::string& url) {
-      return app.images.discard_stale_preview(url);
+    sh.send_referer = app.view_settings.image_referer;
+    for (ImageRequest& request : app.images.take_requests())
+      sh.queue.push_back(std::move(request));
+    std::erase_if(sh.queue, [&](const ImageRequest& request) {
+      return app.images.discard_stale_preview(request.url);
     });
     // What is on screen goes first (in draw order); the rest keeps its
     // document order behind it.
     std::vector<std::string>& seen = app.images_on_screen;
     auto front = sh.queue.begin();
     for (const std::string& url : seen) {
-      auto it = std::find(front, sh.queue.end(), url);
+      auto it = std::find_if(front, sh.queue.end(), [&](const ImageRequest& request) {
+        return request.url == url;
+      });
       if (it == sh.queue.end()) continue;
       std::rotate(front, it, it + 1);
       ++front;
@@ -309,8 +319,11 @@ void poll_images(App& app) {
 #endif
   app.images.reset_preview_demand();
   const bool thumbs = app.images.poll();
-  for (const ImageFetchDone& d : done)
-    app.images.remote_done(d.url, d.ok, d.error);
+  for (const ImageFetchDone& d : done) {
+    // Drop a failure under the old policy so layout can request it again.
+    const bool retry = d.referer_enabled != app.view_settings.image_referer;
+    app.images.remote_done(d.url, d.ok || retry, d.error);
+  }
   for (const std::string& url : pages) gallery_image_was_page(app, url);
   if (!done.empty() || thumbs) app.image_relayout_due = true;
   if (!app.image_relayout_due) return;
@@ -337,7 +350,10 @@ ImageLoadState image_load_state(App& app, const std::string& url) {
     st.received = it->second->received.load(std::memory_order_relaxed);
     st.expected = it->second->expected.load(std::memory_order_relaxed);
   } else {
-    st.queued = std::find(sh.queue.begin(), sh.queue.end(), url) != sh.queue.end();
+    st.queued = std::any_of(sh.queue.begin(), sh.queue.end(),
+                           [&](const ImageRequest& request) {
+      return request.url == url;
+    });
   }
 #else
   (void)app;
@@ -417,12 +433,14 @@ void draw_image_loading(App& app, int pi, const SDL_Rect& clip,
                                       ? app.images.thumb(im.src, im.base, im.thumb)
                                       : app.images.get(im.src, im.base);
       if (img.ok && img.texture) continue;
+      if (!img.pending && !app.view_settings.show_failed_images) continue;
       const bool remote = xanatoo::is_remote_image(im.src);
       if (img.pending && remote) want_image_now(app, im.src);
       const ImageLoadState st =
           img.pending && remote ? image_load_state(app, im.src) : ImageLoadState{};
       // Tiny (inline icons): a bar along the bottom edge, no words.
-      if (r.w < 48 || r.h < font.line_height() + bar_h + 2 * pad) {
+      const int message_h = font.line_height() + (img.pending ? bar_h + 2 * pad : 0);
+      if (r.w < 48 || r.h < message_h) {
         if (img.pending)
           draw_image_progress_bar(app, SDL_Rect{r.x, r.y + r.h - 2, r.w, 2}, st,
                                   xanatoo::Rgba{200, 200, 210, 255});
@@ -431,6 +449,11 @@ void draw_image_loading(App& app, int pi, const SDL_Rect& clip,
       std::string label;
       if (!img.pending) {
         label = "Cannot load image";
+        if (!img.error.empty()) {
+          const std::string reason = img.error.substr(0, img.error.find(" — "));
+          const std::string detail = label + " · " + reason;
+          if (font.measure(detail) <= r.w - 2 * pad) label = detail;
+        }
       } else if (!remote) {
         label = "Preparing image…";
       } else if (st.active) {

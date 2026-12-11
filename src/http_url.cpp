@@ -16,16 +16,6 @@ bool valid_url_bytes(std::string_view s) {
   return true;
 }
 
-bool starts_ci(std::string_view s, std::string_view prefix) {
-  if (s.size() < prefix.size()) return false;
-  for (size_t i = 0; i < prefix.size(); ++i) {
-    const char c = s[i] >= 'A' && s[i] <= 'Z' ?
-        static_cast<char>(s[i] - 'A' + 'a') : s[i];
-    if (c != prefix[i]) return false;
-  }
-  return true;
-}
-
 std::string normalize_path(std::string_view path) {
   const size_t query = path.find_first_of("?#");
   const std::string_view pathname = path.substr(0, query);
@@ -62,11 +52,11 @@ std::string normalize_path(std::string_view path) {
 std::optional<HttpUrl> parse_http_url(std::string_view url) {
   HttpUrl result;
   size_t prefix = 0;
-  if (starts_ci(url, "https://")) {
+  if (starts_with_ci(url, "https://")) {
     result.secure = true;
     result.port = 443;
     prefix = 8;
-  } else if (starts_ci(url, "http://")) {
+  } else if (starts_with_ci(url, "http://")) {
     prefix = 7;
   } else {
     return std::nullopt;
@@ -110,12 +100,26 @@ std::optional<HttpUrl> parse_http_url(std::string_view url) {
   return result;
 }
 
+std::string http_image_referer(std::string_view page, std::string_view image) {
+  const auto from = parse_http_url(page);
+  if (!from) return {};
+  const auto to = parse_http_url(image);
+  if (!to || (from->secure && !to->secure)) return {};
+  const std::string origin = std::string(from->secure ? "https://" : "http://") +
+      from->authority;
+  if (from->secure == to->secure && from->port == to->port &&
+      from->host.size() == to->host.size() &&
+      starts_with_ci(from->host, to->host))
+    return origin + from->target;
+  return origin + "/";
+}
+
 std::optional<std::string> resolve_http_redirect(std::string_view base,
                                                  std::string_view location) {
   const auto url = parse_http_url(base);
   if (!url || !valid_url_bytes(location) || location.empty()) return std::nullopt;
-  if (starts_ci(location, "https://") ||
-      starts_ci(location, "http://")) {
+  if (starts_with_ci(location, "https://") ||
+      starts_with_ci(location, "http://")) {
     if (!parse_http_url(location)) return std::nullopt;
     return std::string(location);
   }

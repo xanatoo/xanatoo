@@ -4183,6 +4183,8 @@ void test_view_settings_migration() {
   EXPECT(v.margin_pct == 10.f);
   EXPECT(v.measure_chars == 72);
   EXPECT(v.image_width_pct == 60);
+  EXPECT(v.image_referer);
+  EXPECT(v.show_failed_images);
   EXPECT(v.auto_list_columns);
   EXPECT(v.speech_follow);
   EXPECT_EQ(v.speech_rate, 100);
@@ -4192,6 +4194,8 @@ void test_view_settings_migration() {
   v.margin_pct = 25.f;
   v.measure_chars = 0;
   v.image_width_pct = 100;
+  v.image_referer = false;
+  v.show_failed_images = false;
   v.auto_list_columns = false;
   v.speech_follow = false;
   v.speech_rate = 150;
@@ -4202,6 +4206,8 @@ void test_view_settings_migration() {
   EXPECT(w.margin_pct == 25.f);
   EXPECT(w.measure_chars == 0);
   EXPECT(w.image_width_pct == 100);
+  EXPECT(!w.image_referer);
+  EXPECT(!w.show_failed_images);
   EXPECT(!w.auto_list_columns);
   EXPECT(w.auto_updates);
   EXPECT(!w.speech_follow);
@@ -4634,14 +4640,22 @@ void test_remote_preview_demand() {
   EXPECT(images.take_requests().empty());
   if (remote_image_path(url).empty()) return;
 
+  images.set_referring_page("https://preview.invalid/article");
   EXPECT(images.thumb(url, {}, 512).pending);
-  EXPECT_EQ(images.take_requests(), std::vector<std::string>{url});
+  auto requests = images.take_requests();
+  EXPECT_EQ(requests.size(), 1u);
+  if (requests.size() == 1) {
+    EXPECT_EQ(requests[0].url, url);
+    EXPECT_EQ(requests[0].referring_page, "https://preview.invalid/article");
+  }
   EXPECT(!images.discard_stale_preview(url));
 
   images.reset_preview_demand();
   EXPECT(images.discard_stale_preview(url));
   EXPECT(images.thumb(url, {}, 512).pending);
-  EXPECT_EQ(images.take_requests(), std::vector<std::string>{url});
+  requests = images.take_requests();
+  EXPECT_EQ(requests.size(), 1u);
+  if (requests.size() == 1) EXPECT_EQ(requests[0].url, url);
 
   images.reset_preview_demand();
   EXPECT(images.get(url).pending);
@@ -4678,6 +4692,20 @@ void test_layout_remote_image_box() {
   EXPECT_EQ(box->y, im.y);
   EXPECT_EQ(box->width, im.width);
   EXPECT_EQ(box->height, im.height);
+
+  ImageCache images(nullptr);
+  images.remote_done(im.src, false, "HTTP 403 Forbidden");
+  LayoutEngine failed_engine(fonts, &images);
+  const LayoutResult shown = failed_engine.layout(doc, 900.f);
+  EXPECT_EQ(shown.images.size(), 1u);
+  if (shown.images.size() == 1)
+    EXPECT(shown.images[0].height > 0.f && shown.images[0].height < im.height);
+  LayoutOptions options;
+  options.show_failed_images = false;
+  failed_engine.set_options(options);
+  const LayoutResult hidden = failed_engine.layout(doc, 900.f);
+  EXPECT(hidden.images.empty());
+  EXPECT(hidden.content_height < shown.content_height);
 }
 
 void test_layout_auto_images() {

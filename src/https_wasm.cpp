@@ -175,7 +175,8 @@ std::optional<HttpResult> https_get_follow(std::string_view url,
 std::optional<HttpResult> https_get_follow_pooled(std::string_view url,
                                                   std::string_view agent,
                                                   std::string* err,
-                                                  std::string* final_url) {
+                                                  std::string* final_url,
+                                                  std::string_view) {
   return https_get_follow(url, agent, err, final_url);
 }
 

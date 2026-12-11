@@ -714,13 +714,19 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 
 - An Image whose `src` has `has_image_fetch_scheme` (http(s), gemini,
   spartan, gopher, nex) is remote: `ImageCache` never fetches,
-  it queues the URL (`take_requests`) and returns a `pending` placeholder;
+  it queues the URL and the referring page (`take_requests`) and returns
+  a `pending` placeholder;
   `poll_images` (app_images.cpp) downloads it on 4 workers
   (`https_get_follow_pooled`: kept-alive connections, or the small-net
   client in `fetch_smallnet_image`), stores it with `store_remote_image`
   and calls `remote_done` (with the failure's reason). On native builds these
   workers also try restoring missing URL bodies from snapshots or the object
   store before downloading.
+- HTTP(S) image requests send the referring page URL without its fragment
+  to the same origin. Cross-origin requests send only the page origin, and
+  HTTPS pages send no Referer to HTTP. Redirects recalculate the header for
+  each destination. View → Send Referer for remote images switches this off
+  (`image_referer` in `view.conf`). A change retries failed remote downloads.
 - `Image::error` says why a picture is not ok: "file not found", the
   decoder's reason (`decode_error`), or the download's (HTTP status,
   connect error, "not an image (text/html)"). The `//gallery` viewer and
@@ -746,8 +752,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `draw_image_loading` paints label + progress bar (sweep when the size is
   unknown, dim while queued; "Preparing" for thumtoo thumbnails, "Cannot
   load" on failure) over visible placeholders every frame, on top of the
-  pane raster; tiny inline images get a 2 px bar only. The `//gallery`
-  viewer shows the same bar and byte count (`draw_image_progress_bar`).
+  pane raster. Tiny inline images get a 2 px progress bar while loading and
+  a cross if they fail. Block and inline placeholders for failed images
+  can be disabled through View → Show failed images (`show_failed_images`
+  in `view.conf`). The `//gallery` viewer shows the same progress bar and
+  byte count (`draw_image_progress_bar`).
 - Layout draws block remote images from their `kRemoteThumbEdge` (1024)
   thumbnail (`layout_remote_image`), images in running text from
   `kInlineThumbEdge` (512); a click shows it in the page's `//gallery`.

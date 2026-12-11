@@ -13,6 +13,7 @@
 #include "xanatoo/app.hpp"
 #include "xanatoo/cli.hpp"
 #include "xanatoo/layout.hpp"
+#include "xanatoo/snapshot.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/touch_span.hpp"
 
@@ -1398,7 +1399,9 @@ void draw_floats(App& app) {
           app.ui.render_embedded_panel(app.sdl, xanatoo::UiPanelLayer::Bookmarks);
         break;
       case WindowRole::Context:
+        app.images.set_referring_page(xanatoo::live_address(app.context_address));
         draw_context_window(app);
+        app.images.set_referring_page({});
         break;
       case WindowRole::Subscriptions:
         if (draw_floating_frame(app, *w, "Subscriptions", float_active(app, *w)))

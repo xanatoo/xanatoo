@@ -140,6 +140,10 @@ bool load_view_settings(ViewSettings& out) {
         out.auto_links = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_images")
         out.auto_images = (val == "1" || val == "true" || val == "yes");
+      else if (key == "image_referer")
+        out.image_referer = (val == "1" || val == "true" || val == "yes");
+      else if (key == "show_failed_images")
+        out.show_failed_images = (val == "1" || val == "true" || val == "yes");
       else if (key == "native_views")
         out.native_views = (val == "1" || val == "true" || val == "yes");
       else if (key == "auto_list_columns")
@@ -234,6 +238,8 @@ bool save_view_settings(const ViewSettings& in) {
   out << "speech_heading_voice=" << (v.speech_heading_voice ? "1" : "0") << "\n";
   out << "auto_list_columns=" << (v.auto_list_columns ? "1" : "0") << "\n";
   out << "auto_images=" << (v.auto_images ? "1" : "0") << "\n";
+  out << "image_referer=" << (v.image_referer ? "1" : "0") << "\n";
+  out << "show_failed_images=" << (v.show_failed_images ? "1" : "0") << "\n";
   out << "native_views=" << (v.native_views ? "1" : "0") << "\n";
   out << "auto_updates=" << (v.auto_updates ? "1" : "0") << "\n";
   out << "reader_mode=" << (v.reader_mode ? "1" : "0") << "\n";

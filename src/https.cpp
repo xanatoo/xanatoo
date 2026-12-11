@@ -441,12 +441,14 @@ std::optional<HttpResult> request_impl(std::string_view method,
 std::optional<HttpResult> get_follow(std::string_view url,
                                      std::string_view user_agent,
                                      std::string* err, std::string* final_url,
-                                     bool pooled) {
+                                     bool pooled, std::string_view referring_page = {}) {
   std::string current(url);
   std::optional<HttpResult> resp;
   bool upgraded = false;  // the last hop was an http:// → https:// upgrade
   for (int hop = 0; hop < 5; ++hop) {
-    resp = request_impl("GET", current, user_agent, {}, {}, err, {}, pooled);
+    const std::string referer = http_image_referer(referring_page, current);
+    const std::string headers = referer.empty() ? "" : "Referer: " + referer + "\r\n";
+    resp = request_impl("GET", current, user_agent, headers, {}, err, {}, pooled);
     if (!resp || resp->status < 300 || resp->status >= 400 ||
         resp->location.empty())
       break;
@@ -498,8 +500,9 @@ std::optional<HttpResult> https_get_follow(std::string_view url,
 std::optional<HttpResult> https_get_follow_pooled(std::string_view url,
                                                   std::string_view user_agent,
                                                   std::string* err,
-                                                  std::string* final_url) {
-  return get_follow(url, user_agent, err, final_url, true);
+                                                  std::string* final_url,
+                                                  std::string_view referring_page) {
+  return get_follow(url, user_agent, err, final_url, true, referring_page);
 }
 
 namespace {

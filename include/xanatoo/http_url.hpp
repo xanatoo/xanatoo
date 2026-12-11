@@ -21,6 +21,10 @@ struct HttpUrl {
 // and control characters before interpolating URL parts into HTTP headers.
 std::optional<HttpUrl> parse_http_url(std::string_view url);
 
+// Image request referrer: same-origin page URL without its fragment,
+// cross-origin source origin, or empty on downgrade or invalid input.
+std::string http_image_referer(std::string_view page, std::string_view image);
+
 // Resolve a Location header against the URL that produced it. The target
 // retains its own scheme; HTTPS is not silently substituted for HTTP.
 std::optional<std::string> resolve_http_redirect(std::string_view base,

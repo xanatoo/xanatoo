@@ -103,6 +103,7 @@ std::optional<HttpResult> https_get_follow(std::string_view url,
 // (a write to a connection the server closed then fails instead).
 std::optional<HttpResult> https_get_follow_pooled(
     std::string_view url, std::string_view user_agent,
-    std::string* err = nullptr, std::string* final_url = nullptr);
+    std::string* err = nullptr, std::string* final_url = nullptr,
+    std::string_view referring_page = {});
 
 }  // namespace xanatoo

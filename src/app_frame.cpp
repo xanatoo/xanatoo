@@ -274,6 +274,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.history_rewinds = app.view_settings.history_rewinds;
   ui_state.auto_links = app.view_settings.auto_links;
   ui_state.auto_images = app.view_settings.auto_images;
+  ui_state.image_referer = app.view_settings.image_referer;
+  ui_state.show_failed_images = app.view_settings.show_failed_images;
   ui_state.native_views = app.view_settings.native_views;
   ui_state.auto_updates = app.view_settings.auto_updates;
   ui_state.reader_default = app.view_settings.reader_mode;
@@ -3760,6 +3762,22 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
                             ? "Web addresses in text are links"
                             : "Web addresses in text are plain text");
       break;
+    case C::ToggleImageReferer: {
+      app.view_settings.image_referer = !app.view_settings.image_referer;
+      // Workers already fetching keep their original policy. Queued work
+      // reads the new policy when a worker takes it.
+      {
+        std::lock_guard<std::mutex> lock(app.image_fetch->mutex);
+        app.image_fetch->send_referer = app.view_settings.image_referer;
+      }
+      app.images.retry_failed_downloads();
+      apply_view_settings(app, true);
+      break;
+    }
+    case C::ToggleFailedImages:
+      app.view_settings.show_failed_images = !app.view_settings.show_failed_images;
+      apply_view_settings(app, true);
+      break;
     case C::ToggleAutoImages:
       app.view_settings.auto_images = !app.view_settings.auto_images;
       apply_view_settings(app, true);
@@ -5572,10 +5590,13 @@ static void draw_pane_content(App& app, int i) {
 
 void draw_pane(App& app, int i) {
   const BufferId id = app.panes[i].buf;
-  if (const DocBuffer* b = find_buf(app, id))
+  if (const DocBuffer* b = find_buf(app, id)) {
     app.images.set_owner(id, b->doc_gen);
+    app.images.set_referring_page(xanatoo::live_address(b->path));
+  }
   draw_pane_content(app, i);
   app.images.set_owner();
+  app.images.set_referring_page({});
 }
 
 void draw_panes(App& app) {
@@ -6766,6 +6787,7 @@ bool run_frame(App& app, bool show_on_present) {
   update_reading(app);  // what is on screen now, after the scroll
   publish_primary_selection(app);  // after menu / toolbar commands
   pump_page_tiles(app);
+  app.renderer.set_show_failed_images(app.view_settings.show_failed_images);
   if (!media_fullscreen(app)) {  // all under the picture
     draw_panes(app);
     draw_dock_gutters(app);

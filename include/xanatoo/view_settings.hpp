@@ -63,6 +63,8 @@ struct ViewSettings {
   // an address) also show the picture under their paragraph, at display
   // time. On by default.
   bool auto_images = true;
+  bool image_referer = true;
+  bool show_failed_images = true;
   // Followed links and typed addresses of web pages that have a native
   // view (Wikipedia, HN, Reddit, YouTube, GitHub, …) open in it; the URL
   // bar's Native toggle still shows the web page. On by default.

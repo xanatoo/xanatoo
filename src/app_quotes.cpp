@@ -487,7 +487,8 @@ void refresh_context_panel(App& app) {
   };
   // A picture: its original, drawn fitted into the panel like the
   // gallery's single image (draw_context_image), not a laid-out page.
-  auto show_image = [&](const std::string& src, const std::string& base) {
+  auto show_image = [&](const std::string& src, const std::string& base,
+                        const std::string& page) {
     app.context_kind = "Image";
     app.context_title = src;
     app.context_meta.clear();
@@ -495,13 +496,13 @@ void refresh_context_panel(App& app) {
     app.context_can_jump = false;
     app.context_jump_pane = -1;
     app.context_jump_link = -1;
-    const std::string key = "image:" + base + "\n" + src;
-    if (!loaded(key)) set_doc(xanatoo::image_url_document(src), key, {});
+    const std::string key = "image:" + base + "\n" + page + "\n" + src;
+    if (!loaded(key)) set_doc(xanatoo::image_url_document(src), key, page);
     app.context_image_src = src;
     app.context_image_base = base;
     app.context_pending_url.clear();
   };
-  auto load_remote = [&](const std::string& url) {
+  auto load_remote = [&](const std::string& url, int pi) {
     // Remote images never go through fetch_page as HTML — same as navigate.
     // Unless the URL cache knows the address serves a page.
     if (may_be_image(url) &&
@@ -509,7 +510,7 @@ void refresh_context_panel(App& app) {
          (xanatoo::is_image_url(url) &&
           (xanatoo::starts_with_ci(url, "http://") ||
            xanatoo::starts_with_ci(url, "https://"))))) {
-      show_image(url, {});
+      show_image(url, {}, view_page(pi));
       return;
     }
     // Local PDF / DjVu / comic path (rare as "remote" but shared helper).
@@ -642,7 +643,7 @@ void refresh_context_panel(App& app) {
       // Local image file: one-image document (ImageCache loads the pixels).
       if ((xanatoo::is_image_url(t.url) || xanatoo::is_image_address(t.url)) &&
           may_be_image(t.url)) {
-        show_image(t.url, {});
+        show_image(t.url, {}, view_page(pi));
         return;
       }
       // The key names the exact content (buffer generation, file path and
@@ -695,7 +696,7 @@ void refresh_context_panel(App& app) {
         app.context_has_doc = false;  // show this note, not the last page
         return;
       }
-      load_remote(t.url);
+      load_remote(t.url, pi);
       return;
     }
 
@@ -704,7 +705,7 @@ void refresh_context_panel(App& app) {
         (is_in_app_remote_url(app.hover.href) ||
          xanatoo::is_gemini_url(app.hover.href) ||
          xanatoo::starts_with_ci(app.hover.href, "http"))) {
-      load_remote(app.hover.href);
+      load_remote(app.hover.href, pi);
       return;
     }
 
@@ -734,7 +735,8 @@ void refresh_context_panel(App& app) {
     const std::string& src = d.get(app.hover.image).src;
     if (!src.empty()) {
       show_image(src, xanatoo::is_remote_image(src) ? std::string()
-                                                    : base_of(app, p));
+                                                    : base_of(app, p),
+                 view_page(app.hover.image_pane));
       return;
     }
   }

@@ -1,5 +1,13 @@
 # TODO — xanatoo
 
+## Status (2026-12-11) — Remote image loading
+
+- Send the referring page on HTTP(S) image requests with origin-aware
+  handling on redirects. View and Preferences expose the Referer and
+  failed-image display switches. Failed embedded images are marked by
+  default, including compact placeholders for failed block images.
+- Verified the Stunt Island page and the three image states under Xvfb.
+
 ## Status (2026-12-11) — iCalendar
 
 - `text/calendar` pages, `webcal://` links and local `.ics` files open as

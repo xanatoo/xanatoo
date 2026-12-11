@@ -3,6 +3,7 @@
 
 #include "xanatoo/render.hpp"
 #include "xanatoo/math_font.hpp"
+#include <algorithm>
 #include <cmath>
 
 namespace xanatoo {
@@ -211,16 +212,29 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
           px(pi.y - scroll_y),
           static_cast<int>(pi.width),
           static_cast<int>(pi.height)};
-      if (!visible(dst.x, dst.y, dst.w, dst.h)) continue;
+      if (dst.w <= 0 || dst.h <= 0 || !visible(dst.x, dst.y, dst.w, dst.h))
+        continue;
       const Image& img = pi.thumb > 0 ? images_->thumb(pi.src, pi.base, pi.thumb)
                                       : images_->get(pi.src, pi.base);
       if (img.ok && img.texture) {
         xanatoo::sdl::copy(sdl_, img.texture, nullptr, &dst);
       } else {
-        SDL_SetRenderDrawColor(sdl_, 200, 200, 210, 255);
-        xanatoo::sdl::draw_rect(sdl_, &dst);
+        if (!img.pending && !show_failed_images_) continue;
         SDL_SetRenderDrawColor(sdl_, 230, 230, 235, 255);
         xanatoo::sdl::fill_rect(sdl_, &dst);
+        if (img.pending) {
+          SDL_SetRenderDrawColor(sdl_, 200, 200, 210, 255);
+          xanatoo::sdl::draw_rect(sdl_, &dst);
+        } else {
+          const auto& figure = layout.style_for(pi.node, st)[BlockRole::Figure];
+          set_color(sdl_, figure.color);
+          xanatoo::sdl::draw_rect(sdl_, &dst);
+          const int size = std::min({10, dst.w, dst.h});
+          const int x = dst.x + std::min(4, (dst.w - size) / 2);
+          const int y = dst.y + std::min(4, (dst.h - size) / 2);
+          xanatoo::sdl::draw_line(sdl_, x, y, x + size - 1, y + size - 1);
+          xanatoo::sdl::draw_line(sdl_, x, y + size - 1, x + size - 1, y);
+        }
       }
       // Collection cards / remote images (click opens the viewer) and
       // images in the text are not resized by hand.
