@@ -98,11 +98,13 @@ std::string numbered_name(const std::string& name, unsigned number) {
 bool download_response(std::string_view url, std::string_view content_type,
                        std::string_view disposition) {
   const std::string cd = ascii_lower(std::string(disposition));
-  if (trimmed(cd).starts_with("attachment")) return true;
   std::string type = ascii_lower(std::string(content_type));
   if (const size_t semi = type.find(';'); semi != std::string::npos)
     type.resize(semi);
   type = std::string(trimmed(type));
+  // Calendar feeds come as attachments (for calendar apps); they are read.
+  if (type == "text/calendar") return false;
+  if (trimmed(cd).starts_with("attachment")) return true;
   if (type.empty()) {
     // Missing Content-Type: conservatively keep known text paths readable,
     // but download obvious binaries instead of parsing them as HTML.

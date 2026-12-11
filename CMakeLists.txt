@@ -323,6 +323,7 @@ add_executable(xanatoo
   src/time.cpp
   src/ebooks.cpp
   src/feed.cpp
+  src/icalendar.cpp
   src/page_links.cpp
   src/opensearch.cpp
   src/sitemap.cpp
@@ -941,6 +942,7 @@ add_executable(xanatoo_tests
   tests/code_highlight_tests.cpp
   tests/zoom_tests.cpp
   tests/message_order_tests.cpp
+  tests/icalendar_tests.cpp
   tests/sheets_tests.cpp
   tests/jats_tests.cpp
   tests/reading_tests.cpp
@@ -1006,6 +1008,7 @@ add_executable(xanatoo_tests
   src/time.cpp
   src/ebooks.cpp
   src/feed.cpp
+  src/icalendar.cpp
   src/page_links.cpp
   src/opensearch.cpp
   src/sitemap.cpp

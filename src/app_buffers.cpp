@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/forge.hpp"
 
 #include <algorithm>
@@ -290,7 +291,8 @@ bool is_foreign_path(std::string_view path) {
       xanatoo::starts_with(path, "http://") || xanatoo::starts_with(path, "https://"))
     return true;
   if (xanatoo::path_uses_html(path) || xanatoo::is_pandoc_path(path) ||
-      xanatoo::path_uses_jats(path) || xanatoo::is_fixed_layout_path(path))
+      xanatoo::path_uses_jats(path) || xanatoo::is_fixed_layout_path(path) ||
+      xanatoo::path_uses_icalendar(path))
     return true;
   if (path == kDraftsPage || path == kDocumentsPage || path == kAboutPage ||
       is_stored_original_ref(path) || is_stored_revision_ref(path))

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/code_highlight.hpp"
@@ -4004,6 +4005,8 @@ Document parse_document(std::string_view source, std::string_view path) {
   if (const std::string lang = source_language(path, source); !lang.empty())
     return source_code_document(source, lang);
   if (path_uses_plain_text(path)) return plain_text_document(source);
+  if (path_uses_icalendar(path))
+    if (auto cal = parse_icalendar(source, {}, nullptr, icalendar_today())) return *cal;
   if (looks_like_sexpr(source)) return parse_sexpr(source);
   if (path_uses_sexpr(path)) return parse_xml(source);
   if (path_uses_gemtext(path))

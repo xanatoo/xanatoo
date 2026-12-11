@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-11) — iCalendar
+
+- `text/calendar` pages, `webcal://` links and local `.ics` files open as
+  a calendar document: months of events, upcoming first, earlier months
+  after them (`src/icalendar.cpp`, docs/dev/SERVICES.md "Calendars").
+  Checked under Xvfb with the FilmCalendar feed
+  (`filmcalendar.app/api/calendar?region=DE&type=all`).
+- Open: no time zone conversion (TZID times are shown as written), RRULE
+  is not expanded, no VTODO / VJOURNAL. Movie listings: a `movie:` service
+  merging FilmCalendar with Simkl's JSON (`data.simkl.in/calendar/
+  movie_release.json`), or picking the best available source.
+
 ## Status (2026-12-11) — Message order
 
 - Threads and listings can be ordered As Served / Newest / Oldest / Top

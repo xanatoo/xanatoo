@@ -13,6 +13,7 @@
 #include <iostream>
 #include <optional>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/jats.hpp"
 #include "xanatoo/file_url.hpp"
 #include "xanatoo/app.hpp"
@@ -102,6 +103,7 @@ static void on_dropfile(App& app, SDL_Event& ev, bool imgui_mouse,
        xanatoo::ends_with(low, ".org") || xanatoo::ends_with(low, ".gmi") ||
        xanatoo::ends_with(low, ".gemini") || xanatoo::path_uses_html(low) ||
        xanatoo::is_pandoc_path(low) || xanatoo::is_fixed_layout_path(low) ||
+       xanatoo::path_uses_icalendar(low) ||
        !xanatoo::source_language(low).empty());
 
   if (is_doc) {

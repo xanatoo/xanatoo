@@ -169,6 +169,34 @@ reported total when it exceeds the number of loaded replies.
   labels, links resolved against the site, no `file:` targets). Use it for
   any new service that delivers Markdown.
 
+## Calendars (iCalendar)
+
+- `src/icalendar.cpp` (pure, always built): RFC 5545 reader. Lines are
+  unfolded (CRLF or LF, folds may split UTF-8 characters), split into
+  name / parameters (quoted values kept whole) / value; TEXT escapes
+  undone. Only top-level VEVENTs are read (VALARM / VTIMEZONE skipped):
+  SUMMARY, DESCRIPTION, LOCATION, URL (http(s) only), STATUS, ORGANIZER
+  (CN), RRULE (shown as "repeats weekly", not expanded), CATEGORIES,
+  DTSTART / DTEND. Times are shown as written: UTC with " UTC" (and an
+  ISO `datetime` for the hover), TZID ones with the zone name; there is no
+  zone table, so nothing is converted.
+- Document: `Section` "calendar" headed by X-WR-CALNAME / NAME, one
+  `Section` per month (label `mYYYY-MM`) of event `Article`s (label `eN`,
+  summary linked to URL, a record of when · repeat · location · organizer
+  · categories, the description as paragraphs). Months from the current
+  one come first; earlier months follow under "Earlier events" (label
+  `earlier`), undated events under "Without a date".
+- Entry points: `web_fetch` reads any `text/calendar` body (or one that
+  starts with BEGIN:VCALENDAR); `download_response` no longer offers
+  `text/calendar` attachments as downloads (calendar feeds such as
+  FilmCalendar are served `Content-Disposition: attachment`).
+  `parse_document` reads local `.ics` / `.ical` / `.ifb` files (read-only
+  via `is_foreign_path`). `navigate_pane` rewrites `webcal://` /
+  `webcals://` to `https://`.
+- Example: `https://filmcalendar.app/api/calendar?region=DE&type=all`
+  (~700 film releases). A later `movie:` service may merge it with
+  Simkl's JSON feeds (`data.simkl.in/calendar/…`).
+
 ## Feeds (RSS / Atom)
 
 - `src/feed.cpp`, gated by `XANATOO_FEEDS` (default ON). Small tolerant XML

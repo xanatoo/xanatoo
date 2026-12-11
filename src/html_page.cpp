@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/html_page.hpp"
 
 #include "xanatoo/attribution.hpp"
@@ -1105,6 +1106,8 @@ std::optional<Document> web_fetch(std::string_view url_in, std::string* err,
   if (raw_source) *raw_source = body;  // decoded text, before semantic parsing
 
   if (!failed && looks_like_feed(body)) return parse_feed(body, fin, err);
+  if (!failed && (type == "text/calendar" || looks_like_icalendar(body)))
+    if (auto cal = parse_icalendar(body, fin, nullptr, icalendar_today())) return cal;
   if (!failed && looks_like_jats(body)) return jats_document(body, fin);
   if (type.empty() || type == "text/html" || type == "application/xhtml+xml") {
     Document doc = parse_html_page(body, fin, html_change_key == nullptr);

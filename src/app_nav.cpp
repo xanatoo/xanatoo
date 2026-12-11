@@ -14,6 +14,7 @@
 #include <optional>
 #include <utility>
 
+#include "xanatoo/icalendar.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/fixed_layout.hpp"
@@ -1323,6 +1324,8 @@ bool navigate_pane(App& app, int pi, std::string target, bool record_history,
   // as a passage selector, and mega.nz needs JavaScript: open them as mega:.
   if (std::string mega = xanatoo::mega_ref_from_web_url(target); !mega.empty())
     target = std::move(mega);
+  // Calendar subscription links (`webcal://`) are plain HTTPS.
+  if (xanatoo::is_webcal_url(target)) target = xanatoo::webcal_http_url(target);
   // Sound files play in the Media panel; the page stays. A Media Fragments
   // time (`#t=30`) is where it starts.
   if (const xanatoo::MediaAddress media = xanatoo::split_media_address(target);
