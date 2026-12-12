@@ -20,6 +20,7 @@
 #include "xanatoo/reply.hpp"
 #include "xanatoo/search.hpp"
 #include "xanatoo/util.hpp"
+#include "xanatoo/wayback.hpp"
 #include "ui_panel_imgui_order.hpp"
 
 #include "imgui.h"
@@ -1391,8 +1392,9 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
         ImGui::SameLine();
       };
       std::string& query = service_search_[bar.id];
+      const bool date_field = !bar.snapshot_url.empty();
       const float search_w =
-          bar.search_engine.empty()
+          bar.search_engine.empty() && !date_field
               ? 0.f
               : std::min(220.f * scale_, std::max(90.f * scale_, width * 0.28f));
       const float more_w = ImGui::CalcTextSize("\xC2\xBB").x +
@@ -1490,7 +1492,29 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
                               bar.name.c_str());
           ImGui::PopStyleVar();
         }
-        if (r == 0 && search_w > 0.f) {
+        if (r == 0 && search_w > 0.f && date_field) {
+          // Wayback Machine: the snapshot nearest a typed date.
+          ImGui::SetCursorPos(ImVec2(width - kServiceBarPadX - search_w, control_y));
+          ImGui::SetNextItemWidth(search_w);
+          ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+          char buf[64];
+          std::snprintf(buf, sizeof buf, "%s", query.c_str());
+          if (ImGui::InputTextWithHint("##date", "Go to date: YYYY-MM-DD", buf,
+                                       sizeof buf,
+                                       ImGuiInputTextFlags_EnterReturnsTrue)) {
+            const std::string ref = wayback_ref_for_date(buf, bar.snapshot_url);
+            if (!ref.empty()) open(ref);
+            else wayback_date_error_ = true;
+          }
+          if (ImGui::IsItemEdited()) wayback_date_error_ = false;
+          if (ImGui::IsItemHovered() || (wayback_date_error_ && ImGui::IsItemActive()))
+            ImGui::SetTooltip(wayback_date_error_
+                                  ? "Not a date: try 2015, 2015-03 or 2015-03-01"
+                                  : "The copy nearest a date: 2015, 2015-03, "
+                                    "2015-03-01 or 2015-03-01 12:30");
+          ImGui::PopStyleVar();
+          query = buf;
+        } else if (r == 0 && search_w > 0.f) {
           ImGui::SetCursorPos(ImVec2(width - kServiceBarPadX - search_w, control_y));
           ImGui::SetNextItemWidth(search_w);
           ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
@@ -4498,6 +4522,11 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                     UiCommand::ToggleNative, cmd, !state.alternate_url.empty());
       menu_item_cmd(state.archive_view ? "Live Page" : "Old Version (archive.org)",
                     UiCommand::ToggleArchive, cmd, !state.archive_url.empty());
+      if (ImGui::MenuItem("Archived Copies by Date", nullptr, false,
+                          !state.archive_captures.empty())) {
+        cmd = UiCommand::NavigateUrl;
+        result.arg = state.archive_captures;
+      }
       if (ImGui::MenuItem("Reader Mode", "F9", state.reader,
                           state.has_chrome || state.reader))
         cmd = UiCommand::ToggleReader;

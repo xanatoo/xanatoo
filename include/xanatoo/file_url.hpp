@@ -130,11 +130,12 @@ inline std::string complete_typed_address(std::string_view text,
     if (c == ' ' || c == '\t') return std::string(text);
   if (!looks_like_local_path(text)) {
     // "host:8080/x" reads as a scheme to looks_like_local_path; a port is
-    // digits up to the path.
+    // up to five digits up to the path. "wayback:20150301/URL" is a ref.
     const size_t colon = text.find(':');
     size_t i = colon + 1;
     while (i < text.size() && text[i] >= '0' && text[i] <= '9') ++i;
-    const bool port = i > colon + 1 &&
+    const bool port = i > colon + 1 && i - colon - 1 <= 5 &&
+        text.substr(0, colon) != "wayback" &&
         (i == text.size() || text[i] == '/' || text[i] == '?' || text[i] == '#');
     if (!port) return std::string(text);
   }

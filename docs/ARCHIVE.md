@@ -77,13 +77,34 @@ Old versions of ordinary web pages (`src/wayback.cpp`, `wayback.hpp`; needs
   Wayback toolbar). The Wayback redirect supplies the real capture time; the
   pane address becomes that snapshot URL, which View → Live Page maps back.
 - View → **Old Version (archive.org)** opens the focused http(s) page's
-  snapshot; on a snapshot the same entry reads **Live Page**.
+  snapshot; on a snapshot the same entry reads **Live Page**. View →
+  **Archived Copies by Date** opens the page's captures list.
+- Captures: `wayback:*/URL` lists the first capture of each month, newest
+  year first; `wayback:2015*/URL` the first capture of each day of 2015,
+  under month headings. Both come from the CDX API
+  (`web.archive.org/cdx/search/cdx`, plain text `timestamp statuscode`,
+  4xx / 5xx filtered out before collapsing; `wayback_cdx_url`,
+  `parse_wayback_cdx`, `wayback_captures_markdown`). Redirect captures are
+  marked with their status. The archive's calendar URLs
+  (`web.archive.org/web/*/URL`, `/web/2015*/URL`) open as these refs, and
+  Copy Web Page URL gives them back.
+- Service strip (`wayback_bar`, `service_bar.cpp`), also on a loaded
+  snapshot's `web.archive.org/web/<ts>id_/…` address: « Year / ‹ Month /
+  the capture's date / Month › / Year » (`wayback_shift_months`: the
+  nearest capture to that time, so sparse pages may not move), the year's
+  captures, all years, Newest, Live page, and a date field ("Go to date",
+  `wayback_ref_for_date`). On a captures list: the neighbouring years, All
+  years, Newest, Live page.
+- Typed `wayback:20150301/URL` addresses are not mistaken for
+  `host:port` (`complete_typed_address`: a port has at most five digits).
 - A page that fails with 404 / 410 / 5xx gets a "Look for an old version at
   archive.org" link in its error banner.
 - Links inside a snapshot are the archived page's own (absolute links go to the
   live web; relative ones stay inside the archive).
 - No availability-API lookup yet: the redirect already picks the nearest
   capture; a page without captures shows the archive's 404.
+- The month / year steps ask for the nearest capture, not the previous /
+  next one; exact neighbours would need a CDX lookup per snapshot.
 - Not CORS-open: `web.archive.org` snapshots send no `Access-Control-Allow-Origin`
   (only the `archive.org/wayback/available` JSON does), so this feature will
   need a proxy in the WebAssembly build.

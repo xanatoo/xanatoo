@@ -58,6 +58,7 @@
 #include "xanatoo/text_escape.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/util.hpp"
+#include "xanatoo/version.hpp"
 #include "xanatoo/url_cache.hpp"
 
 namespace xanatoo::app {
@@ -812,18 +813,33 @@ void fetch_page(std::string url, std::shared_ptr<FetchShared> out,
 #endif
   } else if (xanatoo::is_wayback_ref(url)) {
 #if defined(XANATOO_WEB) && XANATOO_WEB
-    // The snapshot is an ordinary page; the address becomes its snapshot URL
-    // (the redirect carries the actual capture time).
     out->service = "Wayback Machine";
-    std::string body;
-    xanatoo::HttpStreamHeaders response;
-    out->doc = xanatoo::web_fetch(
-        xanatoo::wayback_snapshot_url(*xanatoo::parse_wayback_ref(url)),
-        &out->error, &out->final_url, &out->http_status, &body, nullptr,
-        nullptr, false, &response);
-    if (out->doc) {
-      out->raw_source = std::move(body);
-      note_response(*out, response);
+    const auto ref = *xanatoo::parse_wayback_ref(url);
+    if (ref.captures) {
+      // The list of captures: the CDX API's plain text answer.
+      auto r = xanatoo::https_get_follow(xanatoo::wayback_cdx_url(ref),
+                                         xanatoo::user_agent("wayback"), &out->error);
+      if (r && r->status != 200) {
+        out->http_status = r->status;
+        out->error = xanatoo::http_status_error(r->status, "web.archive.org");
+      } else if (r) {
+        out->doc = xanatoo::parse_document(
+            xanatoo::wayback_captures_markdown(ref, xanatoo::parse_wayback_cdx(r->body)),
+            "wayback.md");
+      }
+    } else {
+      // The snapshot is an ordinary page; the address becomes its snapshot
+      // URL (the redirect carries the actual capture time).
+      std::string body;
+      xanatoo::HttpStreamHeaders response;
+      out->doc = xanatoo::web_fetch(
+          xanatoo::wayback_snapshot_url(ref),
+          &out->error, &out->final_url, &out->http_status, &body, nullptr,
+          nullptr, false, &response);
+      if (out->doc) {
+        out->raw_source = std::move(body);
+        note_response(*out, response);
+      }
     }
 #endif
   } else if (auto target = xanatoo::parse_headless_ref(url)) {

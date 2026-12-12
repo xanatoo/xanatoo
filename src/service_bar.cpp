@@ -248,6 +248,55 @@ std::optional<ServiceBar> small_net_bar(std::string_view address) {
 }
 
 // The strip of a native ref or non-web address (no forms mixed).
+// The Wayback Machine's strip for a snapshot or a captures list: steps
+// through time, the year's and all captures, the newest copy, the live page.
+ServiceBar wayback_bar(const WaybackRef& r) {
+  ServiceBar bar;
+  bar.id = "wayback";
+  bar.name = "Wayback Machine";
+  bar.color = 0xab2e33;
+  bar.home = wayback_captures_ref(r.url);
+  bar.snapshot_url = r.url;
+  const std::string& url = r.url;
+  const std::string newest = wayback_ref_string({"", url, false});
+  std::vector<ServiceLink> links;
+  if (r.captures) {
+    if (!r.timestamp.empty()) {
+      const int y = std::stoi(r.timestamp);
+      const std::string prev = std::to_string(y - 1), next = std::to_string(y + 1);
+      links.push_back({"\xE2\x80\xB9 " + prev, wayback_captures_ref(url, prev)});
+      links.push_back({r.timestamp, "", true});
+      links.push_back({next + " \xE2\x80\xBA", wayback_captures_ref(url, next)});
+    }
+    links.push_back({"All years", r.timestamp.empty() ? "" : bar.home,
+                     r.timestamp.empty()});
+    links.push_back({"Newest", newest});
+  } else {
+    if (!r.timestamp.empty()) {
+      auto step = [&](const char* text, int months) {
+        links.push_back({text, wayback_ref_string(
+                                   {wayback_shift_months(r.timestamp, months), url, false})});
+      };
+      // As precise as the address: "2015", "2015-03", "2015-03-01 12:30".
+      std::string label = wayback_timestamp_label(r.timestamp);
+      const size_t n = r.timestamp.size();
+      label = label.substr(0, n <= 4 ? 4 : n <= 6 ? 7 : n <= 8 ? 10 : 16);
+      step("\xC2\xAB Year", -12);
+      step("\xE2\x80\xB9 Month", -1);
+      links.push_back({label, "", true});
+      step("Month \xE2\x80\xBA", 1);
+      step("Year \xC2\xBB", 12);
+      const std::string year = r.timestamp.substr(0, 4);
+      links.push_back({"All of " + year, wayback_captures_ref(url, year)});
+    }
+    links.push_back({"All years", bar.home});
+    links.push_back({"Newest", r.timestamp.empty() ? "" : newest, r.timestamp.empty()});
+  }
+  links.push_back({"Live page", url});
+  bar.rows.push_back({"", std::move(links)});
+  return bar;
+}
+
 std::optional<ServiceBar> ref_bar(std::string_view a) {
   if (is_forge_ref(a)) return forge_service_bar(a);
   if (is_hn_ref(a)) return hn_service_bar(web_url_for(a));
@@ -307,14 +356,7 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
     bar.color = 0xd9272e;
     return bar;
   }
-  if (auto r = parse_wayback_ref(a)) {
-    ServiceBar bar;
-    bar.id = "wayback";
-    bar.name = "Wayback Machine";
-    bar.color = 0xab2e33;
-    bar.rows.push_back({"", {{"Live page", r->url, false}}});
-    return bar;
-  }
+  if (auto r = parse_wayback_ref(a)) return wayback_bar(*r);
   return small_net_bar(a);
 }
 
@@ -325,6 +367,12 @@ std::optional<ServiceBar> service_bar(std::string_view address) {
   if (address.empty()) return std::nullopt;
   std::optional<ServiceBar> bar;
   const bool web = is_web(address);
+  if (auto snap = wayback_ref_from_snapshot_url(address)) {
+    // A loaded snapshot's address is its web.archive.org URL; its links are
+    // wayback: refs in either form.
+    bar = wayback_bar(*snap);
+    return bar;
+  }
   if (web) {
     // The web page of a service ("https://news.ycombinator.com/newest",
     // "https://en.wikipedia.org/wiki/X") has its native form's strip.
@@ -347,10 +395,11 @@ std::optional<ServiceBar> service_bar(std::string_view address) {
         ref = std::move(native);
     }
   };
-  keep_form(bar->home);
-  for (ServiceRow& row : bar->rows)
-    for (ServiceLink& l : row.links)
-      if (bar->id != "wayback") keep_form(l.ref);
+  if (bar->id != "wayback") {
+    keep_form(bar->home);
+    for (ServiceRow& row : bar->rows)
+      for (ServiceLink& l : row.links) keep_form(l.ref);
+  }
   if (!bar->color) bar->color = service_color_for(bar->id);
   return bar;
 }

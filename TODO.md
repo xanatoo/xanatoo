@@ -1,5 +1,19 @@
 # TODO — xanatoo
 
+## Status (2026-12-12) — Wayback captures by date
+
+- `wayback:*/URL` (first capture per month) and `wayback:2015*/URL` (per
+  day) list captures from the CDX API; View → Archived Copies by Date.
+- The Wayback strip now also shows on loaded snapshots
+  (`web.archive.org/web/<ts>id_/…`): « Year / ‹ Month / date / Month › /
+  Year », the year's captures, all years, Newest, Live page, and a date
+  field in place of the search. Checked under Xvfb with xanadu.com.
+- Fixed: typed or strip `wayback:YYYYMM…/URL` addresses were completed to
+  `https://wayback:PORT/…` (ports now have at most five digits).
+- Open: steps take the nearest capture, so sparse pages may not move; exact
+  previous / next capture would need a CDX lookup per snapshot. No
+  address-bar button (the strip and View menu cover it).
+
 ## Status (2026-12-11) — Remote image loading
 
 - Send the referring page on HTTP(S) image requests with origin-aware

@@ -771,7 +771,11 @@ reported total when it exceeds the number of loaded replies.
 - `wayback:[TS/]URL` (`wayback.hpp`, pure, `tests/wayback_tests.cpp`) fetches
   `web.archive.org/web/<ts>id_/URL` through `web_fetch`; View → Old Version /
   Live Page is `UiCommand::ToggleArchive`; HTTP error banners link to it
-  (`add_http_banner`). See `docs/ARCHIVE.md`.
+  (`add_http_banner`). `wayback:*/URL` / `wayback:YYYY*/URL`
+  (`WaybackRef::captures`) are captures lists from the CDX API, fetched in
+  `app_fetch.cpp`. The strip (`wayback_bar`) also covers loaded snapshot
+  URLs and carries a date field (`ServiceBar::snapshot_url`). See
+  `docs/ARCHIVE.md`.
 
 ## Bot walls and `headless:` (`bot_wall.hpp`)
 

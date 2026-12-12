@@ -136,6 +136,9 @@ navigation rows any more.
   strip (`service_address`: the search's target, or for JSON engines the
   first service address among the engine's `sites`), with no section
   marked.
+- Date: the Wayback Machine's strip (`ServiceBar::snapshot_url` set) has a
+  date field in place of the search; Enter opens the snapshot nearest the
+  typed date (`wayback_ref_for_date`: 2015, 2015-03, 2015-03-01, …).
 - Colour: `ServiceBar::color` (a service's own accent, else
   `service_color_for(id)`, a hue from the id) tints the strip, draws its
   bottom line and tints the service's tabs (`UiState::tab_service_color`;

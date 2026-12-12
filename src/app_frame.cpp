@@ -471,6 +471,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.home = s.home;
     bar.color = s.color;
     bar.rows = s.rows;
+    bar.snapshot_url = s.snapshot_url;
     const std::string target = service_address(app, sp.service_addr);
     bar.icon = address_icon(app, target);
     if (!bar.icon && !s.home.empty()) bar.icon = address_icon(app, s.home);
@@ -609,13 +610,21 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     ui_state.browser_url = pane_browser_url(app, focused_pane(app));
     ui_state.native_view = !ui_state.alternate_url.empty() &&
                            discovered.empty() && xanatoo::native_url_for(path).empty();
+    ui_state.archive_captures.clear();
     if (auto snap = xanatoo::wayback_ref_from_snapshot_url(path)) {
       ui_state.archive_view = true;
       ui_state.archive_url = snap->url;
+    } else if (auto w = xanatoo::parse_wayback_ref(path)) {
+      ui_state.archive_view = true;
+      ui_state.archive_url = w->url;
     } else {
       ui_state.archive_view = false;
       ui_state.archive_url = xanatoo::wayback_lookup_ref(path);
+      if (auto r = xanatoo::parse_wayback_ref(ui_state.archive_url))
+        ui_state.archive_captures = xanatoo::wayback_captures_ref(r->url);
     }
+    if (ui_state.archive_view)
+      ui_state.archive_captures = xanatoo::wayback_captures_ref(ui_state.archive_url);
     ui_state.up_url = page_up_url(app);
     ui_state.page_languages.clear();
     {
@@ -1563,6 +1572,8 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       const std::string& cur = path_of(app, p);
       if (auto snap = xanatoo::wayback_ref_from_snapshot_url(cur))
         navigate_to_url(app, snap->url);
+      else if (auto w = xanatoo::parse_wayback_ref(cur))
+        navigate_to_url(app, w->url);
       else if (std::string ref = xanatoo::wayback_lookup_ref(cur); !ref.empty())
         navigate_to_url(app, ref);
       else

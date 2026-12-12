@@ -39,6 +39,9 @@ struct ServiceBar {
   std::string home;    // address of the service's front page
   uint32_t color = 0;  // accent 0xRRGGBB (strip, tabs)
   std::vector<ServiceRow> rows;
+  // Wayback Machine: the archived page; the strip's date field (in place of
+  // a search) opens its snapshot nearest the typed date. "" = no field.
+  std::string snapshot_url;
 };
 
 // The strip for a page address (the locator's base, no selectors), or

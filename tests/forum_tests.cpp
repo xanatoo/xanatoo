@@ -1244,6 +1244,37 @@ void test_service_bars() {
          2 * service_bar_height(*hn, 1.f));
 }
 
+// The Wayback Machine strip: on refs, loaded snapshots and captures lists.
+void test_wayback_bar() {
+  const std::string url = "https://example.com/a";
+  // A loaded snapshot (its web.archive.org address) keeps the strip.
+  const std::string snap = "https://web.archive.org/web/20150315123456id_/" + url;
+  auto bar = service_bar(snap);
+  EXPECT(bar.has_value());
+  EXPECT_EQ(bar->id, "wayback");
+  EXPECT_EQ(bar->snapshot_url, url);
+  EXPECT_EQ(bar->home, "wayback:*/" + url);
+  EXPECT_EQ(bar_current(snap), "2015-03-15 12:34|");
+  EXPECT(bar_has(snap, "wayback:20150215123456/" + url));  // ‹ Month
+  EXPECT(bar_has(snap, "wayback:20140315123456/" + url));  // « Year
+  EXPECT(bar_has(snap, "wayback:20150415123456/" + url));  // Month ›
+  EXPECT(bar_has(snap, "wayback:2015*/" + url));
+  EXPECT(bar_has(snap, "wayback:" + url));
+  EXPECT(bar_has(snap, url));
+  // Typed refs: the label as precise as the address; the newest has no steps.
+  EXPECT_EQ(bar_current("wayback:201503/" + url), "2015-03|");
+  EXPECT_EQ(bar_current("wayback:" + url), "Newest|");
+  EXPECT(!bar_has("wayback:" + url, "wayback:2015*/" + url));
+  // Captures lists.
+  EXPECT_EQ(bar_current("wayback:*/" + url), "All years|");
+  EXPECT_EQ(bar_current("wayback:2015*/" + url), "2015|");
+  EXPECT(bar_has("wayback:2015*/" + url, "wayback:2014*/" + url));
+  EXPECT(bar_has("wayback:2015*/" + url, "wayback:2016*/" + url));
+  EXPECT(bar_has("https://web.archive.org/web/2015*/" + url, "wayback:*/" + url));
+  // The archive's other pages have no strip.
+  EXPECT(!service_bar("https://web.archive.org/"));
+}
+
 static void test_git_refs() {
   const auto github = parse_git_ref(
       "git:github.com/owner/repo.git?path=docs/a%20b%23%26.md&ref=refs%2Ftags%2Fv1");
@@ -1394,6 +1425,7 @@ void test_forums(int& passed, int& failed) {
   test_digg();
   test_x();
   test_service_bars();
+  test_wayback_bar();
   test_forge_refs();
   test_git_refs();
   test_git_blob_refs();

@@ -233,6 +233,7 @@ std::string page_web_url(std::string_view page) {
   if (starts_with_ci(page, "feed:"))
     return page.size() > 5 ? feed_http_url(page) : std::string();
   if (auto r = parse_wayback_ref(page)) {
+    if (r->captures) return wayback_snapshot_url(*r);  // the archive's calendar
     // Without the "id_" modifier of the fetch: the page with the Wayback bar.
     return "https://web.archive.org/web/" +
            (r->timestamp.empty() ? std::string("2") : r->timestamp) + "/" +
@@ -258,6 +259,9 @@ std::string native_form(std::string_view url, bool any_lemmy_host) {
   if (std::string r = mega_ref_from_web_url(url); !r.empty()) return r;
   if (std::string r = matrix_ref_from_url(url); !r.empty()) return r;
   if (std::string r = forum_ref_from_web_url(url); !r.empty()) return r;
+  // The archive's calendar (web/*/URL), not its snapshots: those are pages.
+  if (auto r = wayback_ref_from_snapshot_url(url); r && r->captures)
+    return wayback_ref_string(*r);
   std::string host, path;
   if (split_web(url, host, path) && (host == "threads.com" || host == "www.threads.com" ||
                                     host == "threads.net" || host == "www.threads.net")) {

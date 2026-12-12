@@ -54,7 +54,9 @@ int main() {
          "https://example.com:443/x");
   for (const char* s : {"https://x/", "http://x/", "gemini://x/", "file:///a",
                         "about:", "db:doc:1", "hn:item?id=1", "mailto:a@b",
-                        "~/a.md", "#intro", "", "two words"})
+                        "~/a.md", "#intro", "", "two words",
+                        "wayback:2015/https://x/", "wayback:200306/https://x/",
+                        "wayback:20150301123456/https://x/", "host:123456/x"})
     assert(complete_typed_address(s, cwd) == s);
 
 }

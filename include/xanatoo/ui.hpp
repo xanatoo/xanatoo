@@ -454,6 +454,7 @@ struct UiServiceBar {
   std::vector<ServiceRow> rows;
   std::string search_engine;  // engine id; "" = no search field
   std::string search_name;
+  std::string snapshot_url;   // ServiceBar::snapshot_url: a date field instead
   // Message order of the page (message_order.hpp): the chosen one and a
   // bit per MessageOrder the page offers; 0 = no order button.
   uint8_t order = 0;
@@ -811,6 +812,7 @@ struct UiState {
   // whether the focused page already is a snapshot (target = the live page).
   std::string archive_url;
   bool archive_view = false;
+  std::string archive_captures;  // its list of captures (wayback:*/URL), or ""
   std::string up_url;  // parent page of the focused one ("" at the top)
   // RSS / Atom feeds the focused web page announces (URL-bar feed button).
   struct PageFeed {
@@ -1298,6 +1300,7 @@ private:
   char find_input_[1024] = {};
   // Search fields of the service strips, by ServiceBar::id.
   std::unordered_map<std::string, std::string> service_search_;
+  bool wayback_date_error_ = false;  // the strip's date field: no date
   char find_replace_input_[1024] = {};
   // Texts last taken from the app; anything else is typing it has not seen.
   std::string find_text_seen_, find_replacement_seen_;
