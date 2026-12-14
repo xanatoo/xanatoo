@@ -15,6 +15,7 @@
 #include "xanatoo/service_bar.hpp"
 #include "xanatoo/search.hpp"
 #include "xanatoo/subscriptions.hpp"
+#include "xanatoo/util.hpp"
 
 #include <cstdio>
 #include <string>
@@ -642,7 +643,7 @@ void test_lesswrong() {
       "postedAt":"2026-02-23T20:12:06.950Z","baseScore":36,"commentCount":3,"url":null,
       "question":false,"user":{"slug":"brendan-long","displayName":"Brendan Long"},"coauthors":[],
       "tags":[{"name":"Practical","slug":"practical"}],
-      "contents":{"html":"<p>See <a href=\"https://www.lesswrong.com/posts/P1/s?commentId=C2\">this</a> and <a href=\"/posts/Q9/other\">that</a>.</p>"}}},
+      "contents":{"html":"<p>See <a href=\"https://www.lesswrong.com/posts/P1/s?commentId=C2\">this</a> and <a href=\"/posts/Q9/other\">that</a>.<sup><a href=\"#fn1\">[1]</a></sup> <a href=\"https://www.lesswrong.com/posts/P1/s#section\">sec</a></p><section class=\"footnotes\"><ol><li id=\"fn1\"><p>A note. <a href=\"#fnref1\" class=\"footnote-backref\">↩</a></p></li></ol></section>"}}},
     "comments":{"results":[
       {"_id":"C1","parentCommentId":null,"postedAt":"2026-02-24T08:10:50Z","baseScore":8,"deleted":false,
        "user":{"slug":"jim","displayName":"jim"},"contents":{"html":"<p>top</p>"}},
@@ -669,6 +670,16 @@ void test_lesswrong() {
   EXPECT(has_href(d, "lesswrong:users/brendan-long"));
   EXPECT(has_href(d, "lesswrong:w/practical"));
   EXPECT(has_href(d, "lesswrong:posts/P1/s#id:C1"));  // comment date
+  EXPECT(has_href(d, "#section"));                   // same-post fragment
+  EXPECT(!has_href(d, "lesswrong:"));
+  EXPECT(count_kind(d, NodeKind::Footnote) == 1);
+  EXPECT(find_footnote(d, "1") != INVALID_NODE);
+  bool saw_fn = false;
+  for (const Node& n : d.nodes)
+    for (const InlineSpan& s : n.spans)
+      if (s.kind == InlineKind::FootnoteRef && s.href == "1") saw_fn = true;
+  EXPECT(saw_fn);
+  EXPECT(all_text(d).find("A note.") != std::string::npos);
   EXPECT(all_text(d).find("36 karma") != std::string::npos);
 
   // Listing: one entry per post, linkpost host, no pager below a full page.

@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-14) — LessWrong footnotes
+
+- Footnote marks in a LessWrong post (`<a href="#fn1">[1]</a>` into
+  `<li id="fn1">`) were resolved against the site root and then rewritten
+  to the bare `lesswrong:` address. The post HTML is now parsed against
+  the post's own page, and those marks become footnotes.
+
 ## Status (2026-12-14) — Android downloads
 
 - A finished download on Android 5.1+ is copied into the public Downloads

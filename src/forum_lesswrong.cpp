@@ -8,6 +8,8 @@
 // parentCommentId and are put in tree order here, best first.
 
 #include "forum_common.hpp"
+#include "xanatoo/html_footnotes.hpp"
+#include "xanatoo/html_min.hpp"
 #include "xanatoo/util.hpp"
 
 #include <map>
@@ -140,6 +142,21 @@ void add_comment_body(Document& doc, NodeId msg, const Json& c) {
   if (!html.empty()) append_html(doc, msg, html, kBase);
 }
 
+// Post HTML against the post's own page, with ids kept as labels. A
+// fragment such as "#fn1" resolved against the site root becomes
+// https://www.lesswrong.com/#fn1, and native_links then rewrites that to
+// the bare lesswrong: address.
+void append_post_html(Document& doc, NodeId parent, std::string_view html,
+                      const ForumRef& ref) {
+  ForumRef page = ref;
+  page.fragment.clear();
+  page.query.clear();
+  HtmlOptions opt;
+  opt.base_url = forum_web_url(page);
+  opt.anchors = true;
+  html_append_blocks(doc, parent, html, opt);
+}
+
 // Links to lesswrong.com stay native; comments of `post_id` shown on this
 // page become in-page anchors.
 void native_links(Document& doc, const std::string& post_id,
@@ -238,7 +255,7 @@ Document lesswrong_post_document(const Json& reply, const ForumRef& ref) {
   }
   add_tags(doc, cap, *p);
   const std::string html = json_string(json_path(*p, "contents/html"));
-  if (!html.empty()) append_html(doc, post, html, kBase);
+  if (!html.empty()) append_post_html(doc, post, html, ref);
 
   // Tree order: children in reply order (best first), depth first.
   const std::vector<Json>& comments = results(reply, "comments");
@@ -274,6 +291,8 @@ Document lesswrong_post_document(const Json& reply, const ForumRef& ref) {
   if (comments.empty() && num(*p, "commentCount") > 0)
     add_note(doc, doc.root, "The comments did not load.");
   native_links(doc, id, here);
+  // "[1]" → "#fn1" into the notes list, same shape as a wiki citation.
+  html_link_footnotes(doc);
   add_web_link(doc, doc.root, ref);
   return doc;
 }

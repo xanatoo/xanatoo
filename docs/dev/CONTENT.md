@@ -441,8 +441,9 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   item of such a list becomes a `Footnote` in the list's place, leading back
   links (`↑`, `a b`, `1↑`) dropped, other `#id` links rewritten to `#fn:key`.
   Covers Wikipedia (Parsoid `cite_note-…` and the regular site), Grokipedia
-  (`#ref-N`, host appended after the title link gets a ` · `) and wikis
-  alike; unbracketed links to list items stay links.
+  (`#ref-N`, host appended after the title link gets a ` · `), LessWrong
+  posts (`#fnN` into `<li id="fnN">`, from `lesswrong_post_document`) and
+  wikis alike; unbracketed links to list items stay links.
 - `web_fetch` dispatches on Content-Type; bodies go through
   `detect_charset` / `to_utf8` (util.hpp) first.
 - `external:<url>` hrefs force the system browser (`open_external_url`).

@@ -636,7 +636,11 @@ reported total when it exceeds the number of loaded replies.
 - LessWrong asks GraphQL by POST (`lw_query` in `forum_fetch.cpp`, a
   GraphQL `errors` reply without `data` becomes the error text); search
   is `lesswrong:search?query=Q` (`ForumRef::query`, decoded) over the
-  site's `/api/search`, also the `lw` search engine.
+  site's `/api/search`, also the `lw` search engine. A post's HTML is
+  parsed against that post's page (`append_post_html`), so `#fn1` stays
+  an in-page anchor; `html_link_footnotes` then turns the `[1]` marks
+  and the notes list into footnotes. Resolved against the site root,
+  those fragments became the bare `lesswrong:` address.
 - Shared builders in `src/forum_common.hpp` (`add_message` fills the Message
   header slots, `start_document`, `add_pager`, `map_links`); listing
   bylines are Metadata records built with `add_author` / `add_field`

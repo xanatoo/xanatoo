@@ -154,6 +154,8 @@ Exchange hosts, bsky.app, x.com / twitter.com (also `mobile.`, profile tabs,
   first. 30 per page; the site caps offsets at 2000 (page ≤ 60). Search is
   the site's own Algolia-style `POST /api/search` with three queries
   (`posts`, `tags`, `users` indexes; words are OR-ed, relevance order).
+  Post HTML is read against the post's own page, and `[1]` links into
+  `<li id="fn1">` become footnotes (`html_link_footnotes`).
   Unofficial references: the "Secrets of the LessWrong RSS Feed" post and
   Wei Dai's GraphQL gist; the code is ForumMagnum on GitHub. Not shown:
   sequences, the RSS-only views, karma thresholds, comment-only user pages,
