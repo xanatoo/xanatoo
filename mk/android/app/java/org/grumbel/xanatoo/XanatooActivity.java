@@ -109,6 +109,31 @@ public class XanatooActivity extends SDLActivity {
         updater.activityResult(request);
     }
 
+    @Override public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
+        AndroidDownloads.onPermissionResult(request, results);
+        super.onRequestPermissionsResult(request, permissions, results);
+    }
+
+    public String downloadStorageAccess() {
+        return AndroidDownloads.storageAccess(this);
+    }
+
+    public void requestDownloadStorage() {
+        runOnUiThread(() -> AndroidDownloads.requestStorage(this));
+    }
+
+    public String publishDownload(byte[] src, byte[] name, byte[] mime, byte[] url) {
+        return AndroidDownloads.publish(this, src, name, mime, url);
+    }
+
+    public void showDownloadProgress(byte[] name, byte[] detail, int perMille) {
+        AndroidDownloads.showProgress(this, name, detail, perMille);
+    }
+
+    public void hideDownloadProgress() {
+        AndroidDownloads.hideProgress(this);
+    }
+
     public void setAutoUpdates(boolean enabled) {
         runOnUiThread(() -> updater.setAutomatic(enabled));
     }

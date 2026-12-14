@@ -9,6 +9,7 @@
 #include <cmath>
 #include <optional>
 #include <filesystem>
+#include <thread>
 
 #ifdef __ANDROID__
 #include <android/log.h>
@@ -37,6 +38,69 @@ namespace xanatoo {
 namespace {
 
 namespace fs = std::filesystem;
+
+std::thread::id g_ui_thread;
+
+// JNI for one call. A worker thread is attached by SDL and detached here;
+// the UI thread stays attached because SDL keeps using it.
+struct AndroidCall {
+  JNIEnv* env = nullptr;
+  jobject activity = nullptr;
+  bool frame = false;
+  bool detach = false;
+  JavaVM* vm = nullptr;
+
+  AndroidCall() {
+    const bool worker = std::this_thread::get_id() != g_ui_thread;
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+    env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
+#else
+    env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
+#endif
+    if (!env) return;
+    if (worker && env->GetJavaVM(&vm) == JNI_OK && vm) detach = true;
+    if (env->PushLocalFrame(16) < 0) {
+      if (env->ExceptionCheck()) env->ExceptionClear();
+      return;
+    }
+    frame = true;
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+    activity = static_cast<jobject>(SDL_GetAndroidActivity());
+#else
+    activity = static_cast<jobject>(SDL_AndroidGetActivity());
+#endif
+  }
+
+  ~AndroidCall() {
+    if (!env) return;
+    if (env->ExceptionCheck()) env->ExceptionClear();
+    if (frame) env->PopLocalFrame(nullptr);
+    if (detach && vm) vm->DetachCurrentThread();
+  }
+
+  explicit operator bool() const { return env && activity && frame; }
+
+  jbyteArray bytes(const std::string& s) const {
+    const auto n = static_cast<jsize>(s.size());
+    jbyteArray array = env->NewByteArray(n);
+    if (array && n > 0)
+      env->SetByteArrayRegion(array, 0, n, reinterpret_cast<const jbyte*>(s.data()));
+    return array;
+  }
+
+  std::string utf(jstring str) const {
+    if (!str) return {};
+    const char* chars = env->GetStringUTFChars(str, nullptr);
+    std::string out = chars ? chars : "";
+    if (chars) env->ReleaseStringUTFChars(str, chars);
+    return out;
+  }
+
+  jmethodID method(const char* name, const char* signature) const {
+    jclass cls = env->GetObjectClass(activity);
+    return cls ? env->GetMethodID(cls, name, signature) : nullptr;
+  }
+};
 
 // std::cout / std::cerr → logcat (tag "xanatoo"), one entry per line.
 class LogcatBuf : public std::streambuf {
@@ -164,6 +228,7 @@ std::string android_cache_dir() {
 }  // namespace
 
 void platform_pre_init() {
+  g_ui_thread = std::this_thread::get_id();
   // Back arrives as SDLK_AC_BACK instead of finishing the activity (which
   // would drop unsaved edits); handle_event treats it like Escape, and like
   // history Back where Escape has nothing to close.
@@ -175,6 +240,7 @@ void platform_pre_init() {
 }
 
 void platform_init() {
+  g_ui_thread = std::this_thread::get_id();
   static LogcatBuf out_buf(ANDROID_LOG_INFO), err_buf(ANDROID_LOG_WARN);
   std::cout.rdbuf(&out_buf);
   std::cerr.rdbuf(&err_buf);
@@ -272,6 +338,90 @@ float platform_default_ui_scale(SDL_Window*) {
 #endif
 }
 
+bool platform_publishes_downloads() { return true; }
+
+DownloadStorageAccess platform_download_storage() {
+  AndroidCall jni;
+  if (!jni) return DownloadStorageAccess::Denied;
+  jmethodID method = jni.method("downloadStorageAccess", "()Ljava/lang/String;");
+  if (!method) return DownloadStorageAccess::Denied;
+  auto result = static_cast<jstring>(jni.env->CallObjectMethod(jni.activity, method));
+  if (jni.env->ExceptionCheck()) {
+    jni.env->ExceptionClear();
+    return DownloadStorageAccess::Denied;
+  }
+  const std::string access = jni.utf(result);
+  if (access == "ready") return DownloadStorageAccess::Ready;
+  if (access == "ask") return DownloadStorageAccess::Ask;
+  return DownloadStorageAccess::Denied;
+}
+
+void platform_request_download_storage() {
+  AndroidCall jni;
+  if (!jni) return;
+  jmethodID method = jni.method("requestDownloadStorage", "()V");
+  if (!method) return;
+  jni.env->CallVoidMethod(jni.activity, method);
+  if (jni.env->ExceptionCheck()) jni.env->ExceptionClear();
+}
+
+PublishedDownload platform_publish_download(const std::string& path,
+                                           const std::string& name,
+                                           const std::string& mime,
+                                           const std::string& url) {
+  PublishedDownload out;
+  AndroidCall jni;
+  if (!jni) {
+    out.error = "Android is not available";
+    return out;
+  }
+  jmethodID method = jni.method("publishDownload", "([B[B[B[B)Ljava/lang/String;");
+  if (!method) {
+    out.error = "publishDownload is missing";
+    return out;
+  }
+  auto result = static_cast<jstring>(jni.env->CallObjectMethod(
+      jni.activity, method, jni.bytes(path), jni.bytes(name), jni.bytes(mime),
+      jni.bytes(url)));
+  if (jni.env->ExceptionCheck()) {
+    jni.env->ExceptionClear();
+    out.error = "could not publish the download";
+    return out;
+  }
+  const std::string reply = jni.utf(result);
+  if (reply.rfind("path:", 0) == 0) {
+    out.ok = true;
+    out.path = reply.substr(5);
+  } else if (reply == "keep") {
+    out.ok = true;
+  } else if (reply.rfind("error:", 0) == 0) {
+    out.error = reply.substr(6);
+  } else {
+    out.error = reply.empty() ? "could not publish the download" : reply;
+  }
+  return out;
+}
+
+void platform_show_download_progress(const std::string& name,
+                                    const std::string& detail, int per_mille) {
+  AndroidCall jni;
+  if (!jni) return;
+  jmethodID method = jni.method("showDownloadProgress", "([B[BI)V");
+  if (!method) return;
+  jni.env->CallVoidMethod(jni.activity, method, jni.bytes(name), jni.bytes(detail),
+                          per_mille);
+  if (jni.env->ExceptionCheck()) jni.env->ExceptionClear();
+}
+
+void platform_hide_download_progress() {
+  AndroidCall jni;
+  if (!jni) return;
+  jmethodID method = jni.method("hideDownloadProgress", "()V");
+  if (!method) return;
+  jni.env->CallVoidMethod(jni.activity, method);
+  if (jni.env->ExceptionCheck()) jni.env->ExceptionClear();
+}
+
 #else
 
 void platform_pre_init() {}
@@ -301,6 +451,15 @@ void platform_check_for_update() {}
 void platform_request_keyboard(SDL_Window*) {}
 void platform_release_keyboard(SDL_Window*) {}
 bool platform_text_input_at_start() { return true; }
+bool platform_publishes_downloads() { return false; }
+DownloadStorageAccess platform_download_storage() { return DownloadStorageAccess::Ready; }
+void platform_request_download_storage() {}
+PublishedDownload platform_publish_download(const std::string&, const std::string&,
+                                           const std::string&, const std::string&) {
+  return {};
+}
+void platform_show_download_progress(const std::string&, const std::string&, int) {}
+void platform_hide_download_progress() {}
 float platform_default_ui_scale(SDL_Window* window) {
 #if defined(XANATOO_R36S) && XANATOO_R36S
   (void)window;

@@ -53,7 +53,9 @@ std::string state_dir();
 std::string user_data_dir();
 std::string cache_dir();
 // User-visible downloads: XDG user-dirs on Linux, Downloads in the home
-// directory, or a persistent app-data subdirectory on portable/mobile builds.
+// directory, or <user data>/downloads on portable builds and Android.
+// Android stages the transfer there, then copies the finished file into
+// the system Downloads collection (platform_publish_download).
 std::string downloads_dir();
 
 // Create a directory before the first write into it. False, with an error

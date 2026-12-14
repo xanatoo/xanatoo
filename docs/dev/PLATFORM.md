@@ -139,6 +139,14 @@ ports, the SDL3 transition and Android.
   Paused, ended or stopped sound closes the SDL audio device (an open
   AAudio stream plays silence and keeps the device awake), and the screen
   stays on only during video, so the phone can sleep after playback.
+- Downloads: a finished file is copied out of private storage into the
+  public Downloads collection. Android 5.1–9 register it with
+  `DownloadManager` (system notification, Downloads app,
+  `WRITE_EXTERNAL_STORAGE` up to API 28). Android 10+ inserts it through
+  `MediaStore.Downloads` and posts a notification on the Downloads channel.
+  Progress uses a low-importance notification while the transfer runs.
+  The panel Open action loads that file in xanatoo, including a PDF saved
+  before viewing. See `docs/DOWNLOADS.md`.
 - Updates: Help → Check for Updates and the optional daily startup check
   share `AndroidUpdater`. It streams the APK into a PackageInstaller session
   and waits for the activity to resume before opening Settings or Android's

@@ -14,6 +14,11 @@ enum class DownloadPhase : uint8_t {
   Pending, Skipped, Active, Complete, Failed, Cancelled
 };
 
+// Android copies a finished file into the system Downloads collection.
+// Idle until that attempt ends (Done). Restored history is already Done.
+// Only the main thread changes this.
+enum class DownloadPublish : uint8_t { Idle, Running, Done };
+
 // Worker publishes name/MIME before Active, path/error before its terminal
 // phase. Only counters and cancellation change while Active.
 struct DownloadProgress {
@@ -23,6 +28,8 @@ struct DownloadProgress {
   std::atomic<bool> cancel{false};
   std::atomic<bool> announced{false};
   std::atomic<bool> recorded{false};
+  std::atomic<DownloadPublish> publish{DownloadPublish::Idle};
+  uint64_t publish_token = 0;  // main thread, matches a publish result
   std::string url;
   std::string name;
   std::string mime;

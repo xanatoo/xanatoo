@@ -99,6 +99,13 @@ desktop and glyphs Roboto lacks (▸ ▾ ☐ ☑) render.
   fullscreen, so `adjustResize` shrinks it above the keyboard; when the
   window gets shorter the caret is scrolled back into view.
 - External links: `SDL_OpenURL`.
+- Downloads stream into private storage, then a finished file is copied
+  into the public Downloads collection. Android 5.1–9 use
+  `DownloadManager.addCompletedDownload` (the system notification and the
+  Downloads app; `WRITE_EXTERNAL_STORAGE`, install-time on 5.1 and a
+  prompt on 6–9). Android 10+ uses `MediaStore.Downloads` and a download
+  notification. The Downloads panel's Open reads the file in xanatoo.
+  See `docs/DOWNLOADS.md`.
 - versionCode = last commit time (`self.lastModified`), so dirty test builds
   install over committed ones.
 

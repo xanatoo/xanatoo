@@ -5242,7 +5242,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       if (dm.active) {
         item("Cancel Download", "cancel", true);
       } else {
-        item("Open", "open", dm.complete);
+        item("Open in Xanatoo", "open", dm.complete);
         item("Open in New Tab", "open-tab", dm.complete);
         item("Open with System Application", "system", dm.complete);
         item("Open Containing Folder", "folder", dm.complete);

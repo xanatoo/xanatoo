@@ -615,8 +615,9 @@ const std::vector<UiHelpTopic> kTopics = {
     {"@panel:subscriptions", "Subscriptions panel",
      "Watched sources with unread counts; click to open and mark read."},
     {"@panel:downloads", "Downloads panel",
-     "Current and finished downloads. Click to open, right-click for the "
-     "folder, copy or cancel."},
+     "Current and finished downloads. Click a finished file, or Open, to "
+     "read it in xanatoo (a PDF opens as pages). Dir opens the folder. "
+     "Right-click to copy the path, open it in another app, or cancel."},
     {"@panel:speech", "Text to Speech panel",
      "Shows the sentence being read. Read from the document caret, or "
      "right-click a sentence and choose Read Aloud from Here. Seek in the passage and adjust volume, "

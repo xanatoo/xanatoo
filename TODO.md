@@ -1,5 +1,18 @@
 # TODO — xanatoo
 
+## Status (2026-12-14) — Android downloads
+
+- A finished download on Android 5.1+ is copied into the public Downloads
+  collection. Android 5.1–9 register it with DownloadManager (system
+  notification and the Downloads app; storage permission, prompted on 6–9).
+  Android 10+ uses MediaStore Downloads and a download notification.
+  Progress shows in a low-importance notification while bytes arrive.
+- The Downloads panel Open button, and a click on a finished row, reads
+  the file in xanatoo (a saved PDF opens as pages). Dir still opens the
+  folder. Copy path stays on the right-click menu.
+- Not tried on a device. Desktop behavior is unchanged apart from the
+  panel click opening the file instead of copying its path.
+
 ## Status (2026-12-12) — Wayback captures by date
 
 - `wayback:*/URL` (first capture per month) and `wayback:2015*/URL` (per

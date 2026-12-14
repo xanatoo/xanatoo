@@ -3159,6 +3159,8 @@ bool right_click_downloads_panel(App& app, int mx, int my);
 void download_action(App& app, const std::string& action);
 void load_download_history(App& app);
 void save_download_history(const App& app);
+// Publish finished Android downloads and refresh the transfer notification.
+void pump_download_publishing(App& app);
 
 // ---- footnotes (app_footnotes.cpp) ----
 // Notes of the footnote marks on screen, as a strip at the bottom of pane

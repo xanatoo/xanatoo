@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
+#include <string>
+
 struct SDL_Window;
 
 // Platform glue that has no desktop equivalent. Everything is a no-op off
@@ -44,5 +46,37 @@ bool platform_text_input_at_start();
 // Chrome / default zoom base when --ui-scale is not given: Android uses the
 // display density (dpi / 160, quarter steps, at least 1); desktop 1; R36S .75.
 float platform_default_ui_scale(SDL_Window* window);
+
+// Android copies a finished download into the public Downloads collection
+// and posts the system download notification. Other platforms already save
+// in the user-visible downloads directory, so this is a no-op there.
+bool platform_publishes_downloads();
+
+enum class DownloadStorageAccess { Ready, Ask, Denied };
+
+// Ready: a publish can write the public Downloads collection. Ask: the
+// user has not answered the storage permission yet. Denied: they refused,
+// so the private file stays the one xanatoo opens.
+DownloadStorageAccess platform_download_storage();
+void platform_request_download_storage();
+
+struct PublishedDownload {
+  bool ok = false;
+  std::string path;   // empty: published, but keep the staging path to open
+  std::string error;  // set when ok is false
+};
+
+// Blocking copy into Downloads. Call it off the UI thread. `name` is the
+// display name, `mime` may be empty, `url` is the source address.
+PublishedDownload platform_publish_download(const std::string& path,
+                                           const std::string& name,
+                                           const std::string& mime,
+                                           const std::string& url);
+
+// One ongoing notification for the transfer in progress. `per_mille` is
+// 0..1000, or -1 when the length is unknown. No-op off Android.
+void platform_show_download_progress(const std::string& name,
+                                    const std::string& detail, int per_mille);
+void platform_hide_download_progress();
 
 }  // namespace xanatoo

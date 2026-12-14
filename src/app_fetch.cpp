@@ -1799,6 +1799,7 @@ void poll_fetches(App& app) {
       }
     }
   }
+  pump_download_publishing(app);
   app.downloads.erase(std::remove_if(app.downloads.begin(), app.downloads.end(),
       [](const auto& d) {
         return d->phase.load(std::memory_order_acquire) ==

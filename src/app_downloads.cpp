@@ -7,10 +7,12 @@
 #include <SDL3/SDL_dialog.h>
 #endif
 #include "xanatoo/paths.hpp"
+#include "xanatoo/platform.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -18,6 +20,7 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <thread>
 #include <vector>
 #include <sstream>
 
@@ -77,6 +80,73 @@ std::string folder_uri(const std::string& filename) {
       std::filesystem::path(filename).parent_path().generic_string());
 }
 
+struct DownloadButtons {
+  SDL_Rect open{};
+  SDL_Rect side{};  // Dir, or Cancel while the transfer runs
+  bool has_open = false;
+  bool has_side = false;
+};
+
+int button_width(xanatoo::Font& font, const char* label) {
+  return std::max(38, font.measure(std::string(label)) + 16);
+}
+
+DownloadButtons download_buttons(App& app, int cx, int cw, int ry, int step,
+                                 xanatoo::DownloadPhase phase) {
+  DownloadButtons buttons;
+  const int height = std::min(step - 15, 30);
+  const int y = ry + 8;
+  if (phase == xanatoo::DownloadPhase::Active) {
+    const int width = button_width(app.ui_font, "×");
+    buttons.side = SDL_Rect{cx + cw - 11 - width, y, width, height};
+    buttons.has_side = true;
+  } else if (phase == xanatoo::DownloadPhase::Complete) {
+    const int dir = button_width(app.ui_font, "Dir");
+    const int open = button_width(app.ui_font, "Open");
+    buttons.side = SDL_Rect{cx + cw - 11 - dir, y, dir, height};
+    buttons.open = SDL_Rect{buttons.side.x - 6 - open, y, open, height};
+    buttons.has_open = true;
+    buttons.has_side = true;
+  }
+  return buttons;
+}
+
+bool in_column(int mx, int my, const SDL_Rect& rect, int ry, int step, int right) {
+  const int x1 = rect.x;
+  const int x2 = std::max(rect.x + rect.w, right);
+  return mx >= x1 && mx < x2 && my >= ry && my < ry + step;
+}
+
+void paint_button(App& app, const SDL_Rect& rect, const char* label) {
+  const auto& pal = xanatoo::theme::palette();
+  xanatoo::theme::fill(app.sdl, rect, pal.face_dark);
+  app.renderer.draw_text(app.ui_font, static_cast<float>(rect.x + 6),
+      static_cast<float>(rect.y + 2 + app.ui_font.ascender()), label,
+      pal.text.r, pal.text.g, pal.text.b);
+}
+
+bool open_finished_download(App& app, const xanatoo::DownloadProgress& d) {
+  std::error_code ec;
+  if (d.path.empty() || !std::filesystem::exists(d.path, ec)) {
+    flash_status(app, "File no longer exists: " + d.path);
+    return false;
+  }
+  return navigate_to_url(app, d.path);
+}
+
+// True while a pane or an in-flight fetch still reads `path`, so publishing
+// must not remove that staging file out from under it.
+bool download_path_open(App& app, const std::string& path) {
+  if (path.empty()) return false;
+  for (const DocBuffer& b : app.buffers)
+    if (b.path == path || content_file(b) == path) return true;
+  for (const FetchJob& job : app.fetches) {
+    if (job.url == path) return true;
+    if (job.shared && job.shared->content_path == path) return true;
+  }
+  return false;
+}
+
 }  // namespace
 
 void load_download_history(App& app) {
@@ -103,6 +173,7 @@ void load_download_history(App& app) {
     d->total.store(static_cast<int64_t>(bytes));
     d->announced.store(true);
     d->recorded.store(true);
+    d->publish.store(xanatoo::DownloadPublish::Done);
     d->phase.store(xanatoo::DownloadPhase::Complete, std::memory_order_release);
     loaded.push_back(std::move(d));
     ++count;
@@ -157,7 +228,10 @@ void draw_downloads_panel(App& app) {
     const auto phase = d.phase.load(std::memory_order_acquire);
     if (i % 2 == 1)
       xanatoo::theme::fill(app.sdl, SDL_Rect{cx, ry, cw, step}, pal.face_dark);
-    const int textw = std::max(24, cw - 72);
+    const DownloadButtons buttons = download_buttons(app, cx, cw, ry, step, phase);
+    const int text_right = buttons.has_open ? buttons.open.x :
+                            buttons.has_side ? buttons.side.x : cx + cw - 12;
+    const int textw = std::max(24, text_right - cx - 16);
     const std::string name = phase == xanatoo::DownloadPhase::Complete ?
         d.final_name : d.name;
     app.renderer.draw_text(app.ui_font, static_cast<float>(cx + 10),
@@ -190,16 +264,10 @@ void draw_downloads_panel(App& app) {
               SDL_Rect{cx + 9 + left, y, right - left, 4}, pal.accent);
       }
     }
-    if (phase == xanatoo::DownloadPhase::Active ||
-        phase == xanatoo::DownloadPhase::Complete) {
-      const char* label = phase == xanatoo::DownloadPhase::Active ? "×" : "Dir";
-      const int right = cx + cw - 49;
-      xanatoo::theme::fill(app.sdl,
-          SDL_Rect{right, ry + 8, 38, std::min(step - 15, 30)}, pal.face_dark);
-      app.renderer.draw_text(app.ui_font, static_cast<float>(right + 6),
-          static_cast<float>(ry + 10 + app.ui_font.ascender()), label,
-          pal.text.r, pal.text.g, pal.text.b);
-    }
+    if (buttons.has_open) paint_button(app, buttons.open, "Open");
+    if (buttons.has_side)
+      paint_button(app, buttons.side,
+                   phase == xanatoo::DownloadPhase::Active ? "×" : "Dir");
   }
   xanatoo::sdl::set_clip_rect(app.sdl, nullptr);
   draw_client_scrollbar(app, w, max_scroll);
@@ -231,15 +299,19 @@ void click_downloads_panel(App& app, int mx, int my) {
   if (!entry) return;
   auto& d = *entry;
   const auto phase = d.phase.load(std::memory_order_acquire);
-  if (phase == xanatoo::DownloadPhase::Active && mx >= cx + cw - 58) {
+  const int step = row_height(app);
+  const int row = static_cast<int>((my - cy + w.scroll) / step);
+  const int ry = cy + static_cast<int>(row * step - w.scroll);
+  const DownloadButtons buttons = download_buttons(app, cx, cw, ry, step, phase);
+  if (phase == xanatoo::DownloadPhase::Active &&
+      buttons.has_side && in_column(mx, my, buttons.side, ry, step, cx + cw)) {
     d.cancel.store(true, std::memory_order_relaxed);
     flash_status(app, "Cancelling " + d.name);
   } else if (phase == xanatoo::DownloadPhase::Complete && !d.path.empty()) {
-    if (mx >= cx + cw - 58) {
+    if (buttons.has_side && in_column(mx, my, buttons.side, ry, step, cx + cw)) {
       open_folder(app, d.path);
     } else {
-      SDL_SetClipboardText(d.path.c_str());
-      flash_status(app, "Copied path: " + d.path);
+      open_finished_download(app, d);
     }
   } else if (phase == xanatoo::DownloadPhase::Failed) {
     flash_status(app, d.error);
@@ -307,6 +379,167 @@ void download_action(App& app, const std::string& action) {
   } else if (action == "copy-path") {
     SDL_SetClipboardText(d.path.c_str());
     flash_status(app, "Copied path: " + d.path);
+  }
+}
+
+namespace {
+
+struct PublishNote {
+  uint64_t token = 0;
+  xanatoo::PublishedDownload published;
+};
+
+std::mutex g_publish_mu;
+std::vector<PublishNote> g_publish_notes;
+std::atomic<uint64_t> g_publish_token{1};
+bool g_storage_asked = false;
+bool g_storage_denied_noted = false;
+uint32_t g_progress_note_ms = 0;
+uint32_t g_access_ms = 0;
+xanatoo::DownloadStorageAccess g_access = xanatoo::DownloadStorageAccess::Ask;
+
+}  // namespace
+
+void pump_download_publishing(App& app) {
+  std::vector<PublishNote> notes;
+  {
+    std::lock_guard<std::mutex> lock(g_publish_mu);
+    notes.swap(g_publish_notes);
+  }
+  std::vector<std::string> drop;
+  for (PublishNote& note : notes) {
+    for (const auto& entry : app.downloads) {
+      if (entry->publish_token != note.token) continue;
+      auto& d = *entry;
+      if (!note.published.ok) {
+        flash_status(app, note.published.error.empty()
+                              ? "Could not copy the download into Downloads"
+                              : note.published.error);
+      } else if (!note.published.path.empty() && note.published.path != d.path) {
+        drop.push_back(d.path);
+        d.path = std::move(note.published.path);
+        d.final_name = std::filesystem::path(d.path).filename().string();
+        if (d.final_name.empty()) d.final_name = "download";
+        flash_status(app, "Saved " + d.final_name);
+      } else if (note.published.path.empty()) {
+        flash_status(app, "Saved a copy to Downloads");
+      }
+      d.publish.store(xanatoo::DownloadPublish::Done);
+      break;
+    }
+  }
+  if (!drop.empty()) save_download_history(app);
+  for (const std::string& path : drop) {
+    if (download_path_open(app, path)) continue;
+    std::error_code ec;
+    std::filesystem::remove(path, ec);
+  }
+
+  const bool publish = xanatoo::platform_publishes_downloads();
+  if (!publish) {
+    for (const auto& entry : app.downloads) {
+      if (entry->phase.load(std::memory_order_acquire) ==
+              xanatoo::DownloadPhase::Complete &&
+          entry->publish.load() == xanatoo::DownloadPublish::Idle)
+        entry->publish.store(xanatoo::DownloadPublish::Done);
+    }
+    return;
+  }
+
+  bool pending = false;
+  for (const auto& entry : app.downloads) {
+    if (entry->phase.load(std::memory_order_acquire) ==
+            xanatoo::DownloadPhase::Complete &&
+        entry->publish.load() == xanatoo::DownloadPublish::Idle)
+      pending = true;
+  }
+  xanatoo::DownloadStorageAccess access = xanatoo::DownloadStorageAccess::Ready;
+  if (pending) {
+    const uint32_t now = xanatoo::sdl::ticks();
+    // The permission dialog stays up across frames. Ask Java again twice
+    // a second instead of on every refresh.
+    if (g_access_ms == 0 || now - g_access_ms >= 500) {
+      g_access = xanatoo::platform_download_storage();
+      g_access_ms = now;
+      if (g_access == xanatoo::DownloadStorageAccess::Ask && !g_storage_asked) {
+        g_storage_asked = true;
+        xanatoo::platform_request_download_storage();
+      } else if (g_access == xanatoo::DownloadStorageAccess::Denied &&
+                 !g_storage_denied_noted) {
+        g_storage_denied_noted = true;
+        flash_status(app,
+            "Allow storage access to put downloads in the Downloads folder");
+      }
+    }
+    access = g_access;
+  }
+
+  std::shared_ptr<xanatoo::DownloadProgress> active;
+  std::shared_ptr<xanatoo::DownloadProgress> saving;
+  for (auto it = app.downloads.rbegin(); it != app.downloads.rend(); ++it) {
+    const auto& entry = *it;
+    const auto phase = entry->phase.load(std::memory_order_acquire);
+    if (phase == xanatoo::DownloadPhase::Active && !active) active = entry;
+    if (phase != xanatoo::DownloadPhase::Complete) continue;
+    const auto state = entry->publish.load();
+    if (state == xanatoo::DownloadPublish::Running && !saving) saving = entry;
+    if (state != xanatoo::DownloadPublish::Idle) continue;
+    if (access == xanatoo::DownloadStorageAccess::Denied) {
+      entry->publish.store(xanatoo::DownloadPublish::Done);
+      continue;
+    }
+    if (access != xanatoo::DownloadStorageAccess::Ready) continue;
+    const uint64_t token = g_publish_token.fetch_add(1, std::memory_order_relaxed);
+    entry->publish_token = token;
+    entry->publish.store(xanatoo::DownloadPublish::Running);
+    if (!saving) saving = entry;
+    const std::string path = entry->path;
+    const std::string name = entry->final_name.empty() ? entry->name : entry->final_name;
+    const std::string mime = entry->mime;
+    const std::string url = entry->url;
+    try {
+      std::thread([token, path, name, mime, url] {
+        xanatoo::PublishedDownload published;
+        try {
+          published = xanatoo::platform_publish_download(path, name, mime, url);
+        } catch (const std::exception& ex) {
+          published.error = ex.what();
+        } catch (...) {
+          published.error = "could not publish the download";
+        }
+        std::lock_guard<std::mutex> lock(g_publish_mu);
+        g_publish_notes.push_back(PublishNote{token, std::move(published)});
+      }).detach();
+    } catch (const std::exception&) {
+      entry->publish.store(xanatoo::DownloadPublish::Done);
+      flash_status(app, "Could not copy the download into Downloads");
+    }
+  }
+
+  const uint32_t now = xanatoo::sdl::ticks();
+  if (active || saving) {
+    if (g_progress_note_ms != 0 && now - g_progress_note_ms < 500) return;
+    g_progress_note_ms = now;
+    const auto& d = *(active ? active : saving);
+    const uint64_t got = d.received.load(std::memory_order_relaxed);
+    const int64_t total = d.total.load(std::memory_order_relaxed);
+    int per_mille = -1;
+    if (active && total > 0) {
+      per_mille = static_cast<int>(std::min<uint64_t>(
+          got * 1000 / static_cast<uint64_t>(total), 1000));
+    }
+    const std::string detail =
+        !active ? "Saving"
+        : total > 0 ? xanatoo::transfer_bytes_label(got) + " / " +
+                          xanatoo::transfer_bytes_label(static_cast<uint64_t>(total))
+                    : xanatoo::transfer_bytes_label(got);
+    const std::string label = !d.final_name.empty() ? d.final_name : d.name;
+    xanatoo::platform_show_download_progress(label, detail, per_mille);
+    return;
+  }
+  if (g_progress_note_ms != 0) {
+    g_progress_note_ms = 0;
+    xanatoo::platform_hide_download_progress();
   }
 }
 

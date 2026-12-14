@@ -247,7 +247,7 @@ the document. See [docs/STYLESHEETS.md](docs/STYLESHEETS.md).
 | Drafts/revisions, folds, bookmarks, history and snapshots, reading trail, sessions, cookies | `$XDG_STATE_HOME/xanatoo/` |
 | Your style sheets and search engines (`search.sexp`) | `$XDG_DATA_HOME/xanatoo/` |
 | Images, thumbnails, media, EPUB import cache | `$XDG_CACHE_HOME/xanatoo/` |
-| Files downloaded from web links | `XDG_DOWNLOAD_DIR` / user Downloads folder ([details](docs/DOWNLOADS.md)) |
+| Files downloaded from web links | `XDG_DOWNLOAD_DIR` / user Downloads folder; Android uses the system Downloads collection ([details](docs/DOWNLOADS.md)) |
 
 Use `--config-dir`, `--state-dir`, `--user-data-dir`, or `--cache-dir` to
 redirect these. `--portable` keeps them under `userdata/` beside the
