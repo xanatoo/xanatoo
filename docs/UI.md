@@ -135,7 +135,10 @@ navigation rows any more.
   `search:<engine>:<query>`. A search's result page keeps its service's
   strip (`service_address`: the search's target, or for JSON engines the
   first service address among the engine's `sites`), with no section
-  marked.
+  marked. An Internet Archive search is the exception: the strip is built
+  from the search address itself (`archive_search_bar`), so Sort, Type and
+  In stay marked. A new query from that field keeps those choices; a query
+  from an item page starts over.
 - Date: the Wayback Machine's strip (`ServiceBar::snapshot_url` set) has a
   date field in place of the search; Enter opens the snapshot nearest the
   typed date (`wayback_ref_for_date`: 2015, 2015-03, 2015-03-01, …).

@@ -7,7 +7,9 @@
 //   search:<engine>:<query>     the results of <engine> for <query>
 //
 // The query is stored percent-encoded with '+' for spaces, so an address
-// never holds '#', '|' or blanks that locator.hpp would cut at. An engine is
+// never holds '#', '|' or blanks that locator.hpp would cut at. An Internet
+// Archive search may append ?sort=&type=&field= after the encoded words (a
+// typed '?' is %3F and stays in the words). See archive.hpp. An engine is
 // a URL template; fetching a search page fetches the expanded URL through
 // the ordinary dispatch (feed, web page, native ref), so results are
 // documents like any other and Back / bookmarks / session restore work.

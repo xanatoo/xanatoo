@@ -209,5 +209,94 @@ int main() {
   assert(has(ia_markdown("{}", "", {"nope", 1}), "# Not found"));
   assert(has(ia_markdown("garbage", "", {"nope", 1}), "# Not found"));
   assert(ia_mediatype("{}").empty());
+
+  // Search options: relevance by default, sort / type / field on the address.
+  {
+    const ArchiveSearch plain = parse_archive_search("Heavy+Metal+Vol.");
+    assert(plain.query == "Heavy Metal Vol." && plain.opts.sort.empty() &&
+           plain.opts.type.empty() && plain.opts.field.empty());
+    const std::string url = archive_search_url(plain);
+    assert(has(url, "user_query=Heavy%20Metal%20Vol."));
+    assert(!has(url, "sort="));
+    assert(archive_search_note(url) == "the best matches first");
+    assert(archive_search_ref("Heavy Metal Vol.", {}) == "search:archive:Heavy+Metal+Vol.");
+    assert(archive_search_ref("", {}).empty());
+  }
+  {
+    const ArchiveSearch s =
+        parse_archive_search("Heavy+Metal?sort=downloads&type=texts&field=title");
+    assert(s.query == "Heavy Metal" && s.opts.sort == "downloads" &&
+           s.opts.type == "texts" && s.opts.field == "title");
+    const std::string url = archive_search_url(s);
+    assert(has(url, "title%3A%28Heavy%20Metal%29"));
+    assert(has(url, "mediatype%3Atexts"));
+    assert(has(url, "sort=downloads%3Adesc"));
+    assert(archive_search_note(url) ==
+           "the most downloaded first, in the title, texts only");
+    assert(archive_search_ref(s.query, s.opts) ==
+           "search:archive:Heavy+Metal?sort=downloads&type=texts&field=title");
+  }
+  {
+    const ArchiveSearch bad = parse_archive_search("Heavy+Metal?sort=nope&type=texts");
+    assert(bad.opts.sort.empty() && bad.opts.type == "texts");
+    assert(!has(archive_search_url(bad), "sort="));
+    const ArchiveSearch kept =
+        parse_archive_search("Heavy+Metal?sort=downloads&sort=nope");
+    assert(kept.opts.sort == "downloads");
+    const ArchiveSearch qmark = parse_archive_search("Heavy+Metal%3F");
+    assert(qmark.query == "Heavy Metal?" && qmark.opts.sort.empty());
+    assert(has(archive_search_url(qmark), "user_query=Heavy%20Metal%3F"));
+  }
+  {
+    const ArchiveSearch fielded =
+        parse_archive_search("creator%3A%22Doe%2C+Jane%22?field=title");
+    assert(fielded.query == "creator:\"Doe, Jane\"");
+    const std::string url = archive_search_url(fielded);
+    assert(!has(url, "title%3A%28"));
+    assert(has(url, "creator%3A%22Doe%2C%20Jane%22"));
+  }
+  assert(archive_search_note(
+             "https://archive.org/advancedsearch.php?q=x&sort%5B%5D=downloads+desc") ==
+         "the most downloaded first");
+  assert(!archive_search_bar("ia:prelinger"));
+  assert(!archive_search_bar("search:archive:"));
+  {
+    const auto bar = archive_search_bar("search:archive:Heavy+Metal");
+    assert(bar && bar->id == "ia" && bar->rows.size() == 4);
+    assert(bar->rows[1].label == "Sort" && bar->rows[2].label == "Type" &&
+           bar->rows[3].label == "In");
+    bool relevance = false, downloads = false, radio = false;
+    for (const ServiceLink& l : bar->rows[1].links) {
+      if (l.text == "Relevance") {
+        assert(l.current);
+        relevance = true;
+      }
+      if (l.text == "Most downloaded") {
+        assert(l.ref == "search:archive:Heavy+Metal?sort=downloads" && !l.current);
+        downloads = true;
+      }
+    }
+    for (const ServiceLink& l : bar->rows[2].links)
+      if (l.text == "Radio") radio = l.ref == "search:archive:Heavy+Metal?type=radio";
+    assert(relevance && downloads && radio);
+  }
+  {
+    const auto bar =
+        archive_search_bar("search:archive:Heavy+Metal?sort=downloads&field=title");
+    assert(bar);
+    bool texts = false;
+    for (const ServiceLink& l : bar->rows[2].links)
+      if (l.text == "Texts") {
+        assert(l.ref ==
+               "search:archive:Heavy+Metal?sort=downloads&type=texts&field=title");
+        texts = true;
+      }
+    assert(texts);
+  }
+  {
+    const auto bar = archive_search_bar("search:archive:creator%3A%22Doe%22");
+    assert(bar && bar->rows.size() == 3);
+    assert(bar->rows[1].label == "Sort" && bar->rows[2].label == "Type");
+  }
   return 0;
 }

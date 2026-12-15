@@ -719,6 +719,19 @@ reported total when it exceeds the number of loaded replies.
   JavaScript. The HTML description is put into the parsed page afterwards
   (`ia_insert_description`). The `ia` search engine links to `ia:`. See
   `docs/ARCHIVE.md`.
+- Search (`search:archive:`) uses
+  `archive.org/services/search/beta/page_production/` with no sort, which
+  is the site's own relevance order. `?sort=&type=&field=` on the address
+  (parsed by `parse_archive_search`, fetched by `archive_search_url`)
+  change the order, the media type and which field the words must match.
+  `archive_search_bar` draws Sort, Type and In on the service strip for
+  that address only; `ia:` item pages keep the plain strip. A query that
+  already contains `:`, `"`, `(` or `)` is sent as written and has no In
+  row. Collection and uploader member lists stay on `advancedsearch` in
+  download order. A `search.sexp` replacement with id `archive` and kind
+  `archive` still uses this builder; its `url` is not fetched. The result
+  mapper reads `fields` on a page_production hit and the old `docs[]`
+  shape as well. No paging.
 
 ## PubMed Central (`pmc.hpp`)
 

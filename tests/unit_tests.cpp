@@ -7301,6 +7301,8 @@ void test_search() {
   EXPECT_EQ(search_ref("arxiv", "   "), "");
   EXPECT_EQ(search_ref("Bad", "x"), "");
   EXPECT_EQ(search_query_text(ref), "electron spin");
+  EXPECT_EQ(search_query_text("search:archive:Heavy+Metal?sort=downloads"), "Heavy Metal");
+  EXPECT_EQ(search_query_text("search:archive:Heavy+Metal%3F"), "Heavy Metal?");
   auto parsed = parse_search_ref(ref);
   EXPECT(parsed && parsed->engine == "arxiv" && parsed->query == "electron+spin");
 
@@ -7365,6 +7367,23 @@ void test_search() {
     EXPECT(plan && plan->kind == "wikipedia" && plan->query == "Olivia Newton-John");
     EXPECT(plan && plan->url.find("srsearch=Olivia+Newton-John&") != std::string::npos);
     EXPECT(!search_plan("search:nope:x", eng));
+  }
+  {
+    auto plain = search_plan("search:archive:Heavy+Metal+Vol.", eng);
+    EXPECT(plain && plain->kind == "archive" && plain->query == "Heavy Metal Vol.");
+    EXPECT(plain && plain->url.find("user_query=Heavy%20Metal%20Vol.") != std::string::npos);
+    EXPECT(plain && plain->url.find("sort=") == std::string::npos);
+    auto sorted = search_plan(
+        "search:archive:Heavy+Metal?sort=downloads&type=texts&field=title", eng);
+    EXPECT(sorted && sorted->query == "Heavy Metal");
+    EXPECT(sorted && sorted->url.find("title%3A%28Heavy%20Metal%29") != std::string::npos);
+    EXPECT(sorted && sorted->url.find("mediatype%3Atexts") != std::string::npos);
+    EXPECT(sorted && sorted->url.find("sort=downloads%3Adesc") != std::string::npos);
+    auto fielded = search_plan("search:archive:creator%3A%22Doe%22?field=title", eng);
+    EXPECT(fielded && fielded->url.find("title%3A%28") == std::string::npos);
+    EXPECT(fielded && fielded->url.find("creator%3A%22Doe%22") != std::string::npos);
+    auto unknown = search_plan("search:archive:Heavy+Metal?sort=nope", eng);
+    EXPECT(unknown && unknown->url.find("sort=") == std::string::npos);
   }
   EXPECT_EQ(search_target("search:mastodon-tag:space+opera", eng),
             "mastodon:mastodon.social/tags/spaceopera");  // space ""
@@ -7547,9 +7566,39 @@ void test_search_results() {
       "{\"response\":{\"numFound\":16292,\"docs\":[{\"creator\":[\"Rick Prelinger\",\"x\"],"
       "\"description\":[\"Films <b>from</b> the archive\"],\"identifier\":\"prelinger\","
       "\"mediatype\":\"collection\",\"title\":\"Prelinger Archives\"}]}}");
-  EXPECT(has(ia, "16292 items match"));
+  EXPECT(has(ia, "16292 items match, the best matches first."));
   EXPECT(has(ia, "[Prelinger Archives](ia:prelinger)"));
   EXPECT(has(ia, "collection · Rick Prelinger. Films from the archive"));
+  EXPECT(has(search_results_markdown(
+                 plan("archive",
+                      "https://archive.org/advancedsearch.php?q=x&sort%5B%5D=downloads+desc",
+                      "prelinger"),
+                 "{\"response\":{\"numFound\":1,\"docs\":[{\"identifier\":\"prelinger\","
+                 "\"title\":\"Prelinger Archives\"}]}}"),
+             "1 item matches, the most downloaded first."));
+  EXPECT(has(search_results_markdown(
+                 plan("archive",
+                      "https://archive.org/services/search/beta/page_production/"
+                      "?user_query=Heavy%20Metal",
+                      "Heavy Metal"),
+                 "{\"response\":{\"body\":{\"hits\":{\"total\":2,\"returned\":1,\"hits\":[{"
+                 "\"fields\":{\"identifier\":\"hm01\",\"title\":\"Heavy Metal Vol. 01\","
+                 "\"mediatype\":\"texts\",\"creator\":\"Magazine\","
+                 "\"description\":\"Issue <i>one</i>\",\"downloads\":40,"
+                 "\"date\":\"1977-04-01T00:00:00Z\"}}]}}}}"),
+             "2 items match, the best matches first."));
+  EXPECT(has(search_results_markdown(
+                 plan("archive",
+                      "https://archive.org/services/search/beta/page_production/"
+                      "?user_query=Heavy%20Metal",
+                      "Heavy Metal"),
+                 "{\"response\":{\"body\":{\"hits\":{\"total\":2,\"returned\":1,\"hits\":[{"
+                 "\"fields\":{\"identifier\":\"hm01\",\"title\":\"Heavy Metal Vol. 01\","
+                 "\"mediatype\":\"texts\",\"creator\":\"Magazine\","
+                 "\"description\":\"Issue <i>one</i>\",\"downloads\":40,"
+                 "\"date\":\"1977-04-01T00:00:00Z\"}}]}}}}"),
+             "[Heavy Metal Vol. 01](ia:hm01) — texts · Magazine · 1977-04-01 · "
+             "40 downloads. Issue one"));
 
   // Lemmy: native post refs on the engine's instance.
   const std::string lm = search_results_markdown(

@@ -1206,6 +1206,18 @@ void test_service_bars() {
   EXPECT_EQ(service_bar("mediaccc:")->name, "media.ccc.de");
   EXPECT_EQ(service_bar("ia:")->home, "ia:");
   EXPECT(service_bar("ia:prelinger").has_value());
+  EXPECT(service_bar("ia:prelinger")->rows.empty());
+  EXPECT_EQ(service_bar("search:archive:metal")->id, "ia");
+  EXPECT_EQ(bar_current("search:archive:metal"), "Relevance|All|Anywhere|");
+  EXPECT(bar_has("search:archive:metal", "search:archive:metal?sort=downloads"));
+  EXPECT(bar_has("search:archive:Heavy+Metal?sort=downloads&field=title",
+                 "search:archive:Heavy+Metal?sort=downloads&type=texts&field=title"));
+  {
+    const auto fielded = service_bar("search:archive:creator%3A%22Doe%22");
+    EXPECT(fielded && fielded->rows.size() == 3);
+    EXPECT(fielded && fielded->rows[1].label == "Sort" &&
+           fielded->rows[2].label == "Type");
+  }
   EXPECT_EQ(service_bar("github:")->home, "github:");
   EXPECT_EQ(service_bar("gitlab:")->home, "gitlab:");
   EXPECT_EQ(service_bar("gemini://geminiprotocol.net/docs/")->home,

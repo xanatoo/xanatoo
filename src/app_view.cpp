@@ -497,6 +497,9 @@ int edit_bar_h(App& app, const Pane& p) {
 std::string service_address(App& app, const std::string& address) {
   // A search of a service's engine belongs to that service.
   if (!xanatoo::is_search_ref(address)) return address;
+  // A search that describes its own strip (Internet Archive sort / type /
+  // field) keeps that address, so the current option stays marked.
+  if (xanatoo::service_bar(address)) return address;
   std::string target = xanatoo::search_target(address, app.search.engines);
   if (!target.empty()) return target;
   // A JSON engine (Hacker News via Algolia) fetches no page: the first
@@ -519,9 +522,12 @@ const xanatoo::ServiceBar* pane_service_bar(App& app, Pane& p) {
   if (!find_buf(app, p.buf)) return nullptr;
   std::string address = xanatoo::parse_locator(pane_address(app, p)).base;
   if (address != p.service_addr) {
-    p.service = xanatoo::service_bar(service_address(app, address));
-    if (p.service && xanatoo::is_search_ref(address))
-      for (xanatoo::ServiceRow& row : p.service->rows)  // a search: no section
+    const std::string shown = service_address(app, address);
+    p.service = xanatoo::service_bar(shown);
+    // A search that borrows its service's strip marks no section. One that
+    // is the strip's own address (Internet Archive options) keeps current.
+    if (p.service && xanatoo::is_search_ref(address) && shown != address)
+      for (xanatoo::ServiceRow& row : p.service->rows)
         for (xanatoo::ServiceLink& l : row.links) l.current = false;
     p.service_addr = std::move(address);
   }

@@ -14,6 +14,7 @@
 // The pure parts (ref parsing, JSON → Markdown) are tested offline in
 // tests/archive_tests.cpp; only ia_fetch touches the network.
 
+#include "xanatoo/service_bar.hpp"
 #include "xanatoo/types.hpp"
 
 #include <optional>
@@ -42,8 +43,35 @@ std::string ia_ref_from_web_url(std::string_view url);
 constexpr int kIaPageRows = 50;
 
 // Items listed per member page: the advancedsearch URL for a collection's
-// members, or an uploader's items.
+// members, or an uploader's items. Those lists stay in download order.
 std::string ia_members_url(const IaRef& r);
+
+// Options on a search:archive: address, after the encoded words:
+//   search:archive:Heavy+Metal?sort=downloads&type=texts&field=title
+// An empty string is the default: relevance, every media type, any field.
+// Relevance is archive.org's own ranking (title matches first).
+struct ArchiveSearchOpts {
+  std::string sort;   // downloads, week, added, published, title, creator
+  std::string type;   // texts, movies, audio, software, image, etree, …
+  std::string field;  // title, creator, subject, description
+};
+
+struct ArchiveSearch {
+  std::string query;  // the words, decoded, options removed
+  ArchiveSearchOpts opts;
+};
+
+// `raw_query` is the encoded query of the address, options included.
+ArchiveSearch parse_archive_search(std::string_view raw_query);
+// Address for these words and options. Empty when the words are blank.
+std::string archive_search_ref(std::string_view query, const ArchiveSearchOpts& opts);
+// The page_production URL the search engine fetches.
+std::string archive_search_url(const ArchiveSearch& search);
+// Clause after the result count: "the best matches first, texts only".
+std::string archive_search_note(std::string_view fetch_url);
+// Strip for a search:archive: address, with the current options marked.
+// nullopt for any other address (an item page keeps the plain strip).
+std::optional<ServiceBar> archive_search_bar(std::string_view address);
 std::string ia_metadata_url(const IaRef& r);
 
 // "texts" / "movies" / "audio" / "collection" … of a /metadata reply; "" when

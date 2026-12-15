@@ -5,6 +5,24 @@
 Items and collections open in xanatoo as `ia:ID`. For snapshots of
 websites, see the [Wayback Machine guide](wayback.md).
 
+## Search
+
+A search page's Internet Archive strip has three rows under the name:
+
+- **Sort** — Relevance (title matches first), Most downloaded, This week,
+  Date added, Date published, Title, Creator.
+- **Type** — All, Texts, Video, Audio, Software, Images, Live music,
+  Collections, Data, Radio, TV.
+- **In** — Anywhere, Title, Creator, Subject, Description. This row is
+  hidden when the query already names a field, such as a creator link
+  from an item page.
+
+A new search from the field on that page keeps the choices. Searching
+from an item page starts over at Relevance, every type, any field. The
+address remembers the choices
+(`search:archive:Heavy+Metal?sort=downloads&type=texts&field=title`).
+Results are the first 40 matches.
+
 ## Ted Nelson and hypertext
 
 The [Ted Nelson Archive](ia:tednelsonarchive) holds his papers, and

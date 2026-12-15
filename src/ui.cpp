@@ -18,6 +18,7 @@
 #include "xanatoo/reddit_credentials.hpp"
 #include "xanatoo/catalog_credentials.hpp"
 #include "xanatoo/reply.hpp"
+#include "xanatoo/archive.hpp"
 #include "xanatoo/search.hpp"
 #include "xanatoo/util.hpp"
 #include "xanatoo/wayback.hpp"
@@ -1525,7 +1526,19 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
                                        ImGuiInputTextFlags_EnterReturnsTrue)) {
             std::string_view q(buf);
             trim_ascii(q);
-            if (!q.empty()) open(search_ref(bar.search_engine, q));
+            if (!q.empty()) {
+              // An Internet Archive search keeps Sort / Type / In. An item
+              // page's address is not a search, so that field starts over.
+              std::string dest = search_ref(bar.search_engine, q);
+              if (bar.search_engine == "archive") {
+                ArchiveSearchOpts opts;
+                if (auto r = parse_search_ref(bar.address))
+                  opts = parse_archive_search(r->query).opts;
+                if (std::string kept = archive_search_ref(q, opts); !kept.empty())
+                  dest = std::move(kept);
+              }
+              open(dest);
+            }
           }
           ImGui::PopStyleVar();
           query = buf;

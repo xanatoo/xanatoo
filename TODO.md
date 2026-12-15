@@ -1,5 +1,15 @@
 # TODO — xanatoo
 
+## Status (2026-12-15) — Internet Archive search order
+
+- `search:archive:` now uses archive.org's own relevance order (title
+  matches first) instead of the most downloaded. The service strip on a
+  search page offers Sort, Type and In; the address keeps them
+  (`?sort=&type=&field=`). A new search from that field keeps the
+  choices. Collection and uploader member lists stay in download order.
+- Existing `search:archive:` bookmarks change from most-downloaded to
+  relevance. Still the first 40 hits, no paging.
+
 ## Status (2026-12-14) — LessWrong footnotes
 
 - Footnote marks in a LessWrong post (`<a href="#fn1">[1]</a>` into

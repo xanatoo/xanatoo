@@ -475,6 +475,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     const std::string target = service_address(app, sp.service_addr);
     bar.icon = address_icon(app, target);
     if (!bar.icon && !s.home.empty()) bar.icon = address_icon(app, s.home);
+    bar.address = sp.service_addr;
     bar.search_engine = xanatoo::engine_for_address(target, app.search.active);
     for (const auto& e : app.search.active)
       if (e.id == bar.search_engine) bar.search_name = e.name;

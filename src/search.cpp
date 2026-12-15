@@ -3,6 +3,7 @@
 
 #include "xanatoo/search.hpp"
 
+#include "xanatoo/archive.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/sexpr.hpp"
 #include "xanatoo/util.hpp"
@@ -154,10 +155,13 @@ std::vector<SearchEngine> builtin_table() {
        "https://export.arxiv.org/api/query?search_query=all:%s&max_results=50",
        "feed", "+AND+all:",
        {"arxiv.org"}},  // every word must match (a bare blank is OR)
+      // Kind archive does not expand this template: search_plan calls
+      // archive_search_url (relevance, plus sort / type / field on the
+      // address). The %s only satisfies the one-placeholder check.
       {"archive", "Internet Archive", "ia", "IA",
-       "https://archive.org/advancedsearch.php?q=%s&fl%5B%5D=identifier"
-       "&fl%5B%5D=title&fl%5B%5D=description&fl%5B%5D=mediatype"
-       "&fl%5B%5D=creator&sort%5B%5D=downloads+desc&rows=40&output=json",
+       "https://archive.org/services/search/beta/page_production/?user_query=%s"
+       "&hits_per_page=40&page=1"
+       "&fields=identifier,title,description,mediatype,creator,downloads,date",
        "archive", "+",
        {"ia:", "archive.org"}},
       // Published media: public, unauthenticated catalog APIs.
@@ -559,6 +563,17 @@ std::optional<SearchPlan> search_plan(std::string_view ref,
   if (!r) return std::nullopt;
   const SearchEngine* e = find_engine(engines, r->engine);
   if (!e) return std::nullopt;
+  // Options live after a raw '?' in the address (a typed '?' is %3F).
+  // The engine's URL template is not fetched: sort, type and field change the URL.
+  if (e->kind == "archive") {
+    const ArchiveSearch s = parse_archive_search(r->query);
+    if (s.query.empty()) return std::nullopt;
+    SearchPlan p;
+    p.query = s.query;
+    p.url = archive_search_url(s);
+    p.kind = e->kind;
+    return p;
+  }
   std::string url = e->url;
   const size_t at = url.find("%s");
   if (at == std::string::npos) return std::nullopt;
@@ -630,7 +645,12 @@ std::string engine_for_address(std::string_view address,
 
 std::string search_query_text(std::string_view ref) {
   auto r = parse_search_ref(ref);
-  return r ? search_decode(r->query) : std::string();
+  if (!r) return {};
+  // A raw '?' starts search options (archive sort / type / field). A typed
+  // '?' is stored as %3F and stays part of the words.
+  const size_t cut = r->query.find('?');
+  return search_decode(cut == std::string::npos ? std::string_view(r->query)
+                                                : std::string_view(r->query).substr(0, cut));
 }
 
 }  // namespace xanatoo

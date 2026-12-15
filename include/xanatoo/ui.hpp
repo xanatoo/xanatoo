@@ -454,6 +454,7 @@ struct UiServiceBar {
   std::vector<ServiceRow> rows;
   std::string search_engine;  // engine id; "" = no search field
   std::string search_name;
+  std::string address;        // the page address (keeps archive search options)
   std::string snapshot_url;   // ServiceBar::snapshot_url: a date field instead
   // Message order of the page (message_order.hpp): the chosen one and a
   // bit per MessageOrder the page offers; 0 = no order button.

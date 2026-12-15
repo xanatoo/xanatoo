@@ -6,7 +6,10 @@ Search is an address, not a widget in the document and not a panel.
 
 - **Address:** `search:<engine>:<query>`. The query is percent-encoded with
   `+` for blanks (`search.hpp`), so `#`, `|`, `//` and blanks never reach
-  `locator.hpp`. `search_ref(engine, typed text)` builds it.
+  `locator.hpp`. `search_ref(engine, typed text)` builds it. An Internet
+  Archive search may append `?sort=&type=&field=` after the encoded words
+  (a typed `?` is `%3F` and stays in the words). `search_plan` builds that
+  fetch itself and does not expand the engine's URL template.
 - **Fetch:** `fetch_page` expands the engine's URL template
   (`search_target`) and fetches that through the ordinary dispatch — feed,
   web page, Standard Ebooks list, native ref. The page keeps the `search:`
@@ -73,7 +76,7 @@ Search is an address, not a widget in the document and not a panel.
 |------|---------|-------------------|
 | `wikipedia` | Wikipedia en / de | `list=search` JSON → list with `wikipedia:` links (parentheses percent-encoded), matched words bold |
 | `hn` | Hacker News | Algolia JSON → story link + `hn:item?id=` thread link |
-| `archive` | Internet Archive | `advancedsearch … output=json`, most downloaded first → `ia:` links (`docs/ARCHIVE.md`) |
+| `archive` | Internet Archive | page_production, relevance by default; Sort / Type / In on the service strip → `ia:` links (`docs/ARCHIVE.md`) |
 | `gutendex` | Project Gutenberg | Gutendex JSON → `gutenberg.org/ebooks/N` (opens as epub) |
 | `lemmy` | Lemmy (lemmy.world) | `/api/v3/search` → `lemmy:host/post/N` |
 | `bluesky` | Bluesky | page kind: `bsky:search?query=…`, the native post list (docs/FORUMS.md) |

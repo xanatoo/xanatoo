@@ -365,6 +365,10 @@ std::optional<ServiceBar> ref_bar(std::string_view a) {
 std::optional<ServiceBar> service_bar(std::string_view address) {
   trim_ascii(address);
   if (address.empty()) return std::nullopt;
+  // A search:archive: address carries its own strip (Sort / Type / In).
+  // Returned before keep_form so those search: links stay search: links.
+  // An item page (ia:ID) keeps the plain strip from ref_bar.
+  if (auto search = archive_search_bar(address)) return search;
   std::optional<ServiceBar> bar;
   const bool web = is_web(address);
   if (auto snap = wayback_ref_from_snapshot_url(address)) {

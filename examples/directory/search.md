@@ -13,7 +13,7 @@ accepts `<keyword> <words>` as well; `?` is an alias for the default engine
 | `?` | *(default)* | whatever is set under Preferences → Default search engine |
 | `w` · `wd` | Wikipedia · Wikipedia (Deutsch) | article list with the matched words in bold; a click opens the native `wikipedia:` article |
 | `hn` | Hacker News | stories with points, link to the story and to the `hn:` comment thread |
-| `ia` | Internet Archive | items and collections, most downloaded first |
+| `ia` | Internet Archive | items and collections, best matches first; the strip sorts and limits them |
 | `pg` | Project Gutenberg | books by download count; a click downloads and opens the book |
 | `l` | Lemmy (lemmy.world) | posts that open as native `lemmy:` threads |
 | `bs` | Bluesky | recent posts, newest matching first, with pictures and comments links |

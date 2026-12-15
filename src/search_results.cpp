@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
 #include "xanatoo/search_results.hpp"
+#include "xanatoo/archive.hpp"
 #include "xanatoo/catalog_credentials.hpp"
 #include "xanatoo/http_status.hpp"
 
@@ -200,30 +201,41 @@ std::string map_hn(const SearchPlan& plan, std::string_view json) {
   return md;
 }
 
-// ---- Internet Archive: advancedsearch, output=json -----------------------
+// ---- Internet Archive: page_production, or advancedsearch output=json ----
 
 std::string map_archive(const SearchPlan& plan, std::string_view json) {
-  const auto docs = json_object_array_after_key(json, "docs");
+  // advancedsearch lists docs[]. page_production lists hits.hits[] and puts
+  // identifier / title / … under each hit's fields object. The first "hits"
+  // value is an object, so the array lookup skips it.
+  auto docs = json_object_array_after_key(json, "docs");
+  if (docs.empty()) docs = json_object_array_after_key(json, "hits");
   if (docs.empty()) return no_results("Internet Archive", plan);
   std::string md = header("Internet Archive", plan);
-  const int64_t total = json_int_field(json, "numFound");
+  int64_t total = json_int_field(json, "numFound");
+  if (total <= 0) total = json_int_field(json, "total");
   if (total > 0)
-    md += plural(total, "item matches", "items match") +
-          ", the most downloaded first.\n\n";
+    md += plural(total, "item matches", "items match") + ", " +
+          archive_search_note(plan.url) + ".\n\n";
   for (const std::string& d : docs) {
-    const std::string top = json_top_level(d);
+    const std::string fields(json_object_after_key(d, "fields"));
+    const std::string_view obj = fields.empty() ? std::string_view(d) : std::string_view(fields);
+    const std::string top = json_top_level(obj);
     const std::string id = json_str_field(top, "identifier");
     if (id.empty()) continue;
-    std::string title = first_string(d, "title");
+    std::string title = first_string(obj, "title");
     if (title.empty()) title = id;
     md += "- " + link(title, "ia:" + id);
     std::string meta;
     const std::string type = json_str_field(top, "mediatype");
     if (!type.empty()) meta += type;
-    const std::string by = first_string(d, "creator");
+    const std::string by = first_string(obj, "creator");
     if (!by.empty()) meta += (meta.empty() ? "" : " · ") + one_line(by, 60);
+    const std::string date = date_of(json_str_field(top, "date"));
+    if (!date.empty()) meta += (meta.empty() ? "" : " · ") + date;
+    if (const int64_t dl = json_int_field(top, "downloads"); dl > 0)
+      meta += (meta.empty() ? "" : " · ") + plural(dl, "download", "downloads");
     if (!meta.empty()) md += " — " + search_md_escape(meta);
-    const std::string desc = one_line(html_to_plain(first_string(d, "description")), 200);
+    const std::string desc = one_line(html_to_plain(first_string(obj, "description")), 200);
     if (!desc.empty()) md += ". " + search_md_escape(desc);
     md += "\n";
   }

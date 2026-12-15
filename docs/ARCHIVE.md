@@ -29,7 +29,14 @@ JSON → Markdown mapping (`ia_markdown`) are pure and tested offline in
   web toggle opens the same search on archive.org).
 - Creator, contributor and language link to `search:archive:FIELD:"VALUE"`, the
   date to `search:archive:date:…` (its year, month or day; a date in another
-  form stays text). Like any `archive` search: the 40 most downloaded, no paging.
+  form stays text). A fielded query is sent as written. A plain query is
+  ranked by archive.org's own relevance (title matches first). The service
+  strip on a search page offers Sort, Type and In; the address keeps them
+  after `?` (`sort`, `type`, `field`). The fetch is
+  `archive.org/services/search/beta/page_production/` (40 hits, no paging).
+  Collection and uploader member lists stay on `advancedsearch` in download
+  order. A `search.sexp` engine with id `archive` and kind `archive` uses
+  this builder; its `url` template is not fetched.
 - Description: HTML, so it does not go through the Markdown. `ia_markdown`
   writes a placeholder paragraph and `ia_insert_description` replaces it in the
   parsed document by the `html_append_blocks` nodes (bold, links, lists, tables,
@@ -58,7 +65,11 @@ JSON → Markdown mapping (`ia_markdown`) are pure and tested offline in
   `archive.org/download/ID/NAME` stays that URL, so an `.mp3` or video opens
   in the Media panel and a PDF / EPUB / image takes the usual viewer or
   download path.
-- The `ia` search engine's results link to `ia:ID`.
+- The `ia` search engine's results link to `ia:ID`. The result line names
+  the order and any type or field limit (`archive_search_note`). A
+  page_production hit is read from `fields`; an older `advancedsearch`
+  `docs[]` reply still maps, and a URL with `sort[]=downloads` still says
+  "the most downloaded first".
 
 ## Limits
 
