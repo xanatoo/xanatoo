@@ -589,21 +589,28 @@ void pt_pick_stream(const Json& v, VsVideoInfo& o) {
   const Json* lists = json_get(v, "streamingPlaylists");
   if (lists && lists->type == Json::Type::Array)
     for (const Json& p : lists->items) scan(json_get(p, "files"));
-  const Cand* best = nullptr;
+  // Copy the pick. Sorting `av` moves its elements, so a pointer into it
+  // would name a different file afterwards.
+  Cand best;
+  bool have = false;
   for (const Cand& c : av) {
-    if (!best) best = &c;
-    else if (c.res <= 720 ? (best->res > 720 || c.res > best->res) : (best->res > 720 && c.res < best->res))
-      best = &c;
+    if (!have) {
+      best = c;
+      have = true;
+    } else if (c.res <= 720 ? (best.res > 720 || c.res > best.res)
+                           : (best.res > 720 && c.res < best.res)) {
+      best = c;
+    }
   }
-  if (best) {
-    o.stream_url = best->url;
-    o.stream_label = best->label;
+  if (have) {
+    o.stream_url = best.url;
+    o.stream_label = best.label;
     std::sort(av.begin(), av.end(), [](const Cand& a, const Cand& b) {
       return a.res > b.res;
     });
-    o.streams.push_back({best->url, best->label, static_cast<int>(best->res)});
+    o.streams.push_back({best.url, best.label, static_cast<int>(best.res)});
     for (const Cand& c : av) {
-      if (c.url == best->url) continue;
+      if (c.url == best.url) continue;
       o.streams.push_back({c.url, c.label, static_cast<int>(c.res)});
     }
     return;
@@ -1039,19 +1046,20 @@ void dm_parse_qualities(const Json& reply, VsVideoInfo& o) {
     }
   }
   if (av.empty()) return;
-  const Cand* best = nullptr;
+  // Copy the pick. Sorting `av` moves its elements, so a pointer into it
+  // would name a different file afterwards.
+  Cand best = av[0];
   for (const Cand& c : av) {
-    if (!best) best = &c;
-    else if (c.height <= 720 ? (best->height > 720 || c.height > best->height)
-                             : (best->height > 720 && c.height < best->height))
-      best = &c;
+    if (c.height <= 720 ? (best.height > 720 || c.height > best.height)
+                        : (best.height > 720 && c.height < best.height))
+      best = c;
   }
-  o.stream_url = best->url;
-  o.stream_label = best->label;
-  o.streams.push_back({best->url, best->label, best->height});
+  o.stream_url = best.url;
+  o.stream_label = best.label;
+  o.streams.push_back({best.url, best.label, best.height});
   std::sort(av.begin(), av.end(), [](const Cand& a, const Cand& b) { return a.height > b.height; });
   for (const Cand& c : av) {
-    if (c.url == best->url) continue;
+    if (c.url == best.url) continue;
     o.streams.push_back({c.url, c.label, c.height});
   }
 }
@@ -1262,20 +1270,26 @@ VsVideoInfo ccc_parse_event(const Json& e) {
       }
     }
   }
-  const Rec* chosen = nullptr;
+  // Copy the pick. Sorting `vids` moves its elements, so a pointer into it
+  // would name a different file afterwards.
+  Rec chosen;
+  bool have = false;
   for (const Rec& r : vids)
-    if (r.score == best && (!chosen || r.height > chosen->height)) chosen = &r;
-  if (chosen) {
-    o.stream_url = chosen->url;
-    o.stream_label = chosen->label;
-    o.streams.push_back({chosen->url, chosen->label, chosen->height});
+    if (r.score == best && (!have || r.height > chosen.height)) {
+      chosen = r;
+      have = true;
+    }
+  if (have) {
+    o.stream_url = chosen.url;
+    o.stream_label = chosen.label;
+    o.streams.push_back({chosen.url, chosen.label, chosen.height});
   }
   std::sort(vids.begin(), vids.end(), [](const Rec& a, const Rec& b) {
     if (a.height != b.height) return a.height > b.height;
     return a.score > b.score;
   });
   for (const Rec& r : vids) {
-    if (chosen && r.url == chosen->url) continue;
+    if (have && r.url == chosen.url) continue;
     o.streams.push_back({r.url, r.label, r.height});
   }
   return o;

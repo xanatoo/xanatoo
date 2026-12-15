@@ -4,7 +4,9 @@ archive.org renders its pages with JavaScript, so they cannot be shown as web
 pages. `ia:` refs read the public JSON APIs instead: read-only, local-only, no
 account. Needs a network build (`XANATOO_HTTPS`).
 
-Code: `include/xanatoo/archive.hpp`, `src/archive.cpp`. Ref parsing and the
+Code: `include/xanatoo/archive.hpp`, `src/archive.cpp` (items),
+`src/archive_search.cpp` (the `search:archive:` address, linked beside
+`search.cpp`). Ref parsing and the
 JSON → Markdown mapping (`ia_markdown`) are pure and tested offline in
 `tests/archive_tests.cpp`; only `ia_fetch` touches the network.
 

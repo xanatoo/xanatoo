@@ -719,7 +719,9 @@ reported total when it exceeds the number of loaded replies.
   JavaScript. The HTML description is put into the parsed page afterwards
   (`ia_insert_description`). The `ia` search engine links to `ia:`. See
   `docs/ARCHIVE.md`.
-- Search (`search:archive:`) uses
+- Search (`search:archive:`, `src/archive_search.cpp`, linked beside
+  `search.cpp` so the small test binaries do not pull in the item
+  renderer) uses
   `archive.org/services/search/beta/page_production/` with no sort, which
   is the site's own relevance order. `?sort=&type=&field=` on the address
   (parsed by `parse_archive_search`, fetched by `archive_search_url`)
