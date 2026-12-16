@@ -180,7 +180,7 @@ void test_snapshot_refs() {
   EXPECT(p && p->id == id && p->url == "https://x.org/a?q=1#f");
   EXPECT(is_snapshot_ref(ref));
   EXPECT_EQ(live_address(ref), "https://x.org/a?q=1#f");
-  EXPECT_EQ(live_address(ref + "//id:x"), "https://x.org/a?q=1#f//id:x");
+  EXPECT_EQ(live_address(ref + "|id:x"), "https://x.org/a?q=1#f|id:x");
   EXPECT_EQ(live_address("https://x.org/"), "https://x.org/");
   // No nesting: wrapping a snapshot address wraps its live page.
   EXPECT_EQ(snapshot_ref_string(id, ref), ref);

@@ -2,9 +2,9 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
-// The `//gallery` view of a page (docs/PASSAGES.md "Gallery"): every image
+// The `|gallery` view of a page (docs/PASSAGES.md "Gallery"): every image
 // of the page (or of the cut before the pipe) as a grid of cards, and
-// `//gallery//item:N` one of them on its own. Pure: no SDL, no I/O.
+// `|gallery|item:N` one of them on its own. Pure: no SDL, no I/O.
 
 #include "xanatoo/types.hpp"
 
@@ -47,7 +47,7 @@ int gallery_item_index(std::string_view value, size_t count);
 std::string gallery_item_value(int index);
 
 // An http(s) address of an image file (by extension, `is_image_url`): it is
-// shown in the app as `URL//gallery//item:1`, never handed to the system
+// shown in the app as `URL|gallery|item:1`, never handed to the system
 // browser.
 bool is_image_address(std::string_view url);
 // The page of such an address: one Image node showing it, titled by its

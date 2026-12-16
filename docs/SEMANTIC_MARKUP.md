@@ -158,7 +158,7 @@ very different meanings:
 | `excerpt-of` | Open the exact source passage in its original context |
 
 Particularly important: `#id:` may **point** to a passage in a whole
-document, while `//id:` can **cut** to that passage. Keep those distinct
+document, while `|id:` can **cut** to that passage. Keep those distinct
 from the relation describing *why* the two things are connected. See
 [PASSAGES.md](PASSAGES.md). This is the natural home for lateral navigation
 and for relations between documents, not just links descending into them.

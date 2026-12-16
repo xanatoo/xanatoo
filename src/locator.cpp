@@ -373,17 +373,31 @@ Locator parse_locator(std::string_view address) {
     loc.point = parse_point(rest.substr(hash + 1));
     rest = rest.substr(0, hash);
   }
-  // Right to left: plain URLs have `//` of their own, the first thing that
-  // is no selector ends the chain. A longer run of slashes is a base that
-  // ends in '/' (a directory, `file:///pics/` + `//gallery`), unless the run
+  // Right to left: the first thing that is no selector ends the chain.
+  // `|` is the separator; URLs carry it only percent-encoded. `//` is the
+  // older spelling, still read so saved addresses keep working: plain URLs
+  // have `//` of their own, and a longer run of slashes is a base that ends
+  // in '/' (a directory, `file:///pics/` + `//gallery`), unless the run
   // follows the scheme (`file:///`, `https://`).
   while (true) {
-    const size_t at = rest.rfind("//");
-    if (at == std::string_view::npos || at == 0) break;
-    size_t run = at;
-    while (run > 0 && rest[run - 1] == '/') --run;
-    if (run == 0 || rest[run - 1] == ':') break;
-    auto sel = parse_selector(rest.substr(at + 2));
+    const size_t bar = rest.rfind('|');
+    const size_t slashes = rest.rfind("//");
+    size_t at = 0;
+    size_t width = 1;
+    if (bar != std::string_view::npos &&
+        (slashes == std::string_view::npos || bar > slashes)) {
+      at = bar;
+    } else if (slashes != std::string_view::npos) {
+      at = slashes;
+      width = 2;
+      size_t run = at;
+      while (run > 0 && rest[run - 1] == '/') --run;
+      if (run == 0 || rest[run - 1] == ':') break;
+    } else {
+      break;
+    }
+    if (at == 0) break;
+    auto sel = parse_selector(rest.substr(at + width));
     if (!sel) break;
     loc.pipes.insert(loc.pipes.begin(), std::move(*sel));
     rest = rest.substr(0, at);
@@ -395,7 +409,7 @@ Locator parse_locator(std::string_view address) {
 std::string format_locator(const Locator& loc) {
   std::string out = loc.base;
   for (const Selector& sel : loc.pipes) {
-    out += "//";
+    out += '|';
     out += format_selector(sel);
   }
   if (loc.point) {

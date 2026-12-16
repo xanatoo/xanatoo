@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-16) — `|` pipe separator
+
+- Passage pipes are spelled `page|id:x|text:…` instead of `page//id:x`.
+  URLs carry `|` only percent-encoded, so a cut no longer looks like part
+  of a URL path. `format_locator` writes `|`; `parse_locator` still reads
+  `//` (old bookmarks, history, links). `file_url` encodes a `|` in a file
+  name as `%7C`; a typed path splits at `|` as at `#`.
+- Markdown tables read GFM's `\|` (a `|` in a cell, also in link targets
+  and code) and write it for `|` in a cell.
+- Thumtoo's own pipes (`book.pdf//page:12`, `//archive:`) are unchanged.
+- Later: drop the `//` reading once saved addresses are migrated.
+
 ## Status (2026-12-15) — Internet Archive search order
 
 - `search:archive:` now uses archive.org's own relevance order (title

@@ -913,7 +913,7 @@ LinkTarget resolve_link(App& app, int pi, const std::string& href) {
       t.fragment = path.substr(hash);
       path.resize(hash);
     }
-    // t.url keeps the pipes: "other.md//id:ch3" opens as a cut.
+    // t.url keeps the pipes: "other.md|id:ch3" opens as a cut.
     xanatoo::Locator loc = xanatoo::parse_locator(path);
     // Relative links resolve beside the page's address; an import's own
     // files (extracted media) beside the derived Markdown it was read from.

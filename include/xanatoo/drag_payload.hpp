@@ -14,7 +14,7 @@
 namespace xanatoo {
 
 // The xanatoo address of the target, as typed in the address bar
-// (`hn:item?id=1`, `https://h/p//id:intro`, `/home/u/a.md`). One line UTF-8.
+// (`hn:item?id=1`, `https://h/p|id:intro`, `/home/u/a.md`). One line UTF-8.
 inline constexpr std::string_view kXanatooAddressMime =
     "application/x-xanatoo-address";
 

@@ -3,7 +3,7 @@
 
 // Collections: view-local layout / sort / card size per Collection node.
 // Clicking a card or an image shows it in the page's gallery view
-// (`//gallery//item:N`, app_gallery.cpp) in the same pane.
+// (`|gallery|item:N`, app_gallery.cpp) in the same pane.
 
 #include <algorithm>
 
@@ -38,7 +38,7 @@ CollectionView& view_of(App& app, const xanatoo::Document& doc, NodeId coll) {
   return it->second;
 }
 
-// The pipes before `//gallery` in the pane's address (its scope).
+// The pipes before `|gallery` in the pane's address (its scope).
 std::vector<xanatoo::Selector> gallery_scope(const Pane& p) {
   std::vector<xanatoo::Selector> out;
   for (const auto& s : p.locator.pipes) {

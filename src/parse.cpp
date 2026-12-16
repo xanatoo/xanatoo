@@ -1643,22 +1643,29 @@ Document parse_markup(std::string_view source) {
       if (doc.get(parent).kind != NodeKind::Table)
         table = doc.create(NodeKind::Table, parent);
 
+      // GFM: `\|` is a '|' of the cell (also inside code spans and link
+      // targets, as in a `page|id:x` address), unescaped before the inlines.
       auto split_cells = [](std::string_view row) {
         std::vector<std::string> cells;
         if (!row.empty() && row.front() == '|') row.remove_prefix(1);
-        if (!row.empty() && row.back() == '|') row.remove_suffix(1);
-        size_t start = 0;
+        if (!row.empty() && row.back() == '|' &&
+            !(row.size() >= 2 && row[row.size() - 2] == '\\'))
+          row.remove_suffix(1);
+        std::string cell;
         for (size_t p = 0; p <= row.size(); ++p) {
-          if (p == row.size() || row[p] == '|') {
-            std::string_view cell = row.substr(start, p - start);
-            while (!cell.empty() &&
-                   (cell.front() == ' ' || cell.front() == '\t'))
-              cell.remove_prefix(1);
-            while (!cell.empty() &&
-                   (cell.back() == ' ' || cell.back() == '\t'))
-              cell.remove_suffix(1);
-            cells.emplace_back(cell);
-            start = p + 1;
+          if (p + 1 < row.size() && row[p] == '\\' && row[p + 1] == '|') {
+            cell += '|';
+            ++p;
+          } else if (p == row.size() || row[p] == '|') {
+            std::string_view c = cell;
+            while (!c.empty() && (c.front() == ' ' || c.front() == '\t'))
+              c.remove_prefix(1);
+            while (!c.empty() && (c.back() == ' ' || c.back() == '\t'))
+              c.remove_suffix(1);
+            cells.emplace_back(c);
+            cell.clear();
+          } else {
+            cell += row[p];
           }
         }
         return cells;
@@ -2470,7 +2477,15 @@ case NodeKind::Table: {
             if (cell.kind != NodeKind::TableCell) continue;
             if (cell.level > 0) any_header = true;
             out += " ";
-            serialize_inlines(cell, out);
+            // A '|' of the cell (a link target, code) is `\|`; plain text
+            // comes escaped already.
+            std::string text;
+            serialize_inlines(cell, text);
+            for (size_t k = 0; k < text.size(); ++k) {
+              if (text[k] == '|' && (k == 0 || text[k - 1] != '\\'))
+                out += '\\';
+              out += text[k];
+            }
             out += " |";
           }
           out += "\n";

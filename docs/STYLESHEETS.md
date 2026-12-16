@@ -205,7 +205,7 @@ recolours every parent rule that uses `accent` (see `night-amber.xss`).
 `rule`, `transclusion`, `aside`, `infobox`, `property-name`, `property-value`,
 `article`, `page` (sheet of a PDF / DjVu /
 comic page: `background` = paper before tiles arrive, `border`, `space-after`;
-`docs/FIXED_LAYOUT.md`), `gallery` (the `//gallery` views: `background`
+`docs/FIXED_LAYOUT.md`), `gallery` (the `|gallery` views: `background`
 replaces the paper and margin behind the grid and the single image, `color`
 the ink of its count line and captions; `gallery_view_style`).
 

@@ -120,7 +120,7 @@ std::vector<xanatoo::ReadingVisible> visible_units(
                                   pane_paged(app, p), screen_cost);
 }
 
-// The single image of a `//gallery//item:N` view, as a visible unit: the
+// The single image of a `|gallery|item:N` view, as a visible unit: the
 // page's unit for that picture when it has one, else its own key.
 std::optional<xanatoo::ReadingVisible> gallery_unit(
     const Pane& p, const xanatoo::ReadingUnits& u) {

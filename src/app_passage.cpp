@@ -415,7 +415,7 @@ void apply_gallery_locator(App& app, int pi, xanatoo::Locator loc, bool keep) {
                               [](const xanatoo::Selector& s) {
                                 return s.kind == xanatoo::SelectorKind::Gallery;
                               });
-  // Before `//gallery`: the cut whose images it shows. After it: at most
+  // Before `|gallery`: the cut whose images it shows. After it: at most
   // one `item:N`.
   xanatoo::Locator scope;
   scope.pipes.assign(loc.pipes.begin(), g);

@@ -21,9 +21,10 @@ int main() {
   assert(file_url("/tmp/a.md") == "file:///tmp/a.md");
   assert(file_url("/tmp/a b#c?.md") == "file:///tmp/a%20b%23c%3F.md");
   assert(file_url("/tmp/100%.md") == "file:///tmp/100%25.md");
+  assert(file_url("/tmp/a|id:b.md") == "file:///tmp/a%7Cid:b.md");
   assert(file_url("/tmp/Grüße.md") == "file:///tmp/Grüße.md");
   assert(file_url("C:/x/y.md") == "file:///C:/x/y.md");
-  for (const char* p : {"/tmp/a b#c?.md", "/tmp/100%.md", "/d/", "/"})
+  for (const char* p : {"/tmp/a b#c?.md", "/tmp/100%.md", "/tmp/a|b", "/d/", "/"})
     assert(file_url_path(file_url(p)) == p);
 
   assert(looks_like_local_path("/a"));
@@ -41,6 +42,8 @@ int main() {
   assert(complete_typed_address("/tmp/a b.md", cwd) == "file:///tmp/a%20b.md");
   assert(complete_typed_address("./a.md#intro", cwd) ==
          "file:///home/u/docs/a.md#intro");
+  assert(complete_typed_address("./a.md|id:ch3#x", cwd) ==
+         "file:///home/u/docs/a.md|id:ch3#x");
   assert(complete_typed_address("./sub/", cwd) == "file:///home/u/docs/sub/");
   assert(complete_typed_address(".", cwd) == "file:///home/u/docs/");
   assert(complete_typed_address("..", cwd) == "file:///home/u/");

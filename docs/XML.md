@@ -126,7 +126,7 @@ anchors; `label` / `href` remain the human-facing references.
 Text is only allowed in text-bearing blocks. An importer that leaves inline
 text on a container node (a section, figure, …) produces a tree this format
 cannot hold: the exporter leaves that text out and reports the nodes
-(`serialize_xml`'s `unwritten`), and `//source-xml` shows a
+(`serialize_xml`'s `unwritten`), and `|source-xml` shows a
 warning naming them above the source, rather than failing or dropping it
 silently.
 

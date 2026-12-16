@@ -67,7 +67,7 @@ enum class BlockRole : uint8_t {
   Aside,          // text box beside the flow (in the page margin)
   Article,        // gap (space-before / -after) between articles on one page
   Page,           // fixed-layout page: gap after, sheet while loading, frame
-  Gallery,        // `//gallery` grid view: background (the paper), text colour
+  Gallery,        // `|gallery` grid view: background (the paper), text colour
   Metadata,       // bylines and related publication / activity details
   Infobox,
   PropertyName,
@@ -257,7 +257,7 @@ DocStyle builtin_style();
 void apply_style_source(DocStyle& style, std::string_view source,
                         const std::string& sheet_name = {});
 
-// The sheet as a `//gallery` grid view draws it: the gallery role's
+// The sheet as a `|gallery` grid view draws it: the gallery role's
 // background becomes the paper (no margin, no patterns) and its colour the
 // ink, which paragraphs, captions and plain / emphasised text then follow.
 DocStyle gallery_view_style(const DocStyle& base);

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
-// Gallery views (docs/PASSAGES.md "Gallery"): `page//gallery` shows the
+// Gallery views (docs/PASSAGES.md "Gallery"): `page|gallery` shows the
 // page's images as a grid of cards (a derived Collection document, built by
-// apply_gallery_locator in app_passage.cpp), `page//gallery//item:N` one of
+// apply_gallery_locator in app_passage.cpp), `page|gallery|item:N` one of
 // them filling the view. Everything here is per view: the single image is
 // drawn into the pane's rect, takes the pointer, wheel and touch inside it
 // and the keys while its view has the focus. Zoom and pan are view state,
@@ -155,7 +155,7 @@ void gallery_up(App& app, int pi) {
   navigate_pane(app, pi, to, true);
 }
 
-// The single image's grid: `//gallery#item:N`.
+// The single image's grid: `|gallery#item:N`.
 void gallery_grid(App& app, int pi) {
   Pane& p = app.panes[pi];
   if (!pane_image_view(p)) return;

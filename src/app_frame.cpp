@@ -5539,7 +5539,7 @@ static bool update_pane_raster(App& app, int i, int w, int h, float scroll) {
 // Text, selection and the three layers above, then the scrollbar.
 static void draw_pane_content(App& app, int i) {
   Pane& pane = app.panes[i];
-  if (pane_image_view(pane)) {  // `//gallery//item:N`: the picture alone
+  if (pane_image_view(pane)) {  // `|gallery|item:N`: the picture alone
     draw_gallery_image(app, i);
     draw_preview_badge(app, i);
     draw_load_indicator(app, i);

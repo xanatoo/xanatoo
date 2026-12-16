@@ -10,8 +10,8 @@ namespace xanatoo {
 
 // `file:` URLs ↔ local paths. Local pages are addressed as file:///abs/path
 // wherever an address is shown or stored; only the path reaches the file
-// system. Percent-encoded are '%', '#', '?', space and control bytes, so
-// the locator never mistakes a filename for a selector. UTF-8 stays as is.
+// system. Percent-encoded are '%', '#', '?', '|', space and control bytes,
+// so the locator never mistakes a filename for a selector. UTF-8 stays as is.
 
 inline bool is_file_url(std::string_view s) { return s.starts_with("file:"); }
 
@@ -65,7 +65,8 @@ inline std::string file_url(std::string_view abs_path) {
 #if defined(_WIN32)
     if (c == '\\') { out += '/'; continue; }
 #endif
-    if (c <= 0x20 || c == 0x7f || c == '%' || c == '#' || c == '?') {
+    if (c <= 0x20 || c == 0x7f || c == '%' || c == '#' || c == '?' ||
+        c == '|') {
       out += '%';
       out += kHex[c >> 4];
       out += kHex[c & 15];
@@ -95,9 +96,9 @@ inline bool looks_like_local_path(std::string_view s) {
 
 // An address typed into the URL bar, completed. An explicit local path —
 // "/", "./", "../", "." / "..", a Windows drive — becomes a file:// URL
-// (relative ones against `cwd`, which should be absolute; a '#' starts the
-// selectors as in any address). Text with a scheme ("gemini://…", "db:…",
-// "about:") stays, as does a leading '~' (left unexpanded), '#' or '?',
+// (relative ones against `cwd`, which should be absolute; a '|' or '#'
+// starts the selectors as in any address). Text with a scheme
+// ("gemini://…", "db:…", "about:") stays, as does a leading '~' (left unexpanded), '#' or '?',
 // other text with blanks
 // and the empty string. Anything else is a web host: "example.com/x",
 // "localhost:8080" → https://….
@@ -112,7 +113,7 @@ inline std::string complete_typed_address(std::string_view text,
   const bool explicit_path = text.front() == '/' || drive || text == "." ||
       text == ".." || text.starts_with("./") || text.starts_with("../");
   if (explicit_path) {
-    const size_t hash = text.find('#');
+    const size_t hash = text.find_first_of("|#");
     std::filesystem::path p(std::string(text.substr(0, hash)));
     if (!drive && p.is_relative())
       p = std::filesystem::path(std::string(cwd)) / p;

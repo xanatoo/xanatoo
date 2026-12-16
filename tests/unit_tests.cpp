@@ -2542,6 +2542,35 @@ void test_markup_blockquote_code_table() {
   // graceful degradation to paragraphs.
   EXPECT(ordered_items >= 2);
   (void)table;
+
+  // GFM `\|` in a cell: a cut address as link target, code, plain text.
+  {
+    const char* src =
+        "| A | B |\n"
+        "| --- | --- |\n"
+        "| [x](a.md\\|id:b) | `p\\|q` a\\|b |\n";
+    const Document t = parse_document(src, "t.md");
+    std::vector<const Node*> cells;
+    std::vector<NodeId> todo{t.root};
+    while (!todo.empty()) {
+      const Node& n = t.get(todo.back());
+      todo.pop_back();
+      if (n.kind == NodeKind::TableCell) cells.push_back(&n);
+      for (auto it = n.children.rbegin(); it != n.children.rend(); ++it)
+        todo.push_back(*it);
+    }
+    EXPECT_EQ(cells.size(), 4u);
+    if (cells.size() == 4) {
+      EXPECT(!cells[2]->spans.empty() &&
+             cells[2]->spans[0].href == "a.md|id:b");
+      std::string text;
+      for (const auto& sp : cells[3]->spans) text += sp.text;
+      EXPECT_EQ(text, "p|q a|b");
+    }
+    const std::string out = serialize_markup(t);
+    EXPECT(out.find("[x](a.md\\|id:b)") != std::string::npos);
+    EXPECT_EQ(serialize_markup(parse_document(out, "t.md")), out);
+  }
 }
 
 // List items take continuation lines (indented or lazy); inline markup
@@ -3842,10 +3871,10 @@ void test_nav_history_positions_and_forward_link() {
 
   // Replacing the point on a same-document URL preserves passage cuts,
   // which lets anchor jumps occupy distinct Back/Forward stops.
-  Locator current = parse_locator("hn:item?id=42//id:thread#id:101");
+  Locator current = parse_locator("hn:item?id=42|id:thread#id:101");
   const Locator destination = parse_locator("page#id:100");
   current.point = destination.point;
-  EXPECT_EQ(format_locator(current), "hn:item?id=42//id:thread#100");
+  EXPECT_EQ(format_locator(current), "hn:item?id=42|id:thread#100");
 }
 
 void test_history_context_menu_targets() {
@@ -5261,25 +5290,25 @@ void test_gallery() {
   using xanatoo::parse_locator;
   using xanatoo::SelectorKind;
 
-  // Address: `//gallery` and `//item:N`, scoped by the pipes before it.
-  xanatoo::Locator l = parse_locator("book.md//id:photos//gallery//item:3");
+  // Address: `|gallery` and `|item:N`, scoped by the pipes before it.
+  xanatoo::Locator l = parse_locator("book.md|id:photos|gallery|item:3");
   EXPECT_EQ(l.base, "book.md");
   EXPECT_EQ(l.pipes.size(), 3u);
   EXPECT(l.pipes[1].kind == SelectorKind::Gallery);
   EXPECT(l.pipes[2].kind == SelectorKind::Item);
   EXPECT_EQ(l.pipes[2].value, "3");
-  EXPECT_EQ(format_locator(l), "book.md//id:photos//gallery//item:3");
+  EXPECT_EQ(format_locator(l), "book.md|id:photos|gallery|item:3");
   // Up: image → straight to the cut it was the gallery of (the grid is
   // not a level of its own); grid at its card → the same.
   EXPECT(xanatoo::locator_up(l));
   EXPECT_EQ(format_locator(l), "book.md#photos");
-  l = parse_locator("book.md//id:photos//gallery#item:3");
+  l = parse_locator("book.md|id:photos|gallery#item:3");
   EXPECT(xanatoo::locator_up(l));
   EXPECT_EQ(format_locator(l), "book.md#photos");
-  l = parse_locator("book.md//gallery//item:2");
+  l = parse_locator("book.md|gallery|item:2");
   EXPECT(xanatoo::locator_up(l));
   EXPECT_EQ(format_locator(l), "book.md");
-  l = parse_locator("https://example.org/a//gallery");
+  l = parse_locator("https://example.org/a|gallery");
   EXPECT_EQ(l.base, "https://example.org/a");
   EXPECT(l.pipes.size() == 1 && l.pipes[0].kind == SelectorKind::Gallery);
   EXPECT(xanatoo::locator_up(l));
@@ -5541,7 +5570,7 @@ void test_data_addresses() {
   EXPECT(data_address_path("file:///etc/passwd").empty());
 
   const auto loc = xanatoo::parse_locator(
-      "datadir:docs/services/gemini.md//source-raw#id:gemini");
+      "datadir:docs/services/gemini.md|source-raw#id:gemini");
   EXPECT_EQ(loc.base, "datadir:docs/services/gemini.md");
   EXPECT(loc.has_selectors());
 }
@@ -5552,7 +5581,7 @@ void test_locator() {
   using xanatoo::parse_locator;
   using xanatoo::SelectorKind;
 
-  Locator l = parse_locator("book.md//id:ch3//text:the%20best,of%20times");
+  Locator l = parse_locator("book.md|id:ch3|text:the%20best,of%20times");
   EXPECT_EQ(l.base, "book.md");
   EXPECT_EQ(l.pipes.size(), 2u);
   EXPECT(l.pipes[0].kind == SelectorKind::Id);
@@ -5562,43 +5591,63 @@ void test_locator() {
   EXPECT(!l.point);
 
   for (const std::string_view name : {"source-raw", "source-xml"}) {
-    l = parse_locator("book.md//" + std::string(name));
+    l = parse_locator("book.md|" + std::string(name));
     EXPECT_EQ(l.base, "book.md");
     EXPECT_EQ(l.pipes.size(), 1u);
     EXPECT(xanatoo::is_source_pipe(l.pipes[0].kind));
     EXPECT_EQ(l.pipes[0].value, "");
-    EXPECT_EQ(format_locator(l), "book.md//" + std::string(name));
+    EXPECT_EQ(format_locator(l), "book.md|" + std::string(name));
     EXPECT(xanatoo::locator_up(l));
     EXPECT_EQ(format_locator(l), "book.md");
   }
-  l = parse_locator("https://example.org/p//source-raw");
+  l = parse_locator("https://example.org/p|source-raw");
   EXPECT_EQ(l.base, "https://example.org/p");
   EXPECT_EQ(l.pipes[0].kind, SelectorKind::SourceRaw);
-  EXPECT_EQ(format_locator(l), "https://example.org/p//source-raw");
-  l = parse_locator("book.md//source-xml");
+  EXPECT_EQ(format_locator(l), "https://example.org/p|source-raw");
+  l = parse_locator("book.md|source-xml");
   EXPECT_EQ(l.pipes[0].kind, SelectorKind::SourceXml);
   // The S-expression view is gone; its old addresses show the XML.
-  l = parse_locator("book.md//source-sexpr");
+  l = parse_locator("book.md|source-sexpr");
   EXPECT_EQ(l.pipes[0].kind, SelectorKind::SourceXml);
-  EXPECT_EQ(format_locator(l), "book.md//source-xml");
+  EXPECT_EQ(format_locator(l), "book.md|source-xml");
 
   // file: URLs stay whole; '#' in the path is %23.
-  l = parse_locator("file:///a/b%23c.md//id:ch3#id:x");
+  l = parse_locator("file:///a/b%23c.md|id:ch3#id:x");
   EXPECT_EQ(l.base, "file:///a/b%23c.md");
   EXPECT(l.pipes.size() == 1 && l.point);
   EXPECT_EQ(parse_locator("file:///").base, "file:///");
-  // A directory keeps its trailing '/': three slashes before the selector.
+  // A directory keeps its trailing '/'; '|' in a file name is %7C.
+  l = parse_locator("file:///a/pics/|gallery|item:2");
+  EXPECT_EQ(l.base, "file:///a/pics/");
+  EXPECT(l.pipes.size() == 2 && l.pipes[0].kind == SelectorKind::Gallery);
+  EXPECT_EQ(format_locator(l), "file:///a/pics/|gallery|item:2");
+  EXPECT_EQ(parse_locator("file:///a%7Cid:b.md").base, "file:///a%7Cid:b.md");
+  // '|' that starts no known selector stays in the base.
+  EXPECT_EQ(parse_locator("https://f.org/css?family=A|B").base,
+            "https://f.org/css?family=A|B");
+  l = parse_locator("https://f.org/css?family=A|B|id:x");
+  EXPECT_EQ(l.base, "https://f.org/css?family=A|B");
+  EXPECT_EQ(l.pipes.size(), 1u);
+
+  // The older `//` separator is still read (saved bookmarks, history) and
+  // written back as '|'. A longer run of slashes is a directory base.
+  l = parse_locator("book.md//id:ch3//text:a#id:x");
+  EXPECT_EQ(l.base, "book.md");
+  EXPECT_EQ(l.pipes.size(), 2u);
+  EXPECT_EQ(format_locator(l), "book.md|id:ch3|text:a#x");
+  l = parse_locator("book.md//id:ch3|text:a");
+  EXPECT_EQ(l.pipes.size(), 2u);
   l = parse_locator("file:///a/pics///gallery//item:2");
   EXPECT_EQ(l.base, "file:///a/pics/");
   EXPECT(l.pipes.size() == 2 && l.pipes[0].kind == SelectorKind::Gallery);
-  EXPECT_EQ(format_locator(l), "file:///a/pics///gallery//item:2");
+  EXPECT_EQ(format_locator(l), "file:///a/pics/|gallery|item:2");
   l = parse_locator("/a/pics///gallery");
   EXPECT_EQ(l.base, "/a/pics/");
   EXPECT(l.pipes.size() == 1 && l.pipes[0].kind == SelectorKind::Gallery);
   EXPECT_EQ(parse_locator("file:////gallery").base, "file:////gallery");
   EXPECT_EQ(parse_locator("https:///gallery").base, "https:///gallery");
 
-  l = parse_locator("map.png//rect:0.2,0.1,0.3,0.3#at:0.5,0.5");
+  l = parse_locator("map.png|rect:0.2,0.1,0.3,0.3#at:0.5,0.5");
   EXPECT_EQ(l.base, "map.png");
   EXPECT(l.pipes[0].kind == SelectorKind::Rect);
   EXPECT_EQ(l.pipes[0].value, "0.2,0.1,0.3,0.3");
@@ -5623,7 +5672,7 @@ void test_locator() {
        {"https://web.archive.org/web/2020/https://x.org/a", "file:///a/b.md",
         "/abs//double/slash.md", "hn:item?id=1", "gemini://host/id:1",
         "https://id:secret@host/", "book.pdf//page:12",
-        "a.zip//archive:b.jpg", "x//id:", "wikipedia:C#"}) {
+        "a.zip//archive:b.jpg", "x|id:", "x//id:", "a|b", "wikipedia:C#"}) {
     l = parse_locator(plain);
     EXPECT_EQ(l.base, plain);
     EXPECT(!l.has_selectors());
@@ -5631,14 +5680,14 @@ void test_locator() {
   }
 
   // Selectors after ordinary addresses, thumtoo pipes remain the base.
-  l = parse_locator("hn:item?id=1//id:x");
+  l = parse_locator("hn:item?id=1|id:x");
   EXPECT_EQ(l.base, "hn:item?id=1");
   EXPECT_EQ(l.pipes.size(), 1u);
   l = parse_locator("hn:item?id=42#id:101");
   EXPECT_EQ(l.base, "hn:item?id=42");
   EXPECT(l.point.has_value());
   if (l.point) EXPECT_EQ(l.point->value, "101");
-  l = parse_locator("https://a.org//b//path:0.1#c");
+  l = parse_locator("https://a.org//b|path:0.1#c");
   EXPECT_EQ(l.base, "https://a.org//b");
   EXPECT_EQ(l.pipes[0].value, "0.1");
   l = parse_locator("book.pdf//page:12#rect:0,0,1,1");
@@ -5646,18 +5695,18 @@ void test_locator() {
 
   // Round trips, with escapes where a value would break the address.
   for (const char* s :
-       {"a.md//id:b", "a.md//id:b#c", "a.md//id:b//path:0.2", "a.md#b",
-        "a.md#id:x:y", "a.md//text:a%2Cb,c#rect:0,0,.5,.5",
-        "a.md//id:a%2Fb%20c"}) {
+       {"a.md|id:b", "a.md|id:b#c", "a.md|id:b|path:0.2", "a.md#b",
+        "a.md#id:x:y", "a.md|text:a%2Cb,c#rect:0,0,.5,.5",
+        "a.md|id:a%2Fb%20c"}) {
     EXPECT_EQ(format_locator(parse_locator(s)), s);
   }
 
   // Up: last pipe becomes the point, the point goes.
-  l = parse_locator("a.md//id:b//id:c");
+  l = parse_locator("a.md|id:b|id:c");
   EXPECT(xanatoo::locator_up(l));
-  EXPECT_EQ(format_locator(l), "a.md//id:b#c");
+  EXPECT_EQ(format_locator(l), "a.md|id:b#c");
   EXPECT(xanatoo::locator_up(l));
-  EXPECT_EQ(format_locator(l), "a.md//id:b");
+  EXPECT_EQ(format_locator(l), "a.md|id:b");
   EXPECT(xanatoo::locator_up(l));
   EXPECT_EQ(format_locator(l), "a.md#b");
   EXPECT(xanatoo::locator_up(l));

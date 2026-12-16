@@ -69,7 +69,7 @@ see [docs/BRAINSTORM.md](docs/BRAINSTORM.md) and [TODO.md](TODO.md).
   PubMed Central papers (`pmc:`, search through Europe PMC) with their
   figures, view PDF, DjVu, and comic archives in a page viewer with pinch
   zoom and swipe page turns, import many other formats through Pandoc, and
-  view any page's images as a zoomable gallery (`page//gallery`). TeX math
+  view any page's images as a zoomable gallery (`page|gallery`). TeX math
   and MathML use an OpenType MATH font.
 - **Browse source code.** Source files open as highlighted code; **F12** or
   Ctrl+click goes to a definition through a language server or ctags, and
@@ -184,7 +184,7 @@ CMake commands, packaged assets, and the currently unsupported features.
 | JATS XML, `pmc:` | Journal articles with figures, references and MathML |
 | EPUB, DOCX, ODT | Native importers for reading, no Pandoc needed |
 | reStructuredText, LaTeX, and more | Read-only import through optional Pandoc |
-| Images and `:::collection` | Inline/block images, cards, thumbnails, `//gallery` view |
+| Images and `:::collection` | Inline/block images, cards, thumbnails, `\|gallery` view |
 
 The document language includes headings/sections/articles, nested lists and
 tasks, links and typed relations, tables, definition lists, figures, citations,
@@ -195,13 +195,13 @@ footnotes, margin asides, columns, transclusion, stretchtext, and `$…$` /
 Addresses can identify *part* of a document:
 
 ```text
-notes.md#id:introduction       whole document, passage marked
-notes.md//id:introduction      that section as the current view
-notes.md#text:hypertext        selected text, marked in context
-main.cpp#line:120              a line of a text or source file
-page.html//gallery             the page's images as a gallery
-notes.md//source-raw            original Markdown/HTML text
-notes.md//source-xml            live semantic tree as XML
+notes.md#id:introduction  whole document, passage marked
+notes.md|id:introduction  that section as the current view
+notes.md#text:hypertext   selected text, marked in context
+main.cpp#line:120         a line of a text or source file
+page.html|gallery         the page's images as a gallery
+notes.md|source-raw       original Markdown/HTML text
+notes.md|source-xml       live semantic tree as XML
 ```
 
 The `#text:` form accepts a richer quote/context selector as documented in

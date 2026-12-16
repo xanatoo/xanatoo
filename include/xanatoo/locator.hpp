@@ -13,7 +13,7 @@
 namespace xanatoo {
 
 // Addresses of passages, see docs/PASSAGES.md:
-//   base//selector//selector#selector
+//   base|selector|selector#selector
 // `//` cuts (the passage is shown as a document of its own), `#` points (the
 // whole thing, with the passage marked).
 
@@ -21,7 +21,7 @@ enum class SelectorKind : uint8_t {
   Id, Path, Text, Rect, At,
   SourceRaw, SourceXml,  // payload-free document-view pipes
   Gallery,  // payload-free: the images of what the pipes before it show
-  Item,     // item:N (1-based) of a gallery, after `//gallery`
+  Item,     // item:N (1-based) of a gallery, after `|gallery`
   Line,     // line:N or line:N-M (1-based) of a text / source file
 };
 

@@ -181,12 +181,12 @@ labelled passage, optionally narrowed to an excerpt.
 See `docs/PASSAGES.md`.
 
 **Address** — What the location field shows and what history and bookmarks
-store: `base//selector#selector`. A plain string, usable wherever a URL is.
+store: `base|selector#selector`. A plain string, usable wherever a URL is.
 
 **Base** — The part of an address before any selector. Only the base reaches
 buffers, caches and network fetches; selectors are view state.
 
-**Cut** — A view showing a passage *as* the document (`book.md//id:intro`).
+**Cut** — A view showing a passage *as* the document (`book.md|id:intro`).
 Edits in a cut are ordinary edits of the whole document.
 
 **Embed** — A cut placed inside another document: a `Transclude` node or an
@@ -199,8 +199,8 @@ rectangle). Session data, rebuilt when the document changes.
 shown, scrolled to the passage, with the passage marked. At most one, always
 last. A bare `#name` is a label.
 
-**Gallery view (`//gallery`)** — A view pipe that shows the images of a page
-(or a passage) as a grid of cards; `//gallery//item:N` shows one image on its
+**Gallery view (`|gallery`)** — A view pipe that shows the images of a page
+(or a passage) as a grid of cards; `|gallery|item:N` shows one image on its
 own with zoom, pan and stepping.
 
 **Locator** — The parsed form of an address: base, pipes and an optional
@@ -217,10 +217,10 @@ The part after the prefix mirrors the web path.
 **Passage** — A part of a document: a point, a text range, a node, a section,
 or a rectangle of an image.
 
-**Pipe (`//`)** — A selector segment that *cuts*: the result is the passage as
-a document of its own. Pipes apply left to right and are never sent to a
-server. Only known selector names count, so `https://web.archive.org/…//…`
-stays a URL.
+**Pipe (`|`)** — A selector segment that *cuts*: the result is the passage as
+a document of its own (`book.md|id:intro`). Pipes apply left to right and are
+never sent to a server. URLs carry `|` only percent-encoded, and only known
+selector names count. The older `//` spelling is still read.
 
 **Resolve: Exact / Moved / Lost** — The outcome of finding a stored passage
 again after its document changed. A lost bookmark is never deleted; its
@@ -230,7 +230,7 @@ stored quote is shown.
 (child index path), `text:prefix-,start,end,-suffix`, `rect:x,y,w,h`
 (fractions of an image), `at:x,y`, `item:N`, later `rev:ID`.
 
-**Source view (`//source-raw`, `//source-xml`)** — View transformations
+**Source view (`|source-raw`, `|source-xml`)** — View transformations
 showing a document's original bytes, or its current semantic tree as XML.
 Read-only and pane-local.
 

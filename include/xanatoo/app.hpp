@@ -495,9 +495,9 @@ struct PageView {
   xanatoo::PageMap map;
 };
 
-// The `//gallery` view of a pane (app_gallery.cpp, docs/PASSAGES.md
+// The `|gallery` view of a pane (app_gallery.cpp, docs/PASSAGES.md
 // "Gallery"): the images of the page, shown as a grid (Pane::source_doc, a
-// Collection of cards) or, with `//item:N`, one of them filling the view.
+// Collection of cards) or, with `|item:N`, one of them filling the view.
 // Valid while `buf` is the pane's buffer; use pane_gallery / pane_image_view.
 struct GalleryView {
   BufferId buf = kNoBuffer;
@@ -585,7 +585,7 @@ struct Pane {
   // The `#` point names a block (`#label`, `#path:…`), not text: its box is
   // framed instead of washing the letters (a comment with its header).
   xanatoo::NodeId mark_box = xanatoo::INVALID_NODE;
-  GalleryView gallery;                          // `//gallery` (source_doc)
+  GalleryView gallery;                          // `|gallery` (source_doc)
   BookmarkMarks bookmark_marks;
   AnnotationMarks annotation_marks;
   OpenTabLinks open_tab_links;
@@ -2923,7 +2923,7 @@ bool same_page(std::string_view a, std::string_view b);
 void apply_locator(App& app, int pi, xanatoo::Locator loc);
 // Cut the view to `node` (INVALID_NODE: the whole document).
 void set_pane_cut(App& app, Pane& p, xanatoo::NodeId node);
-// Address of view `p`'s page cut to `node` (page//id:… or page//path:…).
+// Address of view `p`'s page cut to `node` (page|id:… or page|path:…).
 std::string block_address(App& app, Pane& p, xanatoo::NodeId node);
 // The context menu's "Open …" verbs on app.context_blocks[index]: cut the
 // view it was opened in, or a new document window on the same buffer.
@@ -3183,10 +3183,10 @@ xanatoo::NodeId hovered_footnote(App& app, int pi);
 xanatoo::NodeId current_collection(App& app);
 // UiCommand::CollectionView: "grid" / "list" / "full", "small" / "medium" /
 // "large", "sort-doc" / "sort-name" / "sort-name-desc", "view" (the
-// collection's `//gallery`, at its first image).
+// collection's `|gallery`, at its first image).
 void collection_command(App& app, const std::string& arg);
 // Press on a collection card or image in pane `pi`: follow its link, or show
-// it in the pane's `//gallery//item:N`. True = consumed.
+// it in the pane's `|gallery|item:N`. True = consumed.
 bool click_collection_card(App& app, int pi, float lx, float my);
 // Link to an image (http(s) or a local file, `is_image_url`) in pane `pi`:
 // show it in the page's gallery. False (nothing done) when `href` is no
@@ -3201,8 +3201,8 @@ void note_collection_target(App& app, int pi, float lx, float my);
 std::vector<xanatoo::GalleryItem> page_gallery_items(App& app,
                                                      const xanatoo::Document& d,
                                                      xanatoo::NodeId scope);
-// apply_locator / refresh_pane_locator for an address with `//gallery`:
-// builds the grid document and resolves `//item:N` / `#item:N`. `keep`
+// apply_locator / refresh_pane_locator for an address with `|gallery`:
+// builds the grid document and resolves `|item:N` / `#item:N`. `keep`
 // keeps scroll and zoom (refresh of the same view).
 void apply_gallery_locator(App& app, int pi, xanatoo::Locator loc, bool keep);
 // The pane's gallery view, when it shows one.
@@ -3213,8 +3213,8 @@ bool pane_image_view(const Pane& p);
 // was of the whole page or one collection (the grid is the corner button /
 // `g`). "" when the pane shows no single image.
 std::string gallery_up_address(App& app, Pane& p);
-// Navigate pane `pi` to `//gallery//item:N` of the page it shows, with the
-// pipes `scope_pipes` before `//gallery` (a cut or a Collection).
+// Navigate pane `pi` to `|gallery|item:N` of the page it shows, with the
+// pipes `scope_pipes` before `|gallery` (a cut or a Collection).
 void open_gallery_item(App& app, int pi,
                        std::vector<xanatoo::Selector> scope_pipes, int index);
 // Single image: next / previous image (replaces the history entry).
@@ -3246,7 +3246,7 @@ void draw_context_image(App& app, const SDL_Rect& r, const std::string& src,
 // The grid's Up strip (top edge, hover highlight), over the drawn page.
 void draw_gallery_grid_chrome(App& app, int pi);
 void release_gallery_textures(App& app);
-// While alive, the layout engine and the renderer use the `//gallery` grid
+// While alive, the layout engine and the renderer use the `|gallery` grid
 // look (xanatoo::gallery_view_style of app.style) if `p` shows a gallery
 // grid; app.style again afterwards.
 struct GalleryStyleScope {

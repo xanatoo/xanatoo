@@ -592,7 +592,7 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `cache_dir()/thumbs/`, keyed by path + size + mtime); no resize handle.
 - `app_collection.cpp`: Collection menus (`UiCommand::CollectionView` +
   arg, context menu and View menu), click on a card → the collection's
-  `//gallery//item:N` in the same view (`open_gallery_item`, app_gallery.cpp).
+  `|gallery|item:N` in the same view (`open_gallery_item`, app_gallery.cpp).
 
 ## Site maps (`sitemap.hpp`)
 
@@ -730,7 +730,7 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   (`image_referer` in `view.conf`). A change retries failed remote downloads.
 - `Image::error` says why a picture is not ok: "file not found", the
   decoder's reason (`decode_error`), or the download's (HTTP status,
-  connect error, "not an image (text/html)"). The `//gallery` viewer and
+  connect error, "not an image (text/html)"). The `|gallery` viewer and
   the Context panel show it centred under "Cannot load image" and the
   address (`draw_image_wait`, app_gallery.cpp).
 - Layout probes thumbnail dimensions with `thumb_info`. Drawing requests
@@ -756,16 +756,16 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   pane raster. Tiny inline images get a 2 px progress bar while loading and
   a cross if they fail. Block and inline placeholders for failed images
   can be disabled through View → Show failed images (`show_failed_images`
-  in `view.conf`). The `//gallery` viewer shows the same progress bar and
+  in `view.conf`). The `|gallery` viewer shows the same progress bar and
   byte count (`draw_image_progress_bar`).
 - Layout draws block remote images from their `kRemoteThumbEdge` (1024)
   thumbnail (`layout_remote_image`), images in running text from
-  `kInlineThumbEdge` (512); a click shows it in the page's `//gallery`.
+  `kInlineThumbEdge` (512); a click shows it in the page's `|gallery`.
 - Links to images (`is_image_url`: a `has_image_fetch_scheme` URL or local
   path by extension)
-  show that image in the page's `//gallery` (`open_link_image`, checked
+  show that image in the page's `|gallery` (`open_link_image`, checked
   before split / external handling), never the system browser; one not
-  among the page's images opens as `URL//gallery//item:1`
+  among the page's images opens as `URL|gallery|item:1`
   (`is_image_address` / `image_url_document`, `gallery.hpp`).
 - An http(s) name is only a guess ("/wiki/File:X.jpg" is a web page): the
   answer's Content-Type decides. **URL cache** (`url_cache.hpp`): every
@@ -789,7 +789,7 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
     web fetcher loads it (`is_web_url` no longer excludes image names) and
     an `image/*` answer (`content_type_is_image`) becomes
     `image_url_document` read from the cache, shown as
-    `//gallery//item:1` (`finish_navigate`).
+    `|gallery|item:1` (`finish_navigate`).
   - Page galleries stay optimistic (`may_be_image`: anything not known as
     Other): the image worker downloads; a text/html answer is recorded and
     `gallery_image_was_page` sends views showing it to the page, replacing

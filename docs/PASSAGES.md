@@ -36,24 +36,24 @@ The verbs convert between them: selection → "Copy address", "Bookmark",
 
 Decision: both, with different meanings and the same selectors.
 
-- `//selector` **cuts**: the result is the passage, as a document of its own.
+- `|selector` **cuts**: the result is the passage, as a document of its own.
 - `#selector` **points**: the result is the whole thing, scrolled to the
   passage with the passage marked. This is what a fragment means on the web
   anyway.
 
 ```text
-book.md//id:intro                section as a document
-book.md#id:intro                 whole book, at the section, marked
-hn:item?id=42#id:101             discussion item, pointing to comment 101
-book.md#intro                    same; a bare fragment is a label (as today)
-book.md//id:ch3//text:the%20best,of%20times    range inside a section, cut
-book.md//id:ch3#text:the%20best,of%20times     section cut, range marked
-book.md//source-raw             source file bytes, shown as literal text
-book.md//source-xml             current semantic tree as restricted XML
-map.png//rect:0.2,0.1,0.3,0.3    crop, usable as an image anywhere
-map.png#rect:0.2,0.1,0.3,0.3     whole image, region framed
-doc.md//id:fig1//rect:0,0,.5,.5  crop of an image inside a document
-book.pdf//page:12#rect:…         thumtoo pipes keep working in the chain
+book.md|id:intro               section as a document
+book.md#id:intro               whole book, at the section, marked
+hn:item?id=42#id:101           discussion item, pointing to comment 101
+book.md#intro                  same; a bare fragment is a label (as today)
+book.md|id:ch3|text:the%20best,of%20times  range inside a section, cut
+book.md|id:ch3#text:the%20best,of%20times  section cut, range marked
+book.md|source-raw             source file bytes, shown as literal text
+book.md|source-xml             current semantic tree as restricted XML
+map.png|rect:0.2,0.1,0.3,0.3   crop, usable as an image anywhere
+map.png#rect:0.2,0.1,0.3,0.3   whole image, region framed
+doc.md|id:fig1|rect:0,0,.5,.5  crop of an image inside a document
+book.pdf//page:12#rect:…       thumtoo pipes keep working in the chain
 ```
 
 Rules:
@@ -78,13 +78,21 @@ Rules:
 - Payloads are percent-encoded (`/`, `#`, `?`, `|`, `%`, spaces). `text:`
   stays encoded in `Selector::value`, since its grammar splits on `,` and `-`
   first.
-- Only known selector names count as pipes. The parser strips
-  `//<known>:…` segments from the right end, because plain URLs contain `//`
-  (`https://web.archive.org/web/2020/https://x.org/`). Pipes are never sent to
-  a server.
+- The pipe separator is `|`. URLs may carry it only percent-encoded
+  (RFC 3986), so it cannot be mistaken for part of a URL path, as `//`
+  could (`https://web.archive.org/web/2020/https://x.org/`). Still, only
+  known selector names count as pipes: the parser strips `|<known>:…`
+  segments from the right end, and a stray `|` (`?family=A|B`) stays in the
+  base. Local paths spell a `|` of a file name `%7C` (`file_url`). Pipes are
+  never sent to a server.
+- `//` was the separator before; `parse_locator` still reads it (bookmarks,
+  history, links in saved documents), with the old rules: the scheme's
+  `//` and a longer run of slashes (`file:///pics///gallery`, a directory)
+  stay in the base. `format_locator` writes `|`.
+- In a Markdown table cell, a `|` of an address is written `\|` (GFM).
 - `#foo:bar` with an unknown name, or matching a label exactly, stays a label.
   HTML ids may contain colons.
-- Spelling follows thumtoo's Location model (`//page:12`). xanatoo needs its
+- Selector names follow thumtoo's Location model (`//page:12`). xanatoo needs its
   own small always-built parser: `XANATOO_THUMTOO` is optional and thumtoo's
   pipe kinds are a closed set. Thumtoo pipes are no selectors, so they stay in
   the base: `book.pdf//page:12#rect:…` has the base `book.pdf//page:12`.
@@ -116,7 +124,7 @@ Choices behind this:
   This follows the W3C Web Annotation quote selector and text fragments.
 - **`selector_for` picks the shortest robust form**: `id:` when the selection
   is exactly a labelled node, otherwise nearest enclosing label + `text:`
-  (`//id:ch3//text:…`). This keeps addresses short and makes matches local.
+  (`|id:ch3|text:…`). This keeps addresses short and makes matches local.
 - **Long ranges keep only start and end**, which is the reason for the
   text-fragment grammar over a full quote.
 - **`rect` uses fractions, not pixels**, because the image is seen at many
@@ -173,7 +181,7 @@ struct Extent {
 thing buffers, doc keys, drafts, caches and fetches see. All pipe parsing
 happens once, at the top of `navigate_pane`. Consequences:
 
-- `book.md` and `book.md//id:intro` share one `DocBuffer`. A cut needs no
+- `book.md` and `book.md|id:intro` share one `DocBuffer`. A cut needs no
   reload, and edits in a cut are ordinary edits of the document.
 - `is_*_url` dispatch never sees a pipe.
 - `Pane` holds the selectors (`locator`, valid while `locator_buf == buf`),
@@ -208,22 +216,22 @@ same thing, generalised:
 Section (the innermost one around the pointer), Open Block ▸ (the whole
 chain from the paragraph or the grip's block outwards, "Article · First
 Post", so nested articles are told apart), each also "in New Window", and
-Copy Block Address ▸. They navigate to `page//id:LABEL` (or `//path:…`,
+Copy Block Address ▸. They navigate to `page|id:LABEL` (or `|path:…`,
 `node_selector`), a history stop in the same view; hovering an item outlines
 its block. Tabs keep no view state of their own (a tab is a buffer), so the
 "new" variant is a document window on the same buffer, which keeps the cut.
 Helpers: `cut_blocks`, `block_kind_name`, `block_title` (locator.hpp),
 `open_context_block` / `block_address` (app).
 
-**Gallery.** `//gallery` is a view pipe like `//source-xml`: the pane shows
+**Gallery.** `|gallery` is a view pipe like `|source-xml`: the pane shows
 the images of what the pipes before it select (the whole page without any)
-instead of the page, `//gallery//item:N` one of them on its own.
+instead of the page, `|gallery|item:N` one of them on its own.
 
 ```text
-page//gallery                    every image of the page, as a grid of cards
-page//gallery//item:7            the 7th, filling the view (zoom, pan, step)
-page//id:photos//gallery         the images of that section or collection
-page//gallery#item:7             the grid, scrolled to the 7th card
+page|gallery            every image of the page, as a grid of cards
+page|gallery|item:7     the 7th, filling the view (zoom, pan, step)
+page|id:photos|gallery  the images of that section or collection
+page|gallery#item:7     the grid, scrolled to the 7th card
 ```
 
 - The items (`gallery_items`, `gallery.hpp`, pure) are the Image nodes and
@@ -243,7 +251,7 @@ page//gallery#item:7             the grid, scrolled to the 7th card
   wheel, touch (pinch, pan, swipe) and keys act on the view under the pointer
   or with the focus, so split views and document windows each have their own.
 - Clicking an image or a collection card in a page opens
-  `page//gallery//item:N` (a card: `page//<collection>//gallery//item:N`) in
+  `page|gallery|item:N` (a card: `page|<collection>|gallery|item:N`) in
   the same view, with a history entry; Back returns to the page. Stepping
   (←/→, swipe, edge zones) replaces that entry instead of adding one, so Back
   never walks through the images one by one. Single steps wrap around:
@@ -257,21 +265,21 @@ page//gallery#item:7             the grid, scrolled to the 7th card
   hovered): image → straight back to the
   page, scrolled to the image when the gallery was of the whole page or one
   collection (`gallery_up_address`); otherwise the page at what the gallery
-  was of (`page//id:photos//gallery` → `page#photos`). The grid is not a
+  was of (`page|id:photos|gallery` → `page#photos`). The grid is not a
   level on the way: the image view's top-right button (or `g`) opens it as
-  `page//gallery#item:N`, and Up from there goes to the page as well. View → Image Gallery
+  `page|gallery#item:N`, and Up from there goes to the page as well. View → Image Gallery
   (Ctrl+Alt+I) toggles it for what the view shows. When that view has
   pictures, the address bar shows the same action as a gallery icon.
 - An http(s) image address on its own (`is_image_address`) is a page of
   just that image (`image_url_document`) and opens as
-  `URL//gallery//item:1`: from the address bar, and for image links that are
+  `URL|gallery|item:1`: from the address bar, and for image links that are
   not among the page's images. Image addresses never go to the system
   browser.
 
 **Up.** `page_up_url` handles pipes before `up_url`:
 
 ```text
-book.md//id:ch3//text:x  →  book.md//id:ch3#text:x  →  book.md//id:ch3
+book.md|id:ch3|text:x  →  book.md|id:ch3#text:x  →  book.md|id:ch3
                          →  book.md#id:ch3  →  book.md  →  directory
 ```
 
@@ -285,7 +293,7 @@ Back returns to the cut through the normal per-view `nav` history.
 selection, in the `mark` colour of the page style. A `#text:` point marks its
 range. A `#id:` / `#label` / `#path:` point names a block, not text: its box is
 framed and lightly washed (`Pane::mark_box`, `mark_box_rect`; a message's card
-with its header), as a browser styles `:target`. A `//text:` pipe cuts to the
+with its header), as a browser styles `:target`. A `|text:` pipe cuts to the
 smallest block holding the range and marks the range in it, until slice 4
 clips the cut. A click in the view drops the text wash (`dismiss_text_marks`);
 the address keeps its `#…` and a framed block stays framed.
@@ -322,8 +330,8 @@ pane and the gallery's single-image view).
 - Remote pages get their `#fragment` when the fetch lands, marked as well.
 
 **Embed.** `Transclude` targets become Locators. Image `src` accepts a
-Locator, so `![](map.png//rect:…)` works. Since an embed always cuts, the
-existing `:::include path.md#Heading` keeps working and means `//id:Heading`.
+Locator, so `![](map.png|rect:…)` works. Since an embed always cuts, the
+existing `:::include path.md#Heading` keeps working and means `|id:Heading`.
 The `:excerpt` summary becomes a `text:` selector in the same way. A click on
 an embed opens the cut; Up from there is the context.
 
@@ -384,7 +392,7 @@ since Locators fit the existing URL-per-line format. Optional tab-separated
 `key=value` fields follow the URL, so old files stay valid:
 
 ```text
-book.md//id:ch3//text:the%20best,of%20times	title=Chapter 3	quote=…	rev=…	at=2026-10-31
+book.md|id:ch3|text:the%20best,of%20times	title=Chapter 3	quote=…	rev=…	at=2026-10-31
 ```
 
 `App::bookmarks` becomes `std::vector<Bookmark>`
@@ -426,7 +434,7 @@ Each is useful on its own. 1 to 3 are done:
 1. `parse_locator` / `format_locator` + unit tests, including the
    web.archive.org and `hn:item?id=1` cases. No behaviour change.
 2. `navigate_pane` splits the Locator; `#id:` on local and remote pages;
-   `//id:` as per-pane cut (Section Focus moved to `Pane`); `page_up_url`
+   `|id:` as per-pane cut (Section Focus moved to `Pane`); `page_up_url`
    steps; location bar and history carry the full address. Sections can then
    be bookmarked through the existing file format.
 3. `selector_for` / `resolve_selector` for `text:`; `Pane::marks`; bookmark a

@@ -391,7 +391,7 @@ void test_visits() {
   v.title = "X";
   v.window = "session/tab/1";
   const int64_t v1 = store_visit(v);
-  v.address = "https://a.example/y//id:intro";
+  v.address = "https://a.example/y|id:intro";
   v.time = 20;
   v.kind = VisitKind::Link;
   v.source = v1;
@@ -406,7 +406,7 @@ void test_visits() {
   // Visited links ask per page (base): the passage visit counts for /y.
   EXPECT(page_visited("https://a.example/x"));
   EXPECT(page_visited("https://a.example/y"));
-  EXPECT(!page_visited("https://a.example/y//id:intro"));
+  EXPECT(!page_visited("https://a.example/y|id:intro"));
   EXPECT(!page_visited("https://nowhere/"));
   EXPECT(!page_visited(""));
   auto rv = recent_visits(10);

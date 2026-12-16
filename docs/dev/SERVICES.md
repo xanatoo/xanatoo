@@ -653,7 +653,7 @@ reported total when it exceeds the number of loaded replies.
   `fourchan:`, not `4chan:`.
 - A thumbnail with a full-size original (4chan `s.jpg`, Bluesky `thumb` /
   `fullsize`) is an Image node with an empty Link span to the original, as
-  `html_min` does for `<a><img>`: a click and the `//gallery` show the
+  `html_min` does for `<a><img>`: a click and the `|gallery` show the
   original. Hovering such a block image sets `hover.href` to that link too,
   so the Context panel and status line name the original. `is_image_url`
   recognizes both extensionless Bluesky feed image URLs and URLs with format

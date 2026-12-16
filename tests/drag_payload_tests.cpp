@@ -33,7 +33,7 @@ size_t rank(std::string_view mime) {
 void test_drag_payload(int& passed, int& failed) {
   // Web addresses lose their passage selectors; refs become web pages.
   EXPECT(drag_url_for("https://example.org/a") == "https://example.org/a");
-  EXPECT(drag_url_for("https://example.org/a//id:intro") ==
+  EXPECT(drag_url_for("https://example.org/a|id:intro") ==
          "https://example.org/a");
   EXPECT(drag_url_for("gemini://example.org/") == "gemini://example.org/");
   EXPECT(drag_url_for("hn:item?id=42") ==
@@ -41,8 +41,8 @@ void test_drag_payload(int& passed, int& failed) {
   EXPECT(drag_url_for("/home/u/a b.md") == "file:///home/u/a%20b.md");
   EXPECT(drag_url_for("nostr:npub1xyz") == "nostr:npub1xyz");
 
-  const DragPayload p = make_drag_payload("hn:item?id=42//id:c7", "A <story>");
-  EXPECT(p.address == "hn:item?id=42//id:c7");
+  const DragPayload p = make_drag_payload("hn:item?id=42|id:c7", "A <story>");
+  EXPECT(p.address == "hn:item?id=42|id:c7");
   EXPECT(p.url == "https://news.ycombinator.com/item?id=42");
   EXPECT(drag_data(p, kXanatooAddressMime) == p.address);
   EXPECT(drag_data(p, "text/uri-list") == p.url + "\r\n");

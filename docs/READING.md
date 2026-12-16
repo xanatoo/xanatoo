@@ -150,7 +150,7 @@ default) makes them the reading speed whenever they differ by over 5 %
   bucket along its bottom (`draw_media_trail`). Speech clips (the Text to
   Speech panel) are left out: they have `heard`. Sampled even while the
   window is in the background, as listening goes on there.
-- **Images**: the single image view of `//gallery` credits the picture to
+- **Images**: the single image view of `|gallery` credits the picture to
   its page's trail (the page's `image:` unit when it has one, else a key of
   its own at the image cost); inline images are a fixed extra in their
   block.

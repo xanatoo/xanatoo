@@ -126,7 +126,7 @@ CREATE TABLE pages (            -- one row per base address
 CREATE TABLE visits (
   id INTEGER PRIMARY KEY,       -- insert-only
   page INTEGER NOT NULL REFERENCES pages,
-  address TEXT NOT NULL,        -- full address incl. //selector#anchor
+  address TEXT NOT NULL,        -- full address incl. |selector#anchor
   time INTEGER NOT NULL,        -- ms since epoch (UTC)
   leave_time INTEGER,           -- set when the view moves on (dwell time)
   source INTEGER REFERENCES visits, -- visit it was reached from, or NULL
@@ -348,7 +348,7 @@ CREATE INDEX observations_url ON observations(url, time);
   service pages (HN, Reddit, feeds) that never had raw HTML. That is the
   one bookmarks and passages compare against.
 - Local files: path + mtime + raw hash. Generated pages (`about:`,
-  `history:`, `//gallery`) get no observation.
+  `history:`, `|gallery`) get no observation.
 - A visit reloading an identical page (same `text_hash` and url) reuses the
   observation row instead of inserting another.
 - Recording point: where the fetch result becomes a buffer (`html_page.cpp`

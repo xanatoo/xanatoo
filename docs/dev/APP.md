@@ -39,8 +39,8 @@ behaviour is free functions ("systems") taking `App&`:
 | `app_speech.cpp` / `speech_synthesis.cpp` | speech cursor, sentence ranges, spoken/unspoken highlight and timeline; Follow centres the spoken line; its pane shows a red hatched track and a chevron thumb. Pull the thumb vertically past the release threshold to turn Follow off and continue dragging from the same reading position. The tooltip shows the gesture and progress; per-author voices (sentence speaker → `speech_cast.hpp`); structure cues (sentence role → tones, pauses and tempo spliced into the clip, `speech_cues.hpp`); Piper on Linux and system speech on Android; uses its own panel and shares the Media audio engine; keeps reading while its view shows another tab (`SpeechReader::away`) |
 | `app_audio.cpp` / `audio.cpp` | sound player (`App::audio`): links to MP3 / FLAC / Ogg Vorbis / WAV play from `navigate_pane`; worker load, SDL audio callback through `sdl::AudioOut`, controls in the Media panel (`WindowRole::Media`) and Go → Sound; see `docs/dev/CONTENT.md` "Audio" |
 | `media.cpp` / `media_ffmpeg.cpp` / `media_android.cpp` | video and backend audio formats (`media.hpp`): address tests, the decode-ahead pipe (`MediaPlayback`), FFmpeg (desktop) and MediaCodec (Android) sources; shown by `app_audio.cpp` in the Media panel; see `docs/dev/CONTENT.md` "Video" |
-| `app_collection.cpp` | collection view state (layout / size / sort), card and image-link clicks → the page's `//gallery//item:N` |
-| `app_gallery.cpp` / `gallery.cpp` | gallery views (`docs/PASSAGES.md` "Gallery"): `//gallery` grid is a derived Collection in `Pane::source_doc` (built by `apply_gallery_locator` in `app_passage.cpp`, items by pure `gallery_items`); `//gallery//item:N` draws one image into the pane rect with view-local zoom / pan (`Pane::gallery`, `pane_image_view`). Stepping replaces the history entry. No window-wide overlay. `Pane::has_images` (set with the layout, from `document_has_images`) puts a gallery icon in the address bar |
+| `app_collection.cpp` | collection view state (layout / size / sort), card and image-link clicks → the page's `\|gallery\|item:N` |
+| `app_gallery.cpp` / `gallery.cpp` | gallery views (`docs/PASSAGES.md` "Gallery"): `\|gallery` grid is a derived Collection in `Pane::source_doc` (built by `apply_gallery_locator` in `app_passage.cpp`, items by pure `gallery_items`); `\|gallery\|item:N` draws one image into the pane rect with view-local zoom / pan (`Pane::gallery`, `pane_image_view`). Stepping replaces the history entry. No window-wide overlay. `Pane::has_images` (set with the layout, from `document_has_images`) puts a gallery icon in the address bar |
 | `app_drafts.cpp` | unsaved edits → drafts in the revision store (`revstore.hpp`): autosave, restore on load (`attach_draft`), save / revert, `drafts:` page |
 | `app_about.cpp` | `about:` page (Help → About): services, document formats, images (thumtoo / libvips loaders, MuPDF / DjVu) and libraries of this build, gathered from the feature switches and runtime versions; `about_markdown` (`about.hpp`) formats it. New services and user-visible optional deps get an entry there |
 | `app_report.cpp` | startup report on stderr (gamepkgstd `LOGGING.md`): version / build / compiler, features, system, SDL / loader env, each library's runtime vs built-against version and the mapped file, video, renderer + GL strings, controllers with the mapping SDL applies, directories. New libraries get a line there too; choices made while loading (fonts, icons, style, ImGui render path) are logged where they are made, as `topic: details` on stderr |
@@ -169,7 +169,7 @@ The Services menu also uses that renderer, with icon names assigned alongside
 service targets in `app_frame.cpp`.
 The native document-window
 title context menu moves a specific window back (only `WindowRole::Document`).
-View source projections (`//source-raw`, `//source-xml`; the old `//source-sexpr` is an alias of `//source-xml`) are
+View source projections (`|source-raw`, `|source-xml`; the old `|source-sexpr` is an alias of `|source-xml`) are
 pane-local and switch in View → View Source; see `docs/UI.md`.
 SDL `DropText` and URL-shaped `DropFile` events navigate the specific view at
 the drop location via `drop_view_at` / `open_dropped_at` (`app_dragdrop.cpp`),
@@ -217,7 +217,7 @@ change (it needs the old layout): the top line of each view stays on its
 spot through the next `layout_panes`. To hold another spot, set
 `Pane::view_anchor` from `view_anchor_at` first (pinch: the text between the
 fingers). Pane width changes do this by themselves.
-An address is `base//selector#selector` (`locator.hpp`, `docs/PASSAGES.md`):
+An address is `base|selector#selector` (`locator.hpp`, `docs/PASSAGES.md`):
 pipes cut the view to a passage, `#` marks one in the whole page. Only the base
 reaches buffers, caches and fetches. Use `pane_address` for what a view shows,
 never `path_of`, where the address is shown or stored.

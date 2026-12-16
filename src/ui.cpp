@@ -5686,7 +5686,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     }
     if (!state.context_authors.empty()) ImGui::Separator();
     if (!state.context_blocks.empty()) {
-      // Cut the view to a block around the pointer (page//id:…); hovering
+      // Cut the view to a block around the pointer (page|id:…); hovering
       // an item washes its block in the page.
       const auto block_item = [&](const char* label, int index, UiCommand c) {
         if (ImGui::MenuItem(label)) {
