@@ -2489,9 +2489,9 @@ std::string media_panel_hover(App& app, int mx, int my) {
       if (app.speech.reopening) return "Waiting for the page (click: stop waiting)";
       if (app.speech.detached)
         return "Show the page again (reopened if closed) and keep the spoken text "
-               "in the center";
-      return speech_following(app) ? "Stop centering the spoken text"
-                                   : "Keep the spoken text in the center";
+               "in the upper third";
+      return speech_following(app) ? "Stop keeping the spoken text in the upper third"
+                                   : "Keep the spoken text in the upper third";
     case MediaPart::SpeechRate: return "Change speech speed";
     case MediaPart::SpeechVoice: return "Choose a speech voice";
     case MediaPart::Back: return "Back 10 seconds";

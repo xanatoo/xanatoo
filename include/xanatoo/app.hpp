@@ -2505,9 +2505,14 @@ void keep_view(App& app, Pane& p);
 void force_full_pane_layout(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p);
 void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
-// Place `caret`'s line on the vertical middle of the pane. Speech Follow
-// uses this so the spoken line does not sit on the bottom edge.
-void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret);
+// Where Speech Follow puts the spoken line, as a fraction of the view
+// height from the top. The upper third leaves more of the text still to
+// be read on screen than the text already heard.
+constexpr float kSpeechFollowPlace = 1.f / 3.f;
+// Place `caret`'s line at `place` of the pane height from the top (0.5 is
+// the vertical middle). Speech Follow passes `kSpeechFollowPlace`.
+void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret,
+                            float place = 0.5f);
 // Fill App::context_authors for the position `at` (else the passage
 // `fallback`) of the focused view; linked quotes are by the quoted author.
 void collect_context_authors(App& app, Pane& p, std::optional<xanatoo::Caret> at,

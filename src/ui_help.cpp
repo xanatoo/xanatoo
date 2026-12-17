@@ -622,7 +622,7 @@ const std::vector<UiHelpTopic> kTopics = {
      "Shows the sentence being read. Read from the document caret, or "
      "right-click a sentence and choose Read Aloud from Here. Seek in the passage and adjust volume, "
      "speed, and voice. The highlight fills as the sentence is spoken. "
-     "Use Follow to keep the spoken line in the center."},
+     "Use Follow to keep the spoken line in the upper third of the view."},
     {"@panel:media", "Media panel",
      "The player: a link to a sound or video file plays here, a video "
      "above the controls (click it to pause). Click or drag the bar to move "
@@ -680,10 +680,10 @@ const std::vector<UiHelpTopic> kTopics = {
      "and scrolling the page itself."},
     {"@scrollbar-follow", "Scrollbar (speech following)",
      "Text to Speech is reading this page with Follow on. Playback keeps "
-     "the spoken line in the centre, so the thumb moves on its own. The "
-     "hatch on the track marks that. Drag the thumb or scroll to look "
-     "around; the line is centred again while speech plays. Turn Follow "
-     "off on the speech panel to leave the page where you put it."},
+     "the spoken line in the upper third, so the thumb moves on its own. "
+     "The hatch on the track marks that. Drag the thumb or scroll to look "
+     "around; the line returns to the upper third while speech plays. Turn "
+     "Follow off on the speech panel to leave the page where you put it."},
     {"@scroll-marker", "Scrollbar marker",
      "Vertical lines beside the scrollbar show the span of selected text, "
      "saved highlights, notes with text ranges and find matches. Half-triangles "

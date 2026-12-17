@@ -886,7 +886,8 @@ void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret) {
   ensure_virtual_layout(app, p);
 }
 
-void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret) {
+void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret,
+                            float place) {
   auto yopt = caret_doc_y(app, p, caret);
   if (!yopt) {
     force_full_pane_layout(app, p);
@@ -901,14 +902,16 @@ void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret) {
   const float lh = static_cast<float>(layout_fonts(app, p.layout).regular.line_height());
   // `y` is the baseline. Shift toward the visual middle of the line.
   const float line_mid = *yopt - lh * 0.35f;
-  const float next = std::clamp(line_mid - view_h * 0.5f, 0.f, pane_max_scroll(app, p));
+  // `place` is how far down the view the line sits (0 at the top).
+  const float next =
+      std::clamp(line_mid - view_h * place, 0.f, pane_max_scroll(app, p));
   if (std::abs(next - p.scroll_y) < 1.f) return;
   const float previous = p.scroll_y;
   p.view_anchor.reset();
   p.scroll_y = next;
   // A jump re-virtualizes. A one-line follow step inside the band does not.
-  // Blank space past the last line (so the end can sit in the center) is
-  // not a reason to lay the document out again.
+  // Blank space past the last line (Follow's pad, so the end can sit at
+  // its place) is not a reason to lay the document out again.
   const bool padding = next + view_h > p.layout.content_height + 1.f &&
                        p.materialised_bottom + 1.f >= p.layout.content_height;
   if (std::abs(next - previous) > view_h * 0.5f) app.needs_layout = true;
@@ -985,11 +988,12 @@ float pane_max_scroll(App& app, const Pane& p) {
     return std::max(0.f, p.layout.content_height - static_cast<float>(p.h));
   const float view_h = static_cast<float>(p.h);
   // Follow needs room past the last line, or the end of a passage can only
-  // sit on the bottom edge. Other scrolling keeps the usual small pad.
+  // sit on the bottom edge. The spoken line sits at kSpeechFollowPlace, so
+  // the pad is the rest of the view. Other scrolling keeps the small pad.
   float tail = 40.f;
   const auto& speech = app.speech;
   if (speech_following(app) && speech.view >= 0 && speech.view < kMaxViews && &app.panes[speech.view] == &p)
-    tail = std::max(tail, view_h * 0.5f);
+    tail = std::max(tail, view_h * (1.f - kSpeechFollowPlace));
   return std::max(0.f, p.layout.content_height - view_h + tail);
 }
 

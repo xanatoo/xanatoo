@@ -1,5 +1,12 @@
 # TODO — xanatoo
 
+## Status (2026-12-17) — Speech Follow in the upper third
+
+- Follow places the spoken line one third of the way down the source
+  view (`kSpeechFollowPlace`), and leaves two thirds of a view of space
+  past the last line so the end of a passage can sit there too. Other
+  uses of `scroll_caret_to_center` stay on the vertical middle.
+
 ## Status (2026-12-17) — touch scroll speed
 
 - A touch fling takes its speed from the finger event's own timestamp.

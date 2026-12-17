@@ -212,7 +212,7 @@ void show_cursor(App& app) {
   const Selection read = speech_spoken(app, speech.view);
   const Caret caret = read.empty() ? speech.sentences[speech.current].range.anchor
                                    : read.focus;
-  scroll_caret_to_center(app, pane, caret);
+  scroll_caret_to_center(app, pane, caret, kSpeechFollowPlace);
 }
 
 // The sentences view `pi` reads, from `origin` on: `start` is the first
@@ -596,9 +596,10 @@ void update_speech(App& app, bool visible) {
       load_speech_clip(app);
     }
   }
-  // Follow keeps the spoken line in the middle while playback runs, including
-  // within a sentence as the clip advances. Paused, the view stays where the
-  // user scrolls it; seeking and turning Follow on still centre once.
+  // Follow keeps the spoken line in the upper third while playback runs,
+  // including within a sentence as the clip advances. Paused, the view stays
+  // where the user scrolls it; seeking and turning Follow on still place it
+  // once.
   if (visible && shown && s.playing && speech_following(app)) show_cursor(app);
 }
 

@@ -255,7 +255,7 @@ AboutSection sound() {
       "Play and Pause control it. The panel shows the sentence being read. "
       "Drag the estimated timeline to jump through the passage. "
       "The highlight fills as the sentence is spoken. "
-      "Use Follow to keep the spoken line in the center. "
+      "Use Follow to keep the spoken line in the upper third of the view. "
       "Use Speed and Voice to change how the text is read. ";
 #if defined(__ANDROID__)
   speech += "No Xanatoo setting is required. Android 5.1 and later use "
