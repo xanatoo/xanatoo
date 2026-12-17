@@ -273,11 +273,15 @@ struct FootnoteOverlay {
 // (the scrollbar strip is the rightmost kSbW of it).
 // A document position and where in its view it is to stay while the page
 // changes around it (zoom, reflow, images arriving). `view_y` is the
-// position's baseline relative to the pane content.
+// position's baseline relative to the pane content. `doc_y` is that
+// baseline in the document when the anchor was taken. A touch pan or fling
+// keeps its own scroll and adds only the change in `doc_y`; every other
+// relayout puts the position back at `view_y`.
 struct ViewAnchor {
   BufferId buf = kNoBuffer;
   xanatoo::Caret pos;
   float view_y = 0.f;
+  float doc_y = 0.f;
 };
 
 // Scrollbar ticks of a pane: section / heading positions and, on demand,
@@ -960,9 +964,13 @@ struct Touch {
   Dock swipe_dock = Dock::None;
   bool ui_moved = false;   // motion on ImGui chrome cancels the long press
   int pane = 0;
-  // Pan velocity (scroll px/s) and the fling that continues it.
+  // Pan velocity (scroll px/s, positive increases scroll_y) and the fling
+  // that continues it. `pending_dy` is finger motion (positive down) newer
+  // than `velocity_ticks`. Both tick fields are the touch event's time.
   float velocity = 0.f;
+  float pending_dy = 0.f;
   Uint32 last_move_ticks = 0;
+  Uint32 velocity_ticks = 0;
   bool flinging = false;
   Uint32 fling_ticks = 0;
   // Pinch: finger distance, body size and the text between the fingers when

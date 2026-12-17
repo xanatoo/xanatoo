@@ -1,5 +1,15 @@
 # TODO — xanatoo
 
+## Status (2026-12-17) — touch scroll speed
+
+- A touch fling takes its speed from the finger event's own timestamp.
+  Samples closer than 4 ms share one estimate, so a relayout that handles
+  a queued burst at once no longer divides by a 1 ms processing gap, and
+  the 80 ms rest test uses that same clock.
+- While the finger or the fling is scrolling a pane, a relayout (images
+  arriving, the virtual band moving) keeps the gesture's scroll delta and
+  adds only the anchored caret's document-y change.
+
 ## Status (2026-12-16) — `|` pipe separator
 
 - Passage pipes are spelled `page|id:x|text:…` instead of `page//id:x`.

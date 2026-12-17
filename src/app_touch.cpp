@@ -29,6 +29,7 @@
 #include "xanatoo/layout.hpp"
 #include "xanatoo/theme.hpp"
 #include "xanatoo/touch_gutter.hpp"
+#include "xanatoo/touch_scroll.hpp"
 
 namespace xanatoo::app {
 
@@ -40,6 +41,28 @@ constexpr Uint32 kFlingMaxIdleMs = 80;  // finger rested → no fling
 constexpr float kFlingMinSpeed = 60.f;  // px/s to start a fling
 constexpr float kFlingStopSpeed = 15.f;
 constexpr float kFlingTau = 0.4f;  // s; velocity decays as exp(-t/tau)
+
+void clear_pan_velocity(Touch& t) {
+  t.velocity = 0.f;
+  t.pending_dy = 0.f;
+}
+
+// Event-clock gap. A backwards or enormous step (clock wrap) is not a
+// sample interval; treat it as a long pause.
+int event_gap_ms(Uint32 later, Uint32 earlier) {
+  const Uint32 d = later - earlier;
+  if (d > 10000u) return 10000;
+  return static_cast<int>(d);
+}
+
+// Speed from the touch event's timestamp. Handling time includes the
+// relayout that queued these samples, so it is not the sample interval.
+void note_pan_velocity(Touch& t, float dy, Uint32 event_ms) {
+  const int window = event_gap_ms(event_ms, t.velocity_ticks);
+  if (fling_fold_sample(t.velocity, t.pending_dy, dy, window))
+    t.velocity_ticks = event_ms;
+  t.last_move_ticks = event_ms;
+}
 
 TouchPoint* find_finger(Touch& t, SDL_FingerID id) {
   for (int i = 0; i < t.count; ++i)
@@ -154,7 +177,7 @@ bool begin_gutter_drag(App& app) {
   if (t.mode == TouchMode::Direct || t.mode == TouchMode::Select)
     cancel_press(app);
   t.flinging = false;
-  if (t.mode == TouchMode::Pan) t.velocity = 0.f;
+  if (t.mode == TouchMode::Pan) clear_pan_velocity(t);
   const float mx = (a.x + b.x) * 0.5f, my = (a.y + b.y) * 0.5f;
   t.gutter_dx = static_cast<float>(g->first) + 0.5f - mx;
   t.gutter_dy = static_cast<float>(g->second) + 0.5f - my;
@@ -195,7 +218,7 @@ Dock hidden_dock_at_edge(const App& app, float x) {
 void begin_gesture(App& app, float x, float y) {
   Touch& t = app.touch;
   t.flinging = false;
-  t.velocity = 0.f;
+  clear_pan_velocity(t);
   t.start_x = x;
   t.start_y = y;
   t.start_ticks = xanatoo::sdl::ticks();
@@ -321,6 +344,7 @@ void begin_select(App& app) {
 void begin_pinch(App& app) {
   Touch& t = app.touch;
   t.flinging = false;
+  clear_pan_velocity(t);
   t.pinch_dist = finger_distance(t);
   t.pinch_body_px = xanatoo::zoom_sizes({app.body_px, app.heading_px},
                                          view_zoom(app, app.panes[t.pane]))
@@ -409,6 +433,7 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
   if (!f) return;
   const float x = tf.x * static_cast<float>(app.win_w);
   const float y = tf.y * static_cast<float>(app.win_h);
+  const Uint32 event_ms = xanatoo::sdl::finger_ticks(tf);
   const float dx = x - f->x;
   const float dy = y - f->y;
   f->x = x;
@@ -441,7 +466,9 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
     case TouchMode::Pending:
       if (std::hypot(x - t.start_x, y - t.start_y) < kSlopPx) break;
       t.mode = TouchMode::Pan;
-      t.last_move_ticks = xanatoo::sdl::ticks();
+      t.last_move_ticks = event_ms;
+      t.velocity_ticks = event_ms;
+      t.pending_dy = 0.f;
       // Start from the origin so the content stays under the finger.
       if (!t.on_float &&
           sheet_touch_pan(app, t.pane, x - t.start_x, y - t.start_y))
@@ -453,13 +480,8 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
       // A page view moves across too; in its reader modes also down.
       if (!t.on_float && sheet_touch_pan(app, t.pane, dx, dy)) break;
       scroll_target(app, -dy);
-      const Uint32 now = xanatoo::sdl::ticks();
-      const float dt =
-          static_cast<float>(std::max<Uint32>(1, now - t.last_move_ticks)) /
-          1000.f;
       // Bias toward the latest movement; a fling follows the final swipe.
-      t.velocity = 0.8f * (-dy / dt) + 0.2f * t.velocity;
-      t.last_move_ticks = now;
+      note_pan_velocity(t, dy, event_ms);
       break;
     }
     case TouchMode::Select:
@@ -565,10 +587,15 @@ void touch_finger_up(App& app, const SDL_TouchFingerEvent& tf) {
         sheet_touch_end(app, t.pane);  // past an edge: the page turns
       } else if (primary) {
         if (!t.on_float) app.panes[t.pane].sheets.over_x = 0.f;
-        const Uint32 now = xanatoo::sdl::ticks();
-        t.flinging = now - t.last_move_ticks <= kFlingMaxIdleMs &&
+        const Uint32 event_ms = xanatoo::sdl::finger_ticks(tf);
+        // The tail of a same-timestamp burst, over its own span. The gap
+        // from the last motion to this lift is rest, not more distance.
+        fling_commit_pending(t.velocity, t.pending_dy,
+                             event_gap_ms(t.last_move_ticks, t.velocity_ticks));
+        t.flinging = event_gap_ms(event_ms, t.last_move_ticks) <=
+                         static_cast<int>(kFlingMaxIdleMs) &&
                      std::abs(t.velocity) >= kFlingMinSpeed;
-        t.fling_ticks = now;
+        t.fling_ticks = event_ms;
       }
       break;
     case TouchMode::Select:

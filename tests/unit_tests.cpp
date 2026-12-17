@@ -21,6 +21,7 @@
 #include "xanatoo/download.hpp"
 #include "xanatoo/table_grid.hpp"
 #include "xanatoo/touch_gutter.hpp"
+#include "xanatoo/touch_scroll.hpp"
 #include "xanatoo/touch_span.hpp"
 #include "xanatoo/native.hpp"
 #include "xanatoo/nav_history.hpp"
@@ -11543,6 +11544,65 @@ void test_outline_scroll_place() {
   EXPECT(at && std::abs(*at - 1.f) < 0.001f);
 }
 
+// Fling speed follows the event clock. A burst of same-timestamp samples
+// sums into one estimate instead of dividing each one by 1 ms.
+void test_touch_fling_speed() {
+  using xanatoo::fling_commit_pending;
+  using xanatoo::fling_fold_sample;
+  float velocity = 0.f;
+  float pending = 0.f;
+  // 8 px up every 8 ms is 1000 px/s. The first sample is weighted 0.8.
+  EXPECT(fling_fold_sample(velocity, pending, -8.f, 8));
+  EXPECT(pending == 0.f);
+  EXPECT(std::abs(velocity - 800.f) < 1.f);
+  EXPECT(fling_fold_sample(velocity, pending, -8.f, 8));
+  EXPECT(std::abs(velocity - 960.f) < 1.f);
+  EXPECT(fling_fold_sample(velocity, pending, -8.f, 8));
+  EXPECT(std::abs(velocity - 992.f) < 1.f);
+
+  velocity = 0.f;
+  pending = 0.f;
+  EXPECT(!fling_fold_sample(velocity, pending, -8.f, 1));
+  EXPECT(!fling_fold_sample(velocity, pending, -8.f, 2));
+  EXPECT(pending == -16.f);
+  EXPECT(velocity == 0.f);
+  // Three samples, 24 px over the 8 ms the burst actually spanned.
+  EXPECT(fling_fold_sample(velocity, pending, -8.f, 8));
+  EXPECT(pending == 0.f);
+  EXPECT(std::abs(velocity - 2400.f) < 1.f);
+
+  // The lift commits a short tail at the 4 ms floor, not at 1 ms.
+  velocity = 800.f;
+  pending = -16.f;
+  fling_commit_pending(velocity, pending, 3);
+  EXPECT(pending == 0.f);
+  EXPECT(std::abs(velocity - 3360.f) < 1.f);
+  fling_commit_pending(velocity, pending, 3);  // nothing left
+  EXPECT(std::abs(velocity - 3360.f) < 1.f);
+}
+
+// A growing page during a pan keeps the finger's delta and adds the
+// caret's shift. A relayout with no gesture puts the caret back.
+void test_touch_scroll_anchor() {
+  using xanatoo::scroll_with_anchor;
+  // Captured at scroll 500, caret document y 1000 (screen offset 500).
+  // The finger has since moved the page by 40, and an image above grew 200.
+  EXPECT(std::abs(scroll_with_anchor(540.f, 1200.f, 1000.f, 500.f, true,
+                                     5000.f) -
+                  740.f) < 0.01f);
+  // Same numbers, no gesture: the caret returns to its screen offset.
+  EXPECT(std::abs(scroll_with_anchor(540.f, 1200.f, 1000.f, 500.f, false,
+                                     5000.f) -
+                  700.f) < 0.01f);
+  // Heights unchanged: the gesture's position stays.
+  EXPECT(std::abs(scroll_with_anchor(540.f, 1000.f, 1000.f, 500.f, true,
+                                     5000.f) -
+                  540.f) < 0.01f);
+  EXPECT(scroll_with_anchor(10.f, 0.f, 100.f, 90.f, true, 5000.f) == 0.f);
+  EXPECT(scroll_with_anchor(900.f, 1200.f, 1000.f, 100.f, true, 1000.f) ==
+         1000.f);
+}
+
 // Two fingers either side of a gutter find the gutter between them; with two
 // gutters in reach, the one nearer the middle wins; none → nullopt.
 void test_touch_gutter_between() {
@@ -11673,6 +11733,8 @@ int main() {
   test_social_markup();
   test_examples_xml_round_trip();
   test_outline_scroll_place();
+  test_touch_fling_speed();
+  test_touch_scroll_anchor();
   test_touch_gutter_between();
   test_touch_span_axis();
   test_plain_text_files();

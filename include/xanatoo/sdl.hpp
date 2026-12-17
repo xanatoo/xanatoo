@@ -588,6 +588,17 @@ inline SDL_FingerID finger_id(const SDL_TouchFingerEvent& finger) {
 #endif
 }
 
+// Milliseconds on the SDL_GetTicks clock. SDL3 stores the touch time in
+// nanoseconds; the fling estimate needs the event's time, not the time the
+// sample is later handled.
+inline Uint32 finger_ticks(const SDL_TouchFingerEvent& finger) {
+#if defined(XANATOO_SDL3) && XANATOO_SDL3
+  return static_cast<Uint32>(finger.timestamp / 1000000ull);
+#else
+  return finger.timestamp;
+#endif
+}
+
 inline bool init_video_and_gamepads() {
 #if defined(XANATOO_SDL3) && XANATOO_SDL3
   return SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMEPAD);

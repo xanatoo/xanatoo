@@ -23,6 +23,7 @@
 #include "xanatoo/parse.hpp"
 #include "xanatoo/reddit.hpp"
 #include "xanatoo/sidestore.hpp"
+#include "xanatoo/touch_scroll.hpp"
 #include "xanatoo/util.hpp"
 
 namespace fs = std::filesystem;
@@ -634,6 +635,16 @@ void keep_view(App& app, Pane& p) {
 
 namespace {
 
+// The finger or its fling is what moves this pane. A relayout then keeps
+// that delta and only follows the anchored caret's height change.
+bool touch_owns_scroll(const App& app, const Pane& p) {
+  const Touch& t = app.touch;
+  if (t.on_float || p.pages.on) return false;
+  if (t.pane < 0 || t.pane >= kMaxViews || &app.panes[t.pane] != &p)
+    return false;
+  return t.mode == TouchMode::Pan || t.flinging;
+}
+
 // Scroll so the held position is back on its spot. True when that needs a
 // new layout (the view left the materialised band).
 bool restore_view_anchor(App& app, Pane& p) {
@@ -644,8 +655,12 @@ bool restore_view_anchor(App& app, Pane& p) {
     p.scroll_y = spread_scroll(p, spread_at(p, *y));
     return false;
   }
-  p.scroll_y =
-      std::clamp(*y - p.view_anchor->view_y, 0.f, pane_max_scroll(app, p));
+  const bool gesture = touch_owns_scroll(app, p);
+  p.scroll_y = scroll_with_anchor(p.scroll_y, *y, p.view_anchor->doc_y,
+                                  p.view_anchor->view_y, gesture,
+                                  pane_max_scroll(app, p));
+  // A later pass of this layout must add only the further shift.
+  if (gesture) p.view_anchor->doc_y = *y;
   return p.layout.virtualized &&
          (p.scroll_y < p.materialised_top ||
           p.scroll_y + static_cast<float>(p.h) > p.materialised_bottom);
@@ -660,7 +675,7 @@ std::optional<ViewAnchor> view_anchor_at(App& app, Pane& p, float x,
   if (!pos) return std::nullopt;
   auto y = caret_doc_y(app, p, *pos);
   if (!y) return std::nullopt;
-  return ViewAnchor{p.buf, *pos, *y - p.scroll_y};
+  return ViewAnchor{p.buf, *pos, *y - p.scroll_y, *y};
 }
 
 void keep_views(App& app) {
@@ -956,7 +971,7 @@ void scroll_caret_to_top(App& app, Pane& p, xanatoo::NodeId top) {
   // itself on its spot through the relayout, not the line that happens to
   // be at the top of the estimate (keep_view in ensure_virtual_layout).
   if (auto cy = caret_doc_y(app, p, p.sel.focus))
-    p.view_anchor = ViewAnchor{p.buf, p.sel.focus, *cy - (*yopt - margin)};
+    p.view_anchor = ViewAnchor{p.buf, p.sel.focus, *cy - (*yopt - margin), *cy};
   app.needs_layout = true;
   ensure_virtual_layout(app, p);
 }
