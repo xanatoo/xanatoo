@@ -4149,11 +4149,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             };
             tab_action("Close other tabs", "tab-close-others",
                        UiCommand::CloseOtherTabs, state.tab_ids.size() > 1);
+            tab_action("Close tabs to the left", "tab-close-left",
+                       UiCommand::CloseTabsLeft, i > 0);
             tab_action("Close tabs to the right", "tab-close-right",
                        UiCommand::CloseTabsRight,
                        i + 1 < static_cast<int>(state.tab_ids.size()));
-            tab_action("Close tabs to the left", "tab-close-left",
-                       UiCommand::CloseTabsLeft, i > 0);
             ImGui::Separator();
             tab_action("Sort tabs by title", "tab-sort",
                        UiCommand::SortTabsByTitle, state.tab_ids.size() > 1);
