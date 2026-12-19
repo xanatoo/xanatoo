@@ -199,28 +199,19 @@ std::shared_ptr<ImageBackend> image_backend_open() {
 
 bool image_backend_info(const std::string& path, int& w, int& h) {
   try {
-    thumtoo::image_library_init();
-    // Header only: pixels stay lazy until something writes the image.
-    VipsImage* img = vips_image_new_from_file(path.c_str(), nullptr);
-    if (!img) {
-      vips_error_clear();
-      return false;
+    // probe_image_file opens sequential and reads the header (EXIF
+    // orientations 5–8 included). A default random vips open decodes a PNG
+    // into memory just to report its size, which is the picture-book kill.
+    if (auto probe = thumtoo::probe_image_file(path)) {
+      w = probe->size.width;
+      h = probe->size.height;
+      return w > 0 && h > 0;
     }
-    w = vips_image_get_width(img);
-    h = vips_image_get_height(img);
-    // EXIF orientations 5–8 transpose the axes; vips_autorot does the same
-    // when the pixels are actually decoded.
-    int orientation = 0;
-    if (vips_image_get_int(img, VIPS_META_ORIENTATION, &orientation) == 0 &&
-        orientation >= 5 && orientation <= 8)
-      std::swap(w, h);
-    g_object_unref(img);
-    return w > 0 && h > 0;
   } catch (...) {
     // DjVuLibre throws non-std exceptions. A header probe must not escape.
-    vips_error_clear();
-    return false;
   }
+  vips_error_clear();
+  return false;
 }
 
 bool image_backend_decode(const std::string& path, long long max_pixels,

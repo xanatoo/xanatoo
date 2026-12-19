@@ -807,10 +807,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 ## Local images
 
 - Layout asks `ImageCache::info` for a local picture's width and height
-  (file header, EXIF orientation when thumtoo is built in). It does not
-  decode pixels. The first layout of a long page has no height hints yet,
-  so it walks every image; decoding there is what got Android killed on a
-  picture EPUB.
+  and does not decode pixels. With thumtoo that is `probe_image_file`: a
+  sequential open of the header, including EXIF orientation. A default
+  (random) vips open expands a PNG into memory while measuring it, which
+  is enough to get Android killed on a picture EPUB. Without thumtoo the
+  same call is `stbi_info`. The first layout of a long page has no height
+  hints yet, so it walks every image.
 - The document view draws through `ImageCache::for_display`: a thumbnail
   that covers the destination (steps 128 / 256 / 512 / 1024), or the full
   image when the destination is larger than that and the file is already

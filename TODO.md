@@ -7,6 +7,8 @@
   the built-in reader held the zip plus every inflated image at once.
 - Layout now reads local image headers (`ImageCache::info`) and the
   document view draws a thumbnail that covers the box (`for_display`).
+  With thumtoo the size read is `probe_image_file` (sequential header).
+  A default vips open decoded each PNG while measuring it.
   The gallery still decodes the one full image. The native reader writes
   each image out and drops it before inflating the next.
 - Texture budget on Android is 64 MiB (desktop stays 256). The newest
