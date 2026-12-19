@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — heise newsticker site hints
+
+- `sites/heise.xsite` for heise.de. The newsticker has no `<main>` and
+  one `<article>` per story, so the reader kept the menus, the ad slots
+  and the heise+ banner in the page. The title, the day headings and
+  the teasers are the content. `HEI_*` / `NewAdModule` and the in-feed
+  banner are dropped. A story page still uses its single
+  `<article id="meldung">`; "Lesen Sie auch" is related.
+- Checked with `xanatoo_tests`: 19739 passed, on a fixture shaped like
+  the live newsticker and a story page. Not checked in the window.
+
 ## Status (2026-12-19) — Speech keeps playing in the gallery
 
 - Opening an image from the gallery (the grid or one picture) used to

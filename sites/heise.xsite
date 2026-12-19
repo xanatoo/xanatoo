@@ -1,0 +1,26 @@
+; SPDX-License-Identifier: GPL-3.0-or-later
+; Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
+; Site hints for heise.de (docs/SITEHINTS.md).
+;
+; https://www.heise.de/newsticker/ is an Astro page with no <main> and one
+; <article> per story, so the reader would keep the whole body. The title
+; is h1.typo-sub-heading, a day is h2.typo-highlight-heading, and each
+; story is [data-component=NewstickerTeaser]. Ad slots (id HEI_*, the
+; NewAdModule) and the heise+ banner sit between the stories. Those
+; classes and the teaser component are the newsticker's; a story page
+; still has a single <article id="meldung"> and keeps the usual main.
+; The header, the footer and the ad slots are the same on the rest of
+; the site. "Lesen Sie auch" is [data-component=RecommendationBox].
+
+(site "heise.de"
+  ;; Title, day headings, stories. What sits between two of these (the
+  ;; time-range links, an ad slot, the abo banner) is page chrome.
+  (main "h1.typo-sub-heading" "h2.typo-highlight-heading"
+        "[data-component=NewstickerTeaser]")
+  (chrome banner "[data-component=TopNaviModule]")
+  (chrome navigation "[data-component=MainNavigationModule]"
+                     "[data-component=SitemapFooterModule]")
+  (chrome footer "[data-component=PageFooterModule]")
+  (chrome related "[data-component=RecommendationBox]")
+  (drop "[data-component=NewAdModule]" "[data-component=StickyFooterAd]"
+        "[id*=HEI_]" "#wtma_teaser_newsticker" "#wtma-sticky-footer"))

@@ -9504,6 +9504,127 @@ void test_html_page_publishing_patterns() {
       EXPECT(node_with(th, "Topic: Li-Ion cell") != INVALID_NODE);
     }
   }
+  // sites/heise.xsite: the newsticker has no <main> and one <article> per
+  // story. Day headings and teasers stay; ads and the site furniture go.
+  // A story page keeps its single <article id=meldung>.
+  {
+    std::ifstream in(XANATOO_SITES_DIR "/heise.xsite", std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    std::string err;
+    std::vector<SiteHints> sites =
+        parse_site_hints(ss.str(), "heise.xsite", &err);
+    EXPECT(err.empty());
+    EXPECT_EQ(sites.size(), 1u);
+    if (!sites.empty()) {
+      auto chrome_role = [](const Document& d, NodeId n) {
+        for (NodeId p = d.get(n).parent; p != INVALID_NODE; p = d.get(p).parent)
+          if (d.get(p).kind == NodeKind::Chrome) return d.get(p).summary;
+        return std::string();
+      };
+      auto node_with = [](const Document& d, std::string_view text) {
+        for (const Node& n : d.nodes)
+          for (const InlineSpan& s : n.spans)
+            if (s.text.find(text) != std::string::npos) return n.id;
+        return INVALID_NODE;
+      };
+      const char* ticker =
+          "<title>Newsticker | heise online</title><body>"
+          "<header id=topnavi data-component=TopNaviModule>"
+          "<a href=/sso/login>Anmelden</a></header>"
+          "<div data-component=MainNavigationModule>"
+          "<a href=/security>Security</a></div>"
+          "<div data-component=NewAdModule id=HEI_D_Stage>Anzeige oben</div>"
+          "<h1 class=\"m-0 mb-4 typo-sub-heading\">Newsticker</h1>"
+          "<nav><a href=\"?timeFrame=latest\">Aktuell</a></nav>"
+          "<section><div>"
+          "<h2 class=\"m-0 pb-2 typo-highlight-heading\">Heute</h2></div>"
+          "<article data-component=NewstickerTeaser>"
+          "<a href=/news/story.html><time datetime=2026-12-19T16:54:00.000Z>"
+          "17:54</time><h3>Baugenehmigung</h3>"
+          "<span>heise online</span></a></article>"
+          "<div id=HEI_D_Incontent-1>Banner</div>"
+          "<div id=wtma_teaser_newsticker><a href=/plus/abo>heise+ sparen</a></div>"
+          "<article data-component=NewstickerTeaser>"
+          "<a href=/news/other.html><time>12:02</time>"
+          "<h3>Gemini Helium</h3></a></article></section>"
+          "<section><h2 class=\"typo-highlight-heading\">Gestern</h2>"
+          "<article data-component=NewstickerTeaser>"
+          "<a href=/news/old.html><h3>KI ohne Cloud</h3></a></article></section>"
+          "<nav aria-label=\"Weitere Zeiträume\">"
+          "<a href=\"?timeFrame=yesterday\">Gestern mehr</a></nav>"
+          "<div data-component=SitemapFooterModule><a href=/thema>Themen</a></div>"
+          "<div data-component=PageFooterModule><footer>"
+          "<a href=/impressum.html>Impressum</a></footer></div>"
+          "<div id=wtma-sticky-footer>"
+          "<a-sticky-footer data-component=StickyFooterAd>Abo banner"
+          "</a-sticky-footer></div></body>";
+      Document d = parse_html_page(ticker, "https://www.heise.de/newsticker/",
+                                   true, &sites[0]);
+      auto shown = [&](const char* text) {
+        NodeId n = node_with(d, text);
+        EXPECT(n != INVALID_NODE);
+        if (n != INVALID_NODE) EXPECT(chrome_role(d, n).empty());
+        return n;
+      };
+      shown("Newsticker");
+      shown("Heute");
+      shown("heise online");
+      NodeId story = shown("Baugenehmigung");
+      shown("Gemini Helium");
+      shown("Gestern");
+      shown("KI ohne Cloud");
+      if (story != INVALID_NODE) {
+        bool linked = false;
+        for (const InlineSpan& s : d.get(story).spans)
+          if (s.text.find("Baugenehmigung") != std::string::npos &&
+              s.href.find("/news/story.html") != std::string::npos)
+            linked = true;
+        EXPECT(linked);
+      }
+      EXPECT_EQ(node_with(d, "Anzeige oben"), INVALID_NODE);
+      EXPECT_EQ(node_with(d, "Banner"), INVALID_NODE);
+      EXPECT_EQ(node_with(d, "heise+ sparen"), INVALID_NODE);
+      EXPECT_EQ(node_with(d, "Abo banner"), INVALID_NODE);
+      EXPECT_EQ(chrome_role(d, node_with(d, "Anmelden")), "banner");
+      EXPECT_EQ(chrome_role(d, node_with(d, "Security")), "navigation");
+      EXPECT_EQ(chrome_role(d, node_with(d, "Aktuell")), "navigation");
+      EXPECT_EQ(chrome_role(d, node_with(d, "Gestern mehr")), "navigation");
+      EXPECT_EQ(chrome_role(d, node_with(d, "Themen")), "navigation");
+      EXPECT_EQ(chrome_role(d, node_with(d, "Impressum")), "footer");
+      int title_headers = 0;
+      for (const Node& n : d.nodes)
+        if (n.kind == NodeKind::Header && !n.spans.empty() &&
+            n.spans[0].text == "Newsticker | heise online")
+          ++title_headers;
+      EXPECT_EQ(title_headers, 0);
+
+      const char* story_page =
+          "<title>Baugenehmigung | heise online</title><body>"
+          "<header data-component=TopNaviModule><a href=/login>Anmelden</a></header>"
+          "<article id=meldung class=article-layout>"
+          "<h1>Baugenehmigung</h1><p>Ein gigantischer Speicher.</p>"
+          "<div id=HEI_D_Incontent-1>Werbung</div>"
+          "<div data-component=RecommendationBox><h3>Lesen Sie auch</h3>"
+          "<a href=/news/x>Andere Meldung</a></div></article>"
+          "<div data-component=PageFooterModule>"
+          "<a href=/impressum.html>Impressum</a></div></body>";
+      Document story_doc = parse_html_page(
+          story_page,
+          "https://www.heise.de/news/Baugenehmigung-11567026.html", true,
+          &sites[0]);
+      NodeId body = node_with(story_doc, "Ein gigantischer Speicher");
+      EXPECT(body != INVALID_NODE);
+      if (body != INVALID_NODE) EXPECT(chrome_role(story_doc, body).empty());
+      EXPECT_EQ(node_with(story_doc, "Werbung"), INVALID_NODE);
+      EXPECT_EQ(chrome_role(story_doc, node_with(story_doc, "Anmelden")),
+                "banner");
+      EXPECT_EQ(chrome_role(story_doc, node_with(story_doc, "Andere Meldung")),
+                "related");
+      EXPECT_EQ(chrome_role(story_doc, node_with(story_doc, "Impressum")),
+                "footer");
+    }
+  }
 }
 
 void test_html_page() {

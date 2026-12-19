@@ -56,6 +56,18 @@ image downloads and live interaction were outside the probe.
 | [Ghost Changelog](https://ghost.org/changelog/) | Ghost generator, `a.u-permalink` | Card headings, images, excerpts and dates survive. Headlines are plain text because each card's destination is on a separate empty anchor with an accessible name. A split month/day also appears beside the full date. |
 | [The Guardian Technology](https://www.theguardian.com/uk/technology) | Final redirected URL, source card markup with empty labeled anchors | Headline text, image references and descriptions survive. Lead card headline links are lost, while conventional links in Most viewed survive. Both Most viewed tab labels appear in the reading flow. |
 
+## heise online newsticker — 2026-12-19
+
+[heise online newsticker](https://www.heise.de/newsticker/) is an Astro
+page with no `<main>` and one `<article>` per story. `sites/heise.xsite`
+keeps `h1.typo-sub-heading`, the day `h2.typo-highlight-heading` and
+`[data-component=NewstickerTeaser]`; the time-range links fall between
+those and stay chrome. `HEI_*` slots, `NewAdModule` and
+`#wtma_teaser_newsticker` are dropped. The same header, footer and ad
+slots are on the rest of heise.de. A story is still the single
+`<article id="meldung">`; its "Lesen Sie auch" box is
+`RecommendationBox`.
+
 ## EEVblog forum — 2026-12-01
 
 [EEVblog forum](https://www.eevblog.com/forum/) is SMF 2.0. The board

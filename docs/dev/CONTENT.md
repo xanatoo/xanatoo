@@ -422,7 +422,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   drops `/images/comm/` sponsor banners, and turns a topic's posts
   (wrapped in `#quickModForm`) into messages. The Rudy Rucker sheet ranks
   the InDesign `p.h1-tight` / `p.h2` / `p.h3` paragraphs of
-  completestories.html as headings.
+  completestories.html as headings. The heise sheet keeps the
+  newsticker's title, day headings and story teasers, marks the site
+  header, topic index and footer, and drops the `HEI_*` ad slots and
+  the in-feed heise+ banner. A story page's "Lesen Sie auch" box
+  (`RecommendationBox`) is related.
 - Anchors: an id becomes the label of the block it sits in. An empty
   `<a id>` before a block's first text (InDesign's
   `<p class="h2"><a id="_idTextAnchor000"></a>Title`) replaces a label the

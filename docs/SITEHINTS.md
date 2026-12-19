@@ -11,7 +11,7 @@ Sheets are S-expression files ending in `.xsite`:
 
 - `sites/` in the installed data (`data_dir()/sites`) ships sheets for
   known sites (`sites/slashdot.xsite`, `sites/eevblog.xsite`,
-  `sites/rudyrucker.xsite`);
+  `sites/rudyrucker.xsite`, `sites/heise.xsite`);
 - `user_data_dir()/sites/` (e.g. `~/.local/share/xanatoo/sites/`) holds
   your own sheets. They are read after the installed ones, so a site
   named there replaces the shipped sheet for that host.
