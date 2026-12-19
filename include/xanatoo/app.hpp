@@ -1804,6 +1804,9 @@ struct App {
 #if defined(__ANDROID__)
   bool android_background = false;
   bool android_media_active = false;
+  // Set when a pause or a surface resize may have discarded the pane
+  // rasters. Cleared when the next foreground frame drops them.
+  bool android_rasters_stale = false;
 #endif
   bool screen_held = false;  // SDL_DisableScreenSaver while a video plays
   bool needs_layout = true;
@@ -3879,5 +3882,9 @@ std::string page_of_command(App& app, xanatoo::UiCommand cmd,
                             const std::string& arg);
 bool app_init(App& app);
 void app_shutdown(App& app);
+#if defined(__ANDROID__)
+// SDL thread only, and only for the lifecycle events SDL does not queue.
+bool SDLCALL android_lifecycle_watch(void* userdata, SDL_Event* event);
+#endif
 
 }  // namespace xanatoo::app

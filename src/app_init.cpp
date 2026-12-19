@@ -333,10 +333,16 @@ bool app_init(App& app) {
                             (hidden == 1 ? " unsaved draft" : " unsaved drafts") +
                             " — File → Drafts");
   }
+#if defined(__ANDROID__)
+  SDL_AddEventWatch(android_lifecycle_watch, &app);
+#endif
   return true;
 }
 
 void app_shutdown(App& app) {
+#if defined(__ANDROID__)
+  SDL_RemoveEventWatch(android_lifecycle_watch, &app);
+#endif
   // Every way out (window close, Quit, signals reaching the loop) keeps
   // unsaved edits as drafts.
   for (const DocBuffer& b : app.buffers) stash_draft(app, b.id);

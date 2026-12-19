@@ -1,5 +1,23 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — Android page noise after shade or app switch
+
+- Opening the notification shade or switching away left the page as a band
+  of GPU noise. Scrolling redrew it. The chrome stayed intact. On the
+  Fire HD 10 the shade pauses the activity and resizes the surface
+  (1200x1356 ↔ 1200x1812); SDL keeps the EGL context, so no
+  `RENDER_DEVICE_RESET` arrives, and the pane raster stays `valid` after
+  its render-target contents are gone.
+- `DID_ENTER_FOREGROUND` never reaches `SDL_PollEvent`. SDL only calls
+  event watchers for it. The old release in the poll loop did not run, and
+  a frame drawn while the context was unbound could mark a new raster
+  valid. A watcher now records pause and resume. The next foreground frame
+  drops the rasters. A resize or render reset does too. Paused frames do
+  not draw.
+- Confirmed on the Fire HD 10: notification shade and Recents, then a
+  screenshot. The welcome page stayed readable, and logcat showed
+  "redrawing the page after a surface loss" on resume.
+
 ## Status (2026-12-19) — Tab bar touch clicks
 
 - A finger tap on New Tab (and on a tab) was ignored. Those items overlap

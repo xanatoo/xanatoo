@@ -133,9 +133,15 @@ ports, the SDL3 transition and Android.
   loads or plays. It stops the service on pause, completion, error or Stop.
   The Android task owns the player and its service.
 - Resume: SDL keeps the EGL context across pause (no
-  `RENDER_DEVICE_RESET`), but render-target contents may not survive the
-  surface loss, so `run_frame` drops the pane rasters on
-  `DID_ENTER_FOREGROUND` and the next frame redraws them in new textures.
+  `RENDER_DEVICE_RESET`), but the pane rasters are render targets and
+  their contents do not survive the unbind or a surface resize. The page
+  is then noise until a scroll redraws it; chrome is painted every frame.
+  SDL does not queue `DID_ENTER_BACKGROUND` / `DID_ENTER_FOREGROUND` (event
+  watchers only, on the SDL thread, around the unbind and restore).
+  `android_lifecycle_watch` records them. The next foreground frame drops
+  the rasters and redraws. A queued resize or render reset does the same.
+  While paused, `run_frame` does not draw: a draw with the context unbound
+  would recreate the raster and mark it valid without storing the page.
   Paused, ended or stopped sound closes the SDL audio device (an open
   AAudio stream plays silence and keeps the device awake), and the screen
   stays on only during video, so the phone can sleep after playback.

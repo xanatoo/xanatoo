@@ -20,6 +20,7 @@
 #include <unordered_map>
 #include <unordered_set>
 
+#include "xanatoo/android_surface.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/outline_place.hpp"
 #include "xanatoo/audio.hpp"
@@ -5599,6 +5600,25 @@ void release_pane_rasters(App& app) {
   for (Pane& p : app.panes) release_raster(p.raster);
 }
 
+#if defined(__ANDROID__)
+bool SDLCALL android_lifecycle_watch(void* userdata, SDL_Event* event) {
+  if (!userdata || !event) return true;
+  // Window resizes are pushed from the Android UI thread, which also runs
+  // event watches. Only the lifecycle events are delivered here, on the SDL
+  // thread, immediately around the EGL unbind and restore.
+  const xanatoo::AndroidSurfaceNote note =
+      xanatoo::android_surface_note(event->type);
+  if (!note.enter_background && !note.leave_background) return true;
+  App& app = *static_cast<App*>(userdata);
+  if (note.enter_background) app.android_background = true;
+  if (note.leave_background) {
+    app.android_background = false;
+    app.android_rasters_stale = true;
+  }
+  return true;
+}
+#endif
+
 static bool ensure_raster_textures(App& app, PaneRaster& r, int w, int h) {
   if (r.tex[0] && r.tex[1] && r.w == w && r.h == h) return true;
   release_raster(r);
@@ -6884,15 +6904,11 @@ bool run_frame(App& app, bool show_on_present) {
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
 #if defined(__ANDROID__)
-    if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) app.android_background = true;
-    // SDL restores the same EGL context on resume (no RENDER_DEVICE_RESET),
-    // but the pane rasters' render-target contents do not survive the
-    // surface loss on every driver: the cached page then shows (flickering)
-    // foreign GPU memory until a scroll redraws it. Recreate them.
-    if (ev.type == SDL_EVENT_DID_ENTER_FOREGROUND) {
-      app.android_background = false;
-      release_pane_rasters(app);
-    }
+    // Foreground and background are not in this queue; the watch above
+    // records them. A resize or a render reset is queued, and either can
+    // discard the page texture after the watch has already run.
+    if (xanatoo::android_surface_note(ev.type).drop_rasters)
+      app.android_rasters_stale = true;
 #endif
     xanatoo::sdl::event_to_pixels(app.window, ev);
     note_reading_input(app, ev);
@@ -6911,8 +6927,15 @@ bool run_frame(App& app, bool show_on_present) {
   }
   sync_screen_saver(app);
   if (app.android_background) {
+    // The EGL context is unbound. Drawing would recreate the page texture
+    // and mark it valid without ever storing the page.
     SDL_Delay(20);
     return true;
+  }
+  if (app.android_rasters_stale) {
+    app.android_rasters_stale = false;
+    std::cerr << "android: redrawing the page after a surface loss\n";
+    release_pane_rasters(app);
   }
 #endif
   update_touch(app);

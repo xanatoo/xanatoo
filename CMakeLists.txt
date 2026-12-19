@@ -905,6 +905,7 @@ add_executable(xanatoo_tests
   tests/speech_cues_tests.cpp
   tests/drag_payload_tests.cpp
   tests/drag_cursor_tests.cpp
+  tests/android_surface_tests.cpp
   tests/forum_tests.cpp
   tests/nntp_tests.cpp
   tests/ui_help_tests.cpp
