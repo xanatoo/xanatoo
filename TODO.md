@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — document window Tab button
+
+- A document window's title has a **Tab** button, left of the roll-up box.
+  It runs Move Window to Tab for that window (`UiCommand::PopIn` with the
+  window's buffer id). The title's right-click menu still does the same.
+- A finger on the native title is a drag (`TouchMode::Direct`), so the
+  long-press menu does not open there. The button is a tap, the same path
+  as Close and Maximize.
+- `xanatoo_tests`: 19740 passed, 0 failed. The button was not checked
+  in the window or on a device.
+
 ## Status (2026-12-19) — heise newsticker site hints
 
 - `sites/heise.xsite` for heise.de. The newsticker has no `<main>` and

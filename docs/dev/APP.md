@@ -179,8 +179,12 @@ its × to close, or the title's + to open a new tab. The session saves the
 horizontal strip's visibility and the panel's open state and placement.
 The Services menu also uses that renderer, with icon names assigned alongside
 service targets in `app_frame.cpp`.
-The native document-window
-title context menu moves a specific window back (only `WindowRole::Document`).
+The native document-window title has a **Tab** button
+(`kDocWindowTabLabel`, drawn in `draw_soft_window`, hit in `press_title`)
+that runs `UiCommand::PopIn` for that window's buffer. The title context
+menu does the same (only `WindowRole::Document`). A finger on the native
+title is `TouchMode::Direct`: it presses at once and a hold drags, so the
+menu does not open from a long press. The button is the tap.
 View source projections (`|source-raw`, `|source-xml`; the old `|source-sexpr` is an alias of `|source-xml`) are
 pane-local and switch in View → View Source; see `docs/UI.md`.
 SDL `DropText` and URL-shaped `DropFile` events navigate the specific view at
@@ -455,7 +459,10 @@ uses `title_font` (`ui_font_small*`). Never test against `help_title_h`
 directly for a window that may be docked; `window_client_rect(w)` follows.
 Tabs ↔ windows: dragging a tab past the strip (ImGui, `UiCommand::TearTab`
 → `tear_tab`) opens its buffer in a window (docked at a zone), dragging a
-window title onto the strip (`over_tab_strip`) runs `pop_in_soft`; tab
+window title onto the strip (`over_tab_strip`) runs `pop_in_soft`. The
+title's **Tab** button (`kDocWindowTabLabel`) runs `PopIn` for that
+window without a drag. A touch on the title itself drags
+(`TouchMode::Direct`); the button is how a tap puts the page back. Tab
 reorder is ImGui's own (ids = buffer ids, `ReorderTabs` copies the order
 into `tab_order`). Never add a per-panel
 "docked" flag; set `FloatWindow::dock` through the helpers above.

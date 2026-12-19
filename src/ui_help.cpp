@@ -554,7 +554,12 @@ const std::vector<UiHelpTopic> kTopics = {
      "maximizes / restores."},
     {"@doc-window-title", "Document window title",
      "A page in its own window. Drag to move or dock; drop it on the tab "
-     "strip to make it a tab again. Right-click to move it back."},
+     "strip to make it a tab again. **Tab**, at the right of the title, "
+     "does that too. Right-click the title for the same command."},
+    {"@doc-window-tab", "Tab button",
+     "Turns this window back into a tab, keeping its place in the page. "
+     "A tap does it. The title's right-click menu has the same command, "
+     "and dropping the title on the tab strip does too."},
     {"@float-close", "Close box", "Closes this window."},
     {"@float-shade", "Roll-up box",
      "Rolls a docked window up to its title bar so its neighbours get the "

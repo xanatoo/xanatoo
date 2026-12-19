@@ -74,6 +74,10 @@ const char* title_key(App& app, const FloatWindow& w, int mx) {
     const SDL_Rect tab = title_button_rect(app, w, "This Tab");
     if (mx >= tab.x - 2 && mx < tab.x + tab.w + 2) return "@history-this-tab";
   }
+  if (w.role == WindowRole::Document) {
+    const SDL_Rect tab = title_button_rect(app, w, kDocWindowTabLabel);
+    if (mx >= tab.x - 2 && mx < tab.x + tab.w + 2) return "@doc-window-tab";
+  }
   return w.role == WindowRole::Document ? "@doc-window-title" : "@float-title";
 }
 

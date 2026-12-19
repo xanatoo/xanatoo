@@ -450,6 +450,16 @@ void press_title(App& app, FloatWindow& w, int mx, int my) {
       return;
     }
   }
+  if (w.role == WindowRole::Document && view_live(app, w.view)) {
+    // Back onto the tab strip. The buffer id names this window; PopIn
+    // drops it, so `w` is not used again.
+    const SDL_Rect tab = title_button_rect(app, w, kDocWindowTabLabel);
+    if (mx >= tab.x - 2 && mx < tab.x + tab.w + 2) {
+      execute_command(app, UiCommand::PopIn,
+                      std::to_string(app.panes[w.view].buf));
+      return;
+    }
+  }
   // Double-click maximizes / restores; a drag moves the window (a docked
   // or maximized one tears off first, see float_motion).
   const Uint32 now = xanatoo::sdl::ticks();
@@ -1313,8 +1323,12 @@ static void draw_soft_window(App& app, FloatWindow& sw) {
     sw.w = std::max(sw.w, 280);
     sw.h = std::max(sw.h, 200);
   }
-  if (!draw_floating_frame(app, sw, soft_title(app, sw), float_active(app, sw)))
-    return;
+  const SDL_Rect tab = title_button_rect(app, sw, kDocWindowTabLabel);
+  const bool open =
+      draw_floating_frame(app, sw, soft_title(app, sw), float_active(app, sw),
+                          title_shade_zone(sw).x - tab.x);
+  draw_title_button(app, sw, tab, kDocWindowTabLabel, false);
+  if (!open) return;
   if (!view_live(app, sw.view)) return;
   const Pane& p = app.panes[sw.view];
   SDL_Rect clip{p.x, p.y, p.w, p.h};

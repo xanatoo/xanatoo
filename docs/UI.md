@@ -28,10 +28,13 @@ keyboard/mouse behaviour. The dock/tile model is intentionally more flexible.
   (`ViewSettings::heading_ticks`); bookmark, annotation and search markers
   stay.
 - Right-click a document **tab** to select it, move it into a document window
-  or close it. Right-click a document **window title** to move that *specific*
-  window back to a tab, even when another window has focus. Moving a view
-  preserves its own navigation history, source projection, scroll and selection.
-  Utility panels (Bookmarks, Styles, etc.) cannot be converted into tabs.
+  or close it. A document window's **Tab** button (right of the title, left
+  of the roll-up box) moves that window back to a tab. Right-click the title
+  for the same command on that *specific* window, even when another window
+  has focus. A finger on the title drags the window, so the button is the
+  touch control. Moving a view preserves its own navigation history, source
+  projection, scroll and selection. Utility panels (Bookmarks, Styles, etc.)
+  cannot be converted into tabs.
 - The centre tile-divider badge/right-click menu offers **Swap Panes** and
   **Join Left/Right** (or **Top/Bottom** in stacked mode). Join collapses the
   split while retaining the selected side's view and history. A Trail hover

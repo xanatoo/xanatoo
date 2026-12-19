@@ -3807,6 +3807,11 @@ SDL_Rect outline_focus_rect(App& app, const FloatWindow& w);
 // Push button `label` in a window title, left of the shade box (flush with
 // the strip while docked).
 SDL_Rect title_button_rect(App& app, const FloatWindow& w, const char* label);
+// Document-window title button, left of the shade box. A tap runs
+// UiCommand::PopIn for that window. The title's right-click menu does the
+// same; a finger on the title drags the window, so the button is the touch
+// control.
+inline constexpr const char kDocWindowTabLabel[] = "Tab";
 void draw_title_button(App& app, const FloatWindow& w, const SDL_Rect& r,
                        const char* label, bool latched);
 // Chrome font for the title of `w` (smaller while docked).

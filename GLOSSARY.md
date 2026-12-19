@@ -430,7 +430,8 @@ area left over by docked panels.
 
 **Document window** — A floating, dockable window that shows a document
 view of its own, with its own history and scroll. Tabs can be torn off into
-document windows and dropped back onto the tab strip.
+document windows. **Tab** on the title, or a drop of the title onto the
+tab strip, puts the page back.
 
 **Dock** — A place a floating window can be attached: a Left or Right side
 *column* (takes width from the centre) or a Top or Bottom *band* (takes
@@ -440,6 +441,7 @@ by a draggable gutter.
 **Floating window (FloatWindow)** — The one window kind used for every
 panel and document window. It can be free, docked, maximized or shaded and
 has native title bar controls: close (left), shade and maximize (right).
+A document window also has **Tab**, just left of shade.
 
 **Gutter** — The thin draggable strip between docked panels, between a dock
 and the centre, or between tiles. Lights up under the pointer.

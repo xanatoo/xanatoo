@@ -22,7 +22,7 @@ Jump to: [Files](#Files) · [Edit](#Edit) · [Navigate](#Navigate) · [View](#Vi
 - **Ctrl+Tab** / **Ctrl+Shift+Tab**, **Ctrl+PgDn** / **Ctrl+PgUp** — Next / previous tab
 - **Ctrl+Shift+P** — Pop focused document out to a floating window (a full
   view: edit, select, follow links inside it); in a window, move its page
-  back into a tab
+  back into a tab. The window title's **Tab** button does the same
 - **Alt+F / E / O / I / V / G / B / H** — File / Edit / Format / Insert / View / Go / Bookmarks / Help menu
 - **Middle-click** — On a link: open it in a new tab; elsewhere: paste at caret
 - **Drag .md / .xml** — Open in a software window
@@ -98,8 +98,8 @@ Export via *File → Export as XML…* or *Export as Markdown…*.
   float; the □ button or a double-click on a title maximizes / restores;
   **Ctrl+Alt+O** docks / floats the outline
 - **Tabs** — drag a tab to reorder; drag it down out of the strip to make
-  it a window (or drop it on a dock edge); drag a document window's title
-  onto the tab strip to turn it back into a tab
+  it a window (or drop it on a dock edge); **Tab** on the window title, or
+  a drag of that title onto the tab strip, turns it back into a tab
 - **Examples → Diff demo (v1 | v2)** — dual-pane load of `diff-v1.md` and `diff-v2.md` with diff marks on
 - **Ctrl+Shift+D** — toggle diff marks (needs two independent files)
 
