@@ -321,16 +321,17 @@ std::string gallery_up_address(App& app, Pane& p) {
   return xanatoo::format_locator(loc);
 }
 
+bool pane_has_gallery(const Pane& p) {
+  return p.gallery.buf != kNoBuffer && p.gallery.buf == p.buf &&
+         p.source_buf == p.buf && p.source_doc.has_value();
+}
+
 GalleryView* pane_gallery(Pane& p) {
-  if (p.gallery.buf == kNoBuffer || p.gallery.buf != p.buf ||
-      p.source_buf != p.buf || !p.source_doc)
-    return nullptr;
-  return &p.gallery;
+  return pane_has_gallery(p) ? &p.gallery : nullptr;
 }
 
 bool pane_image_view(const Pane& p) {
-  return p.gallery.buf != kNoBuffer && p.gallery.buf == p.buf &&
-         p.source_buf == p.buf && p.source_doc && p.gallery.index >= 0 &&
+  return pane_has_gallery(p) && p.gallery.index >= 0 &&
          static_cast<size_t>(p.gallery.index) < p.gallery.items.size();
 }
 

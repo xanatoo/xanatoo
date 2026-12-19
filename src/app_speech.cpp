@@ -208,7 +208,7 @@ void show_cursor(App& app) {
       speech.sentences.empty())
     return;
   Pane& pane = app.panes[speech.view];
-  if (pane.buf != speech.buffer) return;
+  if (pane.buf != speech.buffer || pane_has_gallery(pane)) return;
   const Selection read = speech_spoken(app, speech.view);
   const Caret caret = read.empty() ? speech.sentences[speech.current].range.anchor
                                    : read.focus;
@@ -499,7 +499,9 @@ bool speech_drives_view(const App& app, int pi) {
   const auto& s = app.speech;
   if (!s.playing || pi < 0 || pi >= kMaxViews || s.view != pi) return false;
   if (!speech_following(app)) return false;
-  return app.panes[pi].buf == s.buffer;
+  const Pane& pane = app.panes[pi];
+  // The gallery hides the text. Scrolling it must not turn Follow off.
+  return pane.buf == s.buffer && !pane_has_gallery(pane);
 }
 
 // Distance from the initial grab in units of one deliberate vertical pull.
@@ -544,12 +546,12 @@ void update_speech(App& app, bool visible) {
         std::find(views.begin(), views.end(), s.view) == views.end()) {
       detach_speech(app);
     } else {
-      // Another tab in the view: keep reading the text in the background,
-      // without highlight or Follow. Coming back takes the passage and reader
-      // mode the tab returns with; changing them while it shows ends the
-      // reading.
+      // Another tab, or this page's gallery, hides the text: keep reading
+      // in the background, without highlight or Follow. Coming back takes
+      // the passage and reader mode then on screen; changing them while the
+      // text shows ends the reading.
       Pane& pane = app.panes[s.view];
-      shown = pane.buf == s.buffer;
+      shown = pane.buf == s.buffer && !pane_has_gallery(pane);
       if (!shown) {
         s.away = true;
       } else if (s.away) {
@@ -572,7 +574,8 @@ void update_speech(App& app, bool visible) {
     if (const int pi = view_showing(app, s.address); pi >= 0) {
       if (attach_speech(app, pi)) {
         show_cursor(app);
-        shown = app.panes[s.view].buf == s.buffer;
+        shown = app.panes[s.view].buf == s.buffer &&
+                !pane_has_gallery(app.panes[s.view]);
       } else {
         s.reopening = false;
         flash_status(app, "The spoken text is no longer on the page");
@@ -635,8 +638,10 @@ void speech_action(App& app, const std::string& action) {
 
 xanatoo::Selection speech_highlight(App& app, int view) {
   const auto& s = app.speech;
-  if (s.detached || s.view != view || s.sentences.empty() ||
-      app.panes[view].buf != s.buffer || s.finished) return {};
+  if (s.detached || s.away || s.view != view || s.sentences.empty() ||
+      app.panes[view].buf != s.buffer || s.finished ||
+      pane_has_gallery(app.panes[view]))
+    return {};
   const auto* buffer = find_buf(app, s.buffer);
   if (!buffer || buffer->doc_gen != s.doc_gen) return {};
   return s.sentences[s.current].range;

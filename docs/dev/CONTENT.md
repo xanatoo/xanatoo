@@ -1082,7 +1082,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   the destination in the upper third. The preference is saved in
   `view.conf`.
   Playback stops if the view changes passage or reader mode, or folds the
-  sentence being read away.
+  sentence being read away. Opening the page's image gallery (the grid, or
+  one picture from it) hides the text the way another tab does: reading
+  goes on, without highlight or Follow, and coming back adopts the passage
+  then on screen.
 - When the page goes away under the reading (reload, edit, its tab or view
   closed), speech goes on from the sentences' own text (`SpeechReader::
   detached`): no highlight, **Follow** shows off (the saved preference

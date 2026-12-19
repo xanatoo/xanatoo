@@ -281,10 +281,16 @@ std::string pane_browser_url(App& app, Pane& p) {
 
 void apply_locator(App& app, int pi, xanatoo::Locator loc) {
   Pane& p = app.panes[pi];
-  if (app.speech.view == pi && p.buf == app.speech.buffer && !app.speech.away &&
-      !app.speech.detached &&
-      p.locator.pipes != loc.pipes)
-    audio_stop(app);
+  // A passage change while the reading's text is on screen ends it. The
+  // gallery (grid or one image) hides that text the way another tab does:
+  // reading goes on, and coming back adopts the passage then on screen.
+  if (app.speech.view == pi && p.buf == app.speech.buffer &&
+      !app.speech.detached && p.locator.pipes != loc.pipes) {
+    if (has_gallery_pipe(loc) && !source_pipe(loc))
+      app.speech.away = true;
+    else if (!app.speech.away)
+      audio_stop(app);
+  }
   // Source views replace the presentation, not the underlying document.
   if (const auto source = source_pipe(loc)) {
     if (loc.pipes.size() != 1 || loc.point) {

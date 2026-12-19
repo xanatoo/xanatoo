@@ -1157,7 +1157,9 @@ struct SpeechReader {
   uint64_t doc_gen = 0;
   xanatoo::NodeId cut = xanatoo::INVALID_NODE;
   bool reader = false;
-  bool away = false;  // the view shows another tab; reading goes on unseen
+  // The view shows another tab, or this page's gallery: the text is hidden
+  // and reading goes on unseen. Coming back adopts the passage on screen.
+  bool away = false;
   // The page changed or went away (reload, edit, tab or view closed): the
   // sentences read on from their own text, without highlight or Follow,
   // until Follow finds them on the page again (docs/dev/CONTENT.md).
@@ -3227,6 +3229,8 @@ std::vector<xanatoo::GalleryItem> page_gallery_items(App& app,
 // builds the grid document and resolves `|item:N` / `#item:N`. `keep`
 // keeps scroll and zoom (refresh of the same view).
 void apply_gallery_locator(App& app, int pi, xanatoo::Locator loc, bool keep);
+// The pane shows the page's gallery (the grid or one image).
+bool pane_has_gallery(const Pane& p);
 // The pane's gallery view, when it shows one.
 GalleryView* pane_gallery(Pane& p);
 // The pane shows a single gallery image (not the grid).

@@ -1,5 +1,15 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — Speech keeps playing in the gallery
+
+- Opening an image from the gallery (the grid or one picture) used to
+  end Text to Speech. The address pipes change on the same page, and
+  that was treated as a passage change.
+- The gallery now hides the text the way another tab does
+  (`SpeechReader::away`): reading goes on, with no highlight or Follow,
+  and coming back adopts the passage on screen. A passage change while
+  the text is showing still stops it.
+
 ## Status (2026-12-19) — Speech panel spoken-text copy
 
 - The Text to Speech panel's right-click menu has **Show Spoken Text**,
