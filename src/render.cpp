@@ -214,8 +214,8 @@ void Renderer::draw(const LayoutResult& layout, float scroll_y, float origin_x,
           static_cast<int>(pi.height)};
       if (dst.w <= 0 || dst.h <= 0 || !visible(dst.x, dst.y, dst.w, dst.h))
         continue;
-      const Image& img = pi.thumb > 0 ? images_->thumb(pi.src, pi.base, pi.thumb)
-                                      : images_->get(pi.src, pi.base);
+      const Image& img =
+          images_->for_display(pi.src, pi.base, dst.w, dst.h, pi.thumb);
       if (img.ok && img.texture) {
         xanatoo::sdl::copy(sdl_, img.texture, nullptr, &dst);
       } else {

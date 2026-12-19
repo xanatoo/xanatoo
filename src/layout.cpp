@@ -611,7 +611,8 @@ bool LayoutEngine::figure_image_size(const Document& doc, const Node& fig,
       return true;
     }
     // Mirrors the local Image case: never scaled up past its own size.
-    const Image& img = images_->get(image.src, image_base_);
+    // Header only — a picture book must not decode every image to be sized.
+    const Image& img = images_->info(image.src, image_base_);
     if (!img.ok || img.width <= 0 || img.height <= 0) {
       if (options_.show_failed_images) {
         w = limit;
@@ -2243,7 +2244,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
             const bool remote = is_remote_image(image.src);
             const Image& img = remote
                 ? images_->thumb_info(image.src, image_base_, kRemoteThumbEdge)
-                : images_->get(image.src, image_base_);
+                : images_->info(image.src, image_base_);
             if (img.ok && img.width > 0 && img.height > 0) {
               float scale = remote
                   ? std::min({options_.px_scale, fw / img.width,
@@ -2863,7 +2864,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       float disp_w = max_width;
       float disp_h = 120.f;
       if (images_ && !node.src.empty()) {
-        const Image& img = images_->get(node.src, image_base_);
+        const Image& img = images_->info(node.src, image_base_);
         if (!img.ok && !img.pending) {
           if (!options_.show_failed_images) {
             out.boxes.push_back({id, x, y, max_width, 0.f});
@@ -3361,7 +3362,7 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
   if (images_ && !sp.src.empty()) {
     const Image& img = remote
                            ? images_->thumb_info(sp.src, image_base_, kInlineThumbEdge)
-                           : images_->get(sp.src, image_base_);
+                           : images_->info(sp.src, image_base_);
     if (!img.ok && !img.pending && !options_.show_failed_images) {
       w = h = 0.f;
       return;

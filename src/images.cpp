@@ -524,23 +524,39 @@ void ImageCache::store(Entry& entry, Image image) {
   touch(entry);
 }
 
+namespace {
+
+// Desktop keeps a screenful of full pictures. Android's low-memory killer
+// takes the process well before that, and a picture book is thumbnails.
+uint64_t texture_budget() {
+#if defined(__ANDROID__)
+  return 64ull * 1024 * 1024;
+#else
+  return 256ull * 1024 * 1024;
+#endif
+}
+
+}  // namespace
+
 void ImageCache::trim() {
-  // A single supported full-resolution image can occupy up to 256 MiB.
-  constexpr uint64_t kTextureBudget = 256ull * 1024 * 1024;
-  if (texture_bytes_ <= kTextureBudget) return;
+  const uint64_t budget = texture_budget();
+  if (texture_bytes_ <= budget) return;
   std::vector<Entry*> resident;
   for (auto& [key, entry] : cache_)
     if (entry.texture) resident.push_back(&entry);
   std::sort(resident.begin(), resident.end(), [](const Entry* a, const Entry* b) {
     return a->last_use < b->last_use;
   });
-  for (Entry* entry : resident) {
+  // Drop oldest first, but keep the newest texture even when it alone is
+  // over budget (one gallery picture can be larger than the budget).
+  for (size_t i = 0; i + 1 < resident.size(); ++i) {
+    Entry* entry = resident[i];
     texture_bytes_ -= rgba_bytes(*entry);
     SDL_DestroyTexture(entry->texture);
     entry->texture = nullptr;
     entry->owners.clear();
     // Preserve dimensions for layout when scrolling back.
-    if (texture_bytes_ <= kTextureBudget) break;
+    if (texture_bytes_ <= budget) break;
   }
 }
 
@@ -648,10 +664,76 @@ bool ImageCache::poll() {
   return synchronous;
 }
 
+const Image& ImageCache::info(const std::string& path, const std::string& base) {
+  const std::string key = resolve(path, base);
+  if (auto it = cache_.find(key); it != cache_.end()) {
+    if (it->second.ok || !it->second.error.empty()) return it->second;
+  }
+  Entry& entry = cache_[key];
+  auto fail = [&](std::string why) -> const Image& {
+    Image failed;
+    failed.error = std::move(why);
+    store(entry, std::move(failed));
+    return entry;
+  };
+  std::error_code ec;
+  if (key.empty() || !fs::exists(key, ec)) return fail("file not found");
+  if (fs::is_directory(key, ec)) return fail("is a directory");
+
+  int w = 0, h = 0;
+#if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
+  if (!image_backend_info(key, w, h)) w = h = 0;
+#endif
+  if (w <= 0 || h <= 0) {
+    int comp = 0;
+    if (!stbi_info(key.c_str(), &w, &h, &comp))
+      return fail(decode_error(stbi_failure_reason()));
+  }
+  if (w <= 0 || h <= 0) return fail("cannot read image size");
+  if (static_cast<long long>(w) * h > kMaxPixels)
+    return fail("too large (" + std::to_string(w) + "×" + std::to_string(h) +
+                " pixels)");
+  Image dim;
+  dim.width = w;
+  dim.height = h;
+  dim.ok = true;
+  store(entry, std::move(dim));
+  return entry;
+}
+
+const Image& ImageCache::for_display(const std::string& path, const std::string& base,
+                                     int dest_w, int dest_h, int thumb_px) {
+  if (thumb_px > 0) return thumb(path, base, thumb_px);
+  if (const int edge = thumb_cover_edge(dest_w, dest_h))
+    return thumb(path, base, edge);
+  // Wider than every thumbnail. Decode the whole file only when it is
+  // already about that size; a photo shown in a column must not become a
+  // multi-megabyte texture.
+  if (!is_remote_image(path)) {
+    int nw = 0, nh = 0;
+    bool known = false;
+    {
+      const Image& dim = info(path, base);
+      nw = dim.width;
+      nh = dim.height;
+      known = dim.ok;
+    }
+    const int dest = std::max(dest_w, dest_h);
+    const int native = std::max(nw, nh);
+    const bool modest = known && native > 0 && native <= dest + dest / 4 &&
+                        static_cast<long long>(nw) * nh <= 4ll * 1024 * 1024;
+    if (modest) return get(path, base);
+    return thumb(path, base, 1024);
+  }
+  return get(path, base);
+}
+
 const Image& ImageCache::get(const std::string& path, const std::string& base) {
   const bool remote = is_remote_image(path);
   const std::string key = remote ? path : resolve(path, base);
   if (auto it = cache_.find(key); it != cache_.end()) {
+    // A header probe stores dimensions and no texture. That is not loaded
+    // yet: fall through and decode.
     if (it->second.texture || !it->second.ok) return touch(it->second);
   }
   if (remote)

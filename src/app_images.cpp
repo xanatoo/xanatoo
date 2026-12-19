@@ -419,19 +419,25 @@ void draw_image_loading(App& app, int pi, const SDL_Rect& clip,
       if (on_screen != (pass == 0)) continue;
       if (!on_screen) {
         // Queue the download (and keep the preview demanded) without
-        // jumping ahead of pictures that are already on screen.
+        // jumping ahead of pictures that are already on screen. Local
+        // pictures ahead of the clip get a thumbnail, never the full
+        // texture: a picture book must not decode its whole neighbourhood.
         if (xanatoo::is_remote_image(im.src)) {
           if (im.thumb > 0)
             (void)app.images.thumb(im.src, im.base, im.thumb);
           else
             (void)app.images.get(im.src, im.base);
+        } else if (im.thumb > 0) {
+          (void)app.images.thumb(im.src, im.base, im.thumb);
+        } else {
+          const int edge = xanatoo::thumb_cover_edge(r.w, r.h);
+          (void)app.images.thumb(im.src, im.base, edge > 0 ? edge : 1024);
         }
         continue;
       }
       // The same lookup the raster drew the placeholder from (cached).
-      const xanatoo::Image& img = im.thumb > 0
-                                      ? app.images.thumb(im.src, im.base, im.thumb)
-                                      : app.images.get(im.src, im.base);
+      const xanatoo::Image& img =
+          app.images.for_display(im.src, im.base, r.w, r.h, im.thumb);
       if (img.ok && img.texture) continue;
       if (!img.pending && !app.view_settings.show_failed_images) continue;
       const bool remote = xanatoo::is_remote_image(im.src);

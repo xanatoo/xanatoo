@@ -1,5 +1,18 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — EPUB pictures and memory
+
+- Opening a picture EPUB on Android was killed: the first layout has no
+  height hints, so it walked every image and decoded it to a texture, and
+  the built-in reader held the zip plus every inflated image at once.
+- Layout now reads local image headers (`ImageCache::info`) and the
+  document view draws a thumbnail that covers the box (`for_display`).
+  The gallery still decodes the one full image. The native reader writes
+  each image out and drops it before inflating the next.
+- Texture budget on Android is 64 MiB (desktop stays 256). The newest
+  texture is kept when it alone exceeds the budget.
+- Not tried on a device.
+
 ## Status (2026-12-17) — Speech Follow in the upper third
 
 - Follow places the spoken line one third of the way down the source

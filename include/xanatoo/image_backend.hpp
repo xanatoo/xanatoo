@@ -25,6 +25,10 @@ std::shared_ptr<ImageBackend> image_backend_open();
 bool image_backend_decode(const std::string& path, long long max_pixels,
                           std::vector<unsigned char>& rgba, int& w, int& h);
 
+// Width and height after EXIF orientation, without decoding pixels.
+// False when the file cannot be opened.
+bool image_backend_info(const std::string& path, int& w, int& h);
+
 // Ask for the thumbnail of `path` with longer edge ≤ `edge`; it arrives
 // later from image_backend_take_done under `key`.
 void image_backend_request_thumb(ImageBackend& b, const std::string& key,

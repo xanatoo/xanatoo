@@ -455,18 +455,17 @@ ImportResult import_via_pandoc(const std::string& epub_path) {
     if (native_epub) {
       std::string zip = read_text_file(epub_path);
       std::string err;
-      auto book = epub_to_markdown(zip, &err);
+      std::error_code ec;
+      fs::create_directories(media, ec);
+      auto book = epub_to_markdown(
+          zip, &err, [&](const std::string& name, std::string_view bytes) {
+            return write_file_atomic((dir / name).string(), bytes);
+          });
+      zip.clear();
+      zip.shrink_to_fit();
       if (!book) {
         out.error = "EPUB import failed: " + err;
         return out;
-      }
-      std::error_code ec;
-      fs::create_directories(media, ec);
-      for (const auto& [name, bytes] : book->media) {
-        if (!write_file_atomic((dir / name).string(), bytes)) {
-          out.error = "Cannot write " + (dir / name).string();
-          return out;
-        }
       }
       if (!write_text_file(md, book->markdown)) {
         out.error = "Cannot write " + md.string();

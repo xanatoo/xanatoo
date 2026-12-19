@@ -52,6 +52,17 @@ constexpr int kRemoteThumbEdge = 1024;
 // of image addresses): they stay small, so a smaller texture will do.
 constexpr int kInlineThumbEdge = 512;
 
+// Longest thumbnail step that covers a w×h destination, or 0 when the
+// destination is larger than every step (128 / 256 / 512 / 1024).
+inline int thumb_cover_edge(int w, int h) {
+  const int longest = w > h ? w : h;
+  if (longest <= 128) return 128;
+  if (longest <= 256) return 256;
+  if (longest <= 512) return 512;
+  if (longest <= 1024) return 1024;
+  return 0;
+}
+
 // Decode `resolved` and write its thumbnail cache file (see
 // ImageCache::thumb). No SDL renderer involved: safe on a worker thread.
 bool build_thumb_file(const std::string& resolved, int edge);
@@ -83,6 +94,20 @@ public:
   // Returns a cached entry (may have ok=false if load failed).
   // If base is non-empty, relative paths resolve against it instead of base_dir_.
   const Image& get(const std::string& path, const std::string& base = {});
+
+  // Width and height of a local file from its header. No pixels and no
+  // texture, so laying out a long page can size every picture without
+  // decoding it. A later get() or thumb() fills in pixels. Failures are
+  // cached too.
+  const Image& info(const std::string& path, const std::string& base = {});
+
+  // Picture to draw in a destination of dest_w × dest_h. `thumb_px` > 0
+  // (remote figures, collection cards) selects that thumbnail. Otherwise a
+  // thumbnail that covers the box, or the full image when the box is
+  // larger than every thumbnail step and the file is already about that
+  // size. The gallery viewer still calls get() for one full image.
+  const Image& for_display(const std::string& path, const std::string& base,
+                           int dest_w, int dest_h, int thumb_px = 0);
 
   // Downscaled copy whose longer edge is at most `max_px` (rounded up to
   // 128 / 256 / 512 / 1024). Thumbnails are a cache, never document data. With

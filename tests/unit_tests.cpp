@@ -4738,6 +4738,82 @@ void test_layout_remote_image_box() {
   EXPECT(hidden.content_height < shown.content_height);
 }
 
+// Local pictures are sized from the file header. A renderer that cannot
+// upload textures must still produce the real box: layout must not decode
+// pixels to learn the size (that is what exhausts Android on a picture book).
+void test_local_image_header_size() {
+  using namespace xanatoo;
+  namespace fs = std::filesystem;
+  EXPECT_EQ(thumb_cover_edge(40, 20), 128);
+  EXPECT_EQ(thumb_cover_edge(200, 100), 256);
+  EXPECT_EQ(thumb_cover_edge(400, 300), 512);
+  EXPECT_EQ(thumb_cover_edge(1000, 400), 1024);
+  EXPECT_EQ(thumb_cover_edge(1025, 400), 0);
+
+  // 8×4 RGB PNG.
+  static const unsigned char png[] = {
+      0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+      0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x08, 0x00, 0x00, 0x00, 0x04,
+      0x08, 0x02, 0x00, 0x00, 0x00, 0x3c, 0xaf, 0xe9, 0xa7, 0x00, 0x00, 0x00,
+      0x12, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x80,
+      0x15, 0x61, 0x17, 0x25, 0x4b, 0x02, 0x00, 0x5a, 0x5e, 0x1f, 0xe1, 0x1e,
+      0x42, 0x84, 0x28, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+      0x42, 0x60, 0x82};
+  const fs::path dir =
+      fs::temp_directory_path() / ("xanatoo-img-info-" + std::to_string(process_id()));
+  fs::create_directories(dir);
+  const fs::path file = dir / "pic.png";
+  {
+    std::ofstream out(file, std::ios::binary);
+    out.write(reinterpret_cast<const char*>(png), sizeof(png));
+  }
+  ImageCache images(nullptr);
+  {
+    const Image& info = images.info(file.string());
+    EXPECT(info.ok);
+    EXPECT(info.texture == nullptr);
+    EXPECT(info.width == 8 && info.height == 4);
+  }
+  {
+    const Image& missing = images.info((dir / "missing.png").string());
+    EXPECT(!missing.ok);
+    EXPECT_EQ(missing.error, std::string("file not found"));
+  }
+
+  FontSet fonts;
+  std::string face = fontconfig_find("DejaVu Sans", 0, 0);
+  if (face.empty()) face = fontconfig_find("Liberation Sans", 0, 0);
+  if (face.empty() || !fonts.load(nullptr, face, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_local_image_header_size layout (no font)\n");
+    fs::remove_all(dir);
+    return;
+  }
+  Document doc;
+  const NodeId root = doc.create(NodeKind::Document);
+  for (int i = 0; i < 2; ++i) {
+    const NodeId image = doc.create(NodeKind::Image, root);
+    doc.get(image).src = file.string();
+  }
+  const NodeId para = doc.create(NodeKind::Paragraph, root);
+  // The object-replacement character is what makes the span an image atom.
+  doc.get(para).spans.push_back(inline_image(file.string()));
+
+  LayoutEngine engine(fonts, &images);
+  const LayoutResult layout = engine.layout(doc, 900.f);
+  int blocks = 0, inlines = 0;
+  for (const PositionedImage& im : layout.images) {
+    EXPECT(im.width == 8.f && im.height == 4.f);
+    EXPECT_EQ(im.thumb, 0);
+    if (im.in_text) ++inlines;
+    else ++blocks;
+  }
+  EXPECT_EQ(blocks, 2);
+  EXPECT_EQ(inlines, 1);
+  // Still no texture: sizing did not decode.
+  EXPECT(images.info(file.string()).texture == nullptr);
+  fs::remove_all(dir);
+}
+
 void test_layout_auto_images() {
   using namespace xanatoo;
   FontSet fonts;
@@ -5161,6 +5237,27 @@ void test_epub_native() {
   EXPECT(md.find("![Pic](media/img0.png)") != std::string::npos);
   EXPECT_EQ(book->media.size(), size_t(1));
   if (!book->media.empty()) EXPECT_EQ(book->media[0].second, std::string("PNGDATA"));
+
+  // A save callback receives each image and the book does not keep the bytes.
+  std::vector<std::pair<std::string, std::string>> saved;
+  auto streamed = xanatoo::epub_to_markdown(
+      zip, &err, [&](const std::string& name, std::string_view bytes) {
+        saved.emplace_back(name, std::string(bytes));
+        return true;
+      });
+  EXPECT(streamed.has_value());
+  if (streamed) {
+    EXPECT(streamed->media.empty());
+    EXPECT(streamed->markdown.find("![Pic](media/img0.png)") != std::string::npos);
+  }
+  EXPECT_EQ(saved.size(), size_t(1));
+  if (!saved.empty()) {
+    EXPECT_EQ(saved[0].first, std::string("media/img0.png"));
+    EXPECT_EQ(saved[0].second, std::string("PNGDATA"));
+  }
+  EXPECT(!xanatoo::epub_to_markdown(
+      zip, &err, [](const std::string&, std::string_view) { return false; }));
+  EXPECT(err.find("cannot write") != std::string::npos);
 
   EXPECT(!xanatoo::epub_to_markdown("not a zip at all, sorry about that", &err));
   EXPECT(!xanatoo::epub_to_markdown(zip.substr(0, zip.size() / 2), &err));
@@ -11848,6 +11945,7 @@ int main() {
   test_text_image_urls();
   test_remote_preview_demand();
   test_layout_remote_image_box();
+  test_local_image_header_size();
   test_layout_auto_images();
   test_glyphs_in_band();
   test_layout_wrap_respects_max_width();

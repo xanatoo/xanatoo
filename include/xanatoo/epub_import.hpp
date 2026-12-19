@@ -2,6 +2,7 @@
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -52,12 +53,21 @@ std::string import_markdown_path(const std::string& path);
 void invalidate_import(const std::string& path);
 
 // Built-in EPUB reader, used by the imports when pandoc is missing (Android).
-// `media` holds (path relative to the Markdown, bytes) of the book's images.
+// `media` holds (path relative to the Markdown, bytes) of the book's images
+// when no save callback is passed.
 struct EpubBook {
   std::string markdown;
   std::vector<std::pair<std::string, std::string>> media;
 };
-std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err);
+
+// When set, each image is handed over (path relative to the Markdown, file
+// bytes) and not kept on EpubBook::media. Return false to abort. This is
+// how a large book is written to disk one picture at a time.
+using EpubMediaSave =
+    std::function<bool(const std::string& path, std::string_view bytes)>;
+
+std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err,
+                                        const EpubMediaSave& save_media = {});
 
 // Strip Calibre / EPUB residual HTML that pandoc leaves in GFM output:
 // empty or whitespace-only <span class="calibreN">…</span>, empty page

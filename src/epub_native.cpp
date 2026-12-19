@@ -299,7 +299,8 @@ std::string yaml_quoted(std::string_view s) {
 
 }  // namespace
 
-std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err) {
+std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err,
+                                        const EpubMediaSave& save_media) {
   auto fail = [err](const char* msg) -> std::optional<EpubBook> {
     if (err) *err = msg;
     return std::nullopt;
@@ -322,7 +323,9 @@ std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err)
   std::map<std::string, Item> manifest;
   EpubBook out;
   Book book;
+  std::string write_error;
   for_each_tag(*opf, "item", [&](std::string_view attrs) {
+    if (!write_error.empty()) return;
     Item item{zip_resolve(opf_path, html_attr(attrs, "href")),
               html_attr(attrs, "media-type")};
     if (starts_with(item.type, "image/") && !book.media.count(item.member)) {
@@ -335,11 +338,19 @@ std::optional<EpubBook> epub_to_markdown(std::string_view zip, std::string* err)
         std::string name =
             "media/img" + std::to_string(book.media.size()) + ext;
         book.media.emplace(item.member, name);
-        out.media.emplace_back(std::move(name), std::move(*bytes));
+        // Write (or hand back) this picture before inflating the next one.
+        // A photo book otherwise holds the zip and every decoded image at
+        // once, which Android kills.
+        if (save_media) {
+          if (!save_media(name, *bytes)) write_error = "cannot write " + name;
+        } else {
+          out.media.emplace_back(std::move(name), std::move(*bytes));
+        }
       }
     }
     manifest.emplace(html_attr(attrs, "id"), std::move(item));
   });
+  if (!write_error.empty()) return fail(write_error.c_str());
 
   std::vector<std::string> spine;
   for_each_tag(*opf, "itemref", [&](std::string_view attrs) {

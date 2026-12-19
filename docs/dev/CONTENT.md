@@ -669,6 +669,9 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   and media against it. Never show or store `content_path`.
 - Without pandoc (Android), `.epub` goes through `epub_to_markdown`
   (`src/epub_native.cpp`: zip + OPF spine → `parse_html_page` → Markdown).
+  Each image is written to the import cache and released before the next
+  one is inflated, so a picture book does not keep the zip and every
+  picture in memory together.
 - Pandoc misbehaviour and our workarounds (Lua filter, post-passes) are
   collected in `docs/PANDOC.md`; add new findings there.
 
@@ -801,6 +804,22 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - No posting or secret-key management in v1. Publication transport options
   (WebDAV, static export, Nostr, IPFS) are sketched in `docs/PUBLISHING.md`.
 
+## Local images
+
+- Layout asks `ImageCache::info` for a local picture's width and height
+  (file header, EXIF orientation when thumtoo is built in). It does not
+  decode pixels. The first layout of a long page has no height hints yet,
+  so it walks every image; decoding there is what got Android killed on a
+  picture EPUB.
+- The document view draws through `ImageCache::for_display`: a thumbnail
+  that covers the destination (steps 128 / 256 / 512 / 1024), or the full
+  image when the destination is larger than that and the file is already
+  about that size (at most 4 megapixels, longest edge within a quarter of
+  the box). Pictures one viewport ahead are prefetched as thumbnails.
+  The resize handle is unchanged (`PositionedImage::thumb` stays 0). The
+  gallery and the clipboard still decode the one full image.
+- Remote pictures keep the older path (`thumb_info` / `thumb`).
+
 ## Images through thumtoo (`image_backend.hpp`)
 
 - `external/thumtoo` is a git subtree of `~/projects/thumtoo/thumtoo.git`
@@ -822,11 +841,12 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   exceptions from DjVuLibre) as failed page reads / thumbnails. Its callbacks
   publish an empty `DecodedImage` so failed thumbnails cannot remain pending.
 - After presenting, `ImageCache::trim` evicts least recently drawn
-  textures above an estimated 256 MiB RGBA budget. It keeps image sizes
-  for layout, and disk caches can serve evicted textures on demand. Hover
-  over a tab to see estimates for its parsed document, retained source and
-  resident image textures. Shared images count once in each tab that uses
-  them.
+  textures above an estimated RGBA budget: 256 MiB on desktop, 64 MiB on
+  Android. The newest texture is kept even when it alone is over budget,
+  so one gallery picture can stay. Eviction keeps image sizes for layout,
+  and disk caches can serve evicted textures on demand. Hover over a tab
+  to see estimates for its parsed document, retained source and resident
+  image textures. Shared images count once in each tab that uses them.
 - Without it (unit tests) stb_image decodes (PNG / JPEG / GIF / BMP) and
   thumbnails are BMPs under `cache_dir()/thumbs/`.
 
