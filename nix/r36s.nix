@@ -11,15 +11,10 @@
 # added for xanatoo's text stack. The SDL3 build follows the
 # KMS/DRM setup of Grumbel/sdl-jstest (nix/r36s.nix): SDL3 is built for the
 # eoan sysroot and shipped alongside the PortMaster executable.
-# Historical SDL2 fallback: ImGui's SDL2 renderer backend is patched
-# for SDL 2.0.10 headers (no RenderGeometry): it looks up
-# SDL_RenderGeometryRaw in the device SDL at runtime, else draws per triangle
-# (ArkOS has 2.0.10) into a texture that is only redrawn when the UI changes.
 #
 #   nix build .#xanatoo-r36s
 #   nix build .#xanatoo-r36s-portmaster
 #   nix build .#xanatoo-r36s-portmaster-zip
-#   nix build .#xanatoo-r36s-sdl3-portmaster-zip
 
 { pkgs
 , version
@@ -30,15 +25,13 @@ let
   lib = pkgs.lib;
 
   # eoan arm64 packages: glibc, kernel headers, GCC 9 shared runtimes for device libraries,
-  # SDL2 2.0.10, FreeType, Fontconfig (+ link deps).
+  # FreeType, Fontconfig (+ link deps). SDL3 is built below and shipped with the port.
   debs = [
     { file = "pool/main/g/glibc/libc6_2.30-0ubuntu2_arm64.deb"; sha256 = "4853da1e3c9eae109708b30dc5df00b7ced888c09f0e77bf6731015a97fb859a"; }
     { file = "pool/main/g/glibc/libc6-dev_2.30-0ubuntu2_arm64.deb"; sha256 = "a0b1860c16c50934a5fe3206ac386267d24b015b0ab677005d38e60ac1d27823"; }
     { file = "pool/main/l/linux/linux-libc-dev_5.3.0-18.19_arm64.deb"; sha256 = "7575a37b1abf722f950fa8202c49f24b9c887dcf8e1f97bad15b555cb8c483de"; }
     { file = "pool/main/g/gcc-9/libgcc1_9.2.1-9ubuntu2_arm64.deb"; sha256 = "81dfdee2c50f13dab98967b0062e51f1cebb967f407e3593c5a77ed2146ea008"; }
     { file = "pool/main/g/gcc-9/libstdc++6_9.2.1-9ubuntu2_arm64.deb"; sha256 = "5af692b4ecf237979411acf74b7319785e09dd3450a917a94f3ea65cd260436e"; }
-    { file = "pool/universe/libs/libsdl2/libsdl2-2.0-0_2.0.10+dfsg1-1ubuntu1_arm64.deb"; sha256 = "34f06694f13bbee317b89be868768e8fd5b030287431a630881f45ff99dc9264"; }
-    { file = "pool/universe/libs/libsdl2/libsdl2-dev_2.0.10+dfsg1-1ubuntu1_arm64.deb"; sha256 = "9eb97797c392b68449045d814f8763ca984853abefff94ababdc72270b7d65ea"; }
     { file = "pool/main/f/freetype/libfreetype6_2.9.1-4_arm64.deb"; sha256 = "e1a18bdec319ab92e02912b6721846907ea13e420123c7225834180ba94360f1"; }
     { file = "pool/main/f/freetype/libfreetype6-dev_2.9.1-4_arm64.deb"; sha256 = "8f4b3f018e6ef26aac15cf378856dde03b8d2a7fd69e3c41c9b8b0467f483c74"; }
     { file = "pool/main/f/fontconfig/libfontconfig1_2.13.1-2ubuntu3_arm64.deb"; sha256 = "7abc3c68569ebd52e7e27ba1cd1e97004bf5a1641212acd821220a020b713c2f"; }
@@ -142,14 +135,6 @@ let
   cc = driver "gcc" "";
   cxx = driver "g++" "-static-libstdc++";
 
-  # Link stub: same soname as device SDL2, empty symbols (kurvenrausch pattern).
-  sdlStub = pkgs.runCommand "libSDL2-link-stub" { } ''
-    mkdir -p $out/lib
-    ${binutils}/bin/${tp}-nm -D --defined-only ${sysroot}/usr/lib/${multiarch}/libSDL2-2.0.so.0 \
-      | awk '$2 == "T" { print "void " $3 "(void) {}" }' > stub.c
-    ${cc} -shared -fPIC -o $out/lib/libSDL2.so -Wl,-soname,libSDL2-2.0.so.0 stub.c
-  '';
-
   # Based on the tested R36S SDL3 build in Grumbel/sdl-jstest. SDL3 loads
   # the device's KMS/DRM, GBM, EGL and udev drivers at runtime; our build
   # uses the eoan headers and ships just libSDL3.so.0 in the port folder.
@@ -204,8 +189,8 @@ let
     dontStrip = true;
   };
 
-  mkApp = withSDL3: pkgs.stdenv.mkDerivation {
-    pname = if withSDL3 then "xanatoo-r36s-sdl3" else "xanatoo-r36s";
+  mkApp = pkgs.stdenv.mkDerivation {
+    pname = "xanatoo-r36s";
     inherit version;
     src = lib.cleanSource ../.;
     nativeBuildInputs = [ pkgs.cmake pkgs.pkg-config pkgs.python3 pkgs.librsvg ];
@@ -248,14 +233,8 @@ let
       "-DOPENSSL_CRYPTO_LIBRARY=${sysroot}/usr/lib/${multiarch}/libcrypto.so"
       "-DSQLite3_INCLUDE_DIR=${sysroot}/usr/include"
       "-DSQLite3_LIBRARY=${sysroot}/usr/lib/${multiarch}/libsqlite3.so"
-    ] ++ (if withSDL3 then [
-      "-DXANATOO_SDL3=ON"
       "-DSDL3_DIR=${sdl3}/lib/cmake/SDL3"
-    ] else [
-      "-DXANATOO_SDL3=OFF"
-      "-DSDL2_INCLUDE_DIRS=${sysroot}/usr/include/SDL2"
-      "-DSDL2_LIBRARIES=${sdlStub}/lib/libSDL2.so"
-    ]);
+    ];
     dontPatchELF = true;
     dontPatchShebangs = true;
     postInstall = ''
@@ -275,13 +254,10 @@ let
     dontStrip = true;
   };
 
-  r36s = mkApp true;
-  r36sSDL3 = r36s;
-  r36sSDL2 = mkApp false;
+  r36s = mkApp;
 
-  mkPortmaster = { app, withSDL3 }: pkgs.stdenvNoCC.mkDerivation {
-    pname = if withSDL3 then "xanatoo-r36s-sdl3-portmaster"
-            else "xanatoo-r36s-portmaster";
+  mkPortmaster = app: pkgs.stdenvNoCC.mkDerivation {
+    pname = "xanatoo-r36s-portmaster";
     inherit version;
     dontUnpack = true;
     dontPatchShebangs = true;
@@ -314,29 +290,20 @@ let
       chmod +x $out/Xanatoo.sh
       substitute ${../mk/r36s/port.json} $out/port.json --subst-var-by version ${version}
       cp ${../mk/r36s/README.md} $out/README.md
-    '' + lib.optionalString withSDL3 ''
       cp -L ${sdl3}/lib/libSDL3.so.0 $out/xanatoo/libs/
     '';
   };
 
-  portmaster = mkPortmaster { app = r36s; withSDL3 = true; };
-  portmasterSDL3 = portmaster;
-  portmasterSDL2 = mkPortmaster { app = r36sSDL2; withSDL3 = false; };
+  portmaster = mkPortmaster r36s;
 
-  mkPortmasterZip = { port, withSDL3 }: pkgs.runCommand
-    "xanatoo-${version}-r36s${lib.optionalString withSDL3 "-sdl3"}-portmaster.zip" {
+  portmasterZip = pkgs.runCommand "xanatoo-${version}-r36s-portmaster.zip" {
     nativeBuildInputs = [ pkgs.zip ];
   } ''
     mkdir -p $out
-    cd ${port}
+    cd ${portmaster}
     zip -r -9 $out/xanatoo.zip .
   '';
 
-  portmasterZip = mkPortmasterZip { port = portmaster; withSDL3 = true; };
-  portmasterSDL3Zip = portmasterZip;
-  portmasterSDL2Zip = mkPortmasterZip { port = portmasterSDL2; withSDL3 = false; };
-
 in {
-  inherit sysroot toolchain sdl3 r36s r36sSDL3 r36sSDL2 portmaster portmasterZip
-    portmasterSDL3 portmasterSDL3Zip portmasterSDL2 portmasterSDL2Zip;
+  inherit sysroot toolchain sdl3 r36s portmaster portmasterZip;
 }

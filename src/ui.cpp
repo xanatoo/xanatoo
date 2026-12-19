@@ -26,12 +26,7 @@
 
 #include "imgui.h"
 #include "imgui_internal.h"
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
 #include "xanatoo/imgui_sdl3.hpp"
-#else
-#include "backends/imgui_impl_sdl2.h"
-#include "backends/imgui_impl_sdlrenderer2.h"
-#endif
 
 #include <cstdlib>
 #include <algorithm>
@@ -111,15 +106,9 @@ void note_hover_help(const char* key, const char* tip) {
 
 // Fit covers as well as square favicons into the available icon box.
 static ImVec2 icon_size(SDL_Texture* texture, float side) {
-#if XANATOO_SDL3
   float w = 0, h = 0;
   if (!SDL_GetTextureSize(texture, &w, &h) || w <= 0 || h <= 0)
     return ImVec2(side, side);
-#else
-  int w = 0, h = 0;
-  if (SDL_QueryTexture(texture, nullptr, nullptr, &w, &h) != 0 || w <= 0 || h <= 0)
-    return ImVec2(side, side);
-#endif
   const float factor = side / static_cast<float>(std::max(w, h));
   return ImVec2(w * factor, h * factor);
 }
@@ -2072,10 +2061,6 @@ bool Ui::init(SDL_Window* window, SDL_Renderer* renderer, float ui_scale) {
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
-  // Gamepad navigates ImGui menus when a controller is present.
-#if !defined(XANATOO_SDL3) || !XANATOO_SDL3
-  io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;
-#endif
   io.IniFilename = nullptr;
   scale_ = ui_scale > 0.f ? ui_scale : 1.f;
   window_ = window;
@@ -2085,21 +2070,7 @@ bool Ui::init(SDL_Window* window, SDL_Renderer* renderer, float ui_scale) {
   ImGui::GetStyle().ScaleAllSizes(scale_);
   load_icons(renderer);
 
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   if (!xanatoo::imgui_sdl3::init(window, renderer)) return false;
-#else
-  if (!ImGui_ImplSDL2_InitForSDLRenderer(window, renderer)) return false;
-  if (!ImGui_ImplSDLRenderer2_Init(renderer)) return false;
-  if (ImGui_ImplSDLRenderer2_UsesTriangleFallback()) {
-    // Old SDL (R36S): triangles are drawn as their bounding rectangles, so
-    // keep every shape an axis-aligned quad (no fringes, square corners).
-    ImGuiStyle& s = ImGui::GetStyle();
-    s.AntiAliasedLines = s.AntiAliasedLinesUseTex = s.AntiAliasedFill = false;
-    s.WindowRounding = s.ChildRounding = s.FrameRounding = 0.f;
-    s.PopupRounding = s.ScrollbarRounding = s.GrabRounding = 0.f;
-    s.TabRounding = 0.f;
-  }
-#endif
   ready_ = true;
   return true;
 }
@@ -2111,12 +2082,7 @@ void Ui::shutdown() {
     if (ic.texture) SDL_DestroyTexture(ic.texture);
   }
   icons_.clear();
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   xanatoo::imgui_sdl3::shutdown();
-#else
-  ImGui_ImplSDLRenderer2_Shutdown();
-  ImGui_ImplSDL2_Shutdown();
-#endif
   ImGui::DestroyContext();
   ready_ = false;
 }
@@ -2159,11 +2125,7 @@ void Ui::process_event(const SDL_Event& ev) {
     }
     if (std::exchange(middle_paste_release_, false)) return;
   }
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   xanatoo::imgui_sdl3::process_event(ev);
-#else
-  ImGui_ImplSDL2_ProcessEvent(&ev);
-#endif
 }
 
 // The frame after a middle press has hovered the widgets under it: a text
@@ -2189,11 +2151,7 @@ void Ui::claim_cursor(xanatoo::sdl::SystemCursor kind) {
 }
 
 void Ui::hold_cursor(SDL_Cursor* cursor) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   xanatoo::imgui_sdl3::hold_cursor(cursor);
-#else
-  (void)cursor;  // imgui_impl_sdl2 only sets a cursor when ImGui's changes
-#endif
 }
 
 void Ui::resolve_middle_click() {
@@ -4383,12 +4341,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   url_field_active_ = false;
   if (state.chrome_hidden) url_suggestions_open_ = false;
 
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   xanatoo::imgui_sdl3::new_frame();
-#else
-  ImGui_ImplSDLRenderer2_NewFrame();
-  ImGui_ImplSDL2_NewFrame();
-#endif
   // The SDL backend may have queued the physical mouse over a form obscured
   // by a native-only (or different) FloatWindow. Keep hidden widgets from
   // receiving hover, wheel and activation while the native frame is above.
@@ -5587,11 +5540,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           result.arg = state.context_image_address;
         }
       };
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
       item("Copy image", UiCommand::CopyImage);
-#else
-      item("Copy image", UiCommand::CopyImage, false);
-#endif
       item("Copy image address", UiCommand::CopyText);
       item("Open image in new tab", UiCommand::OpenImageInTab);
       ImGui::Separator();
@@ -8842,14 +8791,6 @@ void Ui::prepare_render() {
   }
   ImGui::Render();
   render_prepared_ = true;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
-  layered_panels_ = true;
-#else
-  // The pre-2.0.18 SDL fallback caches a *whole* UI render in one texture;
-  // rendering individual lists would invalidate that cache repeatedly. Keep
-  // the historical single-pass path for those older R36S SDL libraries.
-  layered_panels_ = !ImGui_ImplSDLRenderer2_UsesTriangleFallback();
-#endif
 }
 
 // ImGui produces one draw list per window (and separate lists for child
@@ -8887,31 +8828,18 @@ static void render_ui_layer(SDL_Renderer* renderer, UiPanelLayer layer,
   selected.CmdListsCount = static_cast<int>(lists.size());
   selected.TotalVtxCount = vertices;
   selected.TotalIdxCount = indices;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   xanatoo::imgui_sdl3::render(&selected, renderer);
-#else
-  ImGui_ImplSDLRenderer2_RenderDrawData(&selected, renderer);
-#endif
 }
 
 void Ui::render_embedded_panel(SDL_Renderer* renderer, UiPanelLayer panel) {
-  if (!ready_ || !render_prepared_ || !layered_panels_ ||
-      panel == UiPanelLayer::Chrome) return;
+  if (!ready_ || !render_prepared_ || panel == UiPanelLayer::Chrome) return;
   render_ui_layer(renderer, panel, false);
 }
 
 void Ui::end_frame(SDL_Renderer* renderer) {
   if (!ready_) return;
   prepare_render();
-  if (layered_panels_) {
-    render_ui_layer(renderer, UiPanelLayer::Chrome, true);
-  } else {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
-    xanatoo::imgui_sdl3::render(ImGui::GetDrawData(), renderer);
-#else
-    ImGui_ImplSDLRenderer2_RenderDrawData(ImGui::GetDrawData(), renderer);
-#endif
-  }
+  render_ui_layer(renderer, UiPanelLayer::Chrome, true);
   render_prepared_ = false;
 }
 

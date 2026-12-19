@@ -181,7 +181,7 @@ std::vector<std::string> env_lines() {
 }
 
 // Shared objects mapped into this process (Linux / Android): which file a
-// library really came from, e.g. which of several installed SDL2 builds.
+// library really came from.
 std::vector<std::string> mapped_libraries() {
   std::vector<std::string> libs;
 #if defined(__linux__)
@@ -222,7 +222,6 @@ std::string freetype_runtime() {
 
 std::string video_line(App& app) {
   std::string s = SDL_GetCurrentVideoDriver() ? SDL_GetCurrentVideoDriver() : "?";
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const SDL_DisplayID di = SDL_GetDisplayForWindow(app.window);
   if (di != 0) {
     int count = 0;
@@ -238,33 +237,11 @@ std::string video_line(App& app) {
     const float scale = SDL_GetDisplayContentScale(di);
     if (scale > 0.f) s += ", content scale " + std::to_string(scale);
   }
-#else
-  const int di = SDL_GetWindowDisplayIndex(app.window);
-  SDL_DisplayMode mode{};
-  if (di >= 0 && SDL_GetCurrentDisplayMode(di, &mode) == 0) {
-    s += ", display " + std::to_string(di) + "/" +
-         std::to_string(SDL_GetNumVideoDisplays());
-    if (const char* name = SDL_GetDisplayName(di)) s += std::string(" \"") + name + "\"";
-    s += " " + std::to_string(mode.w) + "x" + std::to_string(mode.h) + " @ " +
-         std::to_string(mode.refresh_rate) + " Hz " +
-         SDL_GetPixelFormatName(mode.format);
-    float ddpi = 0.f;
-    if (SDL_GetDisplayDPI(di, &ddpi, nullptr, nullptr) == 0)
-      s += ", " + std::to_string(static_cast<int>(ddpi + 0.5f)) + " dpi";
-  }
-#endif
   int ww = 0, wh = 0, dw = 0, dh = 0;
   SDL_GetWindowSize(app.window, &ww, &wh);
   xanatoo::sdl::renderer_output_size(app.sdl, &dw, &dh);
   const Uint32 flags = SDL_GetWindowFlags(app.window);
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const char* mode_name = (flags & SDL_WINDOW_FULLSCREEN) ? "fullscreen" : "windowed";
-#else
-  const char* mode_name =
-      (flags & SDL_WINDOW_FULLSCREEN_DESKTOP) == SDL_WINDOW_FULLSCREEN_DESKTOP
-          ? "fullscreen desktop"
-          : (flags & SDL_WINDOW_FULLSCREEN) ? "fullscreen" : "windowed";
-#endif
   s += ", window " + std::to_string(ww) + "x" + std::to_string(wh) +
        " (drawable " + std::to_string(dw) + "x" + std::to_string(dh) + ", " +
        mode_name + "), ui scale " + std::to_string(app.ui_scale).substr(0, 4);
@@ -272,7 +249,6 @@ std::string video_line(App& app) {
 }
 
 std::string renderer_line(App& app) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const char* name = SDL_GetRendererName(app.sdl);
   if (!name) return std::string("? ") + SDL_GetError();
   std::string s = name;
@@ -288,33 +264,6 @@ std::string renderer_line(App& app) {
   for (int i = 0; i < SDL_GetNumRenderDrivers(); ++i)
     if (const char* driver = SDL_GetRenderDriver(i)) drivers.push_back(driver);
   return s + "; available " + join(drivers, " ");
-#else
-  SDL_RendererInfo ri{};
-  if (SDL_GetRendererInfo(app.sdl, &ri) != 0) return std::string("? ") + SDL_GetError();
-  std::string s = ri.name ? ri.name : "?";
-  std::vector<std::string> fl;
-  if (ri.flags & SDL_RENDERER_SOFTWARE) fl.push_back("software");
-  if (ri.flags & SDL_RENDERER_ACCELERATED) fl.push_back("accelerated");
-  if (ri.flags & SDL_RENDERER_PRESENTVSYNC) fl.push_back("vsync");
-  if (xanatoo::sdl::target_supported(app.sdl)) fl.push_back("render targets");
-  s += " (" + join(fl, ", ") + "), max texture " +
-       std::to_string(ri.max_texture_width) + "x" +
-       std::to_string(ri.max_texture_height);
-  std::vector<std::string> fmts;
-  for (Uint32 i = 0; i < ri.num_texture_formats; ++i) {
-    std::string f = SDL_GetPixelFormatName(ri.texture_formats[i]);
-    if (f.rfind("SDL_PIXELFORMAT_", 0) == 0) f = f.substr(16);
-    fmts.push_back(f);
-  }
-  if (!fmts.empty()) s += ", formats " + join(fmts, " ");
-  std::vector<std::string> drivers;
-  for (int i = 0; i < SDL_GetNumRenderDrivers(); ++i) {
-    SDL_RendererInfo di{};
-    if (SDL_GetRenderDriverInfo(i, &di) == 0 && di.name) drivers.push_back(di.name);
-  }
-  s += "; available " + join(drivers, " ");
-  return s;
-#endif
 }
 
 // GL strings of the renderer's context (opengl / opengles2 renderers),
@@ -347,7 +296,6 @@ std::vector<std::string> controller_lines() {
     std::ifstream in(env_file);
     file_db.assign(std::istreambuf_iterator<char>(in), {});
   }
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   int count = 0;
   SDL_JoystickID* joysticks = SDL_GetJoysticks(&count);
   for (int i = 0; i < count; ++i) {
@@ -358,16 +306,6 @@ std::vector<std::string> controller_lines() {
     const std::string head = "controller " + std::to_string(i);
     out.push_back(head + ": " + (name ? name : "(unnamed)") + ", GUID " + guid);
     char* m = SDL_IsGamepad(id) ? SDL_GetGamepadMappingForID(id) : nullptr;
-#else
-  for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-    char guid[33] = {};
-    SDL_JoystickGetGUIDString(SDL_JoystickGetDeviceGUID(i), guid, sizeof(guid));
-    const char* name = SDL_JoystickNameForIndex(i);
-    const std::string head = "controller " + std::to_string(i);
-    out.push_back(head + ": " + (name ? name : "(unnamed)") + ", GUID " + guid);
-    char* m = SDL_IsGameController(i) ? SDL_GameControllerMappingForDeviceIndex(i)
-                                      : nullptr;
-#endif
     if (!m) {
       out.push_back(head + " mapping: none (plain joystick)");
       continue;
@@ -387,9 +325,7 @@ std::vector<std::string> controller_lines() {
     out.push_back(head + " mapping: " + source + ", " +
                   (bindings.size() > 120 ? bindings.substr(0, 120) + "…" : bindings));
   }
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_free(joysticks);
-#endif
   if (out.empty()) out.push_back("controllers: none");
   return out;
 }
@@ -413,19 +349,10 @@ void print_startup_report(App& app) {
   out.push_back(
       "sdl: " +
       with_path(versions(xanatoo::sdl::runtime_version(),
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
                          version3(SDL_MAJOR_VERSION, SDL_MINOR_VERSION,
                                   SDL_MICRO_VERSION)) +
-#else
-                         version3(SDL_MAJOR_VERSION, SDL_MINOR_VERSION,
-                                  SDL_PATCHLEVEL)) +
-#endif
                     " " + SDL_GetRevision(),
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
                 mapped(libs, "libSDL3")));
-#else
-                mapped(libs, "libSDL2")));
-#endif
   out.push_back("freetype: " +
                 with_path(versions(freetype_runtime(),
                                    version3(FREETYPE_MAJOR, FREETYPE_MINOR,

@@ -248,8 +248,7 @@ view.
   (ignoring blank/comment lines). A `file://` URL to a local path is decoded
   and opened as a document. Regular file drops still open documents in
   windows, and dropping images onto a document still inserts at its caret.
-- SDL3 supplies exact coordinates for the drop. SDL2's drop event lacks them,
-  so the compatibility path uses the mouse position at the time of dropping.
+- SDL supplies the drop coordinates.
 
 ## Bookmarks
 
@@ -347,11 +346,8 @@ client area the text holds still so it can be read and scrolled.
 `Ui::prepare_render` finalizes ImGui draw lists after `run_chrome`, before
 `draw_floats`. The `ui_panel_layer` classifier recognizes the embedded
 panel roots (and the find bar) and their child windows. Tooltips and popups remain foreground
-ImGui windows. Each modern SDL2/SDL3 render pass receives only its selected
-draw lists, preserving their native FloatWindow z-order. The old SDL2
-per-triangle fallback, which caches a whole UI frame as one texture, retains
-single-pass rendering for compatibility; its embedded controls can still
-overlap foreground native frames.
+ImGui windows. Each render pass receives only its selected
+draw lists, preserving their native FloatWindow z-order.
 
 ## Pointer ownership and input stacking
 
@@ -375,8 +371,7 @@ The vendored-ImGui regression exercises two overlapping native panel bodies,
 each with a child, and swaps their stacking order without focusing them. It
 also verifies that standalone chrome windows stay out of the panel layers.
 Desktop checks should still cover actual mouse down/up, wheel and cursor
-transitions while dragging floating windows over Reply/Bookmarks/Nostr/Lemmy, plus
-the SDL2 triangle-renderer fallback (which still uses one draw pass).
+transitions while dragging floating windows over Reply/Bookmarks/Nostr/Lemmy.
 
 ## Resize affordances
 

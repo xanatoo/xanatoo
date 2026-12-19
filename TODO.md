@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — SDL3 only
+
+- SDL3 is the only window, input and renderer backend. The `XANATOO_SDL3`
+  option, the SDL2 find/link path, and the compile of the vendored ImGui
+  SDL2 backends are gone. `src/imgui_sdl3.cpp` is the ImGui adapter.
+- R36S packages are `xanatoo-r36s`, `xanatoo-r36s-portmaster` and
+  `xanatoo-r36s-portmaster-zip`. `sdl3-r36s` is still the cross-built
+  SDL3 library. The eoan SDL2 packages and the `libSDL2` link stub are
+  gone, and the launcher no longer preloads a device SDL2.
+- Native `nix develop -c xanatoo-test`: 19656 passed, 0 failed. The R36S
+  cross build and `nix flake check` were not run.
+
 ## Status (2026-12-19) — DuckDuckGo result links
 
 - `dd {query}` fetches `https://html.duckduckgo.com/html/?q=`. That GET

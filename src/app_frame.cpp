@@ -6729,7 +6729,7 @@ static void sync_screen_saver(App& app) {
 bool run_frame(App& app, bool show_on_present) {
   SDL_Event ev;
   while (SDL_PollEvent(&ev)) {
-#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+#if defined(__ANDROID__)
     if (ev.type == SDL_EVENT_DID_ENTER_BACKGROUND) app.android_background = true;
     // SDL restores the same EGL context on resume (no RENDER_DEVICE_RESET),
     // but the pane rasters' render-target contents do not survive the
@@ -6744,7 +6744,7 @@ bool run_frame(App& app, bool show_on_present) {
     note_reading_input(app, ev);
     handle_event(app, ev);
   }
-#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+#if defined(__ANDROID__)
   if (!app.running) return true;
   update_audio(app, !app.android_background);
   update_speech(app, !app.android_background);
@@ -6768,7 +6768,7 @@ bool run_frame(App& app, bool show_on_present) {
   poll_download_folder_picks(app);
   poll_file_dialog(app);
   poll_subscriptions(app);
-#if !defined(__ANDROID__) || !defined(XANATOO_SDL3) || !XANATOO_SDL3
+#if !defined(__ANDROID__)
   update_audio(app);
   update_speech(app, true);
   sync_screen_saver(app);

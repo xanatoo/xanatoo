@@ -89,11 +89,7 @@ public:
       // plain std::thread; SDL's getter attaches it (and detaches it when
       // the thread ends). Without that, Android 5's extractor dereferences
       // the missing JNIEnv and crashes instead of returning an error.
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
       if (!SDL_GetAndroidJNIEnv()) return fail("cannot attach to the Java VM");
-#else
-      if (!SDL_AndroidGetJNIEnv()) return fail("cannot attach to the Java VM");
-#endif
       st = AMediaExtractor_setDataSource(ex_, url.c_str());
     } else {
       fd_ = ::open(url.c_str(), O_RDONLY | O_CLOEXEC);

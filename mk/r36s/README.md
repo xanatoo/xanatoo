@@ -12,9 +12,7 @@ in that sysroot, so no thumtoo.
 
 Uses SDL3 built against the eoan sysroot with its KMS/DRM backend enabled
 (following `Grumbel/sdl-jstest`). The PortMaster package includes
-`libSDL3.so.0` in `libs/`, and the launcher avoids preloading ArkOS's SDL2.
-It uses xanatoo's single-window ImGui SDL3 adapter. The former SDL2 package is
-available under `xanatoo-r36s-sdl2*` names as a rollback option.
+`libSDL3.so.0` in `libs/` and uses xanatoo's single-window ImGui adapter.
 Example documents, toolbar icons, and a UI/body font ship inside the port
 folder. The gamepad pointer is a drawn sprite (not the system cursor — KMS/DRM
 has none).
@@ -78,10 +76,7 @@ nix build .#arkos-cross-gcc                # cross toolchain only
 nix build .#xanatoo-r36s
 nix build .#xanatoo-r36s-portmaster
 nix build .#xanatoo-r36s-portmaster-zip
-nix build .#xanatoo-r36s-sdl2-portmaster-zip  # rollback build
 ```
-
-The SDL3 package does not need an SDL2 runtime on the device.
 
 ## Later polish
 

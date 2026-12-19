@@ -29,11 +29,7 @@ SDL_Window* g_window = nullptr;
 // Without XDND: inside our own window or nowhere.
 Over self_or_nowhere() {
   if (!g_window) return Over::Nowhere;
-#if XANATOO_SDL3
   float gx = 0, gy = 0;
-#else
-  int gx = 0, gy = 0;
-#endif
   SDL_GetGlobalMouseState(&gx, &gy);
   int wx = 0, wy = 0, ww = 0, wh = 0;
   SDL_GetWindowPosition(g_window, &wx, &wy);

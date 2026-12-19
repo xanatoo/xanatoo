@@ -13,8 +13,8 @@ reference; a shorter banner is printed when you enter `nix develop`.
 
 ## ChatGPT Ubuntu container: native CMake, without Nix
 
-Verified in the ChatGPT coding container on **2026-11-04** (Ubuntu 24.04,
-GCC 13.3, CMake 3.28, SDL2 2.30). This is an alternative to the Nix shell,
+The container procedure was checked on **2026-11-04** (Ubuntu 24.04,
+GCC 13.3, CMake 3.28). This is an alternative to the Nix shell,
 not a replacement for the Nix package builds. Use it when the container has
 no `nix`, `cmake`, or SDL development headers installed. The commands below
 run as root in this disposable development environment; on an ordinary
@@ -38,13 +38,12 @@ apt-get -o APT::Sandbox::User=root \
   -o Dir::Cache::archives="$xanatoo_apt_cache" \
   install -y --no-install-recommends \
   cmake ninja-build pkg-config \
-  libsdl2-dev libfreetype-dev libfontconfig1-dev \
+  libsdl3-dev libfreetype-dev libfontconfig1-dev \
   libsqlite3-dev libssl-dev xvfb xauth
 ```
 
-This enables an explicit **SDL2** build of the core application, SQLite draft
-store, and all the OpenSSL-based network clients (the CMake default now
-selects SDL3; pass `-DXANATOO_SDL3=OFF` when using these SDL2 dependencies).
+This installs SDL3, the core application, the SQLite draft
+store, and the OpenSSL-based network clients.
 A fallback image decoder (stb_image) avoids
 the large optional image stack. For the default thumtoo/libvips configuration,
 also install:
@@ -74,13 +73,13 @@ elsewhere):
 ```sh
 # Fast core build: all network clients, stb_image instead of thumtoo
 cmake -S . -B /tmp/xanatoo-build -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug -DXANATOO_SDL3=OFF -DXANATOO_THUMTOO=OFF
+  -DCMAKE_BUILD_TYPE=Debug -DXANATOO_THUMTOO=OFF
 cmake --build /tmp/xanatoo-build --parallel 4
 ctest --test-dir /tmp/xanatoo-build --output-on-failure
 
 # Default desktop features, including thumtoo/libvips
 cmake -S . -B /tmp/xanatoo-build-full -G Ninja \
-  -DCMAKE_BUILD_TYPE=Debug -DXANATOO_SDL3=OFF
+  -DCMAKE_BUILD_TYPE=Debug
 cmake --build /tmp/xanatoo-build-full --parallel 4
 ctest --test-dir /tmp/xanatoo-build-full --output-on-failure
 ```
@@ -239,7 +238,7 @@ rasterized, `styles/`, `examples/` and `FORMAT.md` are symlinks to the
 source tree (edits show at once), `share/icons` links `data/icons`. The
 package finds its data next to the binary (`<exe>/../share/xanatoo`).
 
-Do **not** copy Qt-only variables into this SDL2 project.
+Do **not** copy Qt-only variables into this project.
 
 ### 6. Build type split
 
@@ -314,7 +313,7 @@ Running a helper **outside** `nix develop` fails with a clear error
 | `biltoo-run` | `xanatoo-run` |
 | `biltoo-run-gdb` | `xanatoo-run-gdb` |
 | `THUMTOO_SOURCE_DIR` | *(n/a — no nested out-of-tree lib)* |
-| Qt / PipeWire env | Font + icon + data dirs; SDL2 via `inputsFrom` |
+| Qt / PipeWire env | Font + icon + data dirs; SDL3 via the develop shell |
 
 ---
 
@@ -340,29 +339,13 @@ for plain `nix build`.
 
 ---
 
-## SDL2 / sdl2-compat startup abort
+## Library path
 
-On current nixpkgs, `SDL2` is **sdl2-compat**: a shim that loads **SDL3** at
-runtime. If the dynamic loader finds a host `libSDL2` (via a polluted
-`LD_LIBRARY_PATH`) or cannot resolve the matching SDL3, the process can
-**`abort()` inside `dllinit` before `main`**:
-
-```
-#0  raise / abort
-#3  dllinit () from libSDL2-2.0.so.0   # sdl2-compat
-#4  _dl_init / _dl_start_user
-```
-
-**Mitigation in this shell:** helpers and `shellHook` set `LD_LIBRARY_PATH` to
-the nixpkgs `SDL2` + `sdl3` (+ peers), ignoring a hostile host path. Extra
-entries: `XANATOO_EXTRA_LD_LIBRARY_PATH`.
-
-**Debug the loader:**
+Develop helpers and `shellHook` set `LD_LIBRARY_PATH` to the nixpkgs
+`sdl3`, `libx11`, `libGL`, `freetype`, `fontconfig`, `openssl` and
+`sqlite` libraries, then any `XANATOO_EXTRA_LD_LIBRARY_PATH`.
 
 ```sh
-export SDL2COMPAT_DEBUG_LOGGING=1
-xanatoo-run
-# or
 ldd $XANATOO_BUILD_DIR/xanatoo | grep -i sdl
 ```
 

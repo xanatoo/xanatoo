@@ -33,7 +33,6 @@ let
           "-DCMAKE_BUILD_TYPE=Release"
           "-DPROJECT_VERSION_FULL=${version}"
           "-DXANATOO_REVISION_DATE=${revisionDate}"
-          "-DXANATOO_SDL3=ON"
           "-DXANATOO_MINIMAL_PORT=ON"
           "-DXANATOO_TLS=mbedtls"
           "-DBUILD_TESTING=OFF"

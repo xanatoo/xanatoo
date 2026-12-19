@@ -3,7 +3,7 @@
 
 #include "xanatoo/app.hpp"
 #include "imgui.h"
-#if defined(XANATOO_SDL3) && XANATOO_SDL3 && !defined(EMSCRIPTEN)
+#if !defined(EMSCRIPTEN)
 #include <SDL3/SDL_dialog.h>
 #endif
 #include "xanatoo/paths.hpp"
@@ -546,9 +546,8 @@ void pump_download_publishing(App& app) {
 // ---- Download confirmation dialog ------------------------------------------
 
 bool download_folder_dialog_available() {
-  // SDL_ShowOpenFolderDialog is an SDL3 API; SDL2 / R36S / wasm have no
-  // equivalent, so fall back to the default download directory.
-#if defined(XANATOO_SDL3) && XANATOO_SDL3 && !defined(EMSCRIPTEN) && \
+  // Desktop folder dialog. Emscripten keeps the default download directory.
+#if !defined(EMSCRIPTEN) && \
     (defined(SDL_PLATFORM_WIN32) || defined(SDL_PLATFORM_MACOS) || \
      defined(SDL_PLATFORM_LINUX) || defined(__linux__) || defined(_WIN32) || \
      defined(__APPLE__))
@@ -569,7 +568,7 @@ struct FolderPick {
 std::mutex g_folder_picks_mutex;
 std::vector<FolderPick> g_folder_picks;
 
-#if defined(XANATOO_SDL3) && XANATOO_SDL3 && !defined(EMSCRIPTEN)
+#if !defined(EMSCRIPTEN)
 void folder_dialog_callback(void* userdata, const char* const* filelist,
                             int /*filter*/) {
   std::unique_ptr<std::string> url(static_cast<std::string*>(userdata));
@@ -584,7 +583,7 @@ void folder_dialog_callback(void* userdata, const char* const* filelist,
 }  // namespace
 
 void pick_download_folder(App& app, const std::string& url) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3 && !defined(EMSCRIPTEN)
+#if !defined(EMSCRIPTEN)
   if (!download_folder_dialog_available()) {
     begin_download(app, url, {});
     return;

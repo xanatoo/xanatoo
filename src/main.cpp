@@ -14,9 +14,7 @@
 #include "xanatoo/platform.hpp"
 
 #include "xanatoo/sdl.hpp"
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
 #include <SDL3/SDL_main.h>
-#endif
 #include <cstdio>
 #include <filesystem>
 #include <iostream>
@@ -127,8 +125,6 @@ int main(int argc, char** argv) {
 
   // App ID for window matching: Nix's wrapper renames the binary to
   // .xanatoo-wrapped, which SDL would otherwise use as WM_CLASS / app_id.
-  // SDL2's headers have no macros for the WM class hints, and sdl2-compat
-  // (nixpkgs SDL2) takes SDL3's SDL_APP_ID, so set them by name.
   SDL_SetHint("SDL_VIDEO_X11_WMCLASS", "xanatoo");
   SDL_SetHint("SDL_VIDEO_WAYLAND_WMCLASS", "xanatoo");
   SDL_SetHint("SDL_APP_ID", "xanatoo");

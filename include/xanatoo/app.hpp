@@ -1801,7 +1801,7 @@ struct App {
   int win_w = 1024;
   int win_h = 768;
   bool running = true;
-#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+#if defined(__ANDROID__)
   bool android_background = false;
   bool android_media_active = false;
 #endif

@@ -21,7 +21,6 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-option(XANATOO_SDL3 "Use the native SDL3 window, input and renderer backend" ON)
 option(XANATOO_ENABLE_X11_DND "Enable X11 drag and drop when Xlib headers are usable" ON)
 option(XANATOO_R36S "Use compact default UI scale for 640x480 R36S" OFF)
 
@@ -116,19 +115,7 @@ if(EMSCRIPTEN)
   endif()
 endif()
 
-# Legacy SDL2 builds can still pass SDL2_INCLUDE_DIRS / SDL2_LIBRARIES.
-if(XANATOO_SDL3)
-  find_package(SDL3 REQUIRED CONFIG)
-  set(SDL2_LIBRARIES SDL3::SDL3)
-  set(SDL2_INCLUDE_DIRS "")
-else()
-  if(NOT SDL2_LIBRARIES)
-    find_package(SDL2 REQUIRED)
-  endif()
-  if(TARGET SDL2::SDL2)
-    set(SDL2_LIBRARIES SDL2::SDL2)
-  endif()
-endif()
+find_package(SDL3 REQUIRED CONFIG)
 if(NOT FREETYPE_LIBRARY AND NOT TARGET Freetype::Freetype)
   find_package(Freetype REQUIRED)
 elseif(FREETYPE_LIBRARY AND NOT TARGET Freetype::Freetype)
@@ -374,13 +361,7 @@ add_executable(xanatoo
 # Vendored decoders (dr_mp3 / dr_flac / dr_wav / stb_vorbis): not our warnings.
 set_source_files_properties(src/audio_codecs.cpp PROPERTIES COMPILE_OPTIONS "-w")
 
-if(XANATOO_SDL3)
-  target_sources(xanatoo PRIVATE src/imgui_sdl3.cpp)
-else()
-  target_sources(xanatoo PRIVATE
-    external/imgui/backends/imgui_impl_sdl2.cpp
-    external/imgui/backends/imgui_impl_sdlrenderer2.cpp)
-endif()
+target_sources(xanatoo PRIVATE src/imgui_sdl3.cpp)
 
 # Version and revision date live in one generated header so a new string
 # rebuilds version.cpp only, not every translation unit.
@@ -394,7 +375,6 @@ target_include_directories(xanatoo PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/external
   ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui
   ${CMAKE_CURRENT_SOURCE_DIR}/external/imgui/backends
-  ${SDL2_INCLUDE_DIRS}
   ${FREETYPE_INCLUDE_DIRS}
   ${FONTCONFIG_INCLUDE_DIRS}
 )
@@ -423,7 +403,6 @@ endif()
 endif()
 target_compile_definitions(xanatoo PRIVATE
   "XANATOO_BUILD_TYPE=\"${CMAKE_BUILD_TYPE}\""
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
   XANATOO_R36S=$<BOOL:${XANATOO_R36S}>
   XANATOO_SQLITE=$<BOOL:${XANATOO_SQLITE}>
   XANATOO_FONTCONFIG=$<BOOL:${XANATOO_FONTCONFIG}>)
@@ -436,12 +415,8 @@ if(NOT EMSCRIPTEN)
   find_package(Threads REQUIRED)
   set(XANATOO_THREADS Threads::Threads)
 endif()
-if(WIN32 AND TARGET SDL2::SDL2main)
-  set(XANATOO_SDL2_MAIN SDL2::SDL2main)
-endif()
 target_link_libraries(xanatoo PRIVATE
-  ${XANATOO_SDL2_MAIN}
-  ${SDL2_LIBRARIES}
+  SDL3::SDL3
   ${XANATOO_THREADS}
   xanatoo_sqlite3
   Freetype::Freetype
@@ -750,7 +725,7 @@ endif()
 # Dragging links out of the window on X11 (drag_drop.cpp): Xlib headers for
 # the event types only; the functions come from the libX11 SDL loaded.
 set(XANATOO_X11_DND OFF)
-if(XANATOO_ENABLE_X11_DND AND XANATOO_SDL3 AND UNIX AND NOT APPLE
+if(XANATOO_ENABLE_X11_DND AND UNIX AND NOT APPLE
    AND NOT ANDROID AND NOT EMSCRIPTEN)
   find_path(XANATOO_X11_INCLUDE_DIR X11/Xlib.h)
   if(XANATOO_X11_INCLUDE_DIR)
@@ -1076,20 +1051,18 @@ target_include_directories(xanatoo_tests PRIVATE
   ${XANATOO_GENERATED_DIR}
   ${CMAKE_CURRENT_SOURCE_DIR}/include
   ${CMAKE_CURRENT_SOURCE_DIR}/external
-  ${SDL2_INCLUDE_DIRS}
   ${FREETYPE_INCLUDE_DIRS}
   ${FONTCONFIG_INCLUDE_DIRS}
 )
 target_sources(xanatoo_tests PRIVATE tests/sdl_api_compile.cpp)
 target_link_libraries(xanatoo_tests PRIVATE
   xanatoo_sqlite3
-  ${SDL2_LIBRARIES}
+  SDL3::SDL3
   Freetype::Freetype
   ${FONTCONFIG_LIBRARIES}
 )
 # Detection/parse APIs compile without OpenSSL clients.
 target_compile_definitions(xanatoo_tests PRIVATE
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>
   XANATOO_GEMINI=0
   XANATOO_NOSTR=0
   XANATOO_REDDIT=0
@@ -1190,16 +1163,12 @@ if(XANATOO_SQLITE AND XANATOO_NEED_OPENSSL AND XANATOO_TLS STREQUAL "openssl")
     tests/nostr_group_store_tests.cpp
     src/nostr_store.cpp src/nostr_verify.cpp src/nostr.cpp src/bech32.cpp src/sqlite_db.cpp
     src/util.cpp src/paths.cpp)
-  target_include_directories(xanatoo_nostr_group_store_tests PRIVATE
-    include ${SDL2_INCLUDE_DIRS})
+  target_include_directories(xanatoo_nostr_group_store_tests PRIVATE include)
   # paths.cpp includes sdl.hpp for executable_dir() on non-Linux hosts.
-  # Match the app's SDL ABI, and inherit the SDL3 imported target's include
-  # directory (SDL2_INCLUDE_DIRS is intentionally empty in SDL3 builds).
   target_compile_definitions(xanatoo_nostr_group_store_tests PRIVATE
-    XANATOO_SQLITE=1 XANATOO_NOSTR=0 XANATOO_NOSTR_VERIFY_OPENSSL=1
-    XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+    XANATOO_SQLITE=1 XANATOO_NOSTR=0 XANATOO_NOSTR_VERIFY_OPENSSL=1)
   target_link_libraries(xanatoo_nostr_group_store_tests PRIVATE
-    xanatoo_sqlite3 OpenSSL::Crypto ${SDL2_LIBRARIES})
+    xanatoo_sqlite3 OpenSSL::Crypto SDL3::SDL3)
   if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
     target_compile_options(xanatoo_nostr_group_store_tests PRIVATE
       -ffunction-sections -fdata-sections)
@@ -1313,20 +1282,18 @@ add_executable(xanatoo_youtube_tests
   tests/youtube_tests.cpp src/youtube.cpp src/util.cpp src/paths.cpp
   src/version.cpp src/document.cpp src/search.cpp src/archive_search.cpp)
 target_include_directories(xanatoo_youtube_tests PRIVATE
-  ${XANATOO_GENERATED_DIR} include ${SDL2_INCLUDE_DIRS})
-target_link_libraries(xanatoo_youtube_tests PRIVATE ${SDL2_LIBRARIES})
-target_compile_definitions(xanatoo_youtube_tests PRIVATE XANATOO_YOUTUBE=0
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  ${XANATOO_GENERATED_DIR} include)
+target_link_libraries(xanatoo_youtube_tests PRIVATE SDL3::SDL3)
+target_compile_definitions(xanatoo_youtube_tests PRIVATE XANATOO_YOUTUBE=0)
 add_test(NAME youtube_tests COMMAND xanatoo_youtube_tests)
 add_executable(xanatoo_video_sites_tests
   tests/video_sites_tests.cpp src/video_sites.cpp src/util.cpp src/paths.cpp
   src/version.cpp src/document.cpp src/search.cpp src/archive_search.cpp
   src/html_min.cpp src/http_url.cpp src/mathml.cpp src/code_highlight.cpp)
 target_include_directories(xanatoo_video_sites_tests PRIVATE
-  ${XANATOO_GENERATED_DIR} include ${SDL2_INCLUDE_DIRS})
-target_link_libraries(xanatoo_video_sites_tests PRIVATE ${SDL2_LIBRARIES})
-target_compile_definitions(xanatoo_video_sites_tests PRIVATE XANATOO_VIDEO=0
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  ${XANATOO_GENERATED_DIR} include)
+target_link_libraries(xanatoo_video_sites_tests PRIVATE SDL3::SDL3)
+target_compile_definitions(xanatoo_video_sites_tests PRIVATE XANATOO_VIDEO=0)
 add_test(NAME video_sites_tests COMMAND xanatoo_video_sites_tests)
 add_executable(xanatoo_archive_tests
   tests/archive_tests.cpp src/archive.cpp src/util.cpp src/paths.cpp
@@ -1334,19 +1301,17 @@ add_executable(xanatoo_archive_tests
   src/mathml.cpp src/search.cpp
   src/archive_search.cpp src/code_highlight.cpp)
 target_include_directories(xanatoo_archive_tests PRIVATE
-  ${XANATOO_GENERATED_DIR} include ${SDL2_INCLUDE_DIRS})
-target_link_libraries(xanatoo_archive_tests PRIVATE ${SDL2_LIBRARIES})
-target_compile_definitions(xanatoo_archive_tests PRIVATE XANATOO_HTTPS=0
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  ${XANATOO_GENERATED_DIR} include)
+target_link_libraries(xanatoo_archive_tests PRIVATE SDL3::SDL3)
+target_compile_definitions(xanatoo_archive_tests PRIVATE XANATOO_HTTPS=0)
 add_test(NAME archive_tests COMMAND xanatoo_archive_tests)
 # MEGA refs, pages and decryption against the backend's AES.
 if(XANATOO_NEED_OPENSSL AND NOT XANATOO_WASM_FETCH)
   add_executable(xanatoo_mega_tests
     tests/mega_tests.cpp src/mega.cpp src/util.cpp src/paths.cpp src/document.cpp)
-  target_include_directories(xanatoo_mega_tests PRIVATE include ${SDL2_INCLUDE_DIRS})
-  target_link_libraries(xanatoo_mega_tests PRIVATE ${SDL2_LIBRARIES})
-  target_compile_definitions(xanatoo_mega_tests PRIVATE XANATOO_MEGA=1
-    XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  target_include_directories(xanatoo_mega_tests PRIVATE include)
+  target_link_libraries(xanatoo_mega_tests PRIVATE SDL3::SDL3)
+  target_compile_definitions(xanatoo_mega_tests PRIVATE XANATOO_MEGA=1)
   if(XANATOO_TLS STREQUAL "mbedtls")
     target_sources(xanatoo_mega_tests PRIVATE src/aes_mbedtls.cpp)
     target_link_libraries(xanatoo_mega_tests PRIVATE PkgConfig::MBEDTLS)
@@ -1360,10 +1325,8 @@ add_executable(xanatoo_wayback_tests
   tests/wayback_tests.cpp src/wayback.cpp src/util.cpp src/paths.cpp
   src/version.cpp src/document.cpp)
 target_include_directories(xanatoo_wayback_tests PRIVATE
-  ${XANATOO_GENERATED_DIR} include ${SDL2_INCLUDE_DIRS})
-target_link_libraries(xanatoo_wayback_tests PRIVATE ${SDL2_LIBRARIES})
-target_compile_definitions(xanatoo_wayback_tests PRIVATE
-  XANATOO_SDL3=$<BOOL:${XANATOO_SDL3}>)
+  ${XANATOO_GENERATED_DIR} include)
+target_link_libraries(xanatoo_wayback_tests PRIVATE SDL3::SDL3)
 add_test(NAME wayback_tests COMMAND xanatoo_wayback_tests)
 add_executable(xanatoo_ui_panel_imgui_tests
   tests/ui_panel_imgui_tests.cpp

@@ -9,8 +9,8 @@ struct ImDrawData;
 
 namespace xanatoo::imgui_sdl3 {
 
-// Small single-window Dear ImGui adapter for SDL3. SDL2 keeps its vendored
-// backend. The SDL3 backend has no secondary viewports or gamepad navigation.
+// Small single-window Dear ImGui adapter for SDL3. No secondary viewports
+// or gamepad navigation.
 bool init(SDL_Window* window, SDL_Renderer* renderer);
 void shutdown();
 void process_event(const SDL_Event& event);

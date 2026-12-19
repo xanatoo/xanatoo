@@ -42,14 +42,12 @@ ports, the SDL3 transition and Android.
   `nix/windows.nix` and `nix/wasm.nix`. GitHub must build these exact flake
   outputs, never an independent CMake recipe. Build and limitations:
   `docs/PORTS.md`.
-- SDL3 is the default backend (`XANATOO_SDL3=ON`) on Linux, Windows,
+- SDL3 is the window, input and renderer backend on Linux, Windows,
   WebAssembly, Android and R36S, with the first-party single-window ImGui
   platform/renderer adapter (`src/imgui_sdl3.cpp`). Render, window,
   surface, time, mouse, input events, gamepads, cursor and SDL diagnostic
   operations go through `xanatoo/sdl.hpp`; `checks.sdl3-api` compiles this
-  bridge with real SDL3 headers. SDL2 remains only as a fallback:
-  `-DXANATOO_SDL3=OFF` (e.g. the Ubuntu recipe in `docs/ENVIRONMENT.md`)
-  and the `xanatoo-r36s-sdl2*` packages with the device's SDL2 ABI.
+  bridge with real SDL3 headers.
 - `packages.x86_64-linux.xanatoo-aarch64-linux` (and `-unwrapped`) is
   `packages.aarch64-linux.default` cross-compiled, so it skips qemu:
   `nix build .#xanatoo-aarch64-linux`. `mkXanatoo` / `mkWrapped` in
@@ -61,12 +59,14 @@ ports, the SDL3 transition and Android.
   would rebuild ~400 dependencies. Uncached aarch64 inputs (the pinned
   MuPDF) still build natively, once. No tests (cross); left out of
   `nix flake check`.
-- Both R36S app variants use `arkos-cross-gcc` from `nix/r36s.nix`. GCC
+- The R36S app uses `arkos-cross-gcc` from `nix/r36s.nix`. GCC
   and its target runtimes are built against the arm64 eoan sysroot so the
   app can use current C++ headers while keeping glibc 2.30 as the dynamic
   baseline. The driver links libstdc++ and libgcc statically.
-  The SDL3 build uses KMS/DRM with X11 disabled, and both app variants
-  disable the optional X11 drag-and-drop integration.
+  SDL3 is built for KMS/DRM with X11 disabled, and the app disables the
+  optional X11 drag-and-drop integration. The packages are `xanatoo-r36s`,
+  `xanatoo-r36s-portmaster` and `xanatoo-r36s-portmaster-zip`. `sdl3-r36s`
+  is the cross-built SDL3 library shipped in the port folder.
 - X11 (Linux, SDL3): `platform_window_ready` installs an Xlib error handler,
   resolved with `dlopen(RTLD_NOLOAD)` from SDL's libX11 (no X11 headers or
   link), that drops XInput `BadDevice` errors. SDL 3.4 queries a device after

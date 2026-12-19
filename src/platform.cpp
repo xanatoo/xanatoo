@@ -24,7 +24,7 @@
 #include <string>
 #endif
 
-#if defined(__linux__) && !defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+#if defined(__linux__) && !defined(__ANDROID__)
 #define XANATOO_X11_GUARD 1
 #include <dlfcn.h>
 #include <cstdio>
@@ -52,11 +52,7 @@ struct AndroidCall {
 
   AndroidCall() {
     const bool worker = std::this_thread::get_id() != g_ui_thread;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
     env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-#else
-    env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-#endif
     if (!env) return;
     if (worker && env->GetJavaVM(&vm) == JNI_OK && vm) detach = true;
     if (env->PushLocalFrame(16) < 0) {
@@ -64,11 +60,7 @@ struct AndroidCall {
       return;
     }
     frame = true;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
     activity = static_cast<jobject>(SDL_GetAndroidActivity());
-#else
-    activity = static_cast<jobject>(SDL_AndroidGetActivity());
-#endif
   }
 
   ~AndroidCall() {
@@ -132,23 +124,13 @@ class LogcatBuf : public std::streambuf {
 
 // Whole asset (or any SDL_RWops path) as a string; empty when missing.
 std::string read_asset(const std::string& path) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   SDL_IOStream* rw = SDL_IOFromFile(path.c_str(), "rb");
-#else
-  SDL_RWops* rw = SDL_RWFromFile(path.c_str(), "rb");
-#endif
   if (!rw) return {};
   std::string data;
   char buf[16384];
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   size_t n;
   while ((n = SDL_ReadIO(rw, buf, sizeof(buf))) > 0) data.append(buf, n);
   SDL_CloseIO(rw);
-#else
-  size_t n;
-  while ((n = SDL_RWread(rw, buf, 1, sizeof(buf))) > 0) data.append(buf, n);
-  SDL_RWclose(rw);
-#endif
   return data;
 }
 
@@ -189,15 +171,10 @@ void unpack_assets(const fs::path& dest) {
   SDL_Log("xanatoo: unpacked %d data files to %s", count, dest.c_str());
 }
 
-// Context.getCacheDir() (gamepkgstd DIR-5); SDL2 has no wrapper for it.
+// Context.getCacheDir() (gamepkgstd DIR-5). SDL has no wrapper for it.
 std::string android_cache_dir() {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
-#else
-  auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-  auto activity = static_cast<jobject>(SDL_AndroidGetActivity());
-#endif
   if (!env || !activity) return {};
   std::string out;
   jclass cls = env->GetObjectClass(activity);
@@ -233,10 +210,8 @@ void platform_pre_init() {
   // would drop unsaved edits); handle_event treats it like Escape, and like
   // history Back where Escape has nothing to close.
   SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   // SDL otherwise suspends both the event pump and the audio devices.
   SDL_SetHint(SDL_HINT_ANDROID_BLOCK_ON_PAUSE, "0");
-#endif
 }
 
 void platform_init() {
@@ -247,11 +222,7 @@ void platform_init() {
 
   // User directories in the app's private storage (gamepkgstd DIR-5):
   // <internal>/{config,state,data}, the cache in Context.getCacheDir().
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const char* internal = SDL_GetAndroidInternalStoragePath();
-#else
-  const char* internal = SDL_AndroidGetInternalStoragePath();
-#endif
   if (!internal) return;
   const fs::path home = internal;
   set_platform_dir(DirKind::Config, (home / "config").string());
@@ -278,13 +249,8 @@ void platform_init() {
 }
 
 static void call_activity(const char* name, std::optional<bool> argument = {}) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   auto* env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
   auto activity = static_cast<jobject>(SDL_GetAndroidActivity());
-#else
-  auto* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-  auto activity = static_cast<jobject>(SDL_AndroidGetActivity());
-#endif
   if (!env || !activity) return;
   jclass cls = env->GetObjectClass(activity);
   jmethodID method = env->GetMethodID(cls, name, argument ? "(Z)V" : "()V");
@@ -314,10 +280,8 @@ void platform_media_active(bool active) {
 
 void platform_request_keyboard(SDL_Window* window) {
   sdl::start_text_input(window);
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   // Follow up on the UI thread after any editor setup SDL queued.
   call_activity("retrySoftKeyboard");
-#endif
 }
 void platform_release_keyboard(SDL_Window* window) {
   sdl::stop_text_input(window);
@@ -326,16 +290,8 @@ void platform_release_keyboard(SDL_Window* window) {
 bool platform_text_input_at_start() { return false; }
 
 float platform_default_ui_scale(SDL_Window*) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const float scale = SDL_GetDisplayContentScale(SDL_GetPrimaryDisplay());
   return scale > 0.f ? scale : 1.f;
-#else
-  float ddpi = 0.f;
-  if (SDL_GetDisplayDPI(0, &ddpi, nullptr, nullptr) != 0 || ddpi <= 0.f)
-    return 1.f;
-  const float s = std::round(ddpi / 160.f * 4.f) / 4.f;
-  return s < 1.f ? 1.f : s;
-#endif
 }
 
 bool platform_publishes_downloads() { return true; }
@@ -464,14 +420,11 @@ float platform_default_ui_scale(SDL_Window* window) {
 #if defined(XANATOO_R36S) && XANATOO_R36S
   (void)window;
   return 0.75f;  // 24 px toolbar icons on the 640×480 screen
-#elif defined(XANATOO_SDL3) && XANATOO_SDL3
+#else
   // Pixel density × the desktop's content scale: 1.5 on a sway output at
   // scale 1.5, 2 on a Retina display, the Windows / Xft.dpi scale on X11.
   const float scale = window ? SDL_GetWindowDisplayScale(window) : 0.f;
   return scale > 0.f ? scale : 1.f;
-#else
-  (void)window;
-  return 1.f;
 #endif
 }
 

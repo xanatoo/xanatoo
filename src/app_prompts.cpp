@@ -27,8 +27,7 @@
 #include "xanatoo/statedb.hpp"
 #include "xanatoo/util.hpp"
 
-#if XANATOO_SDL3 && (defined(SDL_PLATFORM_LINUX) || \
-                    defined(SDL_PLATFORM_WIN32) || defined(SDL_PLATFORM_MACOS))
+#if (defined(SDL_PLATFORM_LINUX) || defined(SDL_PLATFORM_WIN32) || defined(SDL_PLATFORM_MACOS))
 #include <SDL3/SDL_dialog.h>
 #define XANATOO_NATIVE_FILE_DIALOGS 1
 #endif

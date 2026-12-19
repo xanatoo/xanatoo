@@ -889,9 +889,8 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - Player (`app_audio.cpp`, `App::audio`): `play_audio` loads on a detached
   worker (`AudioLoad`: file read or `https_get_follow_stream` into memory,
   512 MiB cap, progress, cancel), then `update_audio` moves the decoder into
-  `AudioShared`, which owns the `sdl::AudioOut` (sdl.hpp bridge: SDL2
-  callback device / SDL3 device stream, F32 at the file's rate and
-  channels, SDL converts). The callback reads the decoder under
+  `AudioShared`, which owns the `sdl::AudioOut` (SDL stream, F32 at the
+  file's rate and channels, SDL converts). The callback reads the decoder under
   `AudioShared::m`; seeks take the same lock. End of file pauses the device
   (`AudioState::Ended`); Play replays from the start. A paused `AudioOut`
   holds no device: SDL keeps an open device running on silence (on Android

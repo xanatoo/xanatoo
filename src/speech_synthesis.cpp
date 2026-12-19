@@ -31,18 +31,10 @@ struct AndroidSpeechCall {
   bool frame = false;
 
   AndroidSpeechCall(const char* name, const char* signature) {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
     env = static_cast<JNIEnv*>(SDL_GetAndroidJNIEnv());
-#else
-    env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv());
-#endif
     if (!env || env->PushLocalFrame(12) < 0) return;
     frame = true;
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
     activity = static_cast<jobject>(SDL_GetAndroidActivity());
-#else
-    activity = static_cast<jobject>(SDL_AndroidGetActivity());
-#endif
     const auto cls = activity ? env->GetObjectClass(activity) : nullptr;
     if (cls) method = env->GetMethodID(cls, name, signature);
   }

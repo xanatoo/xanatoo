@@ -83,15 +83,13 @@ directly to SDL3. All regular builds use the SDL3 application backend and the
 small single-window ImGui adapter (`src/imgui_sdl3.cpp`). The shared
 `xanatoo/sdl.hpp` boundary handles window startup, text input, timer/mouse
 differences, surfaces, drawing, gamepads, keyboard/events, touch, cursors,
-path ownership, and platform reporting. The SDL2 backend remains available
-only by explicitly configuring `-DXANATOO_SDL3=OFF`.
+path ownership, and platform reporting.
 
 ```sh
 nix build -L .#xanatoo-sdl3-native
 # Or, without Nix, with SDL3 and FreeType development packages installed:
-cmake -S . -B build/sdl3 -G Ninja -DXANATOO_SDL3=ON \
-  -DXANATOO_MINIMAL_PORT=ON
-cmake --build build/sdl3
+cmake -S . -B build -G Ninja -DXANATOO_MINIMAL_PORT=ON
+cmake --build build
 ```
 
 `nix flake check -L` includes the native SDL3 package and the `sdl3-api`
@@ -110,9 +108,7 @@ nix build -L .#xanatoo-r36s                 # application
 nix build -L .#xanatoo-r36s-portmaster-zip
 ```
 
-The PortMaster bundle ships `libSDL3.so.0` and uses the regular launcher
-without SDL2 preloading. The old SDL2 ABI package remains available under
-the `xanatoo-r36s-sdl2*` names as a rollback option. R36S starts at 75% of
+The PortMaster bundle ships `libSDL3.so.0`. R36S starts at 75% of
 the regular toolbar/chrome scale to fit its 640×480 screen; Edit → Preferences
 can change the saved UI scale.
 
@@ -145,7 +141,7 @@ Emscripten using `mk/wasm/scripts/build-sdl3.sh`. Point CMake at that install:
 SDL_SRC=/path/to/SDL PREFIX=/tmp/sdl3-wasm \
   bash mk/wasm/scripts/build-sdl3.sh
 emcmake cmake -S . -B build/wasm -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DXANATOO_SDL3=ON -DXANATOO_WASM_SDL3_ROOT=/tmp/sdl3-wasm
+  -DXANATOO_WASM_SDL3_ROOT=/tmp/sdl3-wasm
 cmake --build build/wasm --parallel
 cmake --install build/wasm --prefix dist/web
 python3 mk/wasm/scripts/serve.py dist/web 8000

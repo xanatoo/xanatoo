@@ -2116,7 +2116,7 @@ void update_audio(App& app, bool visible) {
 }
 
 void shutdown_audio(App& app) {
-#if defined(__ANDROID__) && defined(XANATOO_SDL3) && XANATOO_SDL3
+#if defined(__ANDROID__)
   if (app.android_media_active) xanatoo::platform_media_active(false);
   if (!app.android_background && app.media_full.on) toggle_media_fullscreen(app);
 #else

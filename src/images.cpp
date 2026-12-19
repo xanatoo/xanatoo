@@ -491,7 +491,6 @@ std::string ImageCache::resolve(const std::string& path,
 }
 
 std::string ImageCache::copy_to_clipboard(const std::string& address) const {
-#if defined(XANATOO_SDL3) && XANATOO_SDL3
   const std::string path = resolve(address);
   std::error_code ec;
   if (!fs::is_regular_file(path, ec)) return "Image is unavailable";
@@ -557,9 +556,6 @@ std::string ImageCache::copy_to_clipboard(const std::string& address) const {
     return error;
   }
   return {};
-#else
-  return "Image clipboard requires SDL3";
-#endif
 }
 
 namespace {

@@ -44,7 +44,7 @@ Read the matching notes before working in an area:
 | Source map (which file is which system), views / panes / tiling, navigation, buffers, prompts, drafts, key focus, floating windows and docks | `docs/dev/APP.md` |
 | Section tree, layout virtualization, HTML mapping, web pages / reader mode, tables, inline images and asides, collections, site maps, pandoc import, images / thumtoo, audio and video player, style sheet details | `docs/dev/CONTENT.md` |
 | TLS / HTTPS helpers, service refs, HN, feeds, Wikipedia, Reddit, Lemmy, Matrix, Nostr, Gemini, YouTube, video sites, Internet Archive, MEGA, Wayback, bot walls / `headless:`, similar websites (Related Sites), ebooks, link directory | `docs/dev/SERVICES.md` |
-| Versioning, Windows / Emscripten ports, SDL3 transition, Android, website (`website/`) and CI downloads | `docs/dev/PLATFORM.md` |
+| Versioning, Windows / Emscripten ports, SDL3, Android, website (`website/`) and CI downloads | `docs/dev/PLATFORM.md` |
 
 Bugs found in upstream libraries (with the workaround xanatoo carries)
 are written up in `docs/bugreports/`, one file per report.
@@ -124,8 +124,7 @@ behaviour is free functions ("systems") taking `App&`.
 ## Tech stack (current)
 
 - C++20, CMake + Nix flake
-- SDL3 on every target (SDL2 only as a `-DXANATOO_SDL3=OFF` fallback, see
-  `docs/dev/PLATFORM.md`)
+- SDL3 on every target (`docs/dev/PLATFORM.md`)
 - FreeType (glyph rasterization), FontConfig (styled faces; optional)
 - Dear ImGui (menu bar / toolbar / panel widgets; vendored under external/imgui)
 

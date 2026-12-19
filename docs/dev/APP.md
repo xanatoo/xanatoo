@@ -55,7 +55,7 @@ behaviour is free functions ("systems") taking `App&`:
 | `app_subscriptions.cpp` / `subscriptions.cpp` | Subscriptions panel (`WindowRole::Subscriptions`): a dockable persistent read-only watchlist for any fetchable address (`subscribable_source`: everything `remote_fetch_supported` accepts except `snapshot:`). Reuses `FetchPurpose::Subscription` workers with two concurrent checks and staggered automatic requests; compares stable item IDs, the chrome-free HTML conversion’s XML fingerprint, or (no items) a `doc:` fingerprint of the whole native XML for unread counts. `state_dir()/subscriptions.txt` stores the rolling item list, counts, intervals and check times. A successful check also keeps the page (`page_cache`, held past the five-minute preview TTL, and a pinned snapshot) so the menu opens that copy without another fetch. See `docs/SUBSCRIPTIONS.md` |
 | `app_windows.cpp` / `ui.cpp` | Menu panel (`WindowRole::Menu`, `App::menu_panel` = menu name, `menu_win`): a torn-off main menu. `menu_body(name)` in `Ui::begin_frame` draws the items of the bar popup and of the panel alike (`kMainMenus` lists the names); the popup's tear-off handle or a middle click on its title sends `UiCommand::TearOffMenu` with the popup rect in `UiFrameResult::tear_*`, and `tear_off_menu` lines the free panel's client up with it. Session keys `menu.*` |
 | `ui.cpp` | Download confirmation, Preferences and Credentials share `begin_panel_dialog` for panel-style title strips and left close controls. ImGui owns dialog placement, focus, and stacking. |
-| `ui_panel_layers.hpp` / `src/ui_panel_imgui_order.hpp` / `ui.cpp` | Embedded ImGui panels are classified by exact root/child names, drawn after their native FloatWindow, and reordered for ImGui hit-testing in `float_stack` order. Native foreground frames mask obscured editor mouse events; popups/menus/dialogs remain foreground. Old SDL2 fallback renderer keeps one full UI pass. See `docs/UI.md` |
+| `ui_panel_layers.hpp` / `src/ui_panel_imgui_order.hpp` / `ui.cpp` | Embedded ImGui panels are classified by exact root/child names, drawn after their native FloatWindow, and reordered for ImGui hit-testing in `float_stack` order. Native foreground frames mask obscured editor mouse events; popups/menus/dialogs remain foreground. See `docs/UI.md` |
 | `app_certs.cpp` | Gemini certificates: `GeminiSiteCert` per server met this session (`App::gemini_certs`), address-bar site icon (`cert_ui_state`), dockable Certificates panel (`WindowRole::Certificates`; ImGui body in `ui.cpp`) to view, accept / keep a changed certificate, or forget a pin (`gemini_tofu_list` / `gemini_tofu_forget`) |
 | `app_frame.cpp` / `ui.cpp` | Cookies panel (`WindowRole::Cookies`): follows the focused HTTPS page by default, browses other origins from the shared jar, and displays a header preview and the latest cookie names sent. Values start hidden. Site and per-cookie controls run through `execute_command`; the open panel refreshes its snapshot twice a second so CLI imports appear while the app is running. |
 | `app_identity.cpp` | Identities panel (`WindowRole::Identities`, `IdentityPanel`; ImGui body in `ui.cpp`), one tab per protocol, the data stays separate. The tab follows the focused page (`IdentityPanel::section`, set once per page-kind change; a tab click reports `UiCommand::IdentitySection`). Gemini tab: client certificates to create, use on a page / site, switch, rename, delete; `note_gemini_identity` opens it on status 60/61/62; store and scopes in `gemini_identity.cpp`. Nostr tab: watch-only accounts in `nostr.sqlite` (`nostr_command`, `refresh_nostr_identities`); `show_identities(app, section)` |
@@ -297,9 +297,9 @@ path/URL kinds edit through `App::minibuf` (`prompt_uses_minibuf`), and
 Replace All.
 
 Open, Open in Window, Export, Save PDF, and Insert Image / Figure use
-SDL3 file dialogs on desktop. The SDL callback captures the result and
-the frame loop applies it through the existing path handlers. SDL2 and
-non-desktop ports keep the path prompts. Include / Transclude still
+SDL file dialogs on desktop. The SDL callback captures the result and
+the frame loop applies it through the existing path handlers. Emscripten
+and Android keep the path prompts. Include / Transclude still
 accepts a document address in the status bar.
 
 The kinds Search and Replace are not in the status bar but in the find bar,
@@ -356,8 +356,8 @@ preserve the destination's caret/scroll state.
 Right-clicking a document image or a single gallery image adds actions to
 copy its full-resolution pixels, copy its source address, and open the
 source in a new gallery tab. Linked images also keep their link actions.
-Copy image uses SDL3's bitmap clipboard. The address and tab actions
-are available in SDL2 builds as well.
+Copy image uses the bitmap clipboard. The address and tab actions
+are in the same menu.
 
 The context menu of a downloaded PDF offers **Save PDF…**. The file
 dialog captures the cached file from the clicked view and suggests the
@@ -369,7 +369,7 @@ subtree that adds to the range. Ctrl+Shift+A selects the whole document in
 one step.
 
 Primary selection (X11 / Wayland, `sdl::kMiddleClickPastesPrimary`: Linux
-desktop, SDL3 or SDL2 >= 2.26):
+desktop):
 - Document views: `publish_primary_selection` (in `run_frame` after the
   chrome commands) sends the focused view's selection through
   `sdl::set_primary_selection` when it changed in a frame with user input
@@ -478,11 +478,10 @@ and `tile_divider_rect` for centre tiles. Free windows resize from all four
 edges and corners (`FloatWindow::resize` bits 1/2/4/8 = right/bottom/left/
 top); corners use the per-corner cursors `cursor_size_nw/ne/sw/se`, since
 some cursor themes draw SDL's double-arrow diagonal as a single corner.
-ImGui handles its own controls;
-the SDL2 backend must detect external cursor changes to restore its I-beam.
+ImGui handles its own controls.
 `set_cursor` also hands the canvas cursor to ImGui (`Ui::claim_cursor`):
-both backends apply ImGui's cursor in their next `new_frame`, and without
-the claim they reset a canvas hand to an arrow every frame, which flickers
+the backend applies ImGui's cursor in its next `new_frame`, and without
+the claim it resets a canvas hand to an arrow every frame, which flickers
 while frames redraw continuously (e.g. hovering a quote).
 Gutters and scrollbars also light under the pointer (same hit-tests,
 gated by `canvas_hover`: no ImGui window, popup or other float in front,

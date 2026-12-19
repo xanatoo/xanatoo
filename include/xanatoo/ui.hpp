@@ -1157,7 +1157,6 @@ private:
   bool hover_tracking_ = false;
   UiHoverItem hover_item_;
   bool render_prepared_ = false;
-  bool layered_panels_ = false;
   float scale_ = 1.f;
   SDL_Window* window_ = nullptr;
   SDL_Renderer* renderer_ = nullptr;

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
-// Compile this translation unit against *both* SDL2 and SDL3 headers. It
-// deliberately has no main(): the flake's SDL3 syntax check does not link.
+// Compile this translation unit against the SDL3 headers. It deliberately
+// has no main(): the flake's syntax check does not link.
 #include "xanatoo/sdl.hpp"
 
 namespace xanatoo::tests {

@@ -111,9 +111,8 @@ desktop and glyphs Roboto lacks (▸ ▾ ☐ ☑) render.
 
 Tested on a Fire 7 (KFAUWI, Fire OS 5 / Android 5.1.1, 600×1024 @160 dpi).
 
-Historical SDL2 issue: one SIGSEGV inside `SDL_RenderPresent` (SDL 2.30.3
-GLES2) while the surface resized for the keyboard under fast input. It did
-not recur in a dozen runs. The SDL3 build needs a fresh device smoke test.
+One historical SIGSEGV happened inside `SDL_RenderPresent` while the surface
+resized for the keyboard under fast input. It did not recur in a dozen runs.
 
 ## Network (Mbed TLS)
 

@@ -79,7 +79,6 @@
             "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
             "-DPROJECT_VERSION_FULL=${version}"
             "-DXANATOO_REVISION_DATE=${revisionDate}"
-            "-DXANATOO_SDL3=ON"
           ];
           # CTest unit tests (FLAKE-7); skipped automatically when cross.
           doCheck = true;
@@ -213,7 +212,6 @@
               "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
               "-DPROJECT_VERSION_FULL=${version}"
               "-DXANATOO_REVISION_DATE=${revisionDate}"
-              "-DXANATOO_SDL3=ON"
               "-DXANATOO_MINIMAL_PORT=ON"
               "-DBUILD_TESTING=OFF"
             ];
@@ -248,16 +246,8 @@
               xanatoo-r36s = r36s.r36s;
               xanatoo-r36s-portmaster = r36s.portmaster;
               xanatoo-r36s-portmaster-zip = r36s.portmasterZip;
-              # SDL3 backend; the unqualified package names above now select
-              # this production path.
+              # Cross-built SDL3 library shipped in the PortMaster folder.
               sdl3-r36s = r36s.sdl3;
-              xanatoo-r36s-sdl3 = r36s.r36sSDL3;
-              xanatoo-r36s-sdl3-portmaster = r36s.portmasterSDL3;
-              xanatoo-r36s-sdl3-portmaster-zip = r36s.portmasterSDL3Zip;
-              # Retain the old device SDL2 ABI packages for rollback only.
-              xanatoo-r36s-sdl2 = r36s.r36sSDL2;
-              xanatoo-r36s-sdl2-portmaster = r36s.portmasterSDL2;
-              xanatoo-r36s-sdl2-portmaster-zip = r36s.portmasterSDL2Zip;
             } // android.abiPackages
           else { }
         ) // (
@@ -315,7 +305,7 @@
             nativeBuildInputs = [ pkgs.pkg-config pkgs.stdenv.cc ];
             buildInputs = [ pkgs.sdl3 ];
           } ''
-            c++ -std=c++20 -DXANATOO_SDL3=1 \
+            c++ -std=c++20 \
               $(pkg-config --cflags sdl3) -I${./include} \
               -fsyntax-only ${./tests/sdl_api_compile.cpp}
             touch $out

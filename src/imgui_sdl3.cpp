@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Ingo Ruhnke <grumbel@gmail.com>
 
-// The application's SDL3 Dear ImGui integration. We use one SDL_Renderer and
-// one window; the general-purpose SDL2 backend stays vendored for the other
-// platforms. SDL3's renderer consumes floating-point colours and vertices.
+// The application's SDL3 Dear ImGui integration: one SDL_Renderer and one
+// window. SDL3's renderer consumes floating-point colours and vertices.
 
 #include "xanatoo/imgui_sdl3.hpp"
 

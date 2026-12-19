@@ -34,7 +34,7 @@ export XDG_CACHE_HOME="$GAMEDIR/conf/cache"
 export LD_LIBRARY_PATH="$GAMEDIR/libs${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 # SDL3 KMS/DRM on ArkOS/dArkOS: default libEGL.so.1 is not Mali. Point at the
-# bifrost stack so CreateWindow can load EGL/GLES. (SDL2 finds Mali without this.)
+# bifrost stack so CreateWindow can load EGL/GLES.
 export SDL_VIDEODRIVER="${SDL_VIDEODRIVER:-kmsdrm}"
 if [ -z "${SDL_EGL_LIBRARY:-}" ] && [ -e /usr/lib/aarch64-linux-gnu/libMali.so ]; then
   export SDL_EGL_LIBRARY=/usr/lib/aarch64-linux-gnu/libMali.so
@@ -53,21 +53,7 @@ export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 $GPTOKEYB "xanatoo" &
 pm_platform_helper "$GAMEDIR/xanatoo"
 
-# The SDL3 port bundles its own runtime and must not preload a device SDL2
-# library. The named SDL2 rollback package selects the compatibility branch.
-sdl_preload=""
-if [ ! -f "$GAMEDIR/libs/libSDL3.so.0" ]; then
-  sdl_default=$(readlink -f /usr/lib/aarch64-linux-gnu/libSDL2-2.0.so.0 2>/dev/null)
-  sdl_newest=$(ls /usr/lib/aarch64-linux-gnu/libSDL2-2.0.so.0.* 2>/dev/null | sort -V | tail -n 1)
-  if [ -n "$sdl_newest" ] && [ -n "$sdl_default" ] &&
-     [ "$(printf '%s\n%s\n' "$sdl_default" "$sdl_newest" | sort -V | tail -n 1)" != "$sdl_default" ]; then
-    echo "xanatoo: using $sdl_newest instead of $sdl_default"
-    sdl_preload="$sdl_newest"
-  fi
-fi
-
 # The port folder is the data directory (examples, styles, icons, font);
 # with no file given, examples/welcome.md opens.
-LD_PRELOAD="$sdl_preload${LD_PRELOAD:+:$LD_PRELOAD}" \
-  ./xanatoo --fullscreen --data-dir "$GAMEDIR" "$@"
+./xanatoo --fullscreen --data-dir "$GAMEDIR" "$@"
 pm_finish
