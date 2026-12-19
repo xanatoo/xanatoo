@@ -1,5 +1,17 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — View → Overscroll
+
+- View → Overscroll (also Edit → Preferences; `overscroll=` in view.conf,
+  on by default) lets a scrolling view move past the last line until that
+  line sits about a third of the way down, two thirds of the way up.
+- The space below the page is a desk (the style's margin colour, or the
+  paper shifted toward the chrome with faint rules) with a shadow at the
+  page's edge. The scrollbar darkens past the page and a mark shows where
+  the page ends.
+- Paged reading and the page viewer keep a hard end. Speech Follow still
+  pads its view when Overscroll is off.
+
 ## Status (2026-12-19) — SDL3 only
 
 - SDL3 is the only window, input and renderer backend. The `XANATOO_SDL3`

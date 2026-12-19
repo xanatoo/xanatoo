@@ -84,6 +84,18 @@ restores the window unless `--fullscreen` or video fullscreen still holds
 it. The document context menu offers Exit Fullscreen while this mode is
 active. Open it with a right click or a touch long press.
 
+View → Overscroll (`ViewSettings::overscroll`, `overscroll=` in view.conf,
+on by default) extends a scrolling view past the last line until that line
+sits about a third of the way down the pane (`kOverscrollPlace`, two thirds
+of the way up). The extra room is a scroll tail (`scroll_tail` /
+`scroll_lift` in `scrollbar_geometry.hpp`, applied by `pane_max_scroll`),
+which Page Down, End and the wheel share. Below the page the view paints a
+desk: the style's margin colour when the sheet has one, otherwise the paper
+blended toward the chrome face with faint rules, and a shadow along the
+bottom edge. The scrollbar track darkens past the page and a mark beside
+the track shows where the page ends. Paged reading and the page viewer do
+not overscroll. Speech Follow still adds its own tail when Overscroll is off.
+
 Middle-clicking a source in the Subscriptions menu uses the same tab-opening
 path as History and Bookmarks, and marks the subscription read.
 Any other menu item or tool button that goes to a page opens that page in

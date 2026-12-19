@@ -371,6 +371,12 @@ re-layout breaks only the lines near the viewport.
 **Outline (Heading Outline)** — The tree of section headings of the focused
 page, with twisties to fold; a projection of the section tree.
 
+**Overscroll** — Room past the last line of a scrolling view (View →
+Overscroll, on by default) so that line can sit about two thirds of the way
+up. The space below the page is drawn as the desk under the sheet, and the
+scrollbar marks where the page ends. Paged reading and the page viewer do
+not overscroll.
+
 **Paged reading** — Reading a long text as ebook-style pages instead of
 scrolling, one *spread* (1–3 columns side by side) at a time, with a page bar
 (F8, `docs/PAGED.md`). View state, never in the address.

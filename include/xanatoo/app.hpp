@@ -2509,6 +2509,9 @@ void scroll_caret_into_view(App& app, Pane& p, const xanatoo::Caret& caret);
 // height from the top. The upper third leaves more of the text still to
 // be read on screen than the text already heard.
 constexpr float kSpeechFollowPlace = 1.f / 3.f;
+// Where Overscroll lets the last line sit, as a fraction of the view
+// height from the top. One third down is two thirds of the way up.
+constexpr float kOverscrollPlace = 1.f / 3.f;
 // Place `caret`'s line at `place` of the pane height from the top (0.5 is
 // the vertical middle). Speech Follow passes `kSpeechFollowPlace`.
 void scroll_caret_to_center(App& app, Pane& p, const xanatoo::Caret& caret,

@@ -127,7 +127,7 @@ HTML mapping, tables, images, collections, imports and style sheet details.
   next layout decodes and breaks only from the last line above the band to
   the first below it (10 MB block: ~3 ms instead of ~1 s). Few tables
   (`kMaxLineTables`, LRU).
-- Preferences (`ViewSettings` / `view.conf`): line spacing, margins, measure, plus behaviour switches (footnote overlay, justify, hover preview) shown in Edit → Preferences (ImGui window, `UiCommand::TogglePreferences`); never document format
+- Preferences (`ViewSettings` / `view.conf`): line spacing, margins, measure, plus behaviour switches (footnote overlay, overscroll, justify, hover preview) shown in Edit → Preferences (ImGui window, `UiCommand::TogglePreferences`); never document format
 - Section Focus mode: `LayoutEngine::layout(..., focus_section)` filters body to one Section/Article (outline still full tree); scroll outside the materialised band
   triggers re-layout. Width changes clear the cache.
 - History still snapshots whole documents (depth capped for large trees).

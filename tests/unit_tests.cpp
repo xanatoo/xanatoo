@@ -47,6 +47,7 @@
 #include "xanatoo/catalog_credentials.hpp"
 #include "xanatoo/reply.hpp"
 #include "xanatoo/inflate.hpp"
+#include "xanatoo/scrollbar_geometry.hpp"
 #include "xanatoo/search.hpp"
 #include "xanatoo/search_results.hpp"
 #include "xanatoo/sitemap.hpp"
@@ -4175,6 +4176,23 @@ void test_layout_margins_and_measure() {
   EXPECT(std::abs(l3 - (2000.f - cap) / 2.f) < 15.f);
 }
 
+// Overscroll lifts the last line two thirds of the view (place 1/3).
+void test_scroll_tail() {
+  using xanatoo::scroll_lift;
+  using xanatoo::scroll_tail;
+  auto close = [](float a, float b) { return std::fabs(a - b) < 0.001f; };
+  EXPECT(close(scroll_tail(900.f, 0.f), 40.f));
+  EXPECT(close(scroll_tail(900.f, 1.f), 40.f));
+  EXPECT(close(scroll_tail(900.f, 1.f / 3.f), 600.f));
+  EXPECT(close(scroll_tail(30.f, 1.f / 3.f), 40.f));
+  EXPECT(close(scroll_tail(-5.f, 0.5f), 40.f));
+  EXPECT(close(scroll_lift(0.f, 0.f), 0.f));
+  EXPECT(close(scroll_lift(1.f / 3.f, 0.f), 1.f / 3.f));
+  EXPECT(close(scroll_lift(0.f, 0.25f), 0.25f));
+  EXPECT(close(scroll_lift(0.5f, 0.2f), 0.2f));
+  EXPECT(close(scroll_lift(1.f, 0.4f), 0.4f));
+}
+
 // Old view.conf files stored pixel margins / column width.
 void test_view_settings_migration() {
   using namespace xanatoo;
@@ -4197,6 +4215,7 @@ void test_view_settings_migration() {
   EXPECT(v.image_referer);
   EXPECT(v.show_failed_images);
   EXPECT(v.auto_list_columns);
+  EXPECT(v.overscroll);
   EXPECT(v.speech_follow);
   EXPECT_EQ(v.speech_rate, 100);
   EXPECT(v.speech_voice.empty());
@@ -4208,6 +4227,7 @@ void test_view_settings_migration() {
   v.image_referer = false;
   v.show_failed_images = false;
   v.auto_list_columns = false;
+  v.overscroll = false;
   v.speech_follow = false;
   v.speech_rate = 150;
   v.speech_voice = "en_US-amy-medium";
@@ -4220,6 +4240,7 @@ void test_view_settings_migration() {
   EXPECT(!w.image_referer);
   EXPECT(!w.show_failed_images);
   EXPECT(!w.auto_list_columns);
+  EXPECT(!w.overscroll);
   EXPECT(w.auto_updates);
   EXPECT(!w.speech_follow);
   EXPECT_EQ(w.speech_rate, 150);
@@ -12124,6 +12145,7 @@ int main() {
   test_search_results();
   test_examples_in_menu();
   test_tour_example();
+  test_scroll_tail();
   test_view_settings_migration();
   test_reddit_credentials();
   test_catalog_credentials();

@@ -130,6 +130,8 @@ bool load_view_settings(ViewSettings& out) {
         out.reading_learn = (val == "1" || val == "true" || val == "yes");
       else if (key == "reading_margin")
         out.reading_margin = (val == "1" || val == "true" || val == "yes");
+      else if (key == "overscroll")
+        out.overscroll = (val == "1" || val == "true" || val == "yes");
       else if (key == "message_order")
         out.message_orders = parse_message_orders(val);
       else if (key == "hover_preview")
@@ -225,6 +227,7 @@ bool save_view_settings(const ViewSettings& in) {
   out << "reading_page_s=" << v.reading_page_s << "\n";
   out << "reading_learn=" << (v.reading_learn ? "1" : "0") << "\n";
   out << "reading_margin=" << (v.reading_margin ? "1" : "0") << "\n";
+  out << "overscroll=" << (v.overscroll ? "1" : "0") << "\n";
   out << "hover_preview=" << (v.hover_preview ? "1" : "0") << "\n";
   if (!v.message_orders.empty())
     out << "message_order=" << format_message_orders(v.message_orders) << "\n";

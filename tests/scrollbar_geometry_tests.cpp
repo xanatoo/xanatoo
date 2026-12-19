@@ -56,4 +56,19 @@ int main() {
   assert(nearest_scroll_mark(rows, 30, 5) == -1);
   assert(nearest_scroll_mark(rows, 37, 5) == 3);
   assert(nearest_scroll_mark(std::vector<int>{}, 0, 5) == -1);
+
+  // Overscroll lifts the last line by two thirds of the view (place 1/3).
+  // The small pad stays when nothing asks for more room.
+  using xanatoo::scroll_lift;
+  using xanatoo::scroll_tail;
+  assert(close(scroll_tail(900.f, 0.f), 40.f));
+  assert(close(scroll_tail(900.f, 1.f), 40.f));
+  assert(close(scroll_tail(900.f, 1.f / 3.f), 600.f));
+  assert(close(scroll_tail(30.f, 1.f / 3.f), 40.f));
+  assert(close(scroll_tail(-5.f, 0.5f), 40.f));
+  assert(close(scroll_lift(0.f, 0.f), 0.f));
+  assert(close(scroll_lift(1.f / 3.f, 0.f), 1.f / 3.f));
+  assert(close(scroll_lift(0.f, 0.25f), 0.25f));
+  assert(close(scroll_lift(0.5f, 0.2f), 0.2f));
+  assert(close(scroll_lift(1.f, 0.4f), 0.4f));
 }

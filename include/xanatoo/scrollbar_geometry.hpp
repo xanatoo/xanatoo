@@ -6,6 +6,27 @@
 
 namespace xanatoo {
 
+// Blank space after the last line, in px. `lift` is how far down the view
+// that line may sit (0 at the top). 0 keeps the small pad that holds the
+// last line off the pane edge. A lift of one third lets the line move
+// about two thirds of the way up.
+inline float scroll_tail(float view_h, float lift) {
+  constexpr float kEdgePad = 40.f;
+  if (!(lift > 0.f && lift < 1.f)) return kEdgePad;
+  return std::max(kEdgePad, std::max(0.f, view_h) * (1.f - lift));
+}
+
+// Which lift a view uses. Each argument is a place down the view, or 0
+// when that mode is off. The smaller place asks for more room.
+inline float scroll_lift(float overscroll_place, float speech_place) {
+  auto place = [](float p) { return p > 0.f && p < 1.f ? p : 0.f; };
+  const float over = place(overscroll_place);
+  const float speech = place(speech_place);
+  if (over == 0.f) return speech;
+  if (speech == 0.f) return over;
+  return std::min(over, speech);
+}
+
 // Geometry shared by scrollbar painting and pointer interaction. The full
 // height is the track: there are no arrow-button reservations at either end.
 struct ScrollbarGeometry {

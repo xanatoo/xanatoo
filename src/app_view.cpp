@@ -22,6 +22,7 @@
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
 #include "xanatoo/reddit.hpp"
+#include "xanatoo/scrollbar_geometry.hpp"
 #include "xanatoo/sidestore.hpp"
 #include "xanatoo/touch_scroll.hpp"
 #include "xanatoo/util.hpp"
@@ -966,9 +967,7 @@ void scroll_caret_to_top(App& app, Pane& p, xanatoo::NodeId top) {
   }
   // Small pad so the box edge is not flush under the chrome.
   const float margin = 8.f;
-  const float view_h = std::max(80.f, static_cast<float>(p.h));
-  float max_s = std::max(0.f, p.layout.content_height - view_h + 40.f);
-  p.scroll_y = std::max(0.f, std::min(max_s, *yopt - margin));
+  p.scroll_y = std::max(0.f, std::min(pane_max_scroll(app, p), *yopt - margin));
   // Far into a virtualized page `yopt` comes from estimated block heights;
   // once the blocks above are measured the target moves. Hold the target
   // itself on its spot through the relayout, not the line that happens to
@@ -987,14 +986,18 @@ float pane_max_scroll(App& app, const Pane& p) {
   if (p.sheets.on)  // the canvas ends with its margin
     return std::max(0.f, p.layout.content_height - static_cast<float>(p.h));
   const float view_h = static_cast<float>(p.h);
-  // Follow needs room past the last line, or the end of a passage can only
-  // sit on the bottom edge. The spoken line sits at kSpeechFollowPlace, so
-  // the pad is the rest of the view. Other scrolling keeps the small pad.
-  float tail = 40.f;
+  // The small pad keeps the last line off the bottom edge. Overscroll and
+  // Speech Follow lift that line to a set place in the view — the upper
+  // third, so it sits about two thirds of the way up — whichever asks
+  // for more room.
   const auto& speech = app.speech;
-  if (speech_following(app) && speech.view >= 0 && speech.view < kMaxViews && &app.panes[speech.view] == &p)
-    tail = std::max(tail, view_h * (1.f - kSpeechFollowPlace));
-  return std::max(0.f, p.layout.content_height - view_h + tail);
+  const bool follow = speech_following(app) && speech.view >= 0 &&
+                      speech.view < kMaxViews && &app.panes[speech.view] == &p;
+  const float lift = xanatoo::scroll_lift(
+      app.view_settings.overscroll ? kOverscrollPlace : 0.f,
+      follow ? kSpeechFollowPlace : 0.f);
+  return std::max(0.f, p.layout.content_height - view_h +
+                           xanatoo::scroll_tail(view_h, lift));
 }
 
 void zoom_by(App& app, int steps) {
@@ -1178,7 +1181,7 @@ void nav_page(App& app, bool up) {
   Pane& p = focused_pane(app);
   const float view_h = static_cast<float>(p.h);
   const float step = view_h * 0.85f;
-  float max_s = std::max(0.f, p.layout.content_height - view_h + 40.f);
+  const float max_s = pane_max_scroll(app, p);
   if (up)
     p.scroll_y = std::max(0.f, p.scroll_y - step);
   else

@@ -248,6 +248,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
   ui_state.section_focus = focused_pane(app).section_focus;
   ui_state.justify = app.view_settings.justify;
   ui_state.footnote_overlay = app.view_settings.footnote_overlay;
+  ui_state.overscroll = app.view_settings.overscroll;
   ui_state.zoom_percent = zoom_percent_of(app, ZoomTarget::View, app.focus);
   ui_state.zoom_scope = app.view_settings.zoom_scope;
   ui_state.zoom_site =
@@ -3671,6 +3672,14 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
                             ? "Footnote overlay on"
                             : "Footnote overlay off");
       break;
+    case C::ToggleOverscroll:
+      app.view_settings.overscroll = !app.view_settings.overscroll;
+      xanatoo::save_view_settings(app.view_settings);
+      flash_status(app, app.view_settings.overscroll
+                            ? "Overscroll on: the last line can move about "
+                              "two thirds of the way up"
+                            : "Overscroll off");
+      break;
     case C::ToggleBookmarkMarks:
       app.view_settings.bookmark_marks = !app.view_settings.bookmark_marks;
       xanatoo::save_view_settings(app.view_settings);
@@ -5250,11 +5259,151 @@ const std::vector<SectionMark>& scroll_section_marks(App& app, Pane& pane) {
 }
 
 float scroll_track_content_h(App& app, Pane& pane) {
-  // Include the bottom reading pad represented by pane_max_scroll, so a
-  // short page with a small scroll range still has a draggable thumb.
+  // The track stands for the viewport plus the scroll range, including the
+  // bottom pad (the small edge pad, Speech Follow, or Overscroll), so the
+  // thumb stays draggable on a short page and lines up with that pad.
   const float view_h = std::max(1.f, static_cast<float>(pane.h));
   return std::max(view_h + pane_max_scroll(app, pane),
                   pane.layout.content_height);
+}
+
+// Where the page ends on the scrollbar, when Overscroll adds room past
+// the last line. `row` is a y offset from the pane top.
+struct OverscrollTrack {
+  bool on = false;
+  int row = 0;
+};
+
+static bool distinct_page_margin(const xanatoo::DocStyle& st) {
+  if (!st.has_margin() || !st.margin.visible()) return false;
+  const int d = std::abs(int(st.paper.r) - int(st.margin.r)) +
+                std::abs(int(st.paper.g) - int(st.margin.g)) +
+                std::abs(int(st.paper.b) - int(st.margin.b));
+  return d > 24;
+}
+
+static xanatoo::theme::Rgb rgb_of(const xanatoo::Rgba& c) {
+  return {c.r, c.g, c.b};
+}
+
+static xanatoo::theme::Rgb mix_toward(xanatoo::theme::Rgb c,
+                                      xanatoo::theme::Rgb toward) {
+  auto ch = [](int a, int b) {
+    return static_cast<uint8_t>((a * 11 + b * 9) / 20);
+  };
+  return {ch(c.r, toward.r), ch(c.g, toward.g), ch(c.b, toward.b)};
+}
+
+static int channel_lum(xanatoo::theme::Rgb c) {
+  return 2126 * c.r + 7152 * c.g + 722 * c.b;
+}
+
+static OverscrollTrack overscroll_track(App& app, Pane& pane) {
+  OverscrollTrack t;
+  if (!app.view_settings.overscroll || pane.pages.on || pane.sheets.on ||
+      pane.h <= 0)
+    return t;
+  const float view_h = static_cast<float>(pane.h);
+  // A short pane already keeps the 40 px pad; there is no further room.
+  if (xanatoo::scroll_tail(view_h, kOverscrollPlace) <= 40.f) return t;
+  const float doc_h = pane.layout.content_height;
+  const float max_s = pane_max_scroll(app, pane);
+  const float doc_scroll = std::max(0.f, doc_h - view_h);
+  if (max_s <= doc_scroll + 1.f) return t;
+  const float track_h = scroll_track_content_h(app, pane);
+  if (track_h <= doc_h + 8.f) return t;
+  t.on = true;
+  t.row = xanatoo::scroll_mark_row(doc_h, track_h, view_h);
+  return t;
+}
+
+// The pane below the page: the style's margin when the sheet already sits
+// on one, otherwise the paper shifted toward the chrome, with rules.
+static void draw_overscroll(App& app, int i, const SDL_Rect& clip,
+                            float scroll) {
+  if (!app.view_settings.overscroll) return;
+  Pane& pane = app.panes[i];
+  if (pane.pages.on || pane.sheets.on || pane_image_view(pane)) return;
+  if (pane.layout.content_height < 1.f && pane.layout.boxes.empty() &&
+      pane.layout.glyphs.empty())
+    return;
+  const float doc_end = pane.layout.content_height;
+  const int edge = static_cast<int>(std::floor(doc_end - scroll));
+  if (edge >= clip.y + clip.h) return;
+  const int top = std::max(clip.y, edge);
+  SDL_Rect zone{clip.x, top, clip.w, clip.y + clip.h - top};
+  if (zone.w <= 0 || zone.h <= 0) return;
+
+  namespace th = xanatoo::theme;
+  const bool designed = distinct_page_margin(app.style);
+  if (designed && pane.layout.page_w > 1.f) {
+    const int x0 = static_cast<int>(std::floor(pane.layout.page_x + pane.x));
+    const int x1 = static_cast<int>(
+        std::ceil(pane.layout.page_x + pane.layout.page_w + pane.x));
+    const int left = std::max(zone.x, x0);
+    const int right = std::min(zone.x + zone.w, x1);
+    zone.x = left;
+    zone.w = right - left;
+    if (zone.w <= 0) return;
+  }
+  const th::Rgb desk =
+      designed ? rgb_of(app.style.margin)
+               : mix_toward(rgb_of(app.style.paper), th::palette().face_dark);
+  th::fill(app.sdl, zone, desk);
+
+  // A lip under the last paper pixel, so the sheet has a bottom edge.
+  const th::Rgb paper = rgb_of(app.style.paper);
+  const th::Rgb edge_ink =
+      channel_lum(paper) > 1400000 ? th::Rgb{50, 54, 58} : th::Rgb{232, 234, 232};
+  if (edge - 1 >= clip.y && edge - 1 < clip.y + clip.h)
+    th::fill(app.sdl, SDL_Rect{zone.x, edge - 1, zone.w, 1}, edge_ink);
+  for (int band = 0; band < 4; ++band) {
+    const int y = edge + band;
+    if (y < zone.y || y >= zone.y + zone.h) continue;
+    th::fill(app.sdl, SDL_Rect{zone.x, y, zone.w, 1}, th::Rgb{0, 0, 0},
+             static_cast<uint8_t>(56 - band * 12));
+  }
+  if (designed) return;
+
+  const th::Rgb rule =
+      channel_lum(desk) > 1400000 ? th::Rgb{40, 44, 48} : th::Rgb{255, 255, 255};
+  constexpr float kStep = 18.f;
+  const float first = std::ceil((doc_end + 10.f) / kStep) * kStep;
+  const float limit = static_cast<float>(zone.y + zone.h) + scroll + kStep;
+  for (float c = first; c < limit; c += kStep) {
+    const int y = static_cast<int>(std::floor(c - scroll));
+    if (y < zone.y + 4 || y >= zone.y + zone.h) continue;
+    th::fill(app.sdl, SDL_Rect{zone.x, y, zone.w, 1}, rule, 48);
+  }
+}
+
+static void draw_overscroll_track(App& app, int i, int sx, int top, int vh,
+                                  bool edge) {
+  const OverscrollTrack t = overscroll_track(app, app.panes[i]);
+  if (!t.on) return;
+  const int y = top + t.row;
+  const int bottom = top + vh - 2;
+  if (y >= bottom) return;
+  namespace th = xanatoo::theme;
+  if (!edge) {
+    const int fill_y = y + 1;
+    const int fill_h = bottom - fill_y;
+    if (fill_h > 0)
+      th::fill(app.sdl, SDL_Rect{sx + 2, fill_y, std::max(1, kSbW - 4), fill_h},
+               th::palette().face_dark);
+    return;
+  }
+  th::hline(app.sdl, sx + 2, sx + kSbW - 3, y, th::palette().dark);
+}
+
+static void draw_overscroll_tick(App& app, int i) {
+  const OverscrollTrack t = overscroll_track(app, app.panes[i]);
+  if (!t.on) return;
+  const Pane& pane = app.panes[i];
+  const int y = pane.y + t.row;
+  const int x = scroll_marker_strip_x(pane);
+  xanatoo::theme::fill(app.sdl, SDL_Rect{x, y - 1, kSbMarkW, 3},
+                       xanatoo::theme::palette().accent);
 }
 
 // Classic scrollbar in the strip excluded from the content clip.
@@ -5341,7 +5490,10 @@ static void draw_pane_scrollbar(App& app, int i) {
     th::bevel(app.sdl, track_r, th::Bevel::Sunken);
     // What was read, under every mark (docs/READING.md).
     draw_reading_strip(app, i, sx + 1, top, kSbW - 2, vh, content_h);
+    // Past the page: a darker band under the follow hatch, then its edge.
+    draw_overscroll_track(app, i, sx, top, vh, false);
     if (following) draw_scroll_hatch(app.sdl, track_r, speech_tint.line);
+    draw_overscroll_track(app, i, sx, top, vh, true);
 
     // Thumb
     SDL_Rect thumb{sx + 1, static_cast<int>(thumb_y), kSbW - 2,
@@ -5364,6 +5516,7 @@ static void draw_pane_scrollbar(App& app, int i) {
   }
   // Markers point at the track from beside it (app_scrollmarks.cpp).
   draw_scroll_markers(app, i);
+  draw_overscroll_tick(app, i);
 }
 
 // Document layer of pane i — paper, selection, text — into the current render
@@ -5581,6 +5734,7 @@ static void draw_pane_content(App& app, int i) {
     update_visited_links(app, i);
     draw_pane_layer(app, i, clip, static_cast<float>(pane.x), draw_scroll);
   }
+  draw_overscroll(app, i, clip, draw_scroll);
   draw_page_tiles(app, i, clip, draw_scroll);
   draw_image_loading(app, i, clip, draw_scroll);
 

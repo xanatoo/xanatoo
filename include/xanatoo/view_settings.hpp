@@ -49,6 +49,11 @@ struct ViewSettings {
   // A faint bar in the page margin beside what was read (style role
   // `read-mark`); off by default, the scrollbar is enough mostly.
   bool reading_margin = false;
+  // Room past the last line, about two thirds of the view, so the end of
+  // a page can sit up in a comfortable reading position. The space is
+  // drawn as the desk below the page, and the scrollbar marks it. On by
+  // default. Paged reading and the page viewer ignore it.
+  bool overscroll = true;
   // Split view: hovering a link in the left pane previews it on the right.
   // Off by default: the right pane changing without a click confuses.
   bool hover_preview = false;

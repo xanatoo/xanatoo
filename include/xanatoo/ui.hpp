@@ -353,6 +353,7 @@ enum class UiCommand {
   ToggleSectionFocus,       // outline: body shows one section only
   ToggleJustify,            // view: justify wrapped lines
   ToggleFootnoteOverlay,    // view: notes of on-screen footnote marks
+  ToggleOverscroll,         // view: scroll past the last line
   ToggleBookmarkMarks,      // view: wash over bookmarks inside the page
   ToggleHeadingTicks,       // view: heading ticks on the scrollbar
   ToggleReadingTrail,       // view: what was read, on the scrollbar
@@ -503,6 +504,7 @@ struct UiState {
   bool section_focus = false;
   bool justify = false;
   bool footnote_overlay = true;
+  bool overscroll = true;  // ViewSettings::overscroll
   // Text zoom of the focused view (percent of the default size), what the
   // zoom keys change for pages, and the focused page's site label.
   int zoom_percent = 100;

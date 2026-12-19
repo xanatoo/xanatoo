@@ -827,15 +827,22 @@ void draw_reading_strip(App& app, int pi, int x, int top, int w, int h,
         const size_t i = static_cast<size_t>(&unit - u->units.data());
         nodes.push_back({it->second, -1.f, i, i + 1});
       }
+      // The track stands for the document plus any overscroll pad. A block
+      // stops at the page, so its trail does not run into that pad.
+      const float limit =
+          app.view_settings.overscroll
+              ? std::min(content_h, std::max(1.f, p.layout.content_height))
+              : content_h;
       for (size_t i = 0; i < nodes.size(); ++i) {
         const auto bh = box_h.find(u->units[nodes[i].first].node);
-        float end = content_h;
+        float end = limit;
         for (size_t j = i + 1; j < nodes.size(); ++j)
           if (nodes[j].y0 > nodes[i].y0) {
             end = nodes[j].y0;
             break;
           }
-        nodes[i].y1 = bh != box_h.end() ? nodes[i].y0 + bh->second : end;
+        const float y1 = bh != box_h.end() ? nodes[i].y0 + bh->second : end;
+        nodes[i].y1 = std::min(y1, limit);
       }
       const float scale = static_cast<float>(h - 1) / content_h;
       std::vector<float> read(static_cast<size_t>(h), 0.f);

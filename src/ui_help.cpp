@@ -50,7 +50,7 @@ const std::vector<UiHelpTopic> kTopics = {
     {"view", "View menu",
      "How the focused page is shown: native or web view, reader mode, view "
      "source, image gallery, section focus, structure highlight, edit mode, "
-     "zoom and display options. **Alt+V**."},
+     "zoom, overscroll and display options. **Alt+V**."},
     {"layout", "Layout menu",
      "Paged reading, collection layouts, tiles (side by side or stacked, "
      "independent / trail / compare), line spacing, margins, text width, "
@@ -338,6 +338,11 @@ const std::vector<UiHelpTopic> kTopics = {
     {"footnote overlay", "Footnote overlay",
      "Shows the notes of the visible footnote marks in a strip at the "
      "bottom of the view."},
+    {"overscroll", "Overscroll",
+     "Lets the page scroll past its last line, until that line sits about "
+     "two thirds of the way up, so the end of a page is comfortable to "
+     "read. The space below the page is drawn as the desk under the "
+     "sheet, and the scrollbar marks that part of the track."},
     {"bookmarks in the page", "Bookmarks in the page",
      "Marks bookmarked passages with an icon in the page margin."},
     {"headings on the scrollbar", "Headings on the scrollbar",

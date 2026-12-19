@@ -4566,6 +4566,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       }
       if (ImGui::MenuItem("Footnote overlay", nullptr, state.footnote_overlay))
         cmd = UiCommand::ToggleFootnoteOverlay;
+      if (ImGui::MenuItem("Overscroll", nullptr, state.overscroll))
+        cmd = UiCommand::ToggleOverscroll;
       if (ImGui::MenuItem("Bookmarks in the page", nullptr,
                           state.bookmark_marks))
         cmd = UiCommand::ToggleBookmarkMarks;
@@ -6117,6 +6119,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       toggle("Footnote overlay", state.footnote_overlay,
              UiCommand::ToggleFootnoteOverlay,
              "Notes of on-screen footnote marks at the pane bottom");
+      toggle("Overscroll", state.overscroll, UiCommand::ToggleOverscroll,
+             "Scroll past the last line so it can sit about two thirds of "
+             "the way up");
       toggle("Mark bookmarks in the page", state.bookmark_marks,
              UiCommand::ToggleBookmarkMarks,
              "Wash over bookmarked passages, a ribbon at reading positions");
