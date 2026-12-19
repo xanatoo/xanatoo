@@ -2902,9 +2902,11 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       ImGuiWindowFlags_NoScrollWithMouse;
 
 
-  // -- Browse / navigation row (browser chrome) --
+  // -- Browse / navigation (browser chrome) --
   // Icon row, then the location row (its field is centred in 32·s + 6),
-  // sized to their contents with only a small gap between them.
+  // sized to their contents with only a small gap between them. The
+  // bookmark sits on the location row, in front of the address. The search
+  // field prefers the right end of the icon row when the buttons leave room.
   const float field_row_h = 32.f * scale_ + 6.f;
   const float field_row_y = 4.f + tool_button_h + 2.f * scale_;
   const bool revision_switch = state.autosaved_document || state.revision_snapshot;
@@ -2917,9 +2919,13 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
                          (state.has_headings ? 1 : 0) +
                          (state.has_images || state.gallery ? 1 : 0) +
                          (state.site_search.empty() ? 0 : 1);
-  // The location field has a row of its own, shared with the search bar.
   // Both fields carry their icon at the left end inside the frame (favicon,
-  // engine tile) and a green Go triangle at the right end.
+  // engine tile) and a green Go triangle at the right end. search_w includes
+  // a gap at the field's left. The bookmark button is centred on the
+  // location row; when it is taller than that row the window grows by the
+  // overflow so the icon is not clipped.
+  const float row2_extra =
+      std::max(0.f, (tool_button_h - field_row_h) * 0.5f);
   const float go_w = 26.f * scale_;
   const float field_icon_w = 30.f * scale_;
   // Search bar width: engine tile + a field for an average query + Go,
@@ -2930,7 +2936,9 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
   const float search_w = state.searchbar
       ? 6.f * scale_ + field_icon_w + search_field_w + go_w
       : 0.f;
-  const float browse_h = field_row_y + field_row_h + 4.f;
+  const float browse_h = field_row_y + field_row_h + row2_extra + 4.f;
+  // Set after the icon buttons: true when the search field fits at their right.
+  bool search_on_row1 = false;
   ImGui::SetNextWindowPos(ImVec2(vp->Pos.x, vp->Pos.y + result.top_reserved));
   ImGui::SetNextWindowSize(ImVec2(vp->Size.x, browse_h));
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(6.f, 4.f));
@@ -3009,9 +3017,10 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       // Context controls stay with the address on either toolbar row.
       const float right_pad = url_extras ? 2.f * scale_ : 0.f;
       const float extra_w = url_extras * 28.f * scale_ + right_pad + go_w;
-      // Leave room for the search bar right of the field.
+      // Leave room when the search bar stays on this row, right of the field.
+      const bool search_beside = state.searchbar && !search_on_row1;
       float field_w = ImGui::GetContentRegionAvail().x -
-                      (search_w > 0.f ? search_w + 6.f : 0.f);
+                      (search_beside ? search_w + 6.f : 0.f);
       if (field_w < 40.f + extra_w) field_w = 40.f + extra_w;
       ImGui::SetNextItemWidth(std::max(40.f, field_w - extra_w));
       ImGui::SetCursorPosY(row_y + (button_h - field_h) * 0.5f);
@@ -3505,11 +3514,10 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
         extra("url_sitemap", "sitemap", "S", state.sitemap ? "Close site map" : "Open site map",
               UiCommand::ToggleSitemap, state.sitemap);
     };
-    // Search box right of the location, like the old Firefox search box.
-    // The engine only changes which search: address a search builds
-    // (docs/SEARCH.md).
-    auto search_field = [&](float row_y) {
-      const float button_h = 32.f * scale_ + 6.f;
+    // Search box, right-aligned on the icon row when it fits and otherwise
+    // right of the location, like the old Firefox search box. The engine
+    // only changes which search: address a search builds (docs/SEARCH.md).
+    auto search_field = [&](float row_y, float row_h) {
       const float field_h = 32.f * scale_;
       const UiSearchEngine* cur = nullptr;
       for (const UiSearchEngine& e : state.search_engines)
@@ -3519,7 +3527,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       ImGui::SetCursorPosX(ImGui::GetWindowWidth() -
                            ImGui::GetStyle().WindowPadding.x - search_w +
                            6.f * scale_);
-      ImGui::SetCursorPosY(row_y + (button_h - field_h) * 0.5f);
+      ImGui::SetCursorPosY(row_y + (row_h - field_h) * 0.5f);
       // One frame like the location field: engine tile, query, Go.
       const ImVec2 field_pos = ImGui::GetCursorScreenPos();
       const ImVec2 field_end(field_pos.x + search_w - 6.f * scale_,
@@ -3718,24 +3726,6 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
       }
     };
 
-    {
-      std::string bm_tip =
-          state.current_bookmarked ? "Remove bookmark (Ctrl+Shift+B)"
-          : state.selection        ? "Bookmark the selection (Ctrl+Shift+B)"
-                                   : "Bookmark this page (Ctrl+Shift+B)";
-      if (state.page_bookmarks > 0)
-        bm_tip += state.page_bookmarks == 1
-                      ? " · 1 bookmark in this page"
-                      : " · " + std::to_string(state.page_bookmarks) +
-                            " bookmarks in this page";
-      // The empty/filled ribbon conveys state without a latched button face.
-      tool_button("tb_bookmark",
-                  state.current_bookmarked ? "bookmark" : "bookmark-outline",
-                  bm_tip.c_str(),
-                  state.current_bookmarked ? UiCommand::RemoveBookmark
-                                           : UiCommand::AddBookmark,
-                  cmd, state.has_path || !state.doc_label.empty());
-    }
     // The same tools whatever the page: editing has its strip on the page.
     tool_button("tb_find", "find", "Find (Ctrl+F)", UiCommand::Find, cmd);
     tool_button("tb_split", state.split && !state.trail && !state.diff
@@ -3758,11 +3748,42 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
     toggle_button("tb_downloads", "downloads", "Downloads",
                   UiCommand::ToggleDownloads, state.downloads_open);
     // tool_button ends with SameLine, so the cursor sits after the group.
+    if (state.searchbar) {
+      const float content_right =
+          ImGui::GetWindowWidth() - ImGui::GetStyle().WindowPadding.x;
+      // The cursor is already one spacing past the last icon. search_w
+      // includes the gap left of the field, so the whole slot must clear it.
+      if (content_right - search_w >= ImGui::GetCursorPosX()) {
+        search_on_row1 = true;
+        search_field(ImGui::GetStyle().WindowPadding.y, tool_button_h);
+      }
+    }
     {
-      const float row_y = field_row_y;
-      ImGui::SetCursorPos(ImVec2(6.f, row_y));
+      const float pad_x = ImGui::GetStyle().WindowPadding.x;
+      const float bm_y = field_row_y + (field_row_h - tool_button_h) * 0.5f;
+      ImGui::SetCursorPos(ImVec2(pad_x, bm_y));
+      std::string bm_tip =
+          state.current_bookmarked ? "Remove bookmark (Ctrl+Shift+B)"
+          : state.selection        ? "Bookmark the selection (Ctrl+Shift+B)"
+                                   : "Bookmark this page (Ctrl+Shift+B)";
+      if (state.page_bookmarks > 0)
+        bm_tip += state.page_bookmarks == 1
+                      ? " · 1 bookmark in this page"
+                      : " · " + std::to_string(state.page_bookmarks) +
+                            " bookmarks in this page";
+      // The empty/filled ribbon conveys state without a latched button face.
+      tool_button("tb_bookmark",
+                  state.current_bookmarked ? "bookmark" : "bookmark-outline",
+                  bm_tip.c_str(),
+                  state.current_bookmarked ? UiCommand::RemoveBookmark
+                                           : UiCommand::AddBookmark,
+                  cmd, state.has_path || !state.doc_label.empty());
+      const float bm_right =
+          ImGui::GetItemRectMax().x - ImGui::GetWindowPos().x;
+      ImGui::SetCursorPos(ImVec2(bm_right + 6.f * scale_, field_row_y));
       location_field();
-      if (state.searchbar) search_field(row_y);
+      if (state.searchbar && !search_on_row1)
+        search_field(field_row_y, field_row_h);
     }
   }
   ImGui::End();

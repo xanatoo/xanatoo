@@ -16,8 +16,9 @@ Search is an address, not a widget in the document and not a panel.
   address (`final_url`), so Back / Forward, bookmarks, tabs, split browsing
   and session restore need no search code. Results are read-only foreign
   documents like any remote page.
-- **Search bar:** in `ui.cpp`, right of the location field on the second
-  toolbar row, shown by default
+- **Search bar:** in `ui.cpp`, at the right of the toolbar's icon row when
+  the navigation buttons leave room for it, otherwise right of the location
+  field on the second row. Shown by default
   (`App::search.open`, Ctrl+K / View → Search Bar, Esc closes): one field
   frame with the engine's favicon-style tile at its left end (a rounded
   square in `engine_color` with the badge letters; a click opens the engine

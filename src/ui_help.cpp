@@ -465,7 +465,8 @@ const std::vector<UiHelpTopic> kTopics = {
      "Steps through the site's pages in site-map order. **Alt+PgUp** / "
      "**Alt+PgDn**."},
     {"search bar", "Search bar",
-     "Shows the search field next to the address. **Ctrl+K**."},
+     "Shows the search field at the right of the toolbar when there is room, "
+     "otherwise beside the address. **Ctrl+K**."},
     {"show history", "History panel",
      "Every page visited, newest first, as a trail tree: each visit is "
      "linked to the page it was reached from. **Ctrl+Shift+H**."},
@@ -499,8 +500,9 @@ const std::vector<UiHelpTopic> kTopics = {
 
     // ---- Toolbar ----
     {"toolbar_browse", "Navigation toolbar",
-     "Back, forward, up, home, reload, bookmarks, view tools and the address "
-     "field. Hold the pointer over a button to read about it."},
+     "Back, forward, up, home, reload and view tools, then the address with "
+     "its bookmark. The search field sits at the right of the icon row when "
+     "it fits. Hold the pointer over a button to read about it."},
     {"toolbar_edit", "Edit toolbar",
      "Formatting and insert tools for edit mode."},
     {"tb_stop", "Stop loading",

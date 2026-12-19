@@ -2,8 +2,8 @@
 
 [← Directory](../directory.md)
 
-**Ctrl+K** (View → Search Bar) opens the search bar under the toolbar,
-**Esc** closes it. The button at its left picks the engine; the choice is
+**Ctrl+K** (View → Search Bar) opens the search bar at the right of the
+toolbar when there is room, otherwise beside the address. **Esc** closes it. The button at its left picks the engine; the choice is
 remembered as the **default search engine** (Edit → Preferences). **Ctrl+L**
 accepts `<keyword> <words>` as well; `?` is an alias for the default engine
 (`? xanadu` or `?xanadu`).

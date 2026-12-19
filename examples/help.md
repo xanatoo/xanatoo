@@ -235,7 +235,7 @@ default for views not switched themselves. See `docs/PAGED.md`.
   rust-analyzer, pylsp, gopls, …; choose others in `lsp.conf` in the
   config directory), else from the project's ctags `tags` file
   (run `ctags -R` in the project)
-- **Toolbar** — Back, Forward, Up, Home, Reload, Native view (web page ↔ `wikipedia:` / `hn:` / `reddit:` / `lemmy:` form; pressed while native), Reader mode (F9, pressed while on), location field, Bookmark, Find, Split pane, Trail, Heading outline, View tools (line spacing, text width, style sheet), History, Downloads; the same for every page
+- **Toolbar** — first row: Back, Forward, Up, Home, Reload, Find, Split pane, Trail, Heading outline, View tools (line spacing, text width, style sheet), History, Downloads, and the search field at the right when it fits. Second row: Bookmark, then the location field (Native view and Reader mode sit on the address when the page has them; the search field stays here when the first row is full). The same for every page
 - **Edit strip** (on the page of each editable document) — lock, save, undo, redo; clipboard; bold/italic/link; menus for more format, structure, lists, insert
 - **Services menu** — front pages of the built-in clients: Wikipedia, Hacker News, Reddit, Lemmy, Nostr, Gemini, Standard Ebooks, books and feeds
 - **Ctrl+Shift+H** / **View → History** — session history panel (click to open)

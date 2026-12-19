@@ -1,5 +1,13 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — toolbar: bookmark on the address row, search on the right
+
+- The bookmark ribbon moved off the icon row onto the address row, in
+  front of the location field.
+- The search field sits at the right of the icon row when the navigation
+  buttons leave room for it (its usual width, including the gap at its
+  left). On a narrower window it stays at the right of the location field.
+
 ## Status (2026-12-19) — picture EPUB open speed
 
 - After the memory fix, opening a picture EPUB no longer got the process

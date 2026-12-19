@@ -682,7 +682,7 @@ struct UiState {
   bool backlinks = false;
   bool sitemap = false;
   bool page_panel = false;
-  bool searchbar = false;  // the search bar row is shown
+  bool searchbar = false;  // the search field is shown
   bool speech_playing = false;
   bool speech = false;         // document speech is in the player
   bool context_speech = false; // context click landed on text

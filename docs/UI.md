@@ -185,6 +185,12 @@ view.
 
 ## Toolbar states
 
+- The icon row is Back, Forward, Up, Home, Reload, Find, Split, Trail,
+  Heading outline, View tools, History and Downloads. The search field sits
+  at the right end of that row when the buttons leave room for it.
+- The address row starts with the bookmark ribbon, then the location field.
+  When the icon row is too narrow, the search field stays at the right of
+  the location field.
 - Ordinary toolbar actions have no button frame until hover; they rise on
   hover and sink only while pressed. Toggles that retain the same graphic
   stay recessed while on (native view, outline, history, downloads, the
