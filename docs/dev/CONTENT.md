@@ -1093,8 +1093,10 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `resume_speech` (`speech_cast.hpp`) finds the sentence being read nearest
   its old index, so its clip plays on; when it is gone, the next old
   sentence still there starts afresh. The panel's title bar names the
-  page (document title, else its address), and its right-click menu shows
-  the page again, or copies the address or title.
+  page (document title, else its address), and its right-click menu jumps
+  to the spoken sentence (**Jump to Spoken Text**; **Show Page and Follow**
+  when the page is gone), shows or hides the sentence copy, or copies the
+  address or title.
 - Speech has its own panel, geometry, and volume. It shares the audio
   engine with Media, so starting one replaces the other's playback. Stop
   returns to the start of the current sentence and keeps the panel and
@@ -1105,7 +1107,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 - The panel shows the current sentence in a sunken reading card, with the
   same amber mark as the document highlight, wrapping up to three lines.
   Once playback has a position, the card washes the spoken prefix in the
-  deeper shade and the rest in amber.
+  deeper shade and the rest in amber. A short panel keeps that copy as one
+  line instead of the card. Right-click **Show Spoken Text** hides the copy
+  (the card and the one-line title) and leaves the status row and the
+  controls. The choice is saved as `speech_text` in `view.conf`, on by
+  default, and the menu is there before anything is read.
   **Follow** sits on the status row beside the sentence count. **Speed** and
   **Voice** take a row under the transport when the panel is tall enough;
   a shorter panel keeps one line of the sentence and leaves those selectors

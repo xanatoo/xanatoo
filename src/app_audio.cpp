@@ -9,7 +9,7 @@
 // seek bar (click or drag), times, back / play-pause / forward / stop, A–B
 // markers and loop, and a volume slider. media_layout places them for drawing, clicks and hover.
 // The Text to Speech panel shares the transport and draws the current
-// sentence in a reading card (speech_layout).
+// sentence in a reading card (speech_layout), unless Show Spoken Text is off.
 // Video and the formats only a backend decodes (media.hpp) go through a
 // MediaPlayback instead: its worker decodes ahead, the same callback pulls
 // the sound, and update_audio shows the picture due at the sound's clock
@@ -477,7 +477,8 @@ struct MediaLayout {
 
 // Text to Speech. The sentence card grows to three lines, and Speed / Voice
 // move onto their own row, once that still fits in the client. A short panel
-// keeps one line and leaves the selectors beside volume.
+// keeps one line and leaves the selectors beside volume. Show Spoken Text
+// off skips the card and that one-line title.
 MediaLayout speech_layout(const App& app) {
   int cx = 0, cy = 0, cw = 1, ch = 1;
   std::tie(cx, cy, cw, ch) = float_client_rect(const_cast<App&>(app), app.speech_win);
@@ -500,6 +501,7 @@ MediaLayout speech_layout(const App& app) {
                                      ? "Default"
                                      : app.view_settings.speech_voice;
   const int voice_pref = font.measure("Voice " + voice_name) + 28;
+  const bool copy = app.view_settings.speech_text;
 
   auto place = [&](int lines, bool settings) {
     MediaLayout M;
@@ -507,11 +509,11 @@ MediaLayout speech_layout(const App& app) {
     M.client = {cx, cy, cw, ch};
     M.pad = pad;
     int y = cy + top;
-    if (lines > 0) {
+    if (copy && lines > 0) {
       M.speech_well_lines = lines;
       M.speech_well = {cx + pad, y, std::max(10, cw - 2 * pad), lines * lh + well_extra};
       y += M.speech_well.h + after_well;
-    } else {
+    } else if (copy) {
       M.title_y = y + font.ascender();
       y += lh + 2;
     }
@@ -582,8 +584,12 @@ MediaLayout speech_layout(const App& app) {
     MediaLayout next = place(lines, settings);
     if (next.controls_h <= ch) best = std::move(next);
   };
-  for (const int lines : {1, 2, 3}) consider(lines, false);
-  for (const int lines : {1, 2, 3}) consider(lines, true);
+  if (copy) {
+    for (const int lines : {1, 2, 3}) consider(lines, false);
+    for (const int lines : {1, 2, 3}) consider(lines, true);
+  } else {
+    consider(0, true);
+  }
   // Leftover height opens a little air under the card. The controls stay put
   // relative to each other, so a drag does not restack them.
   if (best.speech_well.h > 0) {
@@ -2645,7 +2651,7 @@ void draw_media_controls(App& app, const MediaLayout& L) {
       info.clear();
     }
     draw_speech_well(app, L.speech_well, L.speech_well_lines, title, secondary, reading, spoken);
-  } else {
+  } else if (!L.speech || app.view_settings.speech_text) {
     const int title_w = L.file_mark.w > 0 ? std::max(0, L.file_mark.x - 6 - (c.x + L.pad)) : text_w;
     const std::string shown = fit_text(app.ui_font_bold, title, title_w);
     if (reading && spoken > 0) {

@@ -4218,6 +4218,7 @@ void test_view_settings_migration() {
   EXPECT(v.auto_list_columns);
   EXPECT(v.overscroll);
   EXPECT(v.speech_follow);
+  EXPECT(v.speech_text);
   EXPECT_EQ(v.speech_rate, 100);
   EXPECT(v.speech_voice.empty());
   EXPECT(!v.auto_updates);
@@ -4230,6 +4231,7 @@ void test_view_settings_migration() {
   v.auto_list_columns = false;
   v.overscroll = false;
   v.speech_follow = false;
+  v.speech_text = false;
   v.speech_rate = 150;
   v.speech_voice = "en_US-amy-medium";
   EXPECT(save_view_settings(v));
@@ -4244,6 +4246,7 @@ void test_view_settings_migration() {
   EXPECT(!w.overscroll);
   EXPECT(w.auto_updates);
   EXPECT(!w.speech_follow);
+  EXPECT(!w.speech_text);
   EXPECT_EQ(w.speech_rate, 150);
   EXPECT_EQ(w.speech_voice, "en_US-amy-medium");
   if (old_xdg)

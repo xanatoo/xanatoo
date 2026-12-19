@@ -5340,21 +5340,29 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   }
   if (ImGui::BeginPopup("##speech_menu")) {
     const auto& sm = state.speech_menu;
-    if (sm.address.empty() && sm.title.empty()) {
-      ImGui::CloseCurrentPopup();
-    } else {
+    const bool reading = !sm.address.empty() || !sm.title.empty();
+    auto item = [&](const char* text, const char* action, bool enabled) {
+      if (ImGui::MenuItem(text, nullptr, false, enabled)) {
+        cmd = UiCommand::SpeechAction;
+        result.arg = action;
+      }
+    };
+    if (reading) {
       std::string label = sm.title.empty() ? sm.address : sm.title;
       if (label.size() > 64) label = elide_middle(label, 28);
       ImGui::TextDisabled("%s", label.c_str());
       ImGui::Separator();
-      auto item = [&](const char* text, const char* action, bool enabled) {
-        if (ImGui::MenuItem(text, nullptr, false, enabled)) {
-          cmd = UiCommand::SpeechAction;
-          result.arg = action;
-        }
-      };
-      item(sm.shown ? "Show the Spoken Text" : "Show Page and Follow", "show",
+      item(sm.shown ? "Jump to Spoken Text" : "Show Page and Follow", "show",
            !sm.address.empty());
+    } else {
+      ImGui::TextDisabled("Text to Speech");
+      ImGui::Separator();
+    }
+    if (ImGui::MenuItem("Show Spoken Text", nullptr, sm.text)) {
+      cmd = UiCommand::SpeechAction;
+      result.arg = "text";
+    }
+    if (reading) {
       ImGui::Separator();
       item("Copy Address", "copy-url", !sm.address.empty());
       item("Copy Title", "copy-title", !sm.title.empty());

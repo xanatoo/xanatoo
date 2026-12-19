@@ -879,7 +879,8 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     }
   }
   ui_state.speech_menu = {app.speech.title, app.speech.address,
-                          !app.speech.sentences.empty() && !app.speech.detached};
+                          !app.speech.sentences.empty() && !app.speech.detached,
+                          app.view_settings.speech_text};
   ui_state.download_menu = {};
   if (const auto& d = app.download_menu) {
     const auto phase = d->phase.load(std::memory_order_acquire);

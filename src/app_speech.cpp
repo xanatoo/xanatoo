@@ -604,12 +604,17 @@ void update_speech(App& app, bool visible) {
 }
 
 bool right_click_speech_panel(App& app, int mx, int my) {
-  if (!app.speech_panel_open || app.speech.sentences.empty()) return false;
+  if (!app.speech_panel_open) return false;
   app.ui.open_speech_menu(static_cast<float>(mx), static_cast<float>(my));
   return true;
 }
 
 void speech_action(App& app, const std::string& action) {
+  if (action == "text") {
+    app.view_settings.speech_text = !app.view_settings.speech_text;
+    xanatoo::save_view_settings(app.view_settings);
+    return;
+  }
   auto& s = app.speech;
   if (s.sentences.empty()) return;
   if (action == "show") {

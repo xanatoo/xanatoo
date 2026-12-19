@@ -1,5 +1,18 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — Speech panel spoken-text copy
+
+- The Text to Speech panel's right-click menu has **Show Spoken Text**,
+  on by default. It hides or shows the panel's copy of the sentence being
+  read: the reading card, or the one-line title when the panel is short.
+  The status row and the controls stay. The choice is `speech_text` in
+  `view.conf`. The menu opens before anything is read, so the copy can be
+  hidden then too.
+- **Show the Spoken Text** is now **Jump to Spoken Text**. It still moves
+  the page to the sentence. **Show Page and Follow** is unchanged when the
+  page is gone.
+- `xanatoo_tests`: 19705 passed. The panel was not checked on screen.
+
 ## Status (2026-12-19) — Select Block levels
 
 - The document context menu's Select Block is a submenu of the same chain

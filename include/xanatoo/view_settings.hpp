@@ -77,6 +77,9 @@ struct ViewSettings {
   bool auto_list_columns = true;
   static constexpr int kSpeechRates[] = {50, 75, 100, 125, 150, 175, 200, 250};
   bool speech_follow = true;
+  // The panel's copy of the sentence being read: the reading card, or one
+  // line when the panel is short. Off leaves the status row and the controls.
+  bool speech_text = true;
   int speech_rate = 100;
   std::string speech_voice;  // empty uses the engine default
   // Each author of a thread reads with another voice (docs/AUTHORS.md).

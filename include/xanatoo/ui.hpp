@@ -167,7 +167,7 @@ enum class UiCommand {
                    // (HistoryPanel::menu_id): open / open-tab / open-other /
                    // copy / remove
   SpeechAction,    // arg = action of the Text to Speech panel's menu:
-                   // show / copy-url / copy-title
+                   // show / text / copy-url / copy-title
   MediaAction,     // arg = action of the Media panel's seek bar menu
                    // (App::media_menu): bookmark-time / unbookmark-time /
                    // bookmark-file / unbookmark-file / seek / copy-time
@@ -868,6 +868,7 @@ struct UiState {
   struct SpeechMenu {
     std::string title, address;
     bool shown = false;  // the reading shows on its page (not detached)
+    bool text = true;    // the panel copies the spoken sentence (speech_text)
   } speech_menu;
   // The History row of an open right-click menu (empty address: none).
   struct HistoryMenu {
