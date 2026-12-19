@@ -12,6 +12,8 @@
 // Verify the actual vendored ImGui's draw-list names, including its nested
 // BeginChild scheme. The classifier's pure tests alone cannot detect ImGui
 // changing how it names or groups its render lists.
+void test_tab_bar_touch();
+
 int main() {
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
@@ -189,4 +191,5 @@ int main() {
     ImGui::Render();
   }
   ImGui::DestroyContext();
+  test_tab_bar_touch();
 }

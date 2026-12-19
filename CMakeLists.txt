@@ -1330,6 +1330,7 @@ target_link_libraries(xanatoo_wayback_tests PRIVATE SDL3::SDL3)
 add_test(NAME wayback_tests COMMAND xanatoo_wayback_tests)
 add_executable(xanatoo_ui_panel_imgui_tests
   tests/ui_panel_imgui_tests.cpp
+  tests/tab_touch_tests.cpp
   external/imgui/imgui.cpp
   external/imgui/imgui_draw.cpp
   external/imgui/imgui_tables.cpp

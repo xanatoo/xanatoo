@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — Tab bar touch clicks
+
+- A finger tap on New Tab (and on a tab) was ignored. Those items overlap
+  the close button, and ImGui drops a click on the first hover frame.
+  A mouse has already hovered; the synthesized touch was tagged as a mouse,
+  so the press and the first hover were the same frame.
+- `imgui_sdl3.cpp` now tags SDL touch-mouse events as a touchscreen. ImGui
+  then hovers for a frame before the button, and the tap lands. An ordinary
+  button still clicks either way. `tab_touch_tests` covers both.
+- Not tried on a device.
+
 ## Status (2026-12-19) — View → Overscroll
 
 - View → Overscroll (also Edit → Preferences; `overscroll=` in view.conf,

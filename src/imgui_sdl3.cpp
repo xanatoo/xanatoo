@@ -125,6 +125,16 @@ SDL_FColor color_from(ImU32 packed) {
           ((packed >> IM_COL32_A_SHIFT) & 0xff) * inv};
 }
 
+// A finger has no pointer until it lands. Tab items share their box with the
+// close button (AllowOverlap), and ImGui ignores a click on that first hover
+// frame. Tagging the synthesized mouse as a touchscreen makes ImGui apply the
+// position one frame before the button, which is the hover frame the click
+// needs. A mouse-tagged tap therefore never presses New Tab or switches tabs.
+ImGuiMouseSource mouse_source(SDL_MouseID which) {
+  return which == SDL_TOUCH_MOUSEID ? ImGuiMouseSource_TouchScreen
+                                    : ImGuiMouseSource_Mouse;
+}
+
 }  // namespace
 
 bool init(SDL_Window* win, SDL_Renderer* ren) {
@@ -182,9 +192,11 @@ void process_event(const SDL_Event& event) {
   ImGuiIO& io = ImGui::GetIO();
   switch (event.type) {
     case SDL_EVENT_MOUSE_MOTION:
+      io.AddMouseSourceEvent(mouse_source(event.motion.which));
       io.AddMousePosEvent(event.motion.x, event.motion.y);
       break;
     case SDL_EVENT_MOUSE_WHEEL:
+      io.AddMouseSourceEvent(mouse_source(event.wheel.which));
       io.AddMouseWheelEvent(-event.wheel.x, event.wheel.y);
       break;
     case SDL_EVENT_MOUSE_BUTTON_DOWN:
@@ -199,6 +211,7 @@ void process_event(const SDL_Event& event) {
       }
       if (button >= 0) {
         const bool pressed = event.type == SDL_EVENT_MOUSE_BUTTON_DOWN;
+        io.AddMouseSourceEvent(mouse_source(event.button.which));
         // The last finger lift clears ImGui's pointer. SDL can omit motion
         // for the next tap if it lands at the same coordinates.
         if (pressed && event.button.which == SDL_TOUCH_MOUSEID)
