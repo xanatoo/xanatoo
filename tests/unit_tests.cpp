@@ -72,6 +72,7 @@
 #include "xanatoo/style.hpp"
 #include "xanatoo/sdl.hpp"
 
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -4814,6 +4815,121 @@ void test_local_image_header_size() {
   fs::remove_all(dir);
 }
 
+// Declared page sizes (a picture EPUB) lay out without opening files, and
+// a JPEG header reports the oriented size.
+void test_declared_picture_book() {
+  using namespace xanatoo;
+  namespace fs = std::filesystem;
+  {
+    Document d = parse_markup(
+        "![page](images/00001.jpeg){width=1800 height=2354}\n");
+    const Node& n = d.get(d.get(d.root).children[0]);
+    EXPECT(n.kind == NodeKind::Image);
+    EXPECT(n.width == 1800 && n.height == 2354);
+    const std::string md = serialize_markup(d);
+    EXPECT(md.find("![page](images/00001.jpeg){width=1800 height=2354}\n") !=
+           std::string::npos);
+    EXPECT_EQ(serialize_markup(parse_markup(md)), md);
+  }
+  {
+    Document d = parse_markup("![a](a.png){width=100% height=50}\n");
+    const Node& n = d.get(d.get(d.root).children[0]);
+    EXPECT(n.width == 0 && n.height == 50);
+  }
+  {
+    Document d = parse_markup(
+        "![a](a.png){float=left width=800 height=600 scale=0.5}\n");
+    const Node& n = d.get(d.get(d.root).children[0]);
+    EXPECT_EQ(n.float_side, "left");
+    EXPECT(n.width == 800 && n.height == 600);
+    EXPECT(n.display_scale > 0.49f && n.display_scale < 0.51f);
+    Document again = parse_markup(serialize_markup(d));
+    const Node& b = again.get(again.get(again.root).children[0]);
+    EXPECT_EQ(b.float_side, "left");
+    EXPECT(b.width == 800 && b.height == 600);
+    EXPECT(b.display_scale > 0.49f && b.display_scale < 0.51f);
+  }
+
+  const fs::path dir = fs::temp_directory_path() /
+                       ("xanatoo-jpeg-orient-" + std::to_string(process_id()));
+  fs::create_directories(dir);
+  auto write_jpeg = [&](const fs::path& file, int orientation) {
+    const unsigned char app[32] = {
+        'E', 'x', 'i', 'f', 0, 0, 'I', 'I', 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00,
+        0x01, 0x00, 0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00,
+        static_cast<unsigned char>(orientation), 0x00, 0x00, 0x00,
+        0x00, 0x00, 0x00, 0x00};
+    const unsigned char sof[] = {0xFF, 0xC0, 0x00, 0x0B, 0x08, 0x00, 0x02,
+                                 0x00, 0x04, 0x01, 0x01, 0x11, 0x00};
+    std::ofstream out(file, std::ios::binary);
+    const unsigned char soi[] = {0xFF, 0xD8, 0xFF, 0xE1, 0x00, 0x22};
+    out.write(reinterpret_cast<const char*>(soi), 6);
+    out.write(reinterpret_cast<const char*>(app), 32);
+    out.write(reinterpret_cast<const char*>(sof), sizeof(sof));
+  };
+  write_jpeg(dir / "turn.jpg", 6);
+  write_jpeg(dir / "flat.jpg", 1);
+  ImageCache images(nullptr);
+  {
+    const Image& turned = images.info((dir / "turn.jpg").string());
+    EXPECT(turned.ok && turned.texture == nullptr);
+    EXPECT(turned.width == 2 && turned.height == 4);
+    const Image& flat = images.info((dir / "flat.jpg").string());
+    EXPECT(flat.ok);
+    EXPECT(flat.width == 4 && flat.height == 2);
+  }
+  fs::remove_all(dir);
+
+  FontSet fonts;
+  std::string face = fontconfig_find("DejaVu Sans", 0, 0);
+  if (face.empty()) face = fontconfig_find("Liberation Sans", 0, 0);
+  if (face.empty() || !fonts.load(nullptr, face, 18, 24)) {
+    std::fprintf(stderr, "SKIP test_declared_picture_book layout (no font)\n");
+    return;
+  }
+  Document doc;
+  const NodeId root = doc.create(NodeKind::Document);
+  constexpr int kPages = 2000;
+  for (int i = 0; i < kPages; ++i) {
+    const NodeId image = doc.create(NodeKind::Image, root);
+    Node& n = doc.get(image);
+    n.src = "missing-page.jpeg";
+    n.width = 1800;
+    n.height = 2354;
+  }
+  doc.append_text(doc.create(NodeKind::Paragraph, root), "Between.");
+  const NodeId bare = doc.create(NodeKind::Image, root);
+  doc.get(bare).src = "also-missing.jpeg";
+
+  ImageCache cache(nullptr);
+  LayoutEngine engine(fonts, &cache);
+  const auto t0 = std::chrono::steady_clock::now();
+  const LayoutResult layout = engine.layout(doc, 900.f);
+  const auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(
+                      std::chrono::steady_clock::now() - t0)
+                      .count();
+  EXPECT(ms < 2000);
+  int tall = 0;
+  const PositionedImage* unsized = nullptr;
+  float first_y = -1.f, second_y = -1.f;
+  for (const PositionedImage& im : layout.images) {
+    EXPECT_EQ(im.thumb, 0);
+    if (im.node == bare) {
+      unsized = &im;
+      continue;
+    }
+    if (im.height > 400.f) ++tall;
+    if (first_y < 0.f) first_y = im.y;
+    else if (second_y < 0.f) second_y = im.y;
+  }
+  EXPECT_EQ(tall, kPages);
+  EXPECT(first_y >= 0.f && first_y == second_y);
+  // Declared pages are full comic frames. The one image with no size is
+  // the failed-image placeholder, so the file was consulted only for that.
+  EXPECT(unsized != nullptr && unsized->height > 40.f && unsized->height < 50.f);
+  EXPECT_EQ(cache.info("also-missing.jpeg").error, std::string("file not found"));
+}
+
 void test_layout_auto_images() {
   using namespace xanatoo;
   FontSet fonts;
@@ -6611,6 +6727,26 @@ void test_html_min() {
     const auto li = kids_of(idoc, ik[5]);
     EXPECT(li.size() == 1 && idoc.get(li[0]).spans.size() == 2 &&
            idoc.get(li[0]).spans[1].kind == InlineKind::Image);
+  }
+
+  // A picture page's declared size stays on the block image. A percent
+  // is not a pixel count.
+  {
+    Document doc;
+    const NodeId root = doc.create(NodeKind::Document);
+    HtmlOptions sized;
+    sized.images = true;
+    html_append_blocks(doc, root,
+                       "<img src=\"p.jpg\" width=\"1800\" height=\"2354\" alt=\"page\">"
+                       "<img src=\"q.jpg\" width=\"100%\" height=\"200\">",
+                       sized);
+    const auto sk = kids_of(doc, root);
+    EXPECT_EQ(sk.size(), 2u);
+    if (sk.size() == 2) {
+      EXPECT(doc.get(sk[0]).kind == NodeKind::Image);
+      EXPECT(doc.get(sk[0]).width == 1800 && doc.get(sk[0]).height == 2354);
+      EXPECT(doc.get(sk[1]).width == 0 && doc.get(sk[1]).height == 200);
+    }
   }
 }
 
@@ -11946,6 +12082,7 @@ int main() {
   test_remote_preview_demand();
   test_layout_remote_image_box();
   test_local_image_header_size();
+  test_declared_picture_book();
   test_layout_auto_images();
   test_glyphs_in_band();
   test_layout_wrap_respects_max_width();

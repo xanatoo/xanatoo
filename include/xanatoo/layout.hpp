@@ -8,6 +8,7 @@
 #include "xanatoo/math.hpp"
 #include "xanatoo/style.hpp"
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 #include <string>
@@ -568,11 +569,30 @@ private:
   // (at least a caption's measure, at most ~60% of the page), centred.
   // Consecutive such sibling figures share a row when their columns fit
   // side by side. The row's first figure lays out the whole row; the others
-  // then emit nothing (stateless, so virtualization can skip rows).
+  // then emit nothing, so virtualization can skip a row by its first member.
+  // One layout() call plans each sibling run once (a picture book must not
+  // remeasure every earlier page for each page).
   struct FigureSlot {
     NodeId node = INVALID_NODE;
     float width = 0.f;  // column width
   };
+  struct FigureRowKey {
+    NodeId node = INVALID_NODE;
+    uint32_t width_bits = 0;
+    bool operator==(const FigureRowKey& o) const {
+      return node == o.node && width_bits == o.width_bits;
+    }
+  };
+  struct FigureRowKeyHash {
+    size_t operator()(const FigureRowKey& k) const noexcept {
+      size_t h = std::hash<uint64_t>{}(k.node);
+      h ^= std::hash<uint32_t>{}(k.width_bits) + 0x9e3779b9u + (h << 6) +
+           (h >> 2);
+      return h;
+    }
+  };
+  std::unordered_map<FigureRowKey, std::vector<FigureSlot>, FigureRowKeyHash>
+      figure_row_cache_;
   // Display size of the figure's image in a column of `limit` (0 × 0 while
   // unknown); false without an image child.
   bool figure_image_size(const Document& doc, const Node& fig, float limit,

@@ -97,8 +97,9 @@ public:
 
   // Width and height of a local file from its header. No pixels and no
   // texture, so laying out a long page can size every picture without
-  // decoding it. A later get() or thumb() fills in pixels. Failures are
-  // cached too.
+  // decoding it. stb reads PNG, JPEG, GIF and BMP (JPEG axes swap when
+  // EXIF orientation is 5–8); libvips is used only when stb cannot.
+  // A later get() or thumb() fills in pixels. Failures are cached too.
   const Image& info(const std::string& path, const std::string& base = {});
 
   // Picture to draw in a destination of dest_w × dest_h. `thumb_px` > 0

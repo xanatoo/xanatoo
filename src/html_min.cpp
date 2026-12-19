@@ -850,8 +850,13 @@ void Builder::open_tag(const std::string& tag, std::string_view attrs) {
           ck != NodeKind::TableRow) {
         close_para();
         NodeId im = doc_.create(NodeKind::Image, container());
-        doc_.get(im).src = std::move(src);
-        doc_.get(im).alt = std::move(alt);
+        Node& image = doc_.get(im);
+        image.src = std::move(src);
+        image.alt = std::move(alt);
+        // Pixel size for layout. A later reopen must not probe the file
+        // again; a percent is not a pixel size (edge() already dropped it).
+        if (w > 0 && w <= 100000) image.width = w;
+        if (h > 0 && h <= 100000) image.height = h;
         if (!links_.empty() && !links_.back().href.empty()) {
           InlineSpan link;
           link.kind = InlineKind::Link;

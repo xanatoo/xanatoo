@@ -186,6 +186,9 @@ struct Node {
   float display_scale = 1.f;      // image interactive scale (1 = natural fit)
   int width = 0;                  // Page: intrinsic size in source pixels,
   int height = 0;                 //       as thumtoo reports it (never guessed)
+                                  // Image: declared pixel size (HTML
+                                  //        width/height, markdown
+                                  //        {width height}); 0 = unknown
                                   // Table: width in percent of the column
                                   //        (0 = as wide as its content)
   std::string label;              // stable semantic anchor (links: #label)

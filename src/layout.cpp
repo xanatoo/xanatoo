@@ -12,6 +12,7 @@
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 #include <fstream>
 #include <cstring>
@@ -596,6 +597,20 @@ bool LayoutEngine::figure_image_size(const Document& doc, const Node& fig,
   for (NodeId child : cands) {
     const Node& image = doc.get(child);
     if (image.kind != NodeKind::Image || image.src.empty()) continue;
+    // The page already says how big the picture is (HTML width/height,
+    // markdown {width height}). Do not open the file to learn that again.
+    // Remote pictures keep their thumbnail size: a declared original is
+    // often a different rendition than the file that was downloaded.
+    if (!is_remote_image(image.src) && image.width > 0 && image.height > 0) {
+      const float nat_w = static_cast<float>(image.width);
+      const float nat_h = static_cast<float>(image.height);
+      float scale = std::min({1.f, limit / nat_w, 480.f / nat_h});
+      scale *= image.display_scale > 0.05f ? image.display_scale : 1.f;
+      scale = std::min(scale, limit / nat_w);
+      w = nat_w * scale;
+      h = nat_h * scale;
+      return true;
+    }
     if (!images_) return true;
     if (is_remote_image(image.src)) {
       // Mirrors layout_remote_image.
@@ -642,6 +657,10 @@ bool LayoutEngine::figure_in_row(const Document& doc, NodeId id) {
 
 std::vector<LayoutEngine::FigureSlot> LayoutEngine::figure_row(
     const Document& doc, NodeId id, float max_width) {
+  const FigureRowKey key{id, std::bit_cast<uint32_t>(max_width)};
+  if (const auto cached = figure_row_cache_.find(key);
+      cached != figure_row_cache_.end())
+    return cached->second;
   const float em = static_cast<float>(fonts_->regular.pixel_size());
   const float gap = 1.5f * em;
   // Keep captions readable within the configured width limit.
@@ -727,22 +746,34 @@ std::vector<LayoutEngine::FigureSlot> LayoutEngine::figure_row(
     for (const Item& it : items) row.push_back({it.node, it.col * k});
     return row;
   };
+  // Plan every row of the run once. Asking again for another member (or
+  // the same member while deciding whether it is a follower) is a lookup.
   std::vector<Item> items;
   float sum = 0.f;
+  auto store = [&](const std::vector<Item>& group) {
+    if (group.empty()) return;
+    const std::vector<FigureSlot> row = fit(group);
+    for (const Item& it : group)
+      figure_row_cache_.insert_or_assign(FigureRowKey{it.node, key.width_bits},
+                                         row);
+  };
   for (NodeId f : run) {
     const Natural n = natural(f);
     const float w = column(f, n);
     if (!items.empty() &&
         (sum + w) * kMinShare + gap * static_cast<float>(items.size()) > max_width) {
-      for (const Item& it : items)
-        if (it.node == id) return fit(items);
+      store(items);
       items.clear();
       sum = 0.f;
     }
     sum += w;
     items.push_back({f, n, w});
   }
-  return fit(items);
+  store(items);
+  if (const auto planned = figure_row_cache_.find(key);
+      planned != figure_row_cache_.end())
+    return planned->second;
+  return {};
 }
 
 bool LayoutEngine::figure_centered() const {
@@ -948,6 +979,7 @@ LayoutResult LayoutEngine::layout(
   folded_sections_ = folded_sections;
   focus_section_ = focus_section;
   skipped_any_ = false;
+  figure_row_cache_.clear();
   floats_.clear();
   floating_asides_.clear();
   flow_asides_.clear();
@@ -2237,27 +2269,39 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         float fw = std::min(max_width * 0.45f, 20.f * em);
         // Size the figure to its image, so the caption and the exclusion
         // band do not reserve empty space beside a small thumbnail.
-        if (images_) {
+        // A declared local size does this without an image cache.
+        {
           for (NodeId child : node.children) {
             const Node& image = doc.get(child);
             if (image.kind != NodeKind::Image || image.src.empty()) continue;
             const bool remote = is_remote_image(image.src);
-            const Image& img = remote
-                ? images_->thumb_info(image.src, image_base_, kRemoteThumbEdge)
-                : images_->info(image.src, image_base_);
-            if (img.ok && img.width > 0 && img.height > 0) {
+            int nat_w = 0, nat_h = 0;
+            if (!remote && image.width > 0 && image.height > 0) {
+              nat_w = image.width;
+              nat_h = image.height;
+            }
+            if ((nat_w <= 0 || nat_h <= 0) && images_) {
+              const Image& img = remote
+                  ? images_->thumb_info(image.src, image_base_, kRemoteThumbEdge)
+                  : images_->info(image.src, image_base_);
+              if (img.ok && img.width > 0 && img.height > 0) {
+                nat_w = img.width;
+                nat_h = img.height;
+              }
+            }
+            if (nat_w > 0 && nat_h > 0) {
               float scale = remote
-                  ? std::min({options_.px_scale, fw / img.width,
-                              480.f * options_.px_scale / img.height})
-                  : std::min({1.f, fw / img.width, 480.f / img.height});
+                  ? std::min({options_.px_scale, fw / nat_w,
+                              480.f * options_.px_scale / nat_h})
+                  : std::min({1.f, fw / nat_w, 480.f / nat_h});
               if (!remote) {
                 scale *= image.display_scale > 0.05f ? image.display_scale : 1.f;
-                scale = std::min(scale, fw / img.width);
+                scale = std::min(scale, fw / nat_w);
               }
               // A local image's interactive scale is applied after fitting
               // to its column; shrinking that column would apply it twice.
               if (remote || image.display_scale >= 0.99f)
-                fw = std::min(fw, img.width * scale);
+                fw = std::min(fw, nat_w * scale);
             }
             break;
           }
@@ -2863,33 +2907,45 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       }
       float disp_w = max_width;
       float disp_h = 120.f;
-      if (images_ && !node.src.empty()) {
-        const Image& img = images_->info(node.src, image_base_);
-        if (!img.ok && !img.pending) {
+      const bool declared = node.width > 0 && node.height > 0;
+      if (declared || (images_ && !node.src.empty())) {
+        int nat_w = node.width, nat_h = node.height;
+        bool known = declared;
+        bool failed = false;
+        if (!known) {
+          const Image& img = images_->info(node.src, image_base_);
+          known = img.ok && img.width > 0;
+          failed = !img.ok && !img.pending;
+          if (known) {
+            nat_w = img.width;
+            nat_h = img.height;
+          }
+        }
+        if (failed && !known) {
           if (!options_.show_failed_images) {
             out.boxes.push_back({id, x, y, max_width, 0.f});
             break;
           }
           disp_h = kFailedImageHeight * options_.px_scale;
         }
-        if (img.ok && img.width > 0) {
+        if (known && nat_w > 0) {
           float scale = 1.f;
-          if (static_cast<float>(img.width) > max_width) {
-            scale = max_width / static_cast<float>(img.width);
+          if (static_cast<float>(nat_w) > max_width) {
+            scale = max_width / static_cast<float>(nat_w);
           }
           float max_h = 480.f;
-          if (img.height * scale > max_h) {
-            scale = max_h / static_cast<float>(img.height);
+          if (nat_h * scale > max_h) {
+            scale = max_h / static_cast<float>(nat_h);
           }
           // User interactive scale on top of fit-to-column
           float user = node.display_scale > 0.05f ? node.display_scale : 1.f;
           scale *= user;
           // Keep within column
-          if (img.width * scale > max_width) {
-            scale = max_width / static_cast<float>(img.width);
+          if (nat_w * scale > max_width) {
+            scale = max_width / static_cast<float>(nat_w);
           }
-          disp_w = img.width * scale;
-          disp_h = img.height * scale;
+          disp_w = nat_w * scale;
+          disp_h = nat_h * scale;
         }
       }
       // Centre the image in its column; the alt text is not shown below
@@ -3359,7 +3415,10 @@ void LayoutEngine::inline_image_size(const InlineSpan& sp, float max_w,
   const float em = static_cast<float>(fonts_->regular.pixel_size());
   remote = is_remote_image(sp.src);
   float nat_w = 0.f, nat_h = 0.f;  // natural size in CSS px
-  if (images_ && !sp.src.empty()) {
+  if (sp.width > 0 && sp.height > 0) {
+    nat_w = static_cast<float>(sp.width);
+    nat_h = static_cast<float>(sp.height);
+  } else if (images_ && !sp.src.empty()) {
     const Image& img = remote
                            ? images_->thumb_info(sp.src, image_base_, kInlineThumbEdge)
                            : images_->info(sp.src, image_base_);

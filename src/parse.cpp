@@ -716,11 +716,14 @@ void parse_inlines(Node& node, std::string_view text) {
 
 
 // A block image line: ![alt](src) or [![alt](src)](href), then optional
-// whitespace-separated {float=left|right scale=N} in either order, and
-// nothing else.
+// whitespace-separated {float=left|right width=N height=N scale=N} in any
+// order, and nothing else. width= and height= are pixel sizes; a percent
+// is not stored (it would become a pixel count).
 struct BlockImageLine {
   std::string alt, src, href, float_side;
   float scale = 1.f;
+  int width = 0;
+  int height = 0;
 };
 
 std::optional<BlockImageLine> block_image_line(std::string_view t) {
@@ -750,6 +753,26 @@ std::optional<BlockImageLine> block_image_line(std::string_view t) {
     while (attrs >> attr) {
       if (attr == "float=left") im.float_side = "left";
       else if (attr == "float=right") im.float_side = "right";
+      else if (starts_with(attr, "width=") || starts_with(attr, "height=")) {
+        const bool is_w = starts_with(attr, "width=");
+        const std::string_view v(attr);
+        const std::string_view num = v.substr(is_w ? 6 : 7);
+        if (num.find('%') == std::string_view::npos && !num.empty()) {
+          int n = 0;
+          bool ok = true;
+          for (char c : num) {
+            if (c < '0' || c > '9' || n > 100000) {
+              ok = false;
+              break;
+            }
+            n = n * 10 + (c - '0');
+          }
+          if (ok && n > 0) {
+            if (is_w) im.width = n;
+            else im.height = n;
+          }
+        }
+      }
       else if (starts_with(attr, "scale=")) {
         try {
           const float scale = std::stof(attr.substr(6));
@@ -1403,6 +1426,8 @@ Document parse_markup(std::string_view source) {
         node.src = std::move(im->src);
         node.float_side = std::move(im->float_side);
         node.display_scale = im->scale;
+        node.width = im->width;
+        node.height = im->height;
         if (!im->href.empty()) {
           InlineSpan link;  // the image's link target (image_link_href)
           link.kind = InlineKind::Link;
@@ -2553,14 +2578,20 @@ case NodeKind::Table: {
       }
       const bool scaled = node.display_scale > 0.05f &&
           (node.display_scale < 0.99f || node.display_scale > 1.01f);
-      if (scaled || !node.float_side.empty()) {
-        out += "{";
-        if (!node.float_side.empty()) out += "float=" + node.float_side;
-        if (scaled) {
-          if (!node.float_side.empty()) out += " ";
-          out += "scale=" + std::to_string(node.display_scale);
-        }
-        out += "}";
+      std::string attrs;
+      auto add_attr = [&](const std::string& piece) {
+        if (piece.empty()) return;
+        if (!attrs.empty()) attrs += ' ';
+        attrs += piece;
+      };
+      if (!node.float_side.empty()) add_attr("float=" + node.float_side);
+      if (node.width > 0) add_attr("width=" + std::to_string(node.width));
+      if (node.height > 0) add_attr("height=" + std::to_string(node.height));
+      if (scaled) add_attr("scale=" + std::to_string(node.display_scale));
+      if (!attrs.empty()) {
+        out += '{';
+        out += attrs;
+        out += '}';
       }
       out += "\n\n";
       break;

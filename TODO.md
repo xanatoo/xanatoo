@@ -1,19 +1,26 @@
 # TODO — xanatoo
 
-## Status (2026-12-19) — EPUB pictures and memory
+## Status (2026-12-19) — picture EPUB open speed
 
-- Opening a picture EPUB on Android was killed: the first layout has no
-  height hints, so it walked every image and decoded it to a texture, and
-  the built-in reader held the zip plus every inflated image at once.
-- Layout now reads local image headers (`ImageCache::info`) and the
-  document view draws a thumbnail that covers the box (`for_display`).
-  With thumtoo the size read is `probe_image_file` (sequential header).
-  A default vips open decoded each PNG while measuring it.
-  The gallery still decodes the one full image. The native reader writes
-  each image out and drops it before inflating the next.
-- Texture budget on Android is 64 MiB (desktop stays 256). The newest
-  texture is kept when it alone exceeds the budget.
-- Not tried on a device.
+- After the memory fix, opening a picture EPUB no longer got the process
+  killed, but the first layout froze the UI for seconds. HTML `<div>` is
+  not a node, so every page image is one sibling run, and each page
+  remeasured that whole run on the UI thread.
+- One `layout()` now plans each sibling run once. HTML `width`/`height`
+  and markdown `{width= height=}` stay on the image, and layout uses them
+  without opening the file. An import cached before that (`native 1`) is
+  not rewritten. Unknown sizes come from `stbi_info`; libvips
+  (`probe_image_file`) runs only when stb cannot read the file. JPEG axes
+  swap for EXIF orientations 5–8.
+- The memory fix still stands: header sizes, thumbnails in the view,
+  64 MiB texture budget on Android (desktop 256), newest texture kept.
+  The native reader writes each image out and drops it before the next.
+- Local debug open of the Incal omnibus, native reader, dummy video:
+  cold import reached the event loop in about 2.4 s at 155 MB, and the
+  cached markdown kept `width`/`height` on all 2281 images. A cached
+  reopen was idle in about 1.3 s at 128 MB, including one with the
+  sizes stripped back off (the import already on a device). Not tried
+  on a device after this change.
 
 ## Status (2026-12-17) — Speech Follow in the upper third
 

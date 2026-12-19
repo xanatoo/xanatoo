@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
 #include <functional>
 #include <utility>
@@ -115,6 +116,81 @@ unsigned char* load_rgba(const std::string& path, int& w, int& h,
 }  // namespace
 
 namespace {
+
+// JPEG display size swaps axes for EXIF orientations 5–8 (the values that
+// transpose the image). Orientation lives in IFD0 of the first APP1 Exif
+// segment. stb_image reports the stored frame, and thumtoo draws the
+// oriented one; this keeps the header size on the oriented axes. A read
+// that finds no such tag leaves the axes alone.
+bool jpeg_display_swaps_axes(const std::string& path) {
+  std::ifstream in(path, std::ios::binary);
+  if (!in) return false;
+  unsigned char soi[2];
+  if (!in.read(reinterpret_cast<char*>(soi), 2)) return false;
+  if (soi[0] != 0xFF || soi[1] != 0xD8) return false;
+
+  auto u16 = [](const unsigned char* p, bool le) -> unsigned {
+    return le ? (unsigned(p[0]) | (unsigned(p[1]) << 8))
+              : ((unsigned(p[0]) << 8) | unsigned(p[1]));
+  };
+  auto u32 = [](const unsigned char* p, bool le) -> unsigned {
+    return le ? (unsigned(p[0]) | (unsigned(p[1]) << 8) |
+                 (unsigned(p[2]) << 16) | (unsigned(p[3]) << 24))
+              : ((unsigned(p[0]) << 24) | (unsigned(p[1]) << 16) |
+                 (unsigned(p[2]) << 8) | unsigned(p[3]));
+  };
+  // 0 = not in this segment, 1–8 = the tag, -1 = no swap and stop.
+  auto orientation = [&](const unsigned char* app, size_t n) -> int {
+    if (n < 14 || std::memcmp(app, "Exif\0\0", 6) != 0) return 0;
+    const unsigned char* t = app + 6;
+    const size_t tn = n - 6;
+    const bool le = t[0] == 'I' && t[1] == 'I';
+    const bool be = t[0] == 'M' && t[1] == 'M';
+    if ((!le && !be) || tn < 8 || u16(t + 2, le) != 42) return 0;
+    const unsigned ifd = u32(t + 4, le);
+    if (ifd > tn - 2) return 0;
+    const unsigned count = u16(t + ifd, le);
+    if (count > 64 || ifd + 2 + count * 12 > tn) return 0;
+    for (unsigned i = 0; i < count; ++i) {
+      const unsigned char* e = t + ifd + 2 + i * 12;
+      if (u16(e, le) != 0x0112 || u16(e + 2, le) != 3 || u32(e + 4, le) != 1)
+        continue;
+      const int v = u16(e + 8, le);
+      if (v >= 1 && v <= 8) return v;
+      return -1;
+    }
+    return 0;
+  };
+
+  for (int guard = 0; guard < 32; ++guard) {
+    int b = in.get();
+    if (b < 0) return false;
+    while (b == 0xFF) {
+      b = in.get();
+      if (b < 0) return false;
+    }
+    if (b == 0xD9 || b == 0xDA) return false;  // EOI or start of scan
+    if (b == 0x01 || (b >= 0xD0 && b <= 0xD7)) continue;
+    unsigned char ln[2];
+    if (!in.read(reinterpret_cast<char*>(ln), 2)) return false;
+    const int len = (ln[0] << 8) | ln[1];
+    if (len < 2) return false;
+    const int payload = len - 2;
+    if (payload > 16 * 1024 * 1024) return false;
+    if (b == 0xE1) {
+      const int take = std::min(payload, 65536);
+      std::vector<unsigned char> app(static_cast<size_t>(take));
+      if (!in.read(reinterpret_cast<char*>(app.data()), take)) return false;
+      if (payload > take && !in.seekg(payload - take, std::ios::cur)) return false;
+      const int orient = orientation(app.data(), app.size());
+      if (orient >= 5 && orient <= 8) return true;
+      if (orient != 0) return false;
+      continue;
+    }
+    if (!in.seekg(payload, std::ios::cur)) return false;
+  }
+  return false;
+}
 
 // stb_image's terse reasons, said for people.
 std::string decode_error(const char* reason) {
@@ -680,16 +756,20 @@ const Image& ImageCache::info(const std::string& path, const std::string& base) 
   if (key.empty() || !fs::exists(key, ec)) return fail("file not found");
   if (fs::is_directory(key, ec)) return fail("is a directory");
 
-  int w = 0, h = 0;
+  int w = 0, h = 0, comp = 0;
+  // stb reads the common headers without starting libvips. A picture book
+  // asks for every page; vips is reserved for formats stb does not know.
+  const bool stb = stbi_info(key.c_str(), &w, &h, &comp) && w > 0 && h > 0;
+  if (stb) {
+    if (jpeg_display_swaps_axes(key)) std::swap(w, h);
+  } else {
+    w = h = 0;
 #if defined(XANATOO_THUMTOO) && XANATOO_THUMTOO
-  if (!image_backend_info(key, w, h)) w = h = 0;
+    if (!image_backend_info(key, w, h)) w = h = 0;
 #endif
-  if (w <= 0 || h <= 0) {
-    int comp = 0;
-    if (!stbi_info(key.c_str(), &w, &h, &comp))
-      return fail(decode_error(stbi_failure_reason()));
   }
-  if (w <= 0 || h <= 0) return fail("cannot read image size");
+  if (w <= 0 || h <= 0)
+    return fail(decode_error(stbi_failure_reason()));
   if (static_cast<long long>(w) * h > kMaxPixels)
     return fail("too large (" + std::to_string(w) + "×" + std::to_string(h) +
                 " pixels)");

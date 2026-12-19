@@ -574,9 +574,11 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   the same rules without the caption measure — share a row
   (`figure_row` / `layout_figure_row`) when their
   columns fit at ≥ 75% of their own width; a shared row gives all images
-  one height (never above any image's own). Stateless: the row's first
-  figure lays out the whole row, the others emit nothing, and
-  `layout_children_sequential` never skips them on their own (every
+  one height (never above any image's own). One `layout()` plans each
+  consecutive sibling run once and reuses that plan for every member, so
+  a picture book does not remeasure every earlier page for each page.
+  The row's first figure lays out the whole row, the others emit nothing,
+  and `layout_children_sequential` never skips them on their own (every
   figure's box spans the row; the first one carries the height hint).
 
 ## Collections
@@ -806,13 +808,21 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
 
 ## Local images
 
-- Layout asks `ImageCache::info` for a local picture's width and height
-  and does not decode pixels. With thumtoo that is `probe_image_file`: a
-  sequential open of the header, including EXIF orientation. A default
-  (random) vips open expands a PNG into memory while measuring it, which
-  is enough to get Android killed on a picture EPUB. Without thumtoo the
-  same call is `stbi_info`. The first layout of a long page has no height
-  hints yet, so it walks every image.
+- A block image keeps a declared pixel size: HTML `width` and `height`
+  on the `<img>`, and markdown `{width=N height=N}` (`Node::width` /
+  `height`). Both edges set means layout does not open the file. A
+  percent (`width=100%`) is not a pixel size. An import cached before
+  those attributes were written still has no sizes.
+- When the size is unknown, layout asks `ImageCache::info`. That reads
+  the header and does not decode pixels. `stbi_info` runs first (PNG,
+  JPEG, GIF, BMP). JPEG width and height swap when EXIF orientation is
+  5–8, so the box matches the oriented picture thumtoo draws. libvips
+  (`probe_image_file`, a sequential header) is used only when stb cannot
+  read the file. A default (random) vips open expands a PNG into memory
+  while measuring it, which is enough to get Android killed on a picture
+  EPUB. The first layout of a long page has no height hints yet, so it
+  walks every image; a declared size makes that walk arithmetic, and a
+  sibling run is measured once per `layout()`.
 - The document view draws through `ImageCache::for_display`: a thumbnail
   that covers the destination (steps 128 / 256 / 512 / 1024), or the full
   image when the destination is larger than that and the file is already
