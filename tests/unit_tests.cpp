@@ -6545,6 +6545,52 @@ void test_html_min() {
   EXPECT_EQ(resolve_url("https://x.org/b", "//cdn.org/i"), "https://cdn.org/i");
   EXPECT_EQ(resolve_url("https://x.org/b", "mailto:a@b"), "mailto:a@b");
   EXPECT_EQ(resolve_url("https://x.org", "a"), "https://x.org/a");
+  // DuckDuckGo HTML results: /l/?uddg= is a script redirect, not the hit.
+  EXPECT_EQ(ddg_direct_url(
+                "https://duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.example.com%2F&rut=abc"),
+            "https://www.example.com/");
+  EXPECT_EQ(ddg_direct_url(
+                "https://duckduckgo.com/l/?kh=-1&uddg="
+                "https%3A%2F%2Fexample.com%2Fa%3Fb%3D1%26c%3D2"),
+            "https://example.com/a?b=1&c=2");
+  EXPECT_EQ(ddg_direct_url(
+                "https://www.duckduckgo.com/l/?uddg="
+                "https%3A%2F%2Fdomaintyper.com%2Fexample%2Ddomain%23s"),
+            "https://domaintyper.com/example-domain#s");
+  EXPECT_EQ(ddg_direct_url(
+                "https://duckduckgo.com/l/?uddg=https%253A%252F%252Fexample.com%252F"),
+            "https://example.com/");
+  EXPECT_EQ(ddg_direct_url("https://duckduckgo.com/html/?q=x"),
+            "https://duckduckgo.com/html/?q=x");
+  EXPECT_EQ(ddg_direct_url("https://duckduckgo.com/l/?rut=abc"),
+            "https://duckduckgo.com/l/?rut=abc");
+  EXPECT_EQ(ddg_direct_url(
+                "https://evil.example/l/?uddg=https%3A%2F%2Fexample.com%2F"),
+            "https://evil.example/l/?uddg=https%3A%2F%2Fexample.com%2F");
+  EXPECT_EQ(ddg_direct_url(
+                "https://duckduckgo.com/l/?uddg=javascript%3Aalert(1)"),
+            "https://duckduckgo.com/l/?uddg=javascript%3Aalert(1)");
+  {
+    Document ddg = parse_html_page(
+        "<p><a href=\"//duckduckgo.com/l/?uddg=https%3A%2F%2Fwww.example.com%2F"
+        "%3Fq%3Da%26b%3D2&amp;rut=abc\">Example</a> "
+        "<a href=\"https://html.duckduckgo.com/html/?q=next\">Next</a></p>",
+        "https://html.duckduckgo.com/html/?q=example");
+    bool hit = false, next = false;
+    for (const Node& n : ddg.nodes)
+      for (const InlineSpan& s : n.spans) {
+        if (s.text == "Example") {
+          hit = true;
+          EXPECT_EQ(s.href, "https://www.example.com/?q=a&b=2");
+        }
+        if (s.text == "Next") {
+          next = true;
+          EXPECT_EQ(s.href, "https://html.duckduckgo.com/html/?q=next");
+        }
+      }
+    EXPECT(hit);
+    EXPECT(next);
+  }
   EXPECT_EQ(html_attr(" href='a&amp;b' CLASS=x", "class"), "x");
   EXPECT_EQ(html_attr(" href='a&amp;b' CLASS=x", "href"), "a&b");
   // A quote opens an attribute value only after '='. SMF writes

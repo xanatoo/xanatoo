@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — DuckDuckGo result links
+
+- `dd {query}` fetches `https://html.duckduckgo.com/html/?q=`. That GET
+  wraps every hit as `//duckduckgo.com/l/?uddg=<encoded URL>&rut=…`.
+  `/l/` is HTTP 200: a script `location.replace` and a noscript meta
+  refresh, so the destination never loads.
+- Import now replaces those hrefs with the `uddg` URL (`ddg_direct_url`).
+  A POST of the same form returns direct links, but search fetches are GET.
+  `kd=-1` (Redirect off) was not applied; the GET page still has to be
+  unwrapped when the parameter is absent.
+
 ## Status (2026-12-19) — toolbar: bookmark on the address row, search on the right
 
 - The bookmark ribbon moved off the icon row onto the address row, in

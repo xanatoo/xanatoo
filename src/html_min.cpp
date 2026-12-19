@@ -9,9 +9,11 @@
 #include "xanatoo/html_min.hpp"
 #include "xanatoo/attribution.hpp"
 #include "xanatoo/code_highlight.hpp"
+#include "xanatoo/http_url.hpp"
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/mathml.hpp"
 #include "xanatoo/table_grid.hpp"
+#include "xanatoo/text_escape.hpp"
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
@@ -736,6 +738,7 @@ bool Builder::close_box_tag(const std::string& tag) {
 
 void Builder::open_link(std::string href, std::string_view rel) {
   if (!href.empty()) href = resolve_url(opt_.base_url, href);
+  if (!href.empty()) href = ddg_direct_url(std::move(href));
   if (opt_.anchors && !href.empty() && href[0] != '#') {
     // Same-page link → in-document "#id".
     std::string_view page =
@@ -1846,6 +1849,46 @@ bool html_has_class(std::string_view attrs, std::string_view cls) {
     i = e;
   }
   return false;
+}
+
+std::string ddg_direct_url(std::string href) {
+  const auto url = parse_http_url(href);
+  if (!url) return href;
+  const std::string host = ascii_lower(url->host);
+  if (host != "duckduckgo.com" && !ends_with(host, ".duckduckgo.com"))
+    return href;
+  const std::string_view target = url->target;
+  const size_t qmark = target.find('?');
+  const std::string_view path = target.substr(0, qmark);
+  if (path != "/l" && path != "/l/") return href;
+  if (qmark == std::string_view::npos) return href;
+  const std::string_view query = target.substr(qmark + 1);
+  std::optional<std::string_view> uddg;
+  for (size_t i = 0; i < query.size();) {
+    size_t amp = query.find('&', i);
+    if (amp == std::string_view::npos) amp = query.size();
+    const std::string_view kv = query.substr(i, amp - i);
+    const size_t eq = kv.find('=');
+    const std::string_view key =
+        eq == std::string_view::npos ? kv : kv.substr(0, eq);
+    if (key == "uddg") {
+      uddg = eq == std::string_view::npos ? std::string_view{}
+                                          : kv.substr(eq + 1);
+      break;
+    }
+    i = amp < query.size() ? amp + 1 : query.size();
+  }
+  if (!uddg || uddg->empty()) return href;
+  // The value is the destination percent-encoded once. A second decode
+  // only applies when the first result is not itself an http(s) URL, so a
+  // real %20 / %2F in the destination stays encoded.
+  std::string dest = percent_decode(*uddg);
+  if (!parse_http_url(dest)) {
+    const std::string again = percent_decode(dest);
+    if (again == dest || !parse_http_url(again)) return href;
+    dest = again;
+  }
+  return dest;
 }
 
 std::string resolve_url(std::string_view base, std::string_view href) {

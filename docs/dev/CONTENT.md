@@ -351,6 +351,14 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   `html_attr`, `resolve_url`, `html_element_end`. A quote in a start tag
   opens an attribute value only after `=`, so a stray `"` (EEVblog's
   `<tr class="…" ">`) does not hide the rest of the page.
+- DuckDuckGo HTML search (`html.duckduckgo.com/html/?q=`, the `dd`
+  engine) writes each result as
+  `//duckduckgo.com/l/?uddg=<percent-encoded http(s) URL>&rut=…`. `/l/`
+  answers 200 with a script `location.replace` and a noscript meta
+  refresh, so following it stays on that page. After `resolve_url`,
+  `ddg_direct_url` replaces that href with the `uddg` value when the host
+  is `duckduckgo.com` (or a subdomain) and the path is `/l`. A non-http
+  `uddg`, or the same parameter on any other host, is left as written.
 
 ## Web pages (`html_page.hpp`)
 

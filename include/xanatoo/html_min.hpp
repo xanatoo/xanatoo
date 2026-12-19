@@ -127,4 +127,12 @@ bool is_related_block(std::string_view html, size_t open,
 // Resolve `href` against `base` (absolute, //host, /path, ?q, #f, relative).
 std::string resolve_url(std::string_view base, std::string_view href);
 
+// DuckDuckGo's HTML results (GET html.duckduckgo.com/html/?q=) wrap each
+// hit as https://duckduckgo.com/l/?uddg=<percent-encoded http(s) URL>&rut=…
+// /l/ answers 200 with a script location.replace and a noscript meta
+// refresh, so the destination is never fetched. When `href` is that
+// redirect, return the uddg URL. Any other address, or a uddg value that
+// is not http(s), is returned unchanged.
+std::string ddg_direct_url(std::string href);
+
 }  // namespace xanatoo

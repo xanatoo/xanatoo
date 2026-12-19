@@ -83,7 +83,7 @@ Search is an address, not a widget in the document and not a panel.
 | `bluesky` | Bluesky | page kind: `bsky:search?query=…`, the native post list (docs/FORUMS.md) |
 | `page` | PeerTube (`pt`, sepiasearch), Odysee (`od`), Dailymotion (`dm`), media.ccc.de (`ccc`) | `peertube:` / `odysee:` / `dailymotion:` / `mediaccc:` search refs (`docs/VIDEO_SITES.md`) |
 | `feed` | arXiv, Reddit, Flickr tags | the feed path |
-| `page` | YouTube (`youtube:results?…`, native InnerTube search), Digg (`digg`, `digg:search?query=…`), LessWrong (`lw`), Standard Ebooks, Marginalia, Wiby, DuckDuckGo (html), Grokipedia (`gk`) | the native service / web / ebook path |
+| `page` | YouTube (`youtube:results?…`, native InnerTube search), Digg (`digg`, `digg:search?query=…`), LessWrong (`lw`), Standard Ebooks, Marginalia, Wiby, DuckDuckGo (html; result links unwrapped, see `ddg_direct_url`), Grokipedia (`gk`) | the native service / web / ebook path |
 
 ## JSON mappers (`search_results.cpp`)
 

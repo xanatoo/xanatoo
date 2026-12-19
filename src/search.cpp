@@ -298,6 +298,8 @@ std::vector<SearchEngine> builtin_table() {
       {"dailymotion", "Dailymotion", "dm", "DM",
        "dailymotion:search?search=%s", "page", "+",
        {"dailymotion:", "dailymotion.com"}},
+      // GET wraps each hit in /l/?uddg= (a script redirect, not an HTTP
+      // one). Import substitutes the uddg URL; see ddg_direct_url.
       {"duckduckgo", "DuckDuckGo", "dd", "DDG",
        "https://html.duckduckgo.com/html/?q=%s", "page", "+",
        {"duckduckgo.com"}},
