@@ -22,7 +22,7 @@ plain Markdown files under `examples/directory/`.
 - [News](directory/news.md) — world news in English, German, French, Spanish, Italian and Japanese; text-only editions; independent outlets
 - [Video and podcasts](directory/media.md) — media.ccc.de, PeerTube, YouTube channels as feeds, audio fiction
 - [Search](directory/search.md) — engines and keywords
-- [Libraries, archives and the old web](directory/reference.md) — Internet Archive, Gutenberg, Wikimedia, RFCs, indexes of small sites
+- [Libraries, archives and the old web](directory/reference.md) — Internet Archive, Gutenberg, FMHY, reading rooms, manuals, the small web
 - [The wider web](directory/web.md) — well-known domains, reference, code hosts, odd corners, small-net entry points
 
 ## Built-in services

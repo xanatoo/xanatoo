@@ -1,5 +1,13 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — reference directory
+
+- `examples/directory/reference.md` now has reading rooms, curated link
+  lists (FMHY and others), manuals and more of the small web. New URLs
+  were fetched with the app User-Agent and kept when the response held
+  the page text. The FMHY blog feed returned entries. Not opened in the
+  window.
+
 ## Status (2026-12-19) — document window Tab button
 
 - A document window's title has a **Tab** button, left of the roll-up box.
