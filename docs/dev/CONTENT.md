@@ -380,7 +380,8 @@ ranges compare node ids, washed with `DocStyle::author_mark`).
   (`Builder::open_box_tag` / `close_box_tag`, `Wrap` records the open
   elements). Unlabelled boxes that stay empty are dropped (`end_box`), so
   `<body><article>` split across chunks leaves nothing behind. The context
-  menu's Open Article / Section / Block verbs cut a view to these boxes
+  menu's Open Article / Section / Block verbs cut a view to these boxes,
+  and Select Block ▸ selects the text of the same chain
   (docs/PASSAGES.md "Opening a block").
 - Page chrome (nav / aside / footer / form / dialog, landmark roles, navbox /
   share / cookie classes, what lies around `<main>`) is kept as

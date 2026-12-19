@@ -213,7 +213,8 @@ enum class UiCommand {
   OpenInBrowser,   // the focused page in the system browser (browser_url)
   Paste,
   SelectAll,
-  SelectBlock,
+  SelectBlock,  // no arg: the caret's text node (Edit menu).
+                // arg = index into context_blocks: that block's text
   ExpandSelection,
   DuplicateBlock,
   MoveBlockUp,

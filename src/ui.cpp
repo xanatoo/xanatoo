@@ -5657,25 +5657,33 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       ImGui::EndMenu();
     }
     if (!state.context_authors.empty()) ImGui::Separator();
+    // Blocks around the pointer, innermost first. Hovering an item washes
+    // its block. Open cuts the view to it; Select selects its text.
+    const auto block_item = [&](const char* label, int index, UiCommand c) {
+      if (ImGui::MenuItem(label)) {
+        cmd = c;
+        result.arg = std::to_string(index);
+      }
+      if (ImGui::IsItemHovered()) result.context_block_hot = index;
+    };
+    const auto block_menu = [&](const char* title, UiCommand c) {
+      if (state.context_blocks.empty() || !ImGui::BeginMenu(title)) return;
+      for (size_t i = 0; i < state.context_blocks.size(); ++i) {
+        const std::string label = state.context_blocks[i] + "##b" +
+                                  std::to_string(static_cast<int>(c)) + ":" +
+                                  std::to_string(i);
+        block_item(label.c_str(), static_cast<int>(i), c);
+      }
+      ImGui::EndMenu();
+    };
+    // The chain when the right-click named blocks, else the caret's node.
+    const auto select_block_menu = [&]() {
+      if (!state.context_blocks.empty())
+        block_menu("Select Block", UiCommand::SelectBlock);
+      else
+        menu_item_cmd("Select Block", UiCommand::SelectBlock, cmd, true);
+    };
     if (!state.context_blocks.empty()) {
-      // Cut the view to a block around the pointer (page|id:…); hovering
-      // an item washes its block in the page.
-      const auto block_item = [&](const char* label, int index, UiCommand c) {
-        if (ImGui::MenuItem(label)) {
-          cmd = c;
-          result.arg = std::to_string(index);
-        }
-        if (ImGui::IsItemHovered()) result.context_block_hot = index;
-      };
-      const auto block_menu = [&](const char* title, UiCommand c) {
-        if (!ImGui::BeginMenu(title)) return;
-        for (size_t i = 0; i < state.context_blocks.size(); ++i) {
-          const std::string label =
-              state.context_blocks[i] + "##block" + std::to_string(i);
-          block_item(label.c_str(), static_cast<int>(i), c);
-        }
-        ImGui::EndMenu();
-      };
       if (state.context_article >= 0) {
         block_item("Open Article", state.context_article, UiCommand::OpenBlock);
         block_item("Open Article in New Window", state.context_article,
@@ -5710,7 +5718,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
           result.arg = state.context_comment_web;
         }
       }
-      menu_item_cmd("Select Block", UiCommand::SelectBlock, cmd, true);
+      select_block_menu();
       ImGui::Separator();
     } else {
       menu_item_cmd("Cut", UiCommand::Cut, cmd, state.selection, "Ctrl+X");
@@ -5735,7 +5743,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         ImGui::EndMenu();
       }
       ImGui::Separator();
-      menu_item_cmd("Select Block", UiCommand::SelectBlock, cmd, true);
+      select_block_menu();
       menu_item_cmd("Duplicate Block", UiCommand::DuplicateBlock, cmd, true,
                     "Ctrl+D");
       menu_item_cmd("Move Block Up", UiCommand::MoveBlockUp, cmd, true, "Alt+Up");

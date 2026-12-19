@@ -220,8 +220,11 @@ Copy Block Address ▸. They navigate to `page|id:LABEL` (or `|path:…`,
 `node_selector`), a history stop in the same view; hovering an item outlines
 its block. Tabs keep no view state of their own (a tab is a buffer), so the
 "new" variant is a document window on the same buffer, which keeps the cut.
-Helpers: `cut_blocks`, `block_kind_name`, `block_title` (locator.hpp),
-`open_context_block` / `block_address` (app).
+Select Block ▸ is that same chain: each item selects the block's text,
+from its first character to its last (`node_range`). The Edit menu's
+Select Block still selects only the text node at the caret. Helpers:
+`cut_blocks`, `block_kind_name`, `block_title` (locator.hpp),
+`open_context_block` / `select_context_block` / `block_address` (app).
 
 **Gallery.** `|gallery` is a view pipe like `|source-xml`: the pane shows
 the images of what the pipes before it select (the whole page without any)

@@ -919,6 +919,30 @@ void open_context_block(App& app, size_t index, bool new_window) {
   focus_view(app, view);
 }
 
+void select_context_block(App& app, size_t index) {
+  const int pi = app.context_blocks_pane;
+  if (index >= app.context_blocks.size() || pi < 0 ||
+      app.panes[pi].buf != app.context_blocks_buf ||
+      !find_buf(app, app.context_blocks_buf))
+    return;
+  const xanatoo::NodeId node = app.context_blocks[index];
+  Pane& pane = app.panes[pi];
+  xanatoo::Document& d = doc_of(app, pane);
+  if (node >= d.next_id || d.get(node).id != node) return;
+  const xanatoo::Selection range = xanatoo::node_range(d, node);
+  const xanatoo::NodeId a = range.anchor.node;
+  if (a >= d.next_id || d.get(a).id != a) return;
+  // An image or an empty box has no text to select.
+  if (range.empty() && !xanatoo::is_text_node_kind(d.get(a).kind)) {
+    flash_status(app, "No text in that block");
+    return;
+  }
+  pane.sel = range;
+  focus_view(app, pi);
+  app.key_focus = KeyFocus::Document;
+  reset_blink(app);
+}
+
 void tear_tab(App& app, BufferId bi, int mx, int my) {
   if (!find_buf(app, bi)) return;
   if (raise_window_of(app, bi)) {

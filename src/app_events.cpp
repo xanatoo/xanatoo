@@ -1012,8 +1012,9 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
       else
         note_collection_target(app, app.focus, lx, my);
       app.fold_target = xanatoo::INVALID_NODE;
-      // "Open Article / Section / Block": the blocks around the pointer, from
-      // the grip's block or the innermost box under it outwards.
+      // "Open Article / Section / Block" and "Select Block": the blocks
+      // around the pointer, from the grip's block or the innermost box
+      // under it outwards.
       app.context_blocks.clear();
       app.context_block_hot = xanatoo::INVALID_NODE;
       app.context_blocks_buf = p.buf;

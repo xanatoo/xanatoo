@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-19) — Select Block levels
+
+- The document context menu's Select Block is a submenu of the same chain
+  as Open Block (innermost block outwards, "Paragraph · …", "Section · …").
+  Choosing one selects that block's text. Hovering still outlines the
+  block. A block with no text (an image) reports that and leaves the
+  selection alone.
+- Edit → Select Block still selects only the text node at the caret.
+  With no chain (a source view, the footnote strip) the context item
+  does that too.
+
 ## Status (2026-12-19) — Android page noise after shade or app switch
 
 - Opening the notification shade or switching away left the page as a band

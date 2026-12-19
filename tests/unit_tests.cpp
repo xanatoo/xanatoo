@@ -8762,6 +8762,10 @@ void test_html_article_boxes() {
   EXPECT_EQ(block_kind_name(doc.get(a1).kind), "Article");
   EXPECT_EQ(block_title(doc, a1), "One");
   EXPECT_EQ(block_title(doc, bk[3], 9), "untitled\xE2\x80\xA6");
+  // Select Block ▸ uses the same chain: a paragraph is its own text, a
+  // section is every text node under it.
+  EXPECT_EQ(selected_text(doc, node_range(doc, deep)), "deep");
+  EXPECT_EQ(selected_text(doc, node_range(doc, s1)), "Part\n\ndeep");
   // Labelled boxes are addressed by id, others by path.
   EXPECT(node_selector(doc, a1).kind == SelectorKind::Id);
   EXPECT_EQ(node_selector(doc, a1).value, "a1");

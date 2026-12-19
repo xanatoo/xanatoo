@@ -2771,6 +2771,10 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       xanatoo::expand_selection(d, p.sel);
       break;
     case C::SelectBlock:
+      if (!arg.empty()) {
+        select_context_block(app, static_cast<size_t>(std::atoi(arg.c_str())));
+        break;
+      }
       if (p.sel.focus.node != xanatoo::INVALID_NODE)
         xanatoo::select_node(d, p.sel, p.sel.focus.node);
       break;
@@ -4652,7 +4656,7 @@ static void draw_pane_overlays(App& app, int i) {
         break;
       }
     }
-    // The block a context-menu "Open …" item would cut the view to.
+    // The block a context-menu "Open …" or "Select …" item names.
     if (app.context_block_hot != xanatoo::INVALID_NODE &&
         app.context_blocks_pane == i && pane.buf == app.context_blocks_buf) {
       for (const auto& box : pane.layout.boxes) {

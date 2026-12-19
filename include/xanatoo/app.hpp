@@ -2947,6 +2947,9 @@ std::string block_address(App& app, Pane& p, xanatoo::NodeId node);
 // The context menu's "Open …" verbs on app.context_blocks[index]: cut the
 // view it was opened in, or a new document window on the same buffer.
 void open_context_block(App& app, size_t index, bool new_window);
+// "Select Block" on the same chain: select that block's text in the view
+// the menu was opened on.
+void select_context_block(App& app, size_t index);
 // Bookmark of what the view shows: the selection when there is one, with
 // `position` the caret, else the page.
 xanatoo::Bookmark bookmark_for_view(App& app, Pane& p, bool position);
