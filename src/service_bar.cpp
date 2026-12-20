@@ -21,6 +21,7 @@
 #include "xanatoo/native.hpp"
 #include "xanatoo/nntp.hpp"
 #include "xanatoo/nostr.hpp"
+#include "xanatoo/page_links.hpp"
 #include "xanatoo/util.hpp"
 #include "xanatoo/video_sites.hpp"
 #include "xanatoo/pmc.hpp"
@@ -28,6 +29,7 @@
 #include "xanatoo/wikipedia.hpp"
 #include "xanatoo/youtube.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace xanatoo {
@@ -51,10 +53,45 @@ std::vector<std::string_view> path_parts(std::string_view path) {
   return out;
 }
 
+// Languages in the Wikipedia strip. The menu sorts them by English name.
+// A page in some other language adds that code.
+constexpr std::string_view kWikipediaLanguages[] = {
+    "ar", "bg", "ca", "cs", "da", "de", "el", "en", "eo", "es", "fa",
+    "fi", "fr", "he", "hi", "hu", "id", "it", "ja", "ko", "nb", "nl",
+    "nn", "pl", "pt", "ro", "ru", "simple", "sv", "th", "tr", "uk", "vi",
+    "zh",
+};
+
+std::vector<ServiceLanguage> wikipedia_languages(const WikipediaRef& r) {
+  std::vector<std::string> codes;
+  codes.reserve(std::size(kWikipediaLanguages) + 1);
+  bool have = false;
+  for (const std::string_view code : kWikipediaLanguages) {
+    if (code == r.lang) have = true;
+    codes.emplace_back(code);
+  }
+  if (!have) codes.emplace_back(r.lang);
+  std::sort(codes.begin(), codes.end(),
+            [](const std::string& a, const std::string& b) {
+              const std::string ea = ascii_lower(language_english_name(a));
+              const std::string eb = ascii_lower(language_english_name(b));
+              if (ea != eb) return ea < eb;
+              return a < b;
+            });
+  std::vector<ServiceLanguage> out;
+  out.reserve(codes.size());
+  for (const std::string& code : codes) {
+    WikipediaRef p = r;
+    p.lang = code;
+    out.push_back({code, wikipedia_ref_string(p), code == r.lang});
+  }
+  return out;
+}
+
 std::optional<ServiceBar> wikipedia_bar(const WikipediaRef& r) {
   ServiceBar bar;
   bar.id = r.lang == "en" ? "wikipedia" : "wikipedia:" + r.lang;
-  bar.name = r.lang == "en" ? "Wikipedia" : "Wikipedia (" + r.lang + ")";
+  bar.name = "Wikipedia";
   bar.color = 0x3366cc;
   auto page = [&](const char* title) {
     WikipediaRef p;
@@ -66,6 +103,7 @@ std::optional<ServiceBar> wikipedia_bar(const WikipediaRef& r) {
   bar.rows.push_back({"", {{"Main page", bar.home, r.title == "Main_Page"},
                            {"Current events", page("Portal:Current_events"),
                             r.title == "Portal:Current_events"}}});
+  bar.languages = wikipedia_languages(r);
   return bar;
 }
 
@@ -403,6 +441,7 @@ std::optional<ServiceBar> service_bar(std::string_view address) {
     keep_form(bar->home);
     for (ServiceRow& row : bar->rows)
       for (ServiceLink& l : row.links) keep_form(l.ref);
+    for (ServiceLanguage& l : bar->languages) keep_form(l.ref);
   }
   if (!bar->color) bar->color = service_color_for(bar->id);
   return bar;

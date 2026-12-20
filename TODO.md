@@ -1,5 +1,16 @@
 # TODO — xanatoo
 
+## Status (2026-12-20) — Wikipedia language menu
+
+- A Wikipedia service strip has a language combo after the name. It lists
+  the usual languages, and the page's own code when that is not in the
+  list. Choosing one opens the same title in that language
+  (`wikipedia:de:Title`; English stays `wikipedia:Title`). The title is
+  not translated. On a web page the combo opens the web address. The
+  strip name stays "Wikipedia".
+- `xanatoo_tests`: 19798 passed, 0 failed. The combo was not checked in
+  the window.
+
 ## Status (2026-12-19) — reference directory
 
 - `examples/directory/reference.md` now has reading rooms, curated link

@@ -33,12 +33,23 @@ struct ServiceRow {
   std::vector<ServiceLink> links;
 };
 
+// One language edition of the page in view. `code` is the wiki language
+// ("en", "de", "simple"); `ref` opens this title there. The title is not
+// translated.
+struct ServiceLanguage {
+  std::string code;
+  std::string ref;
+  bool current = false;
+};
+
 struct ServiceBar {
   std::string id;      // "hn", "lobsters", "discourse:HOST", "nntp:HOST", …
   std::string name;    // "Hacker News", a forum's host
   std::string home;    // address of the service's front page
   uint32_t color = 0;  // accent 0xRRGGBB (strip, tabs)
   std::vector<ServiceRow> rows;
+  // Wikipedia: the language combo. Empty for every other service.
+  std::vector<ServiceLanguage> languages;
   // Wayback Machine: the archived page; the strip's date field (in place of
   // a search) opens its snapshot nearest the typed date. "" = no field.
   std::string snapshot_url;

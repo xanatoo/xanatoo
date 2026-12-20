@@ -8312,6 +8312,8 @@ void test_page_links() {
   EXPECT_EQ(safe_canonical("https://ex.org/a", "https://ex.org/a"), "");
 
   EXPECT_EQ(language_name("de"), "Deutsch");
+  EXPECT_EQ(language_name("simple"), "Simple English");
+  EXPECT_EQ(language_english_name("simple"), "Simple English");
   EXPECT_EQ(language_name("pt-br"), "Portugu\xC3\xAAs (BR)");
   EXPECT_EQ(language_name("x-default"), "Default");
   EXPECT_EQ(language_name("tlh"), "tlh");

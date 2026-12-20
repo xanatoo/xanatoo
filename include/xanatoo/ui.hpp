@@ -454,6 +454,7 @@ struct UiServiceBar {
   uint32_t color = 0;  // accent 0xRRGGBB
   SDL_Texture* icon = nullptr;
   std::vector<ServiceRow> rows;
+  std::vector<ServiceLanguage> languages;  // Wikipedia language combo
   std::string search_engine;  // engine id; "" = no search field
   std::string search_name;
   std::string address;        // the page address (keeps archive search options)

@@ -133,6 +133,13 @@ navigation rows any more.
   further rows start with their label (Digg's "Sort" and "From"). Links
   that do not fit go into a "»" menu, so the reserved height
   (`service_bar_height`: one row per `ServiceRow`) always fits.
+- Language: a Wikipedia strip has a combo after the name
+  (`ServiceBar::languages`). It lists the usual languages, plus the
+  page's own when that code is not in the list. Choosing one opens the
+  same title in that language (`wikipedia:de:Title`; English stays
+  `wikipedia:Title`). The title is not translated. A web page of
+  Wikipedia opens the web address. The name stays "Wikipedia"; the
+  combo shows the language.
 - Search: the engine that claims the address (`engine_for_address` over the
   enabled engines) gets a field on the right of the first row; Enter opens
   `search:<engine>:<query>`. A search's result page keeps its service's

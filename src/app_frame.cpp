@@ -473,6 +473,7 @@ static void build_ui_state(App& app, xanatoo::UiState& ui_state) {
     bar.home = s.home;
     bar.color = s.color;
     bar.rows = s.rows;
+    bar.languages = s.languages;
     bar.snapshot_url = s.snapshot_url;
     const std::string target = service_address(app, sp.service_addr);
     bar.icon = address_icon(app, target);

@@ -9,6 +9,7 @@
 #include "xanatoo/forums.hpp"
 #include "xanatoo/forge.hpp"
 #include "xanatoo/native.hpp"
+#include "xanatoo/page_links.hpp"
 #include "xanatoo/gallery.hpp"
 #include "xanatoo/json_dom.hpp"
 #include "xanatoo/layout.hpp"
@@ -1183,14 +1184,87 @@ void test_service_bars() {
   EXPECT(!bar_has("hn:item?id=1", "https://news.ycombinator.com/show"));
   EXPECT_EQ(service_bar("hn:")->home, "hn:");
 
-  // Wikipedia, native and on the web.
+  // Wikipedia, native and on the web. The language combo opens the same
+  // title in another language; English omits its code.
   EXPECT_EQ(service_bar("wikipedia:Main_Page")->name, "Wikipedia");
   EXPECT_EQ(bar_current("wikipedia:Main_Page"), "Main page|");
-  EXPECT_EQ(service_bar("wikipedia:de:Berlin")->name, "Wikipedia (de)");
+  EXPECT_EQ(service_bar("wikipedia:de:Berlin")->name, "Wikipedia");
+  EXPECT_EQ(service_bar("wikipedia:de:Berlin")->id, "wikipedia:de");
   EXPECT_EQ(service_bar("wikipedia:de:Berlin")->home, "wikipedia:de:Main_Page");
   EXPECT_EQ(service_bar("https://en.wikipedia.org/wiki/Rust")->id, "wikipedia");
   EXPECT(bar_has("https://en.wikipedia.org/wiki/Rust",
                  "https://en.wikipedia.org/wiki/Main_Page"));
+  EXPECT(service_bar("hn:")->languages.empty());
+  {
+    const auto de = service_bar("wikipedia:de:Berlin#Geschichte");
+    EXPECT(de.has_value());
+    int current = 0;
+    const ServiceLanguage* en = nullptr;
+    const ServiceLanguage* fr = nullptr;
+    const ServiceLanguage* ger = nullptr;
+    std::string prev_name;
+    if (de) {
+      for (const ServiceLanguage& l : de->languages) {
+        const std::string name = ascii_lower(language_english_name(l.code));
+        EXPECT(prev_name <= name);
+        prev_name = name;
+        if (l.current) ++current;
+        if (l.code == "en") en = &l;
+        if (l.code == "fr") fr = &l;
+        if (l.code == "de") ger = &l;
+      }
+    }
+    EXPECT_EQ(current, 1);
+    EXPECT(en && !en->current);
+    EXPECT(en && en->ref == "wikipedia:Berlin#Geschichte");
+    EXPECT(fr && fr->ref == "wikipedia:fr:Berlin#Geschichte");
+    EXPECT(ger && ger->current);
+    EXPECT(ger && ger->ref == "wikipedia:de:Berlin#Geschichte");
+  }
+  {
+    const auto sco = service_bar("wikipedia:sco:Berlin");
+    EXPECT(sco.has_value());
+    bool saw_sco = false, saw_en = false;
+    if (sco) {
+      for (const ServiceLanguage& l : sco->languages) {
+        if (l.code == "sco") {
+          saw_sco = true;
+          EXPECT(l.current);
+          EXPECT_EQ(l.ref, "wikipedia:sco:Berlin");
+        }
+        if (l.code == "en") saw_en = true;
+      }
+    }
+    EXPECT(saw_sco);
+    EXPECT(saw_en);
+  }
+  {
+    const auto web = service_bar("https://de.wikipedia.org/wiki/Berlin");
+    EXPECT(web.has_value());
+    if (web) {
+      for (const ServiceLanguage& l : web->languages) {
+        if (l.code == "en")
+          EXPECT_EQ(l.ref, "https://en.wikipedia.org/wiki/Berlin");
+        if (l.code == "fr")
+          EXPECT_EQ(l.ref, "https://fr.wikipedia.org/wiki/Berlin");
+        if (l.code == "de") {
+          EXPECT(l.current);
+          EXPECT_EQ(l.ref, "https://de.wikipedia.org/wiki/Berlin");
+        }
+      }
+    }
+    const auto simple = service_bar("https://simple.wikipedia.org/wiki/Cat");
+    EXPECT(simple.has_value());
+    bool simple_current = false;
+    if (simple) {
+      for (const ServiceLanguage& l : simple->languages)
+        if (l.code == "simple") {
+          simple_current = l.current;
+          EXPECT_EQ(l.ref, "https://simple.wikipedia.org/wiki/Cat");
+        }
+    }
+    EXPECT(simple_current);
+  }
 
   // Reddit: a subreddit's sorts.
   EXPECT_EQ(bar_current("reddit:r/popular/"), "Popular|Hot|");

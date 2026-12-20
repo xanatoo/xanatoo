@@ -252,6 +252,12 @@ reported total when it exceeds the number of loaded replies.
   Navigation from the native address. Wikipedia supplies the edition's main
   page, a random article and recent changes. The focused page info cache keeps
   those groups outside the article document and the service strip.
+- The service strip's language combo (`ServiceBar::languages`, drawn by
+  `Ui::service_bars`) lists the usual Wikipedia languages and the page's
+  own code when it is not in that list. Choosing one opens the same title
+  in that language. English stays `wikipedia:Title`; other languages are
+  `wikipedia:lang:Title`. The title is not translated. On a web page the
+  combo opens `https://lang.wikipedia.org/wiki/…`.
 - The URL bar's site-search button is hidden while the focused page's
   service strip has a search field for the same engine (Wikipedia, HN, …).
 - `https://*.wikipedia.org/wiki/…` opens as `wikipedia:` (see "Service

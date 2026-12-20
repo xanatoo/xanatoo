@@ -13,6 +13,7 @@
 #include <cmath>
 #include "xanatoo/font.hpp"
 #include "xanatoo/nostr.hpp"
+#include "xanatoo/page_links.hpp"
 #include "xanatoo/paths.hpp"
 #include "xanatoo/platform.hpp"
 #include "xanatoo/reddit_credentials.hpp"
@@ -1292,6 +1293,9 @@ static ImU32 tab_shade(ImVec4 c, theme::Rgb shade, float t) {
                                    c.z + (shade.b / 255.f - c.z) * t, c.w));
 }
 
+// Whether the menu font has a glyph for every character of `s` (UTF-8).
+static bool ui_can_draw(const std::string& s);
+
 // The service strip on top of each view showing a native service's page
 // (docs/UI.md "Service strips"): favicon and name (the service's front
 // page), its sections with the page's own marked, further rows ("Sort",
@@ -1429,6 +1433,50 @@ void Ui::service_bars(const UiState& state, UiFrameResult& result,
           ImGui::EndDisabled();
           ImGui::PopStyleColor();
           ImGui::SameLine();
+          if (!bar.languages.empty()) {
+            // Wikipedia: this title in another language. The closed combo
+            // is as wide as the longest name that fits.
+            auto shown = [](const ServiceLanguage& l) {
+              const std::string native = language_name(l.code);
+              return ui_can_draw(native) ? native : language_english_name(l.code);
+            };
+            float lang_w = 0.f;
+            std::string preview;
+            for (const ServiceLanguage& l : bar.languages) {
+              const std::string label = shown(l);
+              lang_w = std::max(lang_w, ImGui::CalcTextSize(label.c_str()).x);
+              if (l.current) preview = label;
+            }
+            if (preview.empty()) preview = shown(bar.languages.front());
+            lang_w += 2.f * style.FramePadding.x + ImGui::GetFrameHeight();
+            lang_w = std::min(lang_w, 220.f * scale_);
+            // Leave the search field clear. A very narrow strip keeps a
+            // short combo and lets the section links fold into "»".
+            const float room = width - kServiceBarPadX - tail_w -
+                               ImGui::GetCursorPosX() - style.ItemSpacing.x;
+            if (room >= 64.f * scale_) lang_w = std::min(lang_w, room);
+            ImGui::SetNextItemWidth(lang_w);
+            ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, field_border);
+            const bool open_lang =
+                ImGui::BeginCombo("##lang", preview.c_str(),
+                                  ImGuiComboFlags_HeightLarge);
+            if (open_lang) {
+              for (size_t i = 0; i < bar.languages.size(); ++i) {
+                const ServiceLanguage& l = bar.languages[i];
+                const std::string label = shown(l);
+                ImGui::PushID(static_cast<int>(i));
+                if (ImGui::Selectable(label.c_str(), l.current) && !l.current)
+                  open(l.ref);
+                if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", l.ref.c_str());
+                ImGui::PopID();
+              }
+              ImGui::EndCombo();
+            }
+            if (!open_lang && ImGui::IsItemHovered())
+              ImGui::SetTooltip("Open this title in another language");
+            ImGui::PopStyleVar();
+            ImGui::SameLine();
+          }
         } else if (!bar.rows[r].label.empty()) {
           ImGui::AlignTextToFramePadding();
           ImGui::TextDisabled("%s", bar.rows[r].label.c_str());
