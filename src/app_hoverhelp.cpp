@@ -99,7 +99,10 @@ std::string pane_key(App& app, int pi, int mx, int my) {
   if (h.chrome_notice) return "@reader-notice";
   if (h.task != xanatoo::INVALID_NODE) return "@task";
   if (h.stretch != xanatoo::INVALID_NODE) return "@stretch";
-  if (h.list_fold != xanatoo::INVALID_NODE) return "@list-fold";
+  if (h.block_fold != xanatoo::INVALID_NODE) {
+    const auto kind = doc_of(app, app.panes[pi]).get(h.block_fold).kind;
+    return kind == xanatoo::NodeKind::Message ? "@message-fold" : "@list-fold";
+  }
   if (h.image != xanatoo::INVALID_NODE)
     return h.image_card ? "@image-card" : "@image";
   if (!h.href.empty()) return "@link";

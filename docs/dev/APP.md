@@ -96,6 +96,15 @@ bottom edge. The scrollbar track darkens past the page and a mark beside
 the track shows where the page ends. Paged reading and the page viewer do
 not overscroll. Speech Follow still adds its own tail when Overscroll is off.
 
+A message fold uses the buffer's `folds` map even in edit mode. The
+byline stays in place. Clicking the line beside a long message brings
+the byline back if it is above the viewport. `hit_test_fold` takes
+precedence over a block drag grip. `Hover::block_fold` identifies either
+a list item or a message, and `block_fold_action` supplies the tooltip and
+status line. Ctrl+Shift+F works at the saved text caret, reopening the
+outermost folded message first. Find and jumps reveal the path to their
+target. See `CONTENT.md` for the reply index.
+
 Middle-clicking a source in the Subscriptions menu uses the same tab-opening
 path as History and Bookmarks, and marks the subscription read.
 Any other menu item or tool button that goes to a page opens that page in

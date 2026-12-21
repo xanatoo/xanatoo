@@ -198,7 +198,7 @@ saved, so its "As Served" is the order the page had then until a reload.
 - View fold state will live outside the document (future SQLite); do not rely
   on dirtying `.md`/`.org` for collapse alone.
 - Structure highlight shows `headerN` for header depth.
-- Folding (`fold.hpp`, pure): list items and stretchtext. Every ListItem
+- Folding (`fold.hpp`, pure) covers list items, messages and stretchtext. Every ListItem
   hosting a non-empty List folds. State is `DocBuffer::folds` (node →
   folded) over the
   markup default `Node::expanded` (`- [+] text` above a nested list,
@@ -210,6 +210,19 @@ saved, so its "As Served" is the order the page had then until a reload.
   the text (`ListSlot::fold_column`); a folded item ends in "… N items".
   Click areas: `LayoutResult::fold_marks` / `hit_test_fold`. Jumps,
   search and Tab-indent call `reveal_folds`.
+- Message cards fold to the byline. The triangle, the full gutter beside
+  the body and the folded **Show message** cue are `fold_marks`. Neither
+  the triangle nor the cue owns a document span. The byline links keep
+  their original span indices.
+- Replies are siblings. `message_branches` shares `reply_parents` with
+  ordering and resolves labels within each Thread. It counts loaded
+  descendants from the leaves up, then propagates depth and the nearest
+  folded ancestor down. Cyclic messages act as separate roots. Only the
+  visual indent is capped. A post followed by a heading and just its
+  replies also hides that heading when folded.
+- Skip hidden replies before checking height hints. Keep the index in
+  `LayoutResult::message_branches` even for offscreen messages so hover,
+  selection and speech can check the same branches without rescanning.
 - Stretchtext (`NodeKind::Stretch`) uses the same map. Classic: the label
   (`Node::summary`) stays above the children. Two-body: a `Summary` child
   (`:::summary`, `(summary …)`, `<summary>`; `stretch_summary`) is shown

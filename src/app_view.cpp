@@ -172,14 +172,18 @@ void reload_folds_for_focused(App& app) {
 static void keep_carets_visible(App& app, Pane& v) {
   const auto& d = doc_of(app, v);
   const auto& folds = buf(app, v.buf).folds;
+  const auto& branches = v.layout.message_branches;
   for (xanatoo::Caret* c : {&v.sel.focus, &v.sel.anchor}) {
     // Innermost first: an outer fold moves the caret on.
-    for (auto id = xanatoo::fold_hiding(d, c->node, &folds);
-         id != xanatoo::INVALID_NODE; id = xanatoo::fold_hiding(d, id, &folds)) {
+    for (auto id = xanatoo::fold_hiding(d, c->node, &folds, &branches);
+         id != xanatoo::INVALID_NODE;
+         id = xanatoo::fold_hiding(d, id, &folds, &branches)) {
       if (d.get(id).kind == xanatoo::NodeKind::ListItem) {
         *c = {id, 0, 0};
         continue;
       }
+      // Message bylines are synthetic. Keep the text position for reopening.
+      if (d.get(id).kind == xanatoo::NodeKind::Message) continue;
       // A stretch: what it shows instead. A classic one has no text left, the
       // caret comes back with it.
       const auto text = xanatoo::stretch_first_text(
@@ -215,8 +219,9 @@ static void apply_folds(App& app, int pi, const std::vector<xanatoo::NodeId>& id
     if (v.buf != p.buf) continue;
     v.search_ticks.doc = nullptr;
     for (xanatoo::NodeId id : ids) invalidate_height_around(app, v, id);
-    // A caret in the text going out of sight moves to what stays.
-    keep_carets_visible(app, v);
+    // A folded message has no text to relocate the caret to.
+    if (ids.size() != 1 || d.get(ids.front()).kind != xanatoo::NodeKind::Message)
+      keep_carets_visible(app, v);
   }
   app.needs_layout = true;
 }
@@ -226,16 +231,18 @@ void set_fold(App& app, int pi, xanatoo::NodeId id, bool folded) {
   const auto& d = doc_of(app, p);
   const bool stretch =
       id < d.next_id && d.get(id).kind == xanatoo::NodeKind::Stretch;
-  if (!stretch && !xanatoo::list_item_foldable(d, id)) return;
-  if (stretch) {
-    // Folding from the cue below a long text goes back to its summary; what
-    // is above the stretch does not move.
+  const bool message =
+      id < d.next_id && d.get(id).kind == xanatoo::NodeKind::Message;
+  if (!message && !stretch && !xanatoo::list_item_foldable(d, id)) return;
+  if (stretch || message) {
+    // A click low on the rule of a long card or below a stretch brings
+    // the collapsed header back into view. Keep a visible header still.
     for (const auto& box : p.layout.boxes) {
       if (box.node != id || !folded) continue;
       if (p.pages.on) {
         if (box.y < p.scroll_y)
           page_goto_spread(app, p, spread_at(p, box.y));
-      } else {
+      } else if (!message || box.y < p.scroll_y) {
         p.scroll_y = std::max(0.f, std::min(p.scroll_y, box.y - 40.f));
         p.view_anchor.reset();
       }
@@ -274,9 +281,12 @@ bool reveal_folds(App& app, Pane& p, xanatoo::NodeId node) {
   const auto& d = doc_of(app, p);
   auto& folds = buf(app, p.buf).folds;
   bool any = false;
-  for (auto id = xanatoo::fold_hiding(d, node, &folds);
+  // Walk up from each opened fold. The index above it is still valid.
+  const auto* branches = p.layout_buf == p.buf && !app.needs_layout
+                             ? &p.layout.message_branches : nullptr;
+  for (auto id = xanatoo::fold_hiding(d, node, &folds, branches);
        id != xanatoo::INVALID_NODE;
-       id = xanatoo::fold_hiding(d, node, &folds)) {
+       id = xanatoo::fold_hiding(d, id, &folds, branches)) {
     folds[id] = !xanatoo::node_folded(d, id, &folds);
     any = true;
     for (int vi : live_views(app))
@@ -300,9 +310,13 @@ std::vector<xanatoo::NodeId> find_skips(App& app, Pane& p) {
 std::string copied_text(App& app, Pane& p) {
   const auto& d = doc_of(app, p);
   if (p.sel.empty()) return {};
-  return xanatoo::selected_text(
-      d, p.sel,
-      xanatoo::hidden_stretch_blocks(d, &buf(app, p.buf).folds, false));
+  const auto& folds = buf(app, p.buf).folds;
+  auto skip = xanatoo::hidden_stretch_blocks(d, &folds, false);
+  for (const auto& [id, branch] : p.layout.message_branches)
+    if (branch.hidden_by != xanatoo::INVALID_NODE ||
+        xanatoo::node_folded(d, id, &folds))
+      skip.push_back(id);
+  return xanatoo::selected_text(d, p.sel, skip);
 }
 
 xanatoo::NodeId current_list_target(App& app) {
@@ -333,19 +347,53 @@ static void toggle_stretch(App& app, xanatoo::NodeId id) {
     flash_status(app, folded ? "Collapsed" : "Expanded");
 }
 
+std::string block_fold_action(App& app) {
+  const int pi = app.hover.block_fold_pane;
+  const auto id = app.hover.block_fold;
+  if (pi < 0 || id == xanatoo::INVALID_NODE) return {};
+  Pane& p = app.panes[pi];
+  const auto& doc = doc_of(app, p);
+  const bool folded = xanatoo::node_folded(doc, id, &buf(app, p.buf).folds);
+  if (doc.get(id).kind != xanatoo::NodeKind::Message)
+    return folded ? "Expand list item" : "Fold list item";
+  std::string action = folded ? "Show message" : "Fold message";
+  auto it = p.layout.message_branches.find(id);
+  if (it != p.layout.message_branches.end() && it->second.replies) {
+    const size_t count = it->second.replies;
+    action += " and " + std::to_string(count) + (count == 1 ? " reply" : " replies");
+  }
+  return action;
+}
+
 void toggle_fold_at_caret(App& app) {
-  auto& d = doc_of(app, focused_pane(app));
-  xanatoo::NodeId id = focused_pane(app).sel.focus.node;
+  Pane& p = focused_pane(app);
+  const auto& d = doc_of(app, p);
+  xanatoo::NodeId id = p.sel.focus.node;
+  // A collapsed message has no editable text. Its saved caret may be
+  // several replies down, so reopen the outermost visible handle first.
+  const auto& folds = buf(app, p.buf).folds;
+  const auto& branches = p.layout.message_branches;
+  auto closed = xanatoo::INVALID_NODE;
+  for (auto hidden = xanatoo::fold_hiding(d, id, &folds, &branches);
+       hidden != xanatoo::INVALID_NODE;
+       hidden = xanatoo::fold_hiding(d, hidden, &folds, &branches))
+    if (d.get(hidden).kind == xanatoo::NodeKind::Message) closed = hidden;
+  if (closed != xanatoo::INVALID_NODE) {
+    toggle_fold(app, app.focus, closed);
+    return;
+  }
   if (xanatoo::list_item_foldable(d, id)) {
     toggle_fold(app, app.focus, id);
-    flash_status(app, xanatoo::list_item_folded(
-                          d, id, &buf(app, focused_pane(app).buf).folds)
-                          ? "List item folded"
-                          : "List item expanded");
+    flash_status(app, xanatoo::list_item_folded(d, id, &folds)
+                          ? "List item folded" : "List item expanded");
     return;
   }
   while (id != xanatoo::INVALID_NODE && id < d.next_id) {
     const auto& n = d.get(id);
+    if (n.kind == xanatoo::NodeKind::Message) {
+      toggle_fold(app, app.focus, id);
+      return;
+    }
     if (n.kind == xanatoo::NodeKind::Stretch) {
       toggle_stretch(app, id);
       return;

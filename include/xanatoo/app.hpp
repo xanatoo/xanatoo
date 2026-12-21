@@ -150,7 +150,7 @@ struct DocBuffer {
   BufferId tab_parent = kNoBuffer;  // Opener, independent of the current page
   bool tab_unvisited = false;  // Opened in the background this session
   xanatoo::Document doc;
-  // Lists and stretches the reader folded / unfolded (fold.hpp); gone with `doc`.
+  // Lists, messages and stretches the reader folded / unfolded (fold.hpp); gone with `doc`.
   xanatoo::Folds folds;
   // A language server's token classes for the code blocks (app_lsp.cpp);
   // each is checked against its block's text when used.
@@ -865,8 +865,8 @@ struct Hover {
   bool link_in_footnotes = false;
   xanatoo::NodeId stretch = xanatoo::INVALID_NODE;
   int stretch_pane = -1;
-  xanatoo::NodeId list_fold = xanatoo::INVALID_NODE;  // fold marker's list item
-  int list_fold_pane = -1;
+  xanatoo::NodeId block_fold = xanatoo::INVALID_NODE;  // list item or message
+  int block_fold_pane = -1;
   xanatoo::NodeId image = xanatoo::INVALID_NODE;
   int image_pane = -1;
   bool image_handle = false;
@@ -2415,9 +2415,10 @@ void drop_height_hints_for_buf(App& app, BufferId bi);
 void toggle_section_fold(App& app, xanatoo::NodeId section);
 void toggle_section_focus_mode(App& app);
 void reload_folds_for_focused(App& app);
-// The section, or a nested list's item right at the caret.
+// The foldable block at the caret.
 void toggle_fold_at_caret(App& app);
-// Fold / expand a list item or stretch of view `pi`'s page (fold.hpp), in
+std::string block_fold_action(App& app);
+// Fold / expand a list item, message or stretch of view `pi`'s page (fold.hpp), in
 // every view of the buffer. View state; only in edit mode is a stretch's
 // state part of the document.
 void set_fold(App& app, int pi, xanatoo::NodeId id, bool folded);

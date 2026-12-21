@@ -3416,6 +3416,14 @@ static std::string slice_node_text(const Node& n, size_t from_span, size_t from_
   return out;
 }
 
+static bool in_skipped_block(const Document& doc, NodeId id,
+                             const std::unordered_set<NodeId>& skip) {
+  if (skip.empty()) return false;
+  for (; id != INVALID_NODE && id < doc.next_id; id = doc.get(id).parent)
+    if (skip.contains(id)) return true;
+  return false;
+}
+
 // Text nodes of the document outside the subtrees `skip`.
 static std::vector<NodeId> text_nodes_except(const Document& doc,
                                              const std::vector<NodeId>& skip) {
@@ -3424,9 +3432,7 @@ static std::vector<NodeId> text_nodes_except(const Document& doc,
   if (skip.empty()) return nodes;
   const std::unordered_set<NodeId> out_of_sight(skip.begin(), skip.end());
   std::erase_if(nodes, [&](NodeId id) {
-    for (; id != INVALID_NODE && id < doc.next_id; id = doc.get(id).parent)
-      if (out_of_sight.count(id)) return true;
-    return false;
+    return in_skipped_block(doc, id, out_of_sight);
   });
   return nodes;
 }
@@ -3438,21 +3444,20 @@ std::string selected_text(const Document& doc, const Selection& sel,
   Caret b = sel.focus;
   if (caret_cmp(doc, a, b) > 0) std::swap(a, b);
 
+  // Keep the endpoints for ordering, even if a fold hides the first or
+  // last selected message (for example after Select All).
+  const std::unordered_set<NodeId> hidden(skip.begin(), skip.end());
+  auto visible = [&](NodeId id) {
+    return !in_skipped_block(doc, id, hidden);
+  };
   if (a.node == b.node) {
+    if (!visible(a.node)) return {};
     return slice_node_text(doc.get(a.node), a.span_index, a.char_index,
                            b.span_index, b.char_index);
   }
 
-  // The ends count even when they are out of sight themselves.
   std::vector<NodeId> nodes;
   if (doc.root != INVALID_NODE) collect_text_nodes(doc, doc.root, nodes);
-  if (!skip.empty()) {
-    const std::vector<NodeId> seen = text_nodes_except(doc, skip);
-    const std::unordered_set<NodeId> keep(seen.begin(), seen.end());
-    std::erase_if(nodes, [&](NodeId id) {
-      return id != a.node && id != b.node && !keep.count(id);
-    });
-  }
   auto rank = [&](NodeId id) -> size_t {
     auto it = std::find(nodes.begin(), nodes.end(), id);
     return it == nodes.end() ? nodes.size() : static_cast<size_t>(it - nodes.begin());
@@ -3466,7 +3471,7 @@ std::string selected_text(const Document& doc, const Selection& sel,
 
   std::string out;
   // Start node: from a to end
-  {
+  if (visible(a.node)) {
     const Node& n = doc.get(a.node);
     if (!n.spans.empty()) {
       size_t last = n.spans.size() - 1;
@@ -3475,13 +3480,14 @@ std::string selected_text(const Document& doc, const Selection& sel,
     }
   }
   for (size_t i = ra + 1; i < rb && i < nodes.size(); ++i) {
+    if (!visible(nodes[i])) continue;
     if (!out.empty()) out += "\n\n";
     const Node& mid = doc.get(nodes[i]);
     if (mid.spans.empty()) continue;
     const size_t last = mid.spans.size() - 1;
     out += slice_node_text(mid, 0, 0, last, utf8_char_count(mid.spans[last].text));
   }
-  {
+  if (visible(b.node)) {
     const Node& n = doc.get(b.node);
     if (!n.spans.empty()) {
       if (!out.empty()) out += "\n\n";

@@ -126,6 +126,9 @@ Export via *File → Export as XML…* or *Export as Markdown…*.
 - **Click ▸/▾** on a list item — Expand / fold the list inside it
   (`- [+] item` starts folded); right-click a list for Fold All / Expand All,
   **Ctrl+Shift+F** folds the item at the caret
+- **Click ▾ or the line beside a message** to fold it with its replies.
+  Click **▸** or **Show message** to reopen it. Any replies you folded
+  separately stay folded. **Ctrl+Shift+F** works at the caret.
 
 :::stretch summary="About stretchtext"
 Stretchtext collapses a passage behind a one-line summary. Click the marker to

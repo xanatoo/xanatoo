@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Ingo Ruhnke <grumbel@gmail.com>
 #include "xanatoo/fold.hpp"
 
+#include "xanatoo/layout.hpp"
+#include "xanatoo/message_order.hpp"
 #include "xanatoo/util.hpp"
 
 #include <algorithm>
@@ -173,14 +175,93 @@ std::vector<NodeId> hidden_stretch_blocks(const Document& doc,
 }
 
 bool node_folded(const Document& doc, NodeId id, const Folds* folds) {
+  if (valid(doc, id) && doc.get(id).kind == NodeKind::Message) {
+    if (folds) {
+      auto it = folds->find(id);
+      if (it != folds->end()) return it->second;
+    }
+    return !doc.get(id).expanded;
+  }
   return list_item_folded(doc, id, folds) || stretch_folded(doc, id, folds);
 }
 
-NodeId fold_hiding(const Document& doc, NodeId node, const Folds* folds) {
+static void index_thread(const Document& doc, const Node& thread,
+                         const Folds* folds, MessageBranches& branches) {
+  std::vector<NodeId> items;
+  for (NodeId id : thread.children)
+    if (doc.get(id).kind == NodeKind::Message) items.push_back(id);
+  if (items.empty()) return;
+
+  // Peel leaves first. This counts whole subtrees in linear time even
+  // for interleaved or very deep conversations. Any nodes left on a
+  // malformed cycle act as separate roots, so no fold can hide itself.
+  const auto parent = reply_parents(doc, items);
+  std::vector<size_t> children(items.size());
+  for (size_t p : parent)
+    if (p < items.size()) ++children[p];
+  std::vector<size_t> order;
+  for (size_t i = 0; i < items.size(); ++i) {
+    branches.try_emplace(items[i]);
+    if (!children[i]) order.push_back(i);
+  }
+  for (size_t j = 0; j < order.size(); ++j) {
+    const size_t i = order[j], p = parent[i];
+    if (p == items.size()) continue;
+    branches.at(items[p]).replies += 1 + branches.at(items[i]).replies;
+    if (--children[p] == 0) order.push_back(p);
+  }
+  // Parents now precede their replies in reverse order.
+  for (auto it = order.rbegin(); it != order.rend(); ++it) {
+    const size_t p = parent[*it];
+    if (p == items.size()) continue;
+    const NodeId id = items[p];
+    const auto& above = branches.at(id);
+    auto& branch = branches.at(items[*it]);
+    branch.depth = above.depth + 1;
+    branch.hidden_by = node_folded(doc, id, folds) ? id : above.hidden_by;
+  }
+
+  // A single post followed by a heading and its replies: fold the
+  // comments heading with that post. Leave the thread title and any
+  // independent groups alone, regardless of the heading's language.
+  const size_t first = thread_title(doc, thread.id) == INVALID_NODE ? 0 : 1;
+  if (items.size() > 1 && thread.children.size() == first + items.size() + 1 &&
+      branches.at(items.front()).replies == items.size() - 1 &&
+      node_folded(doc, items.front(), folds)) {
+    const NodeId heading = thread.children[first + 1];
+    if (doc.get(heading).kind == NodeKind::Header)
+      branches[heading].hidden_by = items.front();
+  }
+}
+
+MessageBranches message_branches(const Document& doc, const Folds* folds) {
+  MessageBranches branches;
+  for (const Node& n : doc.nodes)
+    if (n.kind == NodeKind::Thread && n.id != INVALID_NODE)
+      index_thread(doc, n, folds, branches);
+  return branches;
+}
+
+NodeId fold_hiding(const Document& doc, NodeId node, const Folds* folds,
+                   const MessageBranches* branches) {
   if (!valid(doc, node)) return INVALID_NODE;
   NodeId below = node;
-  for (NodeId id = doc.get(node).parent; valid(doc, id);
+  for (NodeId id = node; valid(doc, id);
        below = id, id = doc.get(id).parent) {
+    const Node& n = doc.get(id);
+    // A folded message keeps its own header. Replies disappear entirely.
+    if (id != node && n.kind == NodeKind::Message && node_folded(doc, id, folds))
+      return id;
+    if ((n.kind == NodeKind::Message || n.kind == NodeKind::Header) &&
+        doc.get(n.parent).kind == NodeKind::Thread) {
+      MessageBranches local;
+      if (!branches) index_thread(doc, doc.get(n.parent), folds, local);
+      const auto& index = branches ? *branches : local;
+      auto it = index.find(id);
+      if (it != index.end() && it->second.hidden_by != INVALID_NODE)
+        return it->second.hidden_by;
+    }
+    if (id == node) continue;
     if (list_item_folded(doc, id, folds)) return id;
     if (doc.get(id).kind != NodeKind::Stretch) continue;
     const bool in_summary = below == stretch_summary(doc, id);

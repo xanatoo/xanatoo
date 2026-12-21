@@ -102,7 +102,9 @@ void append_sentences(SpeechReader& reader, const xanatoo::Node& node) {
 bool speech_node_visible(const App& app, const Document& doc,
                          const DocBuffer& buffer, const SpeechReader& speech,
                          NodeId node) {
-  if (fold_hiding(doc, node, &buffer.folds) != INVALID_NODE) return false;
+  const auto& branches = app.panes[speech.view].layout.message_branches;
+  if (fold_hiding(doc, node, &buffer.folds, &branches) != INVALID_NODE)
+    return false;
   for (NodeId id = node, child = INVALID_NODE; id != INVALID_NODE;
        child = id, id = doc.get(id).parent) {
     const auto kind = doc.get(id).kind;

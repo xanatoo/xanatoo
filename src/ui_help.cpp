@@ -726,6 +726,11 @@ const std::vector<UiHelpTopic> kTopics = {
      "summary stands for a longer text, **Full Text** replaces it with the "
      "text and **Summary** brings it back; **Ctrl+Shift+F** does the same at "
      "the caret, **View → Summaries** for the whole page."},
+    {"@message-fold", "Message fold handle",
+     "Click the triangle or the line beside a message to fold it with all "
+     "its replies. Click ▸ or **Show message** to reopen it. Replies you "
+     "folded separately stay folded. **Ctrl+Shift+F** toggles the message "
+     "at the caret."},
     {"@list-fold", "List fold marker",
      "Folds the list inside this item to one line, or expands it again (▸ "
      "with the number of hidden items). Right-click a list for **Fold All** "

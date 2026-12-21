@@ -551,14 +551,8 @@ StatusLine compute_status(App& app) {
       label = folded ? "Stretchtext — click ▸ to expand"
                      : "Stretchtext — click ▾ to collapse";
     tone = StatusTone::Info;
-  } else if (app.hover.list_fold != xanatoo::INVALID_NODE) {
-    const bool folded =
-        app.hover.list_fold_pane >= 0 &&
-        xanatoo::list_item_folded(
-            doc_of(app, app.panes[app.hover.list_fold_pane]),
-            app.hover.list_fold,
-            &buf(app, app.panes[app.hover.list_fold_pane].buf).folds);
-    label = folded ? "List — click ▸ to expand" : "List — click ▾ to fold";
+  } else if (app.hover.block_fold != xanatoo::INVALID_NODE) {
+    label = block_fold_action(app);
     tone = StatusTone::Info;
   } else if (!app.hover.href.empty()) {
     if (app.hover.is_cite)

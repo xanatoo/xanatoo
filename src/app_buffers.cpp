@@ -756,6 +756,17 @@ void note_edit(App& app, DocBuffer& b) {
 }
 
 void edit(App& app) {
+  // A folded byline has no editable text. If typing resumes at the saved
+  // caret, show the message being edited, including its enclosing replies.
+  Pane& p = focused_pane(app);
+  if (!p.layout.message_branches.empty()) {
+    const auto& d = doc_of(app, p);
+    const auto hidden = xanatoo::fold_hiding(
+        d, p.sel.focus.node, &buf(app, p.buf).folds, &p.layout.message_branches);
+    if (hidden != xanatoo::INVALID_NODE &&
+        d.get(hidden).kind == xanatoo::NodeKind::Message)
+      reveal_folds(app, p, p.sel.focus.node);
+  }
   checkpoint(app);
   mark_dirty(app);
 }

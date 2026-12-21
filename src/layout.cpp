@@ -171,8 +171,6 @@ static uint32_t superscript_digit(uint32_t cp) {
   }
 }
 
-// Message in-reply-to label → node id (rebuilt each layout).
-thread_local std::unordered_map<std::string, NodeId> g_msg_label_map;
 // What a list's items share (rebuilt each layout), so their texts line up:
 // the widest ordered marker number (a list past "99." widens its slot), and
 // whether fold triangles need room beside a number or task box.
@@ -387,6 +385,12 @@ void LayoutEngine::layout_children_sequential(
     const NodeId child = children[i];
     if (child == INVALID_NODE) continue;
     const NodeKind kind = doc.get(child).kind;
+    // A hidden reply takes no space, even with an old height hint.
+    if (kind == NodeKind::Message || kind == NodeKind::Header) {
+      auto it = message_branches_.find(child);
+      if (it != message_branches_.end() && it->second.hidden_by != INVALID_NODE)
+        continue;
+    }
     const bool floating = (kind == NodeKind::Image || kind == NodeKind::Figure ||
                            kind == NodeKind::Table) &&
                           !doc.get(child).float_side.empty();
@@ -997,13 +1001,9 @@ LayoutResult LayoutEngine::layout(
           : doc.nodes.size() * 8;
   result.glyphs.reserve(glyph_budget);
   result.boxes.reserve(doc.nodes.size());
-  g_msg_label_map.clear();
+  message_branches_ = message_branches(doc, folds_);
   g_list_slots.clear();
   g_footnote_key_w.clear();
-  for (const auto& n : doc.nodes) {
-    if (n.kind == NodeKind::Message && !n.label.empty())
-      g_msg_label_map.emplace(n.label, n.id);
-  }
   auto [mx, content_w] = text_column(max_width);
   float y = options_.margin_y;
   setup_margins(doc, mx, content_w, max_width);
@@ -1055,6 +1055,7 @@ LayoutResult LayoutEngine::layout(
   floats_.clear();
   for (const MarginArea& m : margins_) y = std::max(y, m.bottom);
   result.content_height = y + options_.margin_y + 24.f;
+  result.message_branches = std::move(message_branches_);
   result.virtualized = skipped_any_;
   index_glyphs(result);
   height_hints_ = nullptr;
@@ -2026,36 +2027,22 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
     case NodeKind::Message: {
       y += before(BlockRole::Message);
       float start_y = y;
-      // Indent by reply depth (follow in-reply-to chain via labels).
-      int depth = 0;
-      if (!node.alt.empty() && node.alt.rfind("about:", 0) != 0) {
-        std::string cur = node.alt;
-        for (int guard = 0; guard < 24; ++guard) {
-          if (cur.empty()) break;
-          std::string key = cur[0] == '#' ? cur.substr(1) : cur;
-          NodeId parent_msg = INVALID_NODE;
-          auto it = g_msg_label_map.find(key);
-          if (it != g_msg_label_map.end()) parent_msg = it->second;
-          if (parent_msg == INVALID_NODE) break;
-          ++depth;
-          cur = doc.get(parent_msg).alt;
-          if (cur.rfind("about:", 0) == 0) break;
-        }
-      }
-      // The thread starter (story / OP) is no level of its own: its direct
-      // replies line up with it, like top-level comments on HN or Reddit.
-      if (depth > 0) --depth;
-      const bool alt_card = (depth % 2) == 1;
-      if (depth > 8) depth = 8;
-      const float depth_x = indent(BlockRole::Message) * static_cast<float>(depth);
-      const float bar_w = 3.f;
-      const float pad = 6.f * dp;  // card inset above the header / at the right
-      float body_x = x + depth_x + bar_w + 10.f;
-      float body_w = max_width - depth_x - bar_w - 10.f - pad;
-      if (body_w < 48.f) {
-        body_x = x + 8.f;
-        body_w = max_width - 8.f;
-      }
+      const auto& branch = message_branches_[id];
+      const bool foldable = !node.children.empty() || branch.replies > 0;
+      const bool folded = foldable && node_folded(doc, id, folds_);
+      // The story and its direct replies align. Clamp only the visual
+      // indent, never the number of levels that a fold can reach.
+      const size_t depth = branch.depth > 0 ? branch.depth - 1 : 0;
+      const bool alt_card = depth % 2 == 1;
+      const float pad = 6.f * dp;
+      Font& font = fonts_->pick(st[BlockRole::Message].font);
+      const float gutter = std::min(font.line_height() + pad, max_width * 0.4f);
+      const float depth_x = std::min(
+          indent(BlockRole::Message) * static_cast<float>(std::min<size_t>(depth, 8)),
+          std::max(0.f, max_width - gutter - pad - 6.f * em));
+      const float card_x = x + depth_x;
+      const float body_x = card_x + gutter;
+      const float body_w = std::max(1.f, max_width - depth_x - gutter - pad);
 
       // Header: author · date · reply/about, coloured by the message-author /
       // message-op / message-meta roles so posts separate at a glance.
@@ -2140,8 +2127,31 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         add_header(std::move(r), 2);
       }
       y += pad;
+      // A triangle caps the card's vertical rule. The entire gutter is
+      // clickable, so even the bottom of a long message has a handle.
+      const float center = card_x + gutter * 0.5f;
+      if (foldable) {
+        PositionedGlyph marker;
+        marker.codepoint = folded ? 0x25B8 : 0x25BE;  // ▸ / ▾
+        marker.font = FontRole::Body;
+        const Glyph& g = fonts_->regular.glyph(marker.codepoint);
+        marker.x = center - g.width * 0.5f;
+        marker.y = y + (font.line_height() - g.height) * 0.5f + g.bearing_y;
+        marker.color = st.text_color(BlockRole::Message, InlineKind::Link);
+        out.glyphs.push_back(marker);
+      }
+      const float bar_top = foldable ? y + font.line_height() : start_y;
       const size_t header_glyphs = out.glyphs.size();
-      layout_role_text(doc, header, BlockRole::Message, body_x, y, body_w, out);
+      if (folded) {
+        std::string cue = "  ·  Show message";
+        if (branch.replies)
+          cue += " + " + std::to_string(branch.replies) +
+                 (branch.replies == 1 ? " reply" : " replies");
+        layout_cued_text(doc, header, BlockRole::Message, body_x, y, body_w,
+                         cue, id, out);
+      } else {
+        layout_role_text(doc, header, BlockRole::Message, body_x, y, body_w, out);
+      }
       const bool is_op = depth > 0 && !thread_op_.empty() &&
                          node.src == thread_op_;
       const BlockStyle& author_st =
@@ -2149,6 +2159,7 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
       const BlockStyle& meta_st = st[BlockRole::MessageMeta];
       for (size_t gi = header_glyphs; gi < out.glyphs.size(); ++gi) {
         PositionedGlyph& g = out.glyphs[gi];
+        if (g.node == INVALID_NODE) continue;  // expansion cue
         const size_t owner = g.span_index < header_owner.size()
                                  ? header_owner[g.span_index]
                                  : kNoHeaderOwner;
@@ -2163,18 +2174,23 @@ void LayoutEngine::layout_node(const Document& doc, NodeId id,
         if (bs.has_color) g.color = bs.color;
       }
       y += 4.f;
-      // A message card holds its pictures: a floated thumbnail never runs
-      // into the next message.
-      const size_t first_float = floats_.size();
-      for (size_t i = 0; i < node.children.size(); ++i)
-        layout_node(doc, node.children[i], body_x, y, body_w, out,
-                    next_is_metadata(doc, node.children, i));
-      contain_floats(first_float, y);
+      if (!folded) {
+        // A floated thumbnail never runs into the next message.
+        const size_t first_float = floats_.size();
+        for (size_t i = 0; i < node.children.size(); ++i)
+          layout_node(doc, node.children[i], body_x, y, body_w, out,
+                      next_is_metadata(doc, node.children, i));
+        contain_floats(first_float, y);
+      }
       out.message_cards.push_back(
-          {{id, x + depth_x, start_y, max_width - depth_x, y - start_y},
-           alt_card});
-      out.message_bars.push_back(
-          {id, x + depth_x, start_y, bar_w, y - start_y});
+          {{id, card_x, start_y, max_width - depth_x, y - start_y}, alt_card});
+      if (foldable)
+        out.fold_marks.push_back({id, card_x, start_y, gutter, y - start_y});
+      if (!folded && y > bar_top) {
+        const float bar_w = 2.f * dp;
+        out.message_bars.push_back(
+            {id, center - bar_w * 0.5f, bar_top, bar_w, y - bar_top});
+      }
       y += after(BlockRole::Message);
       // The box keeps the trailing gap: its height is the virtualization hint.
       out.boxes.push_back({id, x + depth_x, start_y, max_width - depth_x,

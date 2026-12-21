@@ -2,13 +2,13 @@
 // SPDX-FileCopyrightText: 2026 Ingo Ruhnke <grumbel@gmail.com>
 #pragma once
 
-// Folding: every list item that hosts a list can be folded to its own line,
+// A message folds to its byline together with its entire reply branch.
+// Every list item that hosts a list can be folded to its own line,
 // and stretchtext shows either its collapsed form (a label, or the blocks of
 // its Summary) or its full text. The fold state is view state, not content:
 // an override map per buffer (DocBuffer::folds) on top of the node's own
 // default (Node::expanded, the `:expanded #f` / `[+]` markup).
 
-#include "xanatoo/layout.hpp"
 #include "xanatoo/types.hpp"
 
 #include <optional>
@@ -53,11 +53,24 @@ std::vector<NodeId> hidden_stretch_blocks(const Document& doc,
                                           const Folds* folds,
                                           bool summaries_only);
 
-// Either kind of fold.
+// A reply is a sibling of the message it answers. The whole branch is
+// indexed even when only a few cards are on screen. A hidden comments
+// heading also has an entry pointing to the post that folded it.
+struct MessageBranch {
+  size_t depth = 0;
+  size_t replies = 0;
+  NodeId hidden_by = INVALID_NODE;  // nearest folded reply ancestor
+};
+using MessageBranches = std::unordered_map<NodeId, MessageBranch>;
+MessageBranches message_branches(const Document& doc, const Folds* folds);
+
 bool node_folded(const Document& doc, NodeId id, const Folds* folds);
-// The innermost list item or stretch whose state hides `node` (an item's own
-// text stays visible), or INVALID_NODE. Flipping its state shows the node.
-NodeId fold_hiding(const Document& doc, NodeId node, const Folds* folds);
+// The innermost fold hiding the node, or INVALID_NODE. Pass the index
+// for the same fold state when checking many nodes.
+NodeId fold_hiding(const Document& doc, NodeId node, const Folds* folds,
+                   const MessageBranches* branches = nullptr);
+
+struct LayoutResult;
 
 // The fold marker (▾ / ▸, the "… 5 items" of a folded item, the "Full Text"
 // cue of a summary) at a point of the view; LayoutResult::fold_marks.

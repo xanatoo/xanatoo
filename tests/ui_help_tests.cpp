@@ -90,7 +90,7 @@ void test_ui_help(int& passed, int& failed) {
         "@tile-diff-track", "@scrollbar", "@scrollbar-follow",
         "@document", "@document-edit",
         "@link", "@image", "@image-card", "@image-handle", "@stretch",
-        "@list-fold",
+        "@list-fold", "@message-fold",
         "@task", "@grip", "@col-gap", "@transclude", "@bookmark-mark",
         "@quote-arrow", "@annotation-tab", "@reader-notice", "@gallery",
         "@gallery-image", "@gallery-prev", "@gallery-next", "@gallery-up",

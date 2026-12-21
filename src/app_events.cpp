@@ -527,6 +527,14 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
       if (app.dragging_col_gap) return;
     }
 
+    // Fold handles take precedence over drag grips in the same gutter.
+    if (auto id = xanatoo::hit_test_fold(p.layout, lx, my, p.scroll_y)) {
+      toggle_fold(app, app.focus, *id);
+      app.hover = Hover{};  // the marker has moved away from the pointer
+      reset_blink(app);
+      return;
+    }
+
     // Block drag: grab gutter immediately left of the block text
     {
       float adj_y = my + p.scroll_y;
@@ -549,14 +557,6 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
         break;
       }
       if (app.dragging_block) return;
-    }
-
-    // Fold marker of a list item or stretch; also on read-only pages.
-    if (auto id = xanatoo::hit_test_fold(p.layout, lx, my, p.scroll_y)) {
-      toggle_fold(app, app.focus, *id);
-      app.hover = Hover{};  // the marker has moved away from the pointer
-      reset_blink(app);
-      return;
     }
 
     // Reader mode notice: "… hidden · Show all".
@@ -1286,8 +1286,8 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
       app.hover.link_pane = -1;
       app.hover.stretch = xanatoo::INVALID_NODE;
       app.hover.stretch_pane = -1;
-      app.hover.list_fold = xanatoo::INVALID_NODE;
-      app.hover.list_fold_pane = -1;
+      app.hover.block_fold = xanatoo::INVALID_NODE;
+      app.hover.block_fold_pane = -1;
       app.hover.image = xanatoo::INVALID_NODE;
       app.hover.image_pane = -1;
       app.hover.image_handle = false;
@@ -1396,7 +1396,7 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
         }
       }
 
-      // Fold marker of a list item or stretch
+      // Fold marker of a list item, message or stretch
       if (!app.hover.col_gap && !in_strip &&
           app.hover.image == xanatoo::INVALID_NODE) {
         if (auto id =
@@ -1405,8 +1405,8 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
             app.hover.stretch = *id;
             app.hover.stretch_pane = hover_pane;
           } else {
-            app.hover.list_fold = *id;
-            app.hover.list_fold_pane = hover_pane;
+            app.hover.block_fold = *id;
+            app.hover.block_fold_pane = hover_pane;
           }
         }
       }
@@ -1428,7 +1428,7 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
         }
       } else if (!app.hover.col_gap &&
                  app.hover.stretch == xanatoo::INVALID_NODE &&
-                 app.hover.list_fold == xanatoo::INVALID_NODE &&
+                 app.hover.block_fold == xanatoo::INVALID_NODE &&
                  app.hover.image == xanatoo::INVALID_NODE) {
         if (auto hit =
                 xanatoo::hit_test_link_ex(hd, hp.layout, lx, my, hp.scroll_y)) {
@@ -1457,7 +1457,7 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
 
       // Task checkbox column (left ~26px of a ListItem)
       if (!in_strip && !app.hover.col_gap && app.hover.stretch == xanatoo::INVALID_NODE &&
-          app.hover.list_fold == xanatoo::INVALID_NODE &&
+          app.hover.block_fold == xanatoo::INVALID_NODE &&
           app.hover.image == xanatoo::INVALID_NODE &&
           app.hover.link_node == xanatoo::INVALID_NODE) {
         float adj_y = my + hp.scroll_y;
@@ -1477,6 +1477,7 @@ void pointer_motion(App& app, int x, int y, bool imgui_mouse) {
       // Block drag grip (gutter left of the block text)
       if (!in_strip && app.hover.bookmark.empty() && !app.hover.col_gap &&
           app.hover.task == xanatoo::INVALID_NODE &&
+          app.hover.block_fold == xanatoo::INVALID_NODE &&
           app.hover.stretch == xanatoo::INVALID_NODE &&
           app.hover.link_node == xanatoo::INVALID_NODE &&
           app.hover.image == xanatoo::INVALID_NODE) {
@@ -2615,7 +2616,6 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
 
     case SDLK_f:
       if (ctrl && shift) {
-        // View-local section fold (not stored in the document).
         toggle_fold_at_caret(app);
         break;
       }

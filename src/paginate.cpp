@@ -286,6 +286,7 @@ private:
     split(in_.fold_marks, out.fold_marks);
     split(in_.quote_bars, out.quote_bars);
     split(in_.note_bars, out.note_bars);
+    out.message_branches = in_.message_branches;
     split(in_.message_bars, out.message_bars);
     for (const MessageCard& m : in_.message_cards)
       pieces(m.box, [&](const LayoutBox& o) {

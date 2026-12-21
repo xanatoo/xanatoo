@@ -2910,6 +2910,68 @@ void test_gallery_view_style() {
   EXPECT(gallery_view_style(plain).paper == plain.paper);
 }
 
+void test_message_folds() {
+  using namespace xanatoo;
+  Document doc;
+  doc.root = doc.create(NodeKind::Document);
+  NodeId thread = doc.create(NodeKind::Thread, doc.root);
+  auto message = [&](std::string label, std::string parent) {
+    NodeId id = doc.create(NodeKind::Message, thread);
+    doc.get(id).label = label;
+    doc.get(id).alt = parent;
+    doc.append_text(doc.create(NodeKind::Paragraph, id), label);
+    return id;
+  };
+  // Parents may follow their replies. Neither adjacency nor indentation
+  // distinguishes all branches, especially at the top level.
+  NodeId child = message("child", "#id:top");
+  NodeId aside = message("aside", "about:#top");
+  NodeId deep = message("deep", "#child");
+  NodeId top = message("top", "missing");
+  NodeId other = message("other", "top");
+  NodeId body = doc.get(deep).children.front();
+  NodeId cycle = message("a", "b");
+  NodeId peer = message("b", "a");
+  NodeId leaf = message("leaf", "a");
+  thread = doc.create(NodeKind::Thread, doc.root);
+  NodeId foreign = message("foreign", "top");
+
+  Folds folds{{top, true}, {child, true}, {cycle, true}};
+  auto branches = message_branches(doc, &folds);
+  EXPECT_EQ(branches.at(top).replies, 3u);
+  EXPECT_EQ(branches.at(child).replies, 1u);
+  EXPECT_EQ(branches.at(deep).depth, 2u);
+  EXPECT_EQ(branches.at(deep).hidden_by, child);
+  EXPECT_EQ(branches.at(child).hidden_by, top);
+  EXPECT_EQ(branches.at(other).hidden_by, top);
+  EXPECT_EQ(branches.at(aside).hidden_by, INVALID_NODE);
+  EXPECT_EQ(branches.at(foreign).hidden_by, INVALID_NODE);
+  EXPECT_EQ(branches.at(peer).hidden_by, INVALID_NODE);
+  EXPECT_EQ(branches.at(cycle).replies, 1u);
+  EXPECT_EQ(branches.at(leaf).hidden_by, cycle);
+  EXPECT_EQ(fold_hiding(doc, top, &folds), INVALID_NODE);
+  EXPECT_EQ(fold_hiding(doc, body, &folds, &branches), child);
+  EXPECT_EQ(fold_hiding(doc, child, &folds), top);
+  // Search can reveal a hidden match one fold at a time.
+  folds.erase(child);
+  EXPECT_EQ(fold_hiding(doc, body, &folds), top);
+  folds.erase(top);
+  EXPECT_EQ(fold_hiding(doc, body, &folds), INVALID_NODE);
+  EXPECT(doc.get(top).expanded);
+  Selection selection;
+  select_all(doc, selection);
+  EXPECT_EQ(selected_text(doc, selection, {child, foreign}),
+            "aside\n\ndeep\n\ntop\n\nother\n\na\n\nb\n\nleaf");
+  EXPECT(selected_text(doc, node_range(doc, deep), {deep}).empty());
+
+  for (int i = 1; i <= 100; ++i)
+    message(std::to_string(i), i == 1 ? "foreign" : std::to_string(i - 1));
+  folds[foreign] = true;
+  branches = message_branches(doc, &folds);
+  EXPECT_EQ(branches.at(foreign).replies, 100u);
+  EXPECT_EQ(branches.at(doc.get(thread).children.back()).hidden_by, foreign);
+}
+
 // Replies step right by the message role's indent; the thread starter is
 // no level of its own, so its direct replies line up with it.
 void test_message_reply_indent() {
@@ -2925,6 +2987,8 @@ void test_message_reply_indent() {
     return m;
   };
   NodeId op = msg("1", "");
+  NodeId count = doc.create(NodeKind::Header, thread);
+  doc.append_text(count, "3 comments");
   NodeId top = msg("2", "1");
   NodeId reply = msg("3", "2");
   NodeId deeper = msg("4", "3");
@@ -2953,6 +3017,68 @@ void test_message_reply_indent() {
   EXPECT_EQ(bar_x(top), bar_x(op));
   EXPECT_EQ(bar_x(reply), bar_x(op) + 30.f);
   EXPECT_EQ(bar_x(deeper), bar_x(op) + 60.f);
+
+  const float full_height = result.content_height;
+  for (const auto& bar : result.message_bars) {
+    const auto hit = hit_test_fold(result, bar.x + 1, bar.y + bar.height - 6, 5);
+    EXPECT(hit && *hit == bar.node);
+  }
+  InlineSpan author;
+  author.kind = InlineKind::Link;
+  author.href = "hn:user?id=Ada";
+  doc.get(top).src = "Ada";
+  doc.get(top).spans.push_back(author);
+  Folds folds{{top, true}, {reply, true}};
+  engine.set_folds(&folds);
+  result = engine.layout(doc, 800.f);
+  auto shown = [&](NodeId id) {
+    for (const auto& b : result.boxes)
+      if (b.node == id) return true;
+    return false;
+  };
+  EXPECT(result.content_height < full_height);
+  EXPECT(shown(top));
+  EXPECT(!shown(doc.get(top).children.front()));
+  EXPECT(!shown(reply));
+  EXPECT(!shown(deeper));
+  EXPECT_EQ(result.message_cards.size(), 2u);
+  bool author_link = false, cue = false;
+  std::string text;
+  for (const auto& g : result.glyphs) {
+    if (g.node == top && g.codepoint == 'A') {
+      author_link = hit_test_link(doc, result, g.x + 1, g.y - 2, 0) == author.href;
+      EXPECT(!hit_test_fold(result, g.x + 1, g.y - 2, 0));
+    }
+    if (g.node != INVALID_NODE) continue;
+    if (g.codepoint < 128) text.push_back(static_cast<char>(g.codepoint));
+    if (g.codepoint == 'S')
+      cue = hit_test_fold(result, g.x + 1, g.y - 2, 0) == top;
+  }
+  EXPECT(author_link);
+  EXPECT(cue);
+  EXPECT(text.find("2 replies") != std::string::npos);
+
+  // Hidden cards with cached heights must not leave gaps off screen.
+  const std::unordered_map<NodeId, float> hints{{reply, 200}, {deeper, 500}};
+  result = engine.layout(doc, 800.f, {}, {0.f, 1.f, 0.f}, &hints);
+  EXPECT(!shown(reply));
+  EXPECT(!shown(deeper));
+
+  folds.erase(top);
+  result = engine.layout(doc, 800.f);
+  EXPECT(shown(doc.get(top).children.front()));
+  EXPECT(shown(reply));
+  EXPECT(!shown(doc.get(reply).children.front()));
+  EXPECT(!shown(deeper));
+  folds.erase(reply);
+  result = engine.layout(doc, 800.f);
+  EXPECT(shown(deeper));
+  EXPECT(shown(count));
+  folds[op] = true;
+  result = engine.layout(doc, 800.f);
+  EXPECT(!shown(count));
+  EXPECT_EQ(fold_hiding(doc, count, &folds), op);
+  EXPECT_EQ(result.message_cards.size(), 1u);
 }
 
 void test_named_style_scopes() {
@@ -6324,6 +6450,35 @@ void test_hn_urls_and_html() {
     EXPECT(spans[2].kind == InlineKind::Link);
     EXPECT(spans[3].datetime.empty());
   }
+}
+
+void test_hn_message_folds() {
+  using namespace xanatoo;
+  const HnGet get = [](const std::string& url, std::string*) -> std::string {
+    if (url.starts_with("https://hacker-news.firebaseio.com/"))
+      return R"({"kids":[4,2]})";
+    return R"({"id":1,"author":"op","title":"Story","children":[
+      {"id":2,"author":"a","text":"First","children":[
+        {"id":3,"author":"b","text":"Reply"}]},
+      {"id":4,"author":"c","text":"Second"}]})";
+  };
+  auto doc = hn_load("https://news.ycombinator.com/item?id=1", get);
+  EXPECT(doc.has_value());
+  if (!doc) return;
+  const auto& thread = doc->get(doc->get(doc->root).children.at(0));
+  const auto& ids = thread.children;
+  EXPECT_EQ(ids.size(), 5u);
+  if (ids.size() != 5) return;
+  EXPECT_EQ(doc->get(ids[2]).label, "4");
+  EXPECT_EQ(doc->get(ids[3]).label, "2");
+  Folds folds{{ids[3], true}};
+  const auto branches = message_branches(*doc, &folds);
+  EXPECT_EQ(branches.at(ids[0]).replies, 3u);
+  EXPECT_EQ(branches.at(ids[2]).hidden_by, INVALID_NODE);
+  EXPECT_EQ(branches.at(ids[4]).hidden_by, ids[3]);
+  EXPECT_EQ(fold_hiding(*doc, ids[1], &folds), INVALID_NODE);
+  folds[ids[0]] = true;
+  EXPECT_EQ(fold_hiding(*doc, ids[1], &folds), ids[0]);
 }
 
 void test_hn_profiles() {
@@ -12294,6 +12449,7 @@ int main() {
   test_page_links();
   test_opensearch();
   test_hn_urls_and_html();
+  test_hn_message_folds();
   test_hn_profiles();
   test_timestamps();
   test_json_utf8_and_top_level();
@@ -12389,6 +12545,7 @@ int main() {
   test_style_sheet_parse();
   test_gallery_view_style();
   test_named_style_scopes();
+  test_message_folds();
   test_message_reply_indent();
   test_style_choice_mix();
   test_style_choice_variants();

@@ -4,6 +4,7 @@
 
 #include "xanatoo/types.hpp"
 #include "xanatoo/font.hpp"
+#include "xanatoo/fold.hpp"
 #include "xanatoo/images.hpp"
 #include "xanatoo/math.hpp"
 #include "xanatoo/style.hpp"
@@ -148,12 +149,13 @@ struct LayoutResult {
   std::vector<LayoutBox> boxes;
   std::vector<PositionedImage> images;
   std::vector<PositionedMath> maths;
-  // Click areas of fold markers (fold.hpp); node = the ListItem / Stretch.
+  // Click areas of fold markers (fold.hpp); node = the ListItem / Stretch / Message.
   std::vector<LayoutBox> fold_marks;
   // Vertical bars for block quotes (content coordinates).
   std::vector<LayoutBox> quote_bars;
   // Vertical bars for notes (distinct colour from quotes).
   std::vector<LayoutBox> note_bars;
+  MessageBranches message_branches;
   // Vertical bars for messages / comments (thread depth uses x indent).
   std::vector<LayoutBox> message_bars;
   // Message card fills; replies at odd depth use the `message-alt` fill.
@@ -342,12 +344,11 @@ public:
       const std::unordered_map<NodeId, CollectionView>* views) {
     collection_views_ = views;
   }
-  // Fold state of lists and stretchtext (fold.hpp; nullptr / missing entry =
-  // the node's markup). Must outlive layout() calls.
   // A language server's classes for the code blocks of the document laid
   // out next (null = the lexer's only).
   void set_code_overlays(const CodeOverlays* overlays) { code_overlays_ = overlays; }
-  void set_folds(const std::unordered_map<NodeId, bool>* folds) {
+  // Overrides for lists, stretchtext and messages. Must outlive layout().
+  void set_folds(const Folds* folds) {
     folds_ = folds;
   }
   const DocStyle& style() const { return *style_; }
@@ -386,7 +387,7 @@ private:
   const DocStyle* style_;
   size_t active_style_index_ = 0;
   const std::unordered_map<NodeId, CollectionView>* collection_views_ = nullptr;
-  const std::unordered_map<NodeId, bool>* folds_ = nullptr;
+  const Folds* folds_ = nullptr;
   const CodeOverlays* code_overlays_ = nullptr;
   // The paragraph that ends a folded stretch's summary: gets the cue of
   // `fold` after its text (layout_stretch).
@@ -524,6 +525,7 @@ private:
   // Recolour the glyphs `glyph0`… of code block `node` by token class.
   void highlight_code_glyphs(const Node& node, size_t glyph0, LayoutResult& out);
 
+  MessageBranches message_branches_;
   // Author of the Thread's first Message while laying out that Thread.
   std::string thread_op_;
   bool skipped_any_ = false;

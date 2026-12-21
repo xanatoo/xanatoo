@@ -4560,10 +4560,10 @@ static void draw_pane_overlays(App& app, int i) {
             xanatoo::sdl::draw_line(app.sdl, x + 1, uy + 1, x + w - 2, uy + 1);
           });
     }
-    // Fold marker wash (list item, stretch)
+    // Fold marker wash (list item, message, stretch)
     {
       const xanatoo::NodeId hot =
-          app.hover.list_fold_pane == i ? app.hover.list_fold
+          app.hover.block_fold_pane == i ? app.hover.block_fold
           : app.hover.stretch_pane == i ? app.hover.stretch
                                         : xanatoo::INVALID_NODE;
       SDL_SetRenderDrawColor(app.sdl, 40, 130, 90, 50);
@@ -5122,6 +5122,7 @@ static void draw_pane_overlays(App& app, int i) {
       xanatoo::sdl::fill_rect(app.sdl, &line);
     }
   } else if (i == app.focus && !app.dragging_block &&
+             app.hover.block_fold == xanatoo::INVALID_NODE &&
              app.hover.bookmark.empty()) {
     // Subtle grip dots in the left gutter (not over the text)
     // mouse_y is window space; boxes are content space.
@@ -6649,10 +6650,11 @@ void draw_hover_tooltip(App& app) {
       if (std::string follow = speech_scroll_tip(app); !follow.empty()) {
         tip = std::move(follow);
       } else if (app.hover.stretch != xanatoo::INVALID_NODE ||
-                 app.hover.list_fold != xanatoo::INVALID_NODE) {
+                 app.hover.block_fold != xanatoo::INVALID_NODE) {
         const int hp = app.hover.stretch_pane;
         const xanatoo::NodeId sid = app.hover.stretch;
-        tip = "Click to expand / collapse";
+        tip = block_fold_action(app);
+        if (tip.empty()) tip = "Click to expand / collapse";
         if (sid != xanatoo::INVALID_NODE && hp >= 0) {
           const auto& hd = doc_of(app, app.panes[hp]);
           if (xanatoo::stretch_summary(hd, sid) != xanatoo::INVALID_NODE)
@@ -6738,7 +6740,7 @@ void draw_hover_tooltip(App& app) {
       xanatoo::sdl::fill_rect(app.sdl, &box);
       // Accent by kind
       if (app.hover.stretch != xanatoo::INVALID_NODE ||
-          app.hover.list_fold != xanatoo::INVALID_NODE)
+          app.hover.block_fold != xanatoo::INVALID_NODE)
         SDL_SetRenderDrawColor(app.sdl, 40, 140, 90, 255);
       else if (app.hover.col_gap || app.hover.image_handle)
         SDL_SetRenderDrawColor(app.sdl, 40, 100, 180, 255);
@@ -6840,7 +6842,7 @@ static bool present_frame(App& app, bool show_on_present) {
       } else if (!app.hover.href.empty() || !app.hover.bookmark.empty() ||
                  !app.hover.annotation.empty() || app.hover.quote >= 0 ||
                  app.hover.stretch != xanatoo::INVALID_NODE ||
-                 app.hover.list_fold != xanatoo::INVALID_NODE ||
+                 app.hover.block_fold != xanatoo::INVALID_NODE ||
                  app.hover.image != xanatoo::INVALID_NODE ||
                  app.hover.task != xanatoo::INVALID_NODE || app.hover.chrome_notice ||
                  app.hover.scroll_marker_pane >= 0 ||

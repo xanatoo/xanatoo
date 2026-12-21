@@ -28,6 +28,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace xanatoo {
 
@@ -65,6 +66,11 @@ struct MessageOrderSupport {
   bool allows(MessageOrder o) const;
 };
 MessageOrderSupport message_order_support(const Document& doc);
+
+// Resolve in-reply-to among siblings. Each entry is an index into items,
+// or items.size() for a root, missing parent or passage annotation.
+std::vector<size_t> reply_parents(const Document& doc,
+                                  const std::vector<NodeId>& items);
 
 // Rearrange the items of every Thread; true when anything moved. Source
 // order is node-id order (the order the client created the items in).

@@ -31,7 +31,7 @@
   (role thread      (background orange) (color "#000000")
                     (space-before 0.4em) (space-after 0.6em))
   (role message     (font small) (space-before 0.2em) (space-after 0.4em)
-                    (border none) (background none) (indent 2em))
+                    (border "#d5d5c9") (background none) (indent 2em))
   (role message-alt (background none))
   (role message-author (color "#4b9e4a"))
   (role message-op  (color "#a85a00"))

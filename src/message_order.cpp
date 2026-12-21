@@ -187,6 +187,26 @@ MessageOrderSupport message_order_support(const Document& doc) {
   return s;
 }
 
+std::vector<size_t> reply_parents(const Document& doc,
+                                  const std::vector<NodeId>& items) {
+  std::unordered_map<std::string, size_t> by_label;
+  for (size_t i = 0; i < items.size(); ++i) {
+    const std::string& l = doc.get(items[i]).label;
+    if (!l.empty()) by_label.emplace(l, i);
+  }
+  // Reply forest: an item answering another item of the thread is its child.
+  std::vector<size_t> parent(items.size(), items.size());
+  for (size_t i = 0; i < items.size(); ++i) {
+    std::string_view alt = doc.get(items[i]).alt;
+    if (alt.empty() || starts_with(alt, "about:")) continue;
+    if (alt.front() == '#') alt.remove_prefix(1);
+    if (starts_with(alt, "id:")) alt.remove_prefix(3);
+    auto it = by_label.find(std::string(alt));
+    if (it != by_label.end() && it->second != i) parent[i] = it->second;
+  }
+  return parent;
+}
+
 namespace {
 
 bool order_thread(Document& doc, NodeId thread, MessageOrder order) {
@@ -202,22 +222,7 @@ bool order_thread(Document& doc, NodeId thread, MessageOrder order) {
   }
   if (items.size() < 2) return false;
 
-  std::unordered_map<std::string, size_t> by_label;
-  for (size_t i = 0; i < items.size(); ++i) {
-    const std::string& l = doc.get(items[i]).label;
-    if (!l.empty()) by_label.emplace(l, i);
-  }
-  // Reply forest: an item answering another item of the thread is its child.
-  constexpr size_t kRoot = static_cast<size_t>(-1);
-  std::vector<size_t> parent(items.size(), kRoot);
-  for (size_t i = 0; i < items.size(); ++i) {
-    std::string_view alt = doc.get(items[i]).alt;
-    if (alt.empty() || starts_with(alt, "about:")) continue;
-    if (alt.front() == '#') alt.remove_prefix(1);
-    if (starts_with(alt, "id:")) alt.remove_prefix(3);
-    auto it = by_label.find(std::string(alt));
-    if (it != by_label.end() && it->second != i) parent[i] = it->second;
-  }
+  const auto parent = reply_parents(doc, items);
 
   std::vector<MessageKeys> keys;
   keys.reserve(items.size());
@@ -255,7 +260,7 @@ bool order_thread(Document& doc, NodeId thread, MessageOrder order) {
   std::vector<std::vector<size_t>> kids(items.size());
   std::vector<size_t> roots;
   for (size_t i = 0; i < items.size(); ++i)
-    (parent[i] == kRoot ? roots : kids[parent[i]]).push_back(i);
+    (parent[i] == items.size() ? roots : kids[parent[i]]).push_back(i);
   std::sort(roots.begin(), roots.end(), before);
   for (auto& k : kids) std::sort(k.begin(), k.end(), before);
 

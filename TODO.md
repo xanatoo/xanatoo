@@ -1,5 +1,19 @@
 # TODO — xanatoo
 
+## Status (2026-12-21) — message folding
+
+- The plan was to fold whole reply branches independently of display
+  order. The shared thread layout now resolves parent IDs within each
+  thread and counts all loaded descendants.
+- Click the triangle or the line beside a message to fold it and its
+  replies. The byline keeps its links and gains **Show message** with
+  the reply count. Opening it preserves nested folds. Ctrl+Shift+F
+  works at the caret. Folding leaves the document unchanged.
+- `xanatoo_tests` passed 19902 checks, including an offline HN item.
+  In Xvfb, checked nested folds, the comments heading, keyboard toggles,
+  finding a hidden reply, typing at a folded caret and folding a long
+  read-only message with the byline scrolled off screen.
+
 ## Status (2026-12-21) — Hacker News profiles
 
 - Native view selection now respects `rel=external` after import, including
