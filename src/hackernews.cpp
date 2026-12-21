@@ -14,13 +14,16 @@
 #include "xanatoo/util.hpp"
 
 #include "xanatoo/https.hpp"
+#include "xanatoo/json_dom.hpp"
 #include "xanatoo/json_min.hpp"
 #include "xanatoo/version.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <ctime>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -31,11 +34,24 @@ namespace xanatoo {
 namespace {
 
 constexpr int kStoriesPerPage = 30;
+constexpr int kActivityPerPage = 20;
+
+// The user pages share the profile and differ in their activity filter.
+struct UserView {
+  std::string_view path;
+  const char* title;
+  const char* tags;
+};
+constexpr UserView kUserViews[] = {
+    {"/user", "Activity", "(story,poll,job,comment)"},
+    {"/submitted", "Submissions", "(story,poll,job)"},
+    {"/threads", "Comments", "comment"}};
 
 struct HnUrl {
-  std::string list;  // "top" / "new" / "best" / "ask" / "show"; empty = item
+  std::string list;  // "top" / "new" / "best" / "ask" / "show"; empty = item or user
   int64_t item = 0;
   std::string user;
+  const UserView* view = nullptr;
   int page = 1;
 };
 
@@ -82,7 +98,10 @@ std::optional<HnUrl> parse_hn_url(std::string_view s) {
     out.item = std::strtoll(query_param(query, "id").c_str(), nullptr, 10);
     if (out.item <= 0) return std::nullopt;
     return out;
-  } else if (path == "/user") {
+  } else {
+    for (const auto& view : kUserViews)
+      if (path == view.path) out.view = &view;
+    if (!out.view) return std::nullopt;
     out.user = query_param(query, "id");
     if (out.user.empty() ||
         !std::all_of(out.user.begin(), out.user.end(), [](unsigned char c) {
@@ -90,12 +109,25 @@ std::optional<HnUrl> parse_hn_url(std::string_view s) {
                  (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.';
         }))
       return std::nullopt;
-    return out;
-  } else {
-    return std::nullopt;
   }
-  out.page = std::max(1, std::atoi(query_param(query, "p").c_str()));
+  const std::string page = query_param(query, "p");
+  if (!page.empty()) {
+    const auto [end, ec] =
+        std::from_chars(page.data(), page.data() + page.size(), out.page);
+    if (ec != std::errc{} || end != page.data() + page.size() || out.page < 1)
+      return std::nullopt;
+  }
   return out;
+}
+
+std::string user_url(std::string_view id, const UserView& view = kUserViews[0],
+                     int page = 1) {
+  std::string url = "https://news.ycombinator.com";
+  url += view.path;
+  url += "?id=";
+  url += id;
+  if (page > 1) url += "&p=" + std::to_string(page);
+  return url;
 }
 
 }  // namespace
@@ -125,6 +157,12 @@ std::optional<ServiceBar> hn_service_bar(std::string_view url) {
   for (const auto& l : kLists)
     row.links.push_back({l[1], std::string("https://news.ycombinator.com/") + l[2],
                          u->list == l[0]});
+  if (u->view) {
+    ServiceRow& profile = bar.rows.emplace_back();
+    profile.label = u->user;
+    for (const auto& view : kUserViews)
+      profile.links.push_back({view.title, user_url(u->user, view), u->view == &view});
+  }
   return bar;
 }
 
@@ -134,8 +172,6 @@ void hn_append_html(Document& doc, NodeId parent, std::string_view html) {
   opt.gt_quotes = true;  // HN has no quote markup; "> text" is the convention
   html_append_blocks(doc, parent, html, opt);
 }
-
-#if defined(XANATOO_HN) && XANATOO_HN
 
 namespace {
 
@@ -163,10 +199,6 @@ std::string item_url(int64_t id) {
   return "https://news.ycombinator.com/item?id=" + std::to_string(id);
 }
 
-std::string user_url(std::string_view id) {
-  return "https://news.ycombinator.com/user?id=" + std::string(id);
-}
-
 // Message header slots 0=author, 1=date, 2=reply. The layout reconstructs
 // their visible text, but retains the link targets and timestamp annotation.
 void link_message_header(Node& msg, std::string_view author,
@@ -188,8 +220,6 @@ void link_message_header(Node& msg, std::string_view author,
   }
 }
 
-const std::string kUserAgent = user_agent("read-only Hacker News client");
-
 struct HnItem {
   int64_t id = 0;
   int64_t parent = 0;  // 0 for the story
@@ -203,7 +233,9 @@ struct HnItem {
   std::vector<HnItem> children;
 };
 
+#if defined(XANATOO_HN) && XANATOO_HN
 std::optional<std::string> get_json(const std::string& url, std::string* err) {
+  static const std::string kUserAgent = user_agent("read-only Hacker News client");
   std::cerr << "HN: GET " << url << "\n";
   auto resp = https_get_follow(url, kUserAgent, err);
   if (!resp) return std::nullopt;
@@ -213,6 +245,7 @@ std::optional<std::string> get_json(const std::string& url, std::string* err) {
   }
   return std::move(resp->body);
 }
+#endif
 
 // "[1,2,3]" → ids.
 std::vector<int64_t> parse_id_list(std::string_view json) {
@@ -283,11 +316,13 @@ std::string url_host(const std::string& url) {
   return h;
 }
 
-void append_link(Document& doc, NodeId para, std::string text, std::string href) {
+void append_link(Document& doc, NodeId para, std::string text, std::string href,
+                 std::string_view rel = {}) {
   InlineSpan s;
   s.kind = InlineKind::Link;
   s.text = std::move(text);
   s.href = std::move(href);
+  s.rel = rel;
   doc.get(para).spans.push_back(std::move(s));
 }
 
@@ -394,8 +429,9 @@ void append_comments(Document& doc, NodeId thread, const HnItem& parent) {
   }
 }
 
-std::optional<Document> fetch_list(const HnUrl& u, std::string* err) {
-  auto ids_json = get_json(
+std::optional<Document> fetch_list(const HnUrl& u, const HnGet& get,
+                                   std::string* err) {
+  auto ids_json = get(
       "https://hacker-news.firebaseio.com/v0/" + u.list + "stories.json", err);
   if (!ids_json) return std::nullopt;
   std::vector<int64_t> ids = parse_id_list(*ids_json);
@@ -416,7 +452,7 @@ std::optional<Document> fetch_list(const HnUrl& u, std::string* err) {
       tags += "story_" + std::to_string(ids[i]);
     }
     tags += ")";
-    auto hits_json = get_json(
+    auto hits_json = get(
         "https://hn.algolia.com/api/v1/search?tags=" + tags +
             "&hitsPerPage=" + std::to_string(ids.size()) +
             "&attributesToRetrieve=title,url,author,points,num_comments,"
@@ -446,16 +482,19 @@ std::optional<Document> fetch_list(const HnUrl& u, std::string* err) {
     doc.append_text(doc.create(NodeKind::Paragraph, msg),
                     "No stories returned from Hacker News.");
   }
-  NodeId more = doc.create(NodeKind::Paragraph, root);
-  append_link(doc, more, "More →",
-              std::string("https://news.ycombinator.com/") + list_path(u.list) +
-                  "?p=" + std::to_string(u.page + 1));
+  if (u.page < std::numeric_limits<int>::max()) {
+    NodeId more = doc.create(NodeKind::Paragraph, root);
+    append_link(doc, more, "More →",
+                std::string("https://news.ycombinator.com/") + list_path(u.list) +
+                    "?p=" + std::to_string(u.page + 1));
+  }
   std::cerr << "HN: " << by_id.size() << " stories\n";
   return doc;
 }
 
-std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
-  auto json = get_json(
+std::optional<Document> fetch_item(const HnUrl& u, const HnGet& get,
+                                   std::string* err) {
+  auto json = get(
       "https://hn.algolia.com/api/v1/items/" + std::to_string(u.item), err);
   if (!json) return std::nullopt;
   HnItem root_item = parse_item(*json);
@@ -467,9 +506,9 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
   // Algolia returns children by age; HN ranks them. The official item's
   // "kids" are in display order — apply that to the top level (best effort).
   std::string kids_err;
-  if (auto fb = get_json("https://hacker-news.firebaseio.com/v0/item/" +
-                             std::to_string(u.item) + ".json",
-                         &kids_err)) {
+  if (auto fb = get("https://hacker-news.firebaseio.com/v0/item/" +
+                        std::to_string(u.item) + ".json",
+                    &kids_err)) {
     std::string_view kv = *fb;
     if (size_t k = kv.find("\"kids\""); k != std::string_view::npos) {
       size_t e = kv.find(']', k);
@@ -521,19 +560,100 @@ std::optional<Document> fetch_item(const HnUrl& u, std::string* err) {
   return doc;
 }
 
-std::optional<Document> fetch_user(const HnUrl& u, std::string* err) {
-  auto json = get_json("https://hacker-news.firebaseio.com/v0/user/" +
-                           u.user + ".json", err);
+// A user's comments are independent entries. Their parents belong to
+// other threads, so offer direct links instead of local reply anchors.
+void append_activity_comment(Document& doc, NodeId thread, const HnItem& item,
+                             const Json& hit) {
+  NodeId msg = doc.create(NodeKind::Message, thread);
+  Node& n = doc.get(msg);
+  n.label = std::to_string(item.id);
+  n.src = item.author;
+  n.summary = format_time_iso(item.created);
+  link_message_header(n, item.author, item.created, item.id);
+
+  const int64_t story = json_number(json_get(hit, "story_id"));
+  const std::string title = json_string(json_get(hit, "story_title"));
+  NodeId context = doc.create(NodeKind::Caption, msg);
+  if (story > 0) {
+    doc.append_text(context, "On ");
+    append_link(doc, context, title.empty() ? "discussion" : title, item_url(story));
+    doc.append_text(context, " · ");
+  }
+  append_link(doc, context, "permalink", item_url(item.id));
+  if (item.parent > 0 && item.parent != story) {
+    doc.append_text(context, " · ");
+    append_link(doc, context, "parent", item_url(item.parent));
+  }
+  hn_append_html(doc, msg, item.text);
+}
+
+void append_activity(Document& doc, NodeId root, const HnUrl& u,
+                     std::string_view json) {
+  const auto data = json_parse(json);
+  const Json* hits = data ? json_get(*data, "hits") : nullptr;
+  const bool available = hits && hits->type == Json::Type::Array;
+  const int64_t pages = available ? json_number(json_get(*data, "nbPages")) : 0;
+  const int64_t total = available ? json_number(json_get(*data, "nbHits")) : 0;
+  NodeId thread = doc.create(NodeKind::Thread, root);
+  std::string title = u.view->title;
+  if (total > 0) title += " (" + std::to_string(total) + ")";
+  if (u.page > 1) title += " · Page " + std::to_string(u.page);
+  set_thread_title(doc, thread, title);
+
+  int shown = 0;
+  if (available) {
+    for (const Json& hit : hits->items) {
+      HnItem item;
+      item.id = json_number(json_get(hit, "objectID"));
+      item.author = json_string(json_get(hit, "author"));
+      if (item.id <= 0 || item.author != u.user) continue;
+      item.created = json_string(json_get(hit, "created_at"));
+      item.title = json_string(json_get(hit, "title"));
+      if (!item.title.empty()) {
+        item.url = json_string(json_get(hit, "url"));
+        item.text = json_string(json_get(hit, "story_text"));
+        item.points = json_number(json_get(hit, "points"));
+        item.comments = json_number(json_get(hit, "num_comments"));
+        append_story(doc, thread, item, {}, true);
+      } else {
+        item.text = json_string(json_get(hit, "comment_text"));
+        if (item.text.empty()) continue;
+        item.parent = json_number(json_get(hit, "parent_id"));
+        append_activity_comment(doc, thread, item, hit);
+      }
+      ++shown;
+    }
+  }
+  if (!shown) {
+    NodeId note = doc.create(NodeKind::Paragraph, root);
+    doc.append_text(note, available ? "No public activity on this page."
+                                    : "Activity is temporarily unavailable.");
+  }
+  const bool older = u.page < pages && u.page < std::numeric_limits<int>::max();
+  if (u.page > 1 || older) {
+    NodeId nav = doc.create(NodeKind::Paragraph, root);
+    if (u.page > 1)
+      append_link(doc, nav, "← Newer", user_url(u.user, *u.view, u.page - 1));
+    if (u.page > 1 && older) doc.append_text(nav, " · ");
+    if (older)
+      append_link(doc, nav, "Older →", user_url(u.user, *u.view, u.page + 1));
+  }
+}
+
+std::optional<Document> fetch_user(const HnUrl& u, const HnGet& get,
+                                   std::string* err) {
+  auto json = get("https://hacker-news.firebaseio.com/v0/user/" +
+                      u.user + ".json", err);
   if (!json) return std::nullopt;
   const std::string data = json_top_level(*json);
   const std::string name = json_str_field(data, "id");
-  if (name.empty()) {
+  if (name != u.user) {
     if (err) *err = "HN user " + u.user + " not found";
     return std::nullopt;
   }
   Document doc;
   NodeId root = doc.create(NodeKind::Document);
-  doc.meta.title = "HN user: " + name;
+  doc.meta.title = name + " — " + u.view->title + " — Hacker News";
   NodeId title = doc.create(NodeKind::Header, root);
   doc.append_text(title, name, InlineKind::Strong);
   NodeId details = doc.create(NodeKind::Paragraph, root);
@@ -564,27 +684,44 @@ std::optional<Document> fetch_user(const HnUrl& u, std::string* err) {
   const std::string about = json_str_field(data, "about");
   if (!about.empty()) hn_append_html(doc, root, about);
   NodeId footer = doc.create(NodeKind::Paragraph, root);
-  InlineSpan web;
-  web.kind = InlineKind::Link;
-  web.text = "View profile on Hacker News (web)";
-  web.href = user_url(name);
-  web.rel = "external";
-  doc.get(footer).spans.push_back(std::move(web));
+  append_link(doc, footer, "View profile on Hacker News (web)", user_url(name),
+              "external");
+  doc.append_text(footer, " · ");
+  append_link(doc, footer, "Favorites (web)",
+              "https://news.ycombinator.com/favorites?id=" + name, "external");
+
+  // Firebase's submitted array only gives IDs. One author query supplies
+  // a page of entries with discussion context, even for prolific accounts.
+  auto activity = get(
+      "https://hn.algolia.com/api/v1/search_by_date?tags=author_" + name +
+          "," + u.view->tags + "&page=" + std::to_string(u.page - 1) +
+          "&hitsPerPage=" + std::to_string(kActivityPerPage) +
+          "&attributesToRetrieve=author,created_at,title,url,story_text,points,"
+          "num_comments,comment_text,parent_id,story_id,story_title"
+          "&attributesToHighlight=none",
+      nullptr);
+  append_activity(doc, root, u, activity ? std::string_view(*activity)
+                                         : std::string_view{});
   return doc;
 }
 
 }  // namespace
 
-std::optional<Document> hn_fetch(std::string_view url, std::string* err) {
+std::optional<Document> hn_load(std::string_view url, const HnGet& get,
+                                std::string* err) {
   auto u = parse_hn_url(url);
   if (!u) {
     if (err) *err = "not a Hacker News list, item or user URL";
     return std::nullopt;
   }
-  if (!u->user.empty()) return fetch_user(*u, err);
-  return u->list.empty() ? fetch_item(*u, err) : fetch_list(*u, err);
+  if (u->view) return fetch_user(*u, get, err);
+  return u->list.empty() ? fetch_item(*u, get, err) : fetch_list(*u, get, err);
 }
 
+#if defined(XANATOO_HN) && XANATOO_HN
+std::optional<Document> hn_fetch(std::string_view url, std::string* err) {
+  return hn_load(url, get_json, err);
+}
 #endif  // XANATOO_HN
 
 }  // namespace xanatoo

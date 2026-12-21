@@ -4,9 +4,14 @@
 
 - Native view selection now respects `rel=external` after import, including
   new tabs and Trail. The HN profile link keeps its HTTPS address.
-  `xanatoo_tests` passed 19802 checks.
-- Next, add paged submissions and comments to HN profiles. Keep the Firebase
-  profile usable when the activity search is unavailable.
+- Profiles show recent activity. The strip switches between Activity,
+  Submissions and Comments, with 20 entries per page. Firebase supplies
+  the profile even when Algolia cannot return the activity. The profile
+  and favorites links open the web pages.
+- `xanatoo_tests` passed 19846 checks. In Xvfb, opened
+  `hn:user?id=bpbp-mango`, followed the web profile and went Back,
+  opened the web profile in a new tab, switched to Submissions and
+  Comments and followed Older to the second page of comments.
 
 ## Status (2026-12-20) — Wikipedia language menu
 

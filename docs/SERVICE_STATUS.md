@@ -77,9 +77,10 @@ all ON by default on the desktop builds).
 
 ### Hacker News
 
-Read-only: front page lists, items with the whole comment tree, user
-pages. Search through Algolia. Replies open the Reply panel as a mockup;
-nothing is sent.
+The read-only client shows front page lists, items with the whole comment
+tree and user profiles with paged submissions and comments. Algolia supplies
+search and profile activity. Replies open the Reply panel as a mockup.
+Nothing is sent.
 
 ### Reddit
 

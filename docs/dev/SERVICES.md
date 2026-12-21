@@ -147,9 +147,18 @@ reported total when it exceeds the number of loaded replies.
   do not add site-specific geometry to the layout engine.
 - `hn_append_html` maps comment HTML → Paragraph / BlockQuote (`> …`) /
   CodeBlock with Link / Emphasis spans.
-- `hn:user?id=NAME` fetches the official Firebase user record (case-sensitive)
-  and presents karma, join time and profile text. Links from author names
-  resolve here; `rel=external` marks a deliberately web-only link.
+- Author links open `hn:user?id=NAME`. Firebase supplies the case-sensitive
+  profile, karma, join time and about text. One Algolia `search_by_date`
+  query for `author_NAME` supplies 20 activity entries, newest first. The
+  service strip also offers `hn:submitted?id=NAME` (stories, polls and
+  jobs) and `hn:threads?id=NAME` (comments). Each uses one-based `&p=N`
+  in the address and zero-based pages at Algolia. Counts and available
+  pages come from the index. If the search fails, the profile and web
+  links still work. `hn_load` takes a JSON fetch function for offline tests.
+- Profile entries are independent Messages. Comments link to the story,
+  their own permalink and any distinct parent. A parent outside the page
+  needs an item link, so these messages have no local reply chain.
+  The profile and favorites web links carry `rel=external`.
 - Message header link slots are semantic annotations on `Message.spans`:
   `0` author, `1` date (plus `datetime`), `2` reply-to `#id:PARENT`.
   Layout reconstructs the visible header and preserves those annotations;

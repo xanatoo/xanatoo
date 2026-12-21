@@ -806,13 +806,13 @@ void test_matrix_refs() {
 }
 
 namespace {
-std::string matrix_doc_text(const xanatoo::Document& doc) {
+std::string doc_span_text(const xanatoo::Document& doc) {
   std::string all;
   for (const auto& n : doc.nodes)
     for (const auto& s : n.spans) all += s.text + "|";
   return all;
 }
-bool matrix_doc_has_href(const xanatoo::Document& doc, std::string_view href) {
+bool doc_has_href(const xanatoo::Document& doc, std::string_view href) {
   for (const auto& n : doc.nodes)
     for (const auto& s : n.spans)
       if (s.href == href) return true;
@@ -831,10 +831,10 @@ void test_matrix_documents() {
   MatrixRef ref = *parse_matrix_ref("matrix:directory/matrix.org");
   Document d = matrix_directory_document("matrix.org", dir_json, ref);
   EXPECT(d.meta.title == "Matrix rooms · matrix.org");
-  EXPECT(matrix_doc_has_href(d, "matrix:r/matrix:matrix.org"));
-  EXPECT(matrix_doc_has_href(d, "matrix:roomid/S?via=matrix.org"));
-  EXPECT(matrix_doc_has_href(d, "matrix:directory/matrix.org?since=p1"));
-  const std::string text = matrix_doc_text(d);
+  EXPECT(doc_has_href(d, "matrix:r/matrix:matrix.org"));
+  EXPECT(doc_has_href(d, "matrix:roomid/S?via=matrix.org"));
+  EXPECT(doc_has_href(d, "matrix:directory/matrix.org?since=p1"));
+  const std::string text = doc_span_text(d);
   EXPECT(text.find("Chat about Matrix|") != std::string::npos);
   EXPECT(text.find("second line") == std::string::npos);
   EXPECT(text.find("7858 members · public history") != std::string::npos);
@@ -883,14 +883,14 @@ void test_matrix_documents() {
     EXPECT(msgs[0]->spans.size() >= 2 &&
            msgs[0]->spans[1].datetime == "1970-01-01T00:00:01Z");
   }
-  const std::string rtext = matrix_doc_text(room);
+  const std::string rtext = doc_span_text(room);
   EXPECT(rtext.find("hello fixed") != std::string::npos);
   EXPECT(rtext.find("quoted") == std::string::npos);
   EXPECT(rtext.find("[encrypted message]") != std::string::npos);
   EXPECT(rtext.find("Topic & <b>text</b>") != std::string::npos);
-  EXPECT(matrix_doc_has_href(room, "matrix:u/bob:x.org"));
-  EXPECT(matrix_doc_has_href(room, "matrix:roomid/a:matrix.org?from=t-older"));
-  EXPECT(matrix_doc_has_href(room, "https://matrix.to/#/#matrix:matrix.org"));
+  EXPECT(doc_has_href(room, "matrix:u/bob:x.org"));
+  EXPECT(doc_has_href(room, "matrix:roomid/a:matrix.org?from=t-older"));
+  EXPECT(doc_has_href(room, "https://matrix.to/#/#matrix:matrix.org"));
   auto people = matrix_discover_payload(data.messages_json, "matrix.org");
   bool bob = false;
   for (const auto& e : people)
@@ -899,7 +899,7 @@ void test_matrix_documents() {
 
   Document prof = matrix_profile_document("@bob:x.org", R"({"displayname":"Bob B"})");
   EXPECT(prof.meta.title == "Bob B");
-  EXPECT(matrix_doc_has_href(prof, "matrix:directory/x.org"));
+  EXPECT(doc_has_href(prof, "matrix:directory/x.org"));
 }
 
 void test_find_all() {
@@ -6324,6 +6324,106 @@ void test_hn_urls_and_html() {
     EXPECT(spans[2].kind == InlineKind::Link);
     EXPECT(spans[3].datetime.empty());
   }
+}
+
+void test_hn_profiles() {
+  using namespace xanatoo;
+  const std::string base = "https://news.ycombinator.com/";
+  const std::string profile = base + "user?id=Case-Sensitive";
+  EXPECT_EQ(hn_ref_from_url(base + "submitted?id=A_b&p=2"), "hn:submitted?id=A_b&p=2");
+  EXPECT(!is_hn_url(base + "threads?id=bad,story"));
+  EXPECT(!is_hn_url(profile + "&p=99999999999999"));
+  auto bar = service_bar("hn:threads?id=Case-Sensitive&p=2");
+  EXPECT(bar && bar->rows.size() == 2);
+  if (bar && bar->rows.size() == 2) {
+    const auto& row = bar->rows.back();
+    EXPECT_EQ(row.label, "Case-Sensitive");
+    EXPECT_EQ(row.links.at(0).ref, "hn:user?id=Case-Sensitive");
+    EXPECT_EQ(row.links.at(1).ref, "hn:submitted?id=Case-Sensitive");
+    EXPECT(row.links.at(2).current);
+  }
+
+  std::string user = R"({"id":"Case-Sensitive","created":1335342000,"karma":959,
+    "about":"Hi <i>there</i>","submitted":[99,80]})";
+  std::optional<std::string> activity = R"({
+    "hits":[{"objectID":"99","author":"Case-Sensitive","parent_id":85,
+      "story_id":80,"story_title":"A story","created_at":"2026-01-02T03:04:05Z",
+      "comment_text":"It&#x27;s <i>here</i><p>&gt; quoted"},
+      {"objectID":"80","author":"Case-Sensitive","title":"A story",
+       "url":"https://example.org/","num_comments":3,"points":17},
+      {"objectID":"70","author":"case-sensitive","title":"Another user"}],
+    "nbHits":21,"nbPages":2,"page":0})";
+  std::vector<std::string> urls;
+  const HnGet get = [&](const std::string& url, std::string* err) {
+    urls.push_back(url);
+    if (url.starts_with("https://hacker-news.firebaseio.com/"))
+      return std::optional(user);
+    if (!activity && err) *err = "offline";
+    return activity;
+  };
+  auto doc = hn_load(profile, get);
+  EXPECT(doc.has_value());
+  if (!doc) return;
+  EXPECT_EQ(urls.size(), 2u);
+  EXPECT_EQ(urls.front(), "https://hacker-news.firebaseio.com/v0/user/Case-Sensitive.json");
+  EXPECT(urls.back().find("search_by_date?tags=author_Case-Sensitive,(story,poll,job,comment)&page=0") != std::string::npos);
+  native_rewrite_links(*doc, "hn:user?id=Case-Sensitive");
+  const auto text = doc_span_text(*doc);
+  EXPECT(text.find("Karma: 959") != std::string::npos);
+  EXPECT(text.find("there") != std::string::npos);
+  EXPECT(text.find("Activity (21)") != std::string::npos);
+  EXPECT(text.find("It's ") != std::string::npos);
+  EXPECT(text.find("quoted") != std::string::npos);
+  EXPECT(text.find("17 points") != std::string::npos);
+  EXPECT(text.find("3 comments") != std::string::npos);
+  EXPECT(text.find("Another user") == std::string::npos);
+  EXPECT(doc_has_href(*doc, "hn:item?id=99"));
+  EXPECT(doc_has_href(*doc, "hn:item?id=85"));
+  EXPECT(doc_has_href(*doc, "hn:item?id=80"));
+  EXPECT(doc_has_href(*doc, "https://example.org/"));
+  EXPECT(doc_has_href(*doc, "hn:user?id=Case-Sensitive&p=2"));
+  EXPECT(doc_has_href(*doc, base + "favorites?id=Case-Sensitive"));
+  bool web = false;
+  std::vector<std::string> ids;
+  for (const Node& n : doc->nodes) {
+    if (n.kind == NodeKind::Message) {
+      ids.push_back(n.label);
+      if (n.label == "99") {
+        EXPECT_EQ(n.spans.at(1).datetime, "2026-01-02T03:04:05Z");
+        EXPECT(n.alt.empty());
+      }
+    }
+    for (const InlineSpan& span : n.spans)
+      if (span.href == profile && rel_has(span.rel, "external"))
+        web = preferred_native_url(span.href, span.rel).empty();
+  }
+  EXPECT(web);
+  EXPECT_EQ(ids, (std::vector<std::string>{"99", "80"}));
+
+  doc = hn_load(base + "threads?id=Case-Sensitive&p=2", get);
+  EXPECT(urls.back().find("author_Case-Sensitive,comment&page=1") != std::string::npos);
+  EXPECT(doc && doc_has_href(*doc, base + "threads?id=Case-Sensitive"));
+  EXPECT(doc && !doc_has_href(*doc, base + "threads?id=Case-Sensitive&p=3"));
+  activity = R"({"hits":[],"nbPages":0,"nbHits":0})";
+  doc = hn_load(base + "submitted?id=Case-Sensitive", get);
+  EXPECT(urls.back().find("author_Case-Sensitive,(story,poll,job)&page=0") != std::string::npos);
+  EXPECT(doc && doc_span_text(*doc).find("No public activity") != std::string::npos);
+  EXPECT(doc && !doc_has_href(*doc, base + "submitted?id=Case-Sensitive&p=2"));
+  activity = R"({"hits":null,"nbPages":7})";
+  doc = hn_load(profile, get);
+  EXPECT(doc && doc_span_text(*doc).find("temporarily unavailable") != std::string::npos);
+  EXPECT(doc && !doc_has_href(*doc, profile + "&p=2"));
+  activity.reset();
+  std::string err;
+  doc = hn_load(profile, get, &err);
+  EXPECT(doc && err.empty());
+  EXPECT(doc && doc_has_href(*doc, profile));
+  EXPECT(doc && doc_span_text(*doc).find("temporarily unavailable") != std::string::npos);
+  urls.clear();
+  user = "null";
+  EXPECT(!hn_load(profile, get, &err));
+  EXPECT(!err.empty());
+  EXPECT_EQ(urls.size(), 1u);
 }
 
 void test_timestamps() {
@@ -12194,6 +12294,7 @@ int main() {
   test_page_links();
   test_opensearch();
   test_hn_urls_and_html();
+  test_hn_profiles();
   test_timestamps();
   test_json_utf8_and_top_level();
   test_ebook_urls();
