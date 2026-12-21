@@ -401,7 +401,7 @@ void update_open_tab_links(App& app, int pi) {
     if (pg.span_index >= n.spans.size()) continue;
     const std::string& href = n.spans[pg.span_index].href;
     if (href.empty() || href[0] == '#') continue;
-    const LinkTarget t = resolve_link(app, pi, href);
+    const LinkTarget t = resolve_link(app, pi, href, n.spans[pg.span_index].rel);
     if (t.kind != LinkKind::Doc && t.kind != LinkKind::Remote) continue;
     const std::string page =
         page_address(xanatoo::parse_locator(t.url).base);
@@ -413,9 +413,10 @@ void update_open_tab_links(App& app, int pi) {
 
 // The page `href` (as written in view `pi`'s page) leads to was visited:
 // in the visit log, or shown this session (also without a log).
-static bool link_visited(App& app, int pi, const std::string& href) {
+static bool link_visited(App& app, int pi, const std::string& href,
+                         std::string_view rel) {
   if (href.empty() || href[0] == '#') return false;
-  const LinkTarget t = resolve_link(app, pi, href);
+  const LinkTarget t = resolve_link(app, pi, href, rel);
   if (t.kind == LinkKind::None || t.kind == LinkKind::Anchor || t.url.empty())
     return false;
   const std::string page = page_address(xanatoo::parse_locator(t.url).base);
@@ -438,7 +439,8 @@ void update_visited_links(App& app, int pi) {
       vl.visited_gen == app.visited_gen && vl.buf == p.buf &&
       vl.glyphs.size() == p.layout.glyphs.size())
     return;
-  if (vl.visited_gen != app.visited_gen || vl.buf != p.buf) vl.by_href.clear();
+  if (vl.visited_gen != app.visited_gen || vl.buf != p.buf)
+    for (auto& cache : vl.by_href) cache.clear();
   vl.valid = true;
   vl.layout_gen = p.layout.generation;
   vl.visited_gen = app.visited_gen;
@@ -462,16 +464,21 @@ void update_visited_links(App& app, int pi) {
       last_auto = pg.auto_link;
       last = 0;
       const std::string* href = nullptr;
+      std::string_view rel;
       if (pg.auto_link > 0 && pg.auto_link <= p.layout.auto_links.size()) {
         href = &p.layout.auto_links[pg.auto_link - 1];
       } else {
         const xanatoo::Node& n = d.get(pg.node);
-        if (pg.span_index < n.spans.size()) href = &n.spans[pg.span_index].href;
+        if (pg.span_index < n.spans.size()) {
+          href = &n.spans[pg.span_index].href;
+          rel = n.spans[pg.span_index].rel;
+        }
       }
       if (href && !href->empty() && (*href)[0] != '#') {
-        auto it = vl.by_href.find(*href);
-        if (it == vl.by_href.end())
-          it = vl.by_href.emplace(*href, link_visited(app, pi, *href)).first;
+        auto& cache = vl.by_href[xanatoo::rel_has(rel, "external") ? 1 : 0];
+        auto it = cache.find(*href);
+        if (it == cache.end())
+          it = cache.emplace(*href, link_visited(app, pi, *href, rel)).first;
         last = it->second ? 1 : 0;
       }
     }
@@ -510,7 +517,7 @@ void update_playing_links(App& app, int pi) {
     const std::string& href = n.spans[pg.span_index].href;
     if (href.empty() || href[0] == '#') continue;
     // The address play_audio got for it: the base, a file: URL as its path.
-    const LinkTarget t = resolve_link(app, pi, href);
+    const LinkTarget t = resolve_link(app, pi, href, n.spans[pg.span_index].rel);
     if (t.kind == LinkKind::None || t.kind == LinkKind::Anchor || t.url.empty())
       continue;
     std::string target = xanatoo::parse_locator(t.url).base;
@@ -847,7 +854,8 @@ std::string link_base_url(App& app, int pi) {
   return app.gemini_current_url;
 }
 
-std::string prefer_native_view(App& app, int pi, const std::string& target) {
+static std::string prefer_native_view(App& app, int pi, const std::string& target,
+                                      std::string_view rel = {}) {
   if (!app.view_settings.native_views) return target;
   auto site = [](std::string host) {
     if (xanatoo::starts_with(host, "www.")) host.erase(0, 4);
@@ -856,7 +864,7 @@ std::string prefer_native_view(App& app, int pi, const std::string& target) {
   const std::string host = site(xanatoo::url_host(target));
   if (host.empty()) return target;
   xanatoo::Locator loc = xanatoo::parse_locator(target);
-  std::string native = xanatoo::preferred_native_url(loc.base);
+  std::string native = xanatoo::preferred_native_url(loc.base, rel);
   if (native.empty()) return target;
   // Reading that site's web pages (Native view switched to them): their
   // links stay on the web.
@@ -868,7 +876,8 @@ std::string prefer_native_view(App& app, int pi, const std::string& target) {
   return xanatoo::format_locator(loc);
 }
 
-LinkTarget resolve_link(App& app, int pi, const std::string& href) {
+LinkTarget resolve_link(App& app, int pi, const std::string& href,
+                        std::string_view rel) {
   LinkTarget t;
   Pane& p = app.panes[pi];
   if (auto dest = xanatoo::jump_to_href(doc_of(app, p), href)) {
@@ -899,7 +908,7 @@ LinkTarget resolve_link(App& app, int pi, const std::string& href) {
   }
   if (is_in_app_remote_url(abs)) {
     t.kind = LinkKind::Remote;
-    t.url = prefer_native_view(app, pi, abs);
+    t.url = prefer_native_view(app, pi, abs, rel);
     return t;
   }
   if (is_stored_revision_ref(xanatoo::parse_locator(abs).base)) {
@@ -935,6 +944,29 @@ LinkTarget resolve_link(App& app, int pi, const std::string& href) {
   t.kind = LinkKind::External;
   t.url = href;
   return t;
+}
+
+// Mouse and keyboard activation share the same routing after #anchors.
+void follow_page_link(App& app, const xanatoo::LinkHit& hit) {
+  const int pi = app.focus;
+  NavLink via{hit.href, {}, hit.node, hit.span_index};
+  std::string abs = hit.href;
+  const std::string base = link_base_url(app, pi);
+  if (!is_smallnet_url(abs) && !base.empty()) {
+    std::string resolved = resolve_smallnet_url(base, abs);
+    if (!resolved.empty()) abs = std::move(resolved);
+  }
+  if (is_in_app_remote_url(abs) || xanatoo::is_file_url(abs) ||
+      xanatoo::is_image_address(abs) ||
+      (xanatoo::is_playable_url(abs) && !is_inapp_doc_href(app, abs))) {
+    navigate_resolved(app, pi, prefer_native_view(app, pi, abs, hit.rel),
+                      true, std::move(via));
+  } else if (is_inapp_doc_href(app, abs)) {
+    navigate_to_url(app, resolve_doc_href(app, abs), true, std::move(via));
+  } else {
+    flash_status(app, "Opening " + hit.href);
+    xanatoo::open_external_url(hit.href);
+  }
 }
 
 // Buffer pane `pi` loads a new page into: its own (unsaved edits go to a
@@ -1068,7 +1100,8 @@ void open_image_in_tab(App& app, int pi, const std::string& address) {
 }
 
 BufferId open_link_in_tab(App& app, int pi, const std::string& href,
-                          bool inherit_history, bool defer_fetch) {
+                          bool inherit_history, bool defer_fetch,
+                          std::string_view rel) {
   // Generated pages (no file, not relative to the page): built right here.
   const std::string md = href == kAboutPage      ? about_page_markdown(app)
                          : href == kDraftsPage    ? drafts_page_markdown()
@@ -1079,7 +1112,7 @@ BufferId open_link_in_tab(App& app, int pi, const std::string& href,
     finish_open_tab(app, pi, bi, href, href, inherit_history);
     return bi;
   }
-  const LinkTarget t = resolve_link(app, pi, href);
+  const LinkTarget t = resolve_link(app, pi, href, rel);
   BufferId bi = kNoBuffer;
   switch (t.kind) {
     case LinkKind::None:
@@ -1304,18 +1337,21 @@ void refetch_page(App& app, int pi) {
 // Pipes and fragment are view state: only the base gets opened or fetched.
 bool navigate_pane(App& app, int pi, std::string target, bool record_history,
                    NavLink via, bool restoring_session) {
+  while (!target.empty() && (target.back() == ' ' || target.back() == '\t'))
+    target.pop_back();
+  // Back / Forward return to the form that was shown.
+  if (record_history) target = prefer_native_view(app, pi, target);
+  return navigate_resolved(app, pi, std::move(target), record_history,
+                           std::move(via), restoring_session);
+}
+
+bool navigate_resolved(App& app, int pi, std::string target, bool record_history,
+                       NavLink via, bool restoring_session) {
   std::optional<xanatoo::VisitKind> hint;
   std::swap(hint, app.visit_hint);  // only ever for this navigation
   const int64_t from = std::exchange(app.visit_from, 0);
   const bool resume = std::exchange(app.visit_resume, false);
-  const bool keep_web = std::exchange(app.keep_web_form, false);
-  while (!target.empty() && (target.back() == ' ' || target.back() == '\t'))
-    target.pop_back();
   if (target.empty()) return false;
-  // Back / Forward return to the form that was shown; Native view's switch
-  // to the web page is explicit.
-  if (record_history && !keep_web)
-    target = prefer_native_view(app, pi, target);
   // `twitter:` and the other empty schemes are not fetches. Open the live
   // home, or the service's guide, instead of a missing local file.
   if (std::string home = xanatoo::bare_service_address(target); !home.empty())
@@ -1684,7 +1720,7 @@ void activate_at_caret(App& app) {
           xanatoo::hit_test_link_ex(d, p.layout, cpos.x, cpos.y, p.scroll_y)) {
     const std::optional<std::string> href = hit->href;
     if (open_link_image(app, app.focus, *href)) return;
-    if (follow_link_split(app, app.focus, *href)) return;
+    if (follow_link_split(app, app.focus, *href, hit->rel)) return;
     if (auto dest = xanatoo::jump_to_href(d, *href)) {
       if (!split_browsing(app) &&
           navigate_anchor_link(app, app.focus, *href,
@@ -1700,24 +1736,7 @@ void activate_at_caret(App& app) {
       flash_status(app, "Followed " + *href);
       reset_blink(app);
     } else if (!href->empty() && (*href)[0] != '#') {
-      std::string abs = *href;
-      const std::string base = link_base_url(app, app.focus);
-      if (!is_smallnet_url(abs) && !base.empty()) {
-        std::string resolved = resolve_smallnet_url(base, abs);
-        if (!resolved.empty()) abs = resolved;
-      }
-      if (is_in_app_remote_url(abs) || xanatoo::is_file_url(abs) ||
-          xanatoo::is_image_address(abs) ||
-        (xanatoo::is_playable_url(abs) && !is_inapp_doc_href(app, abs))) {
-        navigate_to_url(app, std::move(abs), true,
-                        NavLink{*href, {}, hit->node, hit->span_index});
-      } else if (is_inapp_doc_href(app, abs)) {
-        navigate_to_url(app, resolve_doc_href(app, abs), true,
-                        NavLink{*href, {}, hit->node, hit->span_index});
-      } else {
-        xanatoo::open_external_url(*href);
-        flash_status(app, "Opening " + *href);
-      }
+      follow_page_link(app, *hit);
     }
   }
 }

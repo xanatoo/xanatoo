@@ -148,6 +148,7 @@ enum class UiCommand {
   OpenImageInTab,
   CopyText,        // arg = text for the clipboard (an address)
   OpenBookmarkInTab, // arg = bookmark address: new top-level tab
+  OpenContextLinkInTab,  // retain the clicked link’s relation
   OpenLinkInTab,   // arg = href of a link in the focused view: new tab
   OpenInView,      // arg = absolute address: open it in the focused view
   OpenLinkInTrail, // arg = href of a link in the focused view: Trail tiles
@@ -749,7 +750,7 @@ struct UiState {
   std::string context_link;       // right-clicked link target, if any
   std::string context_link_href;  // … as written in the page
   bool context_link_web = false;  // … and it is http(s): can be downloaded
-  std::string context_link_rel;   // "mention" / "tag" (social links), or ""
+  std::string context_link_rel;   // rel tokens on the clicked link
   std::string context_link_text;  // … its text: "@alice", "#tag"
   // The right-clicked passage's authors: one Author menu each.
   struct ContextAuthor {

@@ -245,6 +245,11 @@ mount. Relative document links and directory listings stay within the mount.
 `data_address_path` resolves an address for document I/O, and
 `DocBuffer::content_path` supplies the backing path for relative assets.
 Explicit filesystem paths still open through the normal file navigator.
+Link navigation carries the span's `rel` through `prefer_native_view`.
+An `external` token keeps the web form in the reader, including in new
+tabs and Trail previews. Use `navigate_resolved` for a destination whose
+form has already been chosen in the source pane.
+
 Back / Forward follow the tab (`DocBuffer::tab_nav`) or floating document
 window (`Pane::nav`). Use `view_nav` to get the trail for a view;
 `select_view_tab` restores its current entry when switching tabs.

@@ -592,7 +592,7 @@ void refresh_context_panel(App& app) {
   if (!app.hover.href.empty() && app.hover.link_pane >= 0 &&
       app.hover.link_pane < kMaxViews) {
     const int pi = app.hover.link_pane;
-    const LinkTarget t = resolve_link(app, pi, app.hover.href);
+    const LinkTarget t = resolve_link(app, pi, app.hover.href, app.hover.rel);
     app.context_can_jump = false;
     app.context_jump_pane = -1;
     app.context_jump_link = -1;

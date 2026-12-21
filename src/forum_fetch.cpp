@@ -618,7 +618,7 @@ std::string https_host(std::string_view url) {
 void xnotme_rewrite_links(Document& doc, std::string_view instance) {
   for (Node& n : doc.nodes) {
     for (InlineSpan& s : n.spans) {
-      if (s.kind != InlineKind::Link || s.href.empty() || s.rel == "external") continue;
+      if (s.kind != InlineKind::Link || s.href.empty() || rel_has(s.rel, "external")) continue;
       const std::string host = https_host(s.href);
       if (host != instance && host != "xnotme.com" && host != "www.xnotme.com" &&
           host != "x.com" && host != "www.x.com" && host != "mobile.x.com" &&

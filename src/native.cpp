@@ -286,7 +286,8 @@ std::string native_url_for(std::string_view url) {
   return native_form(url, /*any_lemmy_host=*/true);
 }
 
-std::string preferred_native_url(std::string_view url) {
+std::string preferred_native_url(std::string_view url, std::string_view rel) {
+  if (rel_has(rel, "external")) return {};
   return native_form(url, /*any_lemmy_host=*/false);
 }
 
@@ -375,7 +376,7 @@ void native_rewrite_links(Document& doc, std::string_view ref) {
   for (Node& n : doc.nodes)
     for (InlineSpan& s : n.spans) {
       if (s.kind != InlineKind::Link || s.href.empty() ||
-          s.rel == "external") continue;
+          rel_has(s.rel, "external")) continue;
       if (std::string r = to_ref(s.href); !r.empty()) s.href = std::move(r);
     }
 }

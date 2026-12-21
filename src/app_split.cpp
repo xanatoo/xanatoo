@@ -216,7 +216,7 @@ void show_entry(App& app, int pi, SplitHistoryEntry& e, bool& restore) {
 // is nothing to show yet (external link, missing file, fetch running).
 bool show_preview(App& app, const std::string& href) {
   SplitPreview& pv = app.split_preview;
-  const LinkTarget t = resolve_link(app, 0, href);
+  const LinkTarget t = resolve_link(app, 0, href, app.hover.rel);
   BufferId show = kNoBuffer;
   xanatoo::Caret dest{};
   bool has_dest = false;
@@ -268,6 +268,7 @@ bool show_preview(App& app, const std::string& href) {
   }
   pv.active = true;
   pv.shown = href;
+  pv.shown_rel = app.hover.rel;
   pv.shown_buf = show;
   if (has_dest)
     show_anchor(app, 1, show, dest);
@@ -304,7 +305,7 @@ void open_in_right(App& app, const LinkTarget& t, bool placeholder) {
                          t.url);
         buf(app, app.panes[1].buf).placeholder = true;
       }
-      navigate_pane(app, 1, t.url);
+      navigate_resolved(app, 1, t.url);
       break;
     case LinkKind::None:
     case LinkKind::External:
@@ -385,10 +386,11 @@ void enter_tile_trail(App& app) {
   app.needs_layout = true;
 }
 
-bool follow_link_split(App& app, int pi, const std::string& href) {
+bool follow_link_split(App& app, int pi, const std::string& href,
+                       std::string_view rel) {
   if (!split_browsing(app) || pi >= kCentreViews) return false;
   SplitPreview& pv = app.split_preview;
-  const LinkTarget t = resolve_link(app, pi, href);
+  const LinkTarget t = resolve_link(app, pi, href, rel);
   if (t.kind == LinkKind::None || t.kind == LinkKind::External) return false;
   SplitHistory& h = app.split_history;
   // The right page's history entry: remote pages are recorded when they
@@ -407,13 +409,14 @@ bool follow_link_split(App& app, int pi, const std::string& href) {
     seed_history(app);
     h.pending_href = href;
     const uint64_t gen0 = h.gen;
-    if (pv.active && pv.shown == href) {
+    if (pv.active && pv.shown == href && pv.shown_rel == rel) {
       commit_split_preview(app);
     } else {
       revert_split_preview(app);
       open_in_right(app, t, /*placeholder=*/false);
     }
     pv.shown = href;  // no fresh preview while the pointer stays on it
+    pv.shown_rel = rel;
     set_trail(app, href, t);
     record(gen0);
     focus_view(app, 0);
@@ -437,8 +440,9 @@ bool follow_link_split(App& app, int pi, const std::string& href) {
   return true;
 }
 
-void open_link_in_trail(App& app, int pi, const std::string& href) {
-  const LinkTarget t = resolve_link(app, pi, href);
+void open_link_in_trail(App& app, int pi, const std::string& href,
+                        std::string_view rel) {
+  const LinkTarget t = resolve_link(app, pi, href, rel);
   if (t.kind == LinkKind::None) return;
   if (t.kind == LinkKind::External) {
     open_link_in_tab(app, pi, href);  // leaves the app either way
@@ -454,7 +458,7 @@ void open_link_in_trail(App& app, int pi, const std::string& href) {
     app.split = false;  // re-check whether a suspended trail still matches
     enter_tile_trail(app);
   }
-  follow_link_split(app, pi, href);
+  follow_link_split(app, pi, href, rel);
 }
 
 void commit_split_preview(App& app) {
@@ -557,7 +561,7 @@ void update_split_preview(App& app) {
   }
   if (!want.empty()) {
     pv.off_since = 0;
-    if (want == pv.shown) return;
+    if (want == pv.shown && app.hover.rel == pv.shown_rel) return;
     const bool remote = is_in_app_remote_url(want) ||
                         xanatoo::is_gemini_url(link_base_url(app, 0));
     const Uint32 dwell = remote ? kRemotePreviewDwellMs : kPreviewDwellMs;

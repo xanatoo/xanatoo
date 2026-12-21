@@ -15,7 +15,6 @@
 
 #include "xanatoo/icalendar.hpp"
 #include "xanatoo/jats.hpp"
-#include "xanatoo/file_url.hpp"
 #include "xanatoo/app.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/code_highlight.hpp"
@@ -26,10 +25,6 @@
 #include "xanatoo/platform.hpp"
 #include "xanatoo/epub_import.hpp"
 #include "xanatoo/gemini.hpp"
-#include "xanatoo/gopher.hpp"
-#include "xanatoo/spartan.hpp"
-#include "xanatoo/nex.hpp"
-#include "xanatoo/finger.hpp"
 #include "xanatoo/lemmy.hpp"
 #include "xanatoo/nostr.hpp"
 #include "xanatoo/parse.hpp"
@@ -238,7 +233,7 @@ static bool follow_link_hit(App& app, const xanatoo::LinkHit& hit) {
   const bool ctrl_click = (SDL_GetModState() & KMOD_CTRL) != 0;
   if (!ctrl_click && open_link_image(app, app.focus, href)) return true;
   // Trail mode: first-tile links open in the second, then shift along.
-  if (!ctrl_click && follow_link_split(app, app.focus, href)) {
+  if (!ctrl_click && follow_link_split(app, app.focus, href, hit.rel)) {
     reset_blink(app);
     return true;
   }
@@ -282,37 +277,7 @@ static bool follow_link_hit(App& app, const xanatoo::LinkHit& hit) {
     reset_blink(app);
     return true;
   } else if (!href.empty() && (href)[0] != '#') {
-    std::string abs = href;
-    const std::string base = link_base_url(app, app.focus);
-    if (!(xanatoo::is_gemini_url(abs) || xanatoo::is_gopher_url(abs) ||
-          xanatoo::is_spartan_url(abs) || xanatoo::is_nex_url(abs) ||
-          xanatoo::is_finger_url(abs)) && !base.empty()) {
-      std::string resolved;
-      if (xanatoo::is_gemini_url(base))
-        resolved = xanatoo::resolve_gemini_url(base, abs);
-      else if (xanatoo::is_gopher_url(base))
-        resolved = xanatoo::resolve_gopher_url(base, abs);
-      else if (xanatoo::is_spartan_url(base))
-        resolved = xanatoo::resolve_spartan_url(base, abs);
-      else if (xanatoo::is_nex_url(base))
-        resolved = xanatoo::resolve_nex_url(base, abs);
-      if (!resolved.empty()) abs = resolved;
-    }
-    if (is_in_app_remote_url(abs) || xanatoo::is_file_url(abs) ||
-        xanatoo::is_image_address(abs) ||
-        (xanatoo::is_playable_url(abs) && !is_inapp_doc_href(app, abs))) {
-      navigate_to_url(app, std::move(abs), true,
-                      NavLink{href, {}, hit.node, hit.span_index});
-      return true;
-    }
-    if (is_inapp_doc_href(app, abs)) {
-      navigate_to_url(app, resolve_doc_href(app, abs), true,
-                      NavLink{href, {}, hit.node, hit.span_index});
-      return true;
-    }
-    flash_status(app, "Opening " + href);
-    std::cout << "Opening external link: " << href << "\n";
-    xanatoo::open_external_url(href);
+    follow_page_link(app, hit);
     return true;
   }
   return false;
@@ -755,12 +720,12 @@ static void mouse_middle_down(App& app, SDL_Event& ev, bool imgui_mouse) {
       if (in_footnote_overlay(app, pi, lx, my)) {
         if (auto hit = footnote_overlay_link(app, pi, lx, my);
             hit && !hit->href.empty())
-          open_link_in_tab(app, pi, hit->href);
+          open_link_in_tab(app, pi, hit->href, true, false, hit->rel);
         return;
       }
-      if (auto href = xanatoo::hit_test_link(doc_of(app, lp), lp.layout, lx,
+      if (auto hit = xanatoo::hit_test_link_ex(doc_of(app, lp), lp.layout, lx,
                                              my, lp.scroll_y)) {
-        open_link_in_tab(app, pi, *href);
+        open_link_in_tab(app, pi, hit->href, true, false, hit->rel);
         return;
       }
     }
@@ -921,15 +886,15 @@ void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
           hit && !hit->href.empty() &&
           (in_strip ||
            doc_of(app, p).get(hit->node).kind != xanatoo::NodeKind::Stretch)) {
-        const LinkTarget t = resolve_link(app, app.focus, hit->href);
+        const LinkTarget t = resolve_link(app, app.focus, hit->href, hit->rel);
         app.context_link_href = hit->href;
+        app.context_link_rel = hit->rel;
         const xanatoo::Document& hd = doc_of(app, p);
         for (std::string_view rel : {xanatoo::kRelMention, xanatoo::kRelTag})
           if (!in_strip && xanatoo::rel_has(hit->rel, rel) &&
               hd.get(hit->node).spans.size() > hit->span_index) {
             std::string_view text = hd.get(hit->node).spans[hit->span_index].text;
             xanatoo::trim_ascii(text);
-            app.context_link_rel = std::string(rel);
             app.context_link_text = std::string(text);
             break;
           }

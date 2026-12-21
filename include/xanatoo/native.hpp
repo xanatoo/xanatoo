@@ -43,7 +43,8 @@ std::string native_url_for(std::string_view url);
 // The native form a followed link or typed web address opens as, unless
 // native views are off (ViewSettings::native_views): native_url_for, but
 // Lemmy paths only on instances in the Lemmy directory.
-std::string preferred_native_url(std::string_view url);
+// An explicit rel=external link keeps the web form.
+std::string preferred_native_url(std::string_view url, std::string_view rel = {});
 
 // The other view of the same page: web URL → native ref, ref → web URL.
 // "" when the page has only one form.

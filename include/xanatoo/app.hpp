@@ -452,7 +452,8 @@ struct VisitedLinks {
   // Answers per href as written, for this buffer and visited_gen (a new
   // layout band asks again for the same links).
   BufferId buf = kNoBuffer;
-  std::unordered_map<std::string, bool> by_href;
+  // Ordinary and rel=external links can resolve to different pages.
+  std::unordered_map<std::string, bool> by_href[2];
 };
 
 struct AnnotationMark {
@@ -1387,6 +1388,7 @@ struct PagePanel {
 struct SplitPreview {
   bool active = false;      // right pane currently shows a preview
   std::string shown;        // href previewed (or just committed)
+  std::string shown_rel;    // the same href can also have a web-only link
   std::string hover;        // href under the pointer (left pane), "" = none
   Uint32 hover_since = 0;
   Uint32 off_since = 0;     // pointer left the link (grace period start)
@@ -1922,9 +1924,6 @@ struct App {
   // With `visit_from`: the view returns to that visit (it becomes the
   // current entry's visit) instead of recording a new one.
   bool visit_resume = false;
-  // The next navigate_pane opens a web address as it is, not in its native
-  // form (prefer_native_view): set by Native view switching to the web page.
-  bool keep_web_form = false;
   // Page snapshot (snapshot.hpp id) the next remote page load shows instead
   // of the live page: set right before navigate_to_url by Back / Forward
   // and the History panel, taken by start_fetch (find_cached_page only
@@ -2124,9 +2123,9 @@ struct App {
   std::string context_link;
   std::string context_link_href;  // as written in the page (new tab)
   bool context_link_web = false;
+  std::string context_link_rel;
   // A mention / hashtag link (rel, types.hpp kRel*): its text as shown,
   // "@alice.example" / "#tag", for Copy Handle / Copy Hashtag.
-  std::string context_link_rel;
   std::string context_link_text;
   // The right-clicked passage's authors (attribution_of) for the Author
   // menus, the node whose byline named them, and how many passages of the
@@ -3048,17 +3047,19 @@ struct LinkTarget {
   std::string fragment;  // Doc: "#heading" (may be empty)
   xanatoo::Caret dest{};  // Anchor: target in the pane's own document
 };
-LinkTarget resolve_link(App& app, int pi, const std::string& href);
-// `target` in its native form (wikipedia:, hn:, reddit:, …) when it is a web
-// page with one, native views are on (ViewSettings::native_views) and pane
-// `pi` is not showing a web page of the same site; else `target` unchanged.
-// Links and typed addresses go through here; Back / Forward and Native
-// view's switch to the web page (App::keep_web_form) do not.
-std::string prefer_native_view(App& app, int pi, const std::string& target);
+LinkTarget resolve_link(App& app, int pi, const std::string& href,
+                        std::string_view rel = {});
+// Open an already resolved target, e.g. in Trail or from the view toggle.
+// Do not choose the native form a second time in the destination pane.
+bool navigate_resolved(App& app, int pi, std::string target,
+                       bool record_history = true, NavLink via = {},
+                       bool restoring_session = false);
+void follow_page_link(App& app, const xanatoo::LinkHit& hit);
 // Middle click: open `href` (in pane `pi`) in a new tab right after the
 // current one; the view stays. Anchors into the page itself just jump.
 BufferId open_link_in_tab(App& app, int pi, const std::string& href,
-                          bool inherit_history = true, bool defer_fetch = false);
+                          bool inherit_history = true, bool defer_fetch = false,
+                          std::string_view rel = {});
 void open_image_in_tab(App& app, int pi, const std::string& address);
 NavHistory& view_nav(App& app, int pi);
 void select_view_tab(App& app, int pi, BufferId id);
@@ -3371,10 +3372,12 @@ bool split_browsing(const App& app);
 void enter_tile_trail(App& app);  // resume matching trail, or seed anew
 // Follow `href` clicked in pane `pi` the split-browsing way. False = not
 // handled (caller falls back to single-pane behaviour).
-bool follow_link_split(App& app, int pi, const std::string& href);
+bool follow_link_split(App& app, int pi, const std::string& href,
+                       std::string_view rel);
 // Context menu: show the page of pane `pi` in Trail with `href` opened
 // beside it (enters Trail first; a non-centre view moves to the left tile).
-void open_link_in_trail(App& app, int pi, const std::string& href);
+void open_link_in_trail(App& app, int pi, const std::string& href,
+                        std::string_view rel);
 // Per frame: dwell-timed hover previews for links in the left pane.
 void update_split_preview(App& app);
 // The previewed page stays (a click / scroll in the right pane).

@@ -88,12 +88,16 @@ rel values are dropped), Reddit `reddit_mark_users`. Context menu:
   `resolve_link` (clicks, middle-click tabs, split view) and
   `navigate_pane` (typed addresses, bookmarks, startup). Not rerouted:
   Back / Forward (`record_history` false), the Native view toggle's switch
-  to the web page (`App::keep_web_form`), links on a web page of the same
+  to the web page, links marked `rel=external`, links on a web page of the same
   site (www. ignored) — the user chose the HTML there — and everything
   when `ViewSettings::native_views` is off (Preferences, `native_views`
   in view.conf). `preferred_native_url` is `native_url_for` with Lemmy
   only on hosts in the Lemmy directory (`lemmy_directory_has_instance`):
   its `/post/N` / `/c/x` test matches any site.
+- `rel=external` preserves an ordinary web URL through both import and
+  navigation. The separate `external:` prefix opens the system browser.
+  `navigate_resolved` opens an already chosen form (including the Native
+  view toggle and Trail targets) without repeating the choice.
 - Links inside native views stay native: `native_rewrite_links` (HN,
   Reddit) or refs emitted by `lemmy.cpp`.
 

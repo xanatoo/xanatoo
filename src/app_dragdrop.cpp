@@ -39,7 +39,7 @@ std::string link_text(App& app, Pane& p, const xanatoo::LinkHit& hit) {
 xanatoo::DragPayload link_payload(App& app, int pi,
                                   const xanatoo::LinkHit& hit) {
   Pane& p = app.panes[pi];
-  const LinkTarget t = resolve_link(app, pi, hit.href);
+  const LinkTarget t = resolve_link(app, pi, hit.href, hit.rel);
   std::string address, url;
   switch (t.kind) {
     case LinkKind::Anchor: {

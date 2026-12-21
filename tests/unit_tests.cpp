@@ -1168,6 +1168,11 @@ void test_preferred_native_url() {
             "lemmy:blog.example.org/post/123");
   EXPECT_EQ(preferred_native_url("https://example.org/about"), "");
   EXPECT_EQ(preferred_native_url("hn:item?id=1"), "");
+  const std::string profile = "https://news.ycombinator.com/user?id=pg";
+  EXPECT_EQ(preferred_native_url(profile, "author"), "hn:user?id=pg");
+  EXPECT_EQ(preferred_native_url(profile, "external"), "");
+  EXPECT_EQ(preferred_native_url(profile, "nofollow external"), "");
+  EXPECT_EQ(preferred_native_url(profile, "nonexternal"), "hn:user?id=pg");
 }
 
 void test_mastodon_reader() {

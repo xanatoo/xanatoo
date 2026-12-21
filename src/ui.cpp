@@ -5605,7 +5605,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     }
     if (!state.context_link.empty()) {
       if (ImGui::MenuItem("Open Link in New Tab")) {
-        cmd = UiCommand::OpenLinkInTab;
+        cmd = UiCommand::OpenContextLinkInTab;
         result.arg = state.context_link_href;
       }
       if (ImGui::MenuItem("Open Link in Trail View")) {
@@ -5617,7 +5617,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
         result.arg = state.context_link;
       }
       if (!state.context_link_text.empty() &&
-          ImGui::MenuItem(state.context_link_rel == "tag" ? "Copy Hashtag"
+          ImGui::MenuItem(rel_has(state.context_link_rel, "tag") ? "Copy Hashtag"
                                                           : "Copy Handle")) {
         cmd = UiCommand::CopyText;
         result.arg = state.context_link_text;

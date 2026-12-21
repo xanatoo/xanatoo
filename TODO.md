@@ -1,5 +1,13 @@
 # TODO — xanatoo
 
+## Status (2026-12-21) — Hacker News profiles
+
+- Native view selection now respects `rel=external` after import, including
+  new tabs and Trail. The HN profile link keeps its HTTPS address.
+  `xanatoo_tests` passed 19802 checks.
+- Next, add paged submissions and comments to HN profiles. Keep the Firebase
+  profile usable when the activity search is unavailable.
+
 ## Status (2026-12-20) — Wikipedia language menu
 
 - A Wikipedia service strip has a language combo after the name. It lists

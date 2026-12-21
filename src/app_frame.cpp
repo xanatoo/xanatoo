@@ -1567,9 +1567,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       if (other.empty()) {
         flash_status(app, "No native view for this page");
       } else {
-        app.keep_web_form = true;
-        navigate_to_url(app, other);
-        app.keep_web_form = false;
+        navigate_resolved(app, app.focus, other);
       }
       break;
     }
@@ -2631,6 +2629,10 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         app.visit_hint.reset();
       }
       break;
+    case C::OpenContextLinkInTab:
+      if (!arg.empty()) open_link_in_tab(app, app.focus, arg, true, false,
+                                         app.context_link_rel);
+      break;
     case C::OpenLinkInTab:
       if (!arg.empty()) open_link_in_tab(app, app.focus, arg);
       break;
@@ -2641,7 +2643,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       }
       break;
     case C::OpenLinkInTrail:
-      if (!arg.empty()) open_link_in_trail(app, app.focus, arg);
+      if (!arg.empty()) open_link_in_trail(app, app.focus, arg, app.context_link_rel);
       break;
     case C::DownloadUrl:
       if (!arg.empty()) start_download(app, arg);
