@@ -950,7 +950,7 @@ void select_context_block(App& app, size_t index) {
   }
   pane.sel = range;
   focus_view(app, pi);
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
   reset_blink(app);
 }
 

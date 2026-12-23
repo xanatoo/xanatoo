@@ -1301,8 +1301,8 @@ Ogg Vorbis / WAV keep the built-in path above (also where a backend exists).
   `MediaPart::Video` (click play / pause, double click fullscreen,
   right-click the menu to show them again). Sound-only files and fullscreen
   show the controls as usual; the flag stays for the next video.
-- Keys in the panel: with `KeyFocus::Panel` on `WindowRole::Media`,
-  `media_panel_key` (in `on_keydown`, before `panel_key_unused`) gives the
+- Keys in the panel: with `App::key_window` on `WindowRole::Media`,
+  `media_panel_key` (called by `panel_key`) gives the
   same `player_key`s (F enters fullscreen, Esc does not) and eats their
   text input; other keys go on to the document, which takes the focus.
 - Frame steps (`audio_step_frame`): pause, then seek a quarter picture

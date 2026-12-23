@@ -441,7 +441,7 @@ const char* gallery_help_key(App& app, int pi, int x, int y) {
 bool gallery_pointer_down(App& app, int pi, int x, int y, int button) {
   if (button == SDL_BUTTON_LEFT && pi >= 0 && grid_up_at(app, x, y) == pi) {
     focus_view(app, pi);
-    app.key_focus = KeyFocus::Document;
+    focus_document(app);
     gallery_up(app, pi);
     return true;
   }
@@ -449,7 +449,7 @@ bool gallery_pointer_down(App& app, int pi, int x, int y, int button) {
       !in_rect(view_rect(app.panes[pi]), x, y))
     return false;
   focus_view(app, pi);
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
   if (button != SDL_BUTTON_LEFT) return true;
   GalleryView& gv = app.panes[pi].gallery;
   switch (zone_at(app, app.panes[pi], x, y)) {

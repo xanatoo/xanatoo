@@ -738,7 +738,6 @@ inline int float_control_w(const FloatWindow& w) {
 // Client rect of a floating window: the sunken well under the title minus
 // its bevel. Left inset only; the right edge is flush so the scrollbar sits
 // on the frame; the bottom strip is the grip row.
-inline constexpr int client_scrollbar_width = 12;
 
 inline std::tuple<int, int, int, int> window_client_rect(
     const FloatWindow& w, bool reserve_left_scrollbar = true) {
@@ -747,7 +746,7 @@ inline std::tuple<int, int, int, int> window_client_rect(
   const int left_scroll = reserve_left_scrollbar && w.dock == Dock::Left &&
                                   w.role != WindowRole::Document &&
                                   w.role != WindowRole::Media && w.role != WindowRole::Speech
-                              ? client_scrollbar_width : 0;
+                              ? kSbW : 0;
   return {w.x + 4 + lp + left_scroll, w.y + th + 5,
           w.w - 8 - lp - 1 - left_scroll,
           w.h - th - 4 - help_grip_h - 2};
@@ -1443,13 +1442,9 @@ struct StatusLine {
   StatusTone tone = StatusTone::Hint;
 };
 
-// Who receives plain keys (arrows, Enter, digits). Panels only while open;
-// see panel_has_keys(). Status prompts / minibuffer take precedence anyway.
-// Panel: a panel without native keys of its own (embedded ImGui panels, Help,
-// Downloads) is the active window; which one is App::panel_focus.
-enum class KeyFocus : uint8_t {
-  Document, Outline, Backlinks, Sitemap, Page, History, Revisions, Styles, Context, StyleManager, Panel
-};
+// Who gets a key event (key_owner): a status-bar prompt, an ImGui text field /
+// menu / dialog, the panel `App::key_window`, or the focused view.
+enum class KeyOwner : uint8_t { Prompt, Ui, Panel, Document };
 
 // The single active status-bar prompt (at most one at a time).
 enum class PromptKind : uint8_t {
@@ -1747,9 +1742,9 @@ struct App {
   Pane panes[kMaxViews];
   int focus = 0;         // view with the caret (any slot)
   int centre_focus = 0;  // last focused centre slot (tabs, closing windows)
-  KeyFocus key_focus = KeyFocus::Document;
-  // The panel meant by KeyFocus::Panel (ignored for any other key_focus).
-  WindowRole panel_focus = WindowRole::Document;
+  // The panel with the keyboard, Document = the focused view (app_focus.cpp).
+  WindowRole key_window = WindowRole::Document;
+  unsigned key_field = 0;  // active ImGui text field at the last sync_focus
   // A panel consumed a printable key (e.g. history '/'): drop the TEXTINPUT
   // SDL sends right after it so the digit is not typed into the document.
   bool eat_text_input = false;
@@ -2663,42 +2658,27 @@ struct OutlineRowGeom {
 };
 OutlineRowGeom outline_row_geom(App& app, int level);
 
-// ---- prompts ----
-// ---- prompts ----
-// True when `panel` is open and has keyboard focus (a closed panel never
-// does, so closing needs no focus bookkeeping).
-inline bool panel_has_keys(const App& app, KeyFocus panel) {
-  if (app.key_focus != panel) return false;
-  switch (panel) {
-    case KeyFocus::Outline:
-      return app.outline_mode;
-    case KeyFocus::Backlinks:
-      return app.backlinks_mode;
-    case KeyFocus::Sitemap:
-      return app.sitemap.shown;
-    case KeyFocus::Page:
-      return app.page.shown;
-    case KeyFocus::History:
-      return app.history_panel_open;
-    case KeyFocus::Revisions:
-      return app.revision_panel_open && !float_shaded(app.revision_win);
-    case KeyFocus::Styles:
-      return app.styles_panel_open;
-    case KeyFocus::StyleManager:
-      return app.styles_manager_panel_open;
-    case KeyFocus::Context:
-      return app.context_panel_open;
-    default:
-      return true;
-  }
-}
+// ---- keyboard focus (app_focus.cpp) ----
+// The window of panel `role` while it is open, else null (Document: null).
+FloatWindow* open_panel(App& app, WindowRole role);
+// `role` has the keyboard. Never true for a closed, rolled-up or hidden
+// panel, so closing one needs no focus bookkeeping.
+bool panel_has_keys(const App& app, WindowRole role);
+bool document_has_keys(const App& app);
+void focus_document(App& app);
+// Give the keyboard to panel `role` and bring it to the front.
+void focus_panel(App& app, WindowRole role);
+KeyOwner key_owner(const App& app);
+// Panel `role` has an ImGui body (which then scrolls and takes keys itself).
+bool panel_is_imgui(const App& app, WindowRole role);
+// A press at (x, y): true when ImGui has a window there, which was given the
+// focus if it is a panel's body. False: any active text field was let go.
+bool focus_at(App& app, int x, int y);
+// Once per frame, after the widgets: bring App::key_window and ImGui's
+// active text field back together.
+void sync_focus(App& app);
 
-// Give KeyFocus::Panel to `role` (a panel without native keys), e.g. on open.
-inline void focus_panel(App& app, WindowRole role) {
-  app.key_focus = KeyFocus::Panel;
-  app.panel_focus = role;
-}
-
+// ---- prompts ----
 inline bool prompt_active(const App& app) {
   return app.prompt.kind != PromptKind::None;
 }
@@ -2782,7 +2762,7 @@ void note_program_selection(App& app);
 // Left-button press / drag / release at window point (x, y); the mouse
 // handlers and touch taps share these (app_events.cpp).
 void tile_split_press(App& app, int x, int y);
-void pointer_left_down(App& app, int x, int y, bool imgui_mouse);
+void pointer_left_down(App& app, int x, int y);
 void pointer_motion(App& app, int x, int y, bool imgui_mouse);
 void pointer_left_up(App& app, int x, int y);
 // Right press: the context menu of what lies at (x, y); touch long press too.
@@ -3436,10 +3416,8 @@ void toggle_maximize(App& app, FloatWindow& w);
 // (or, for a band whose panels are all rolled up, the panes) take the room.
 // No-op for free and maximized windows.
 void toggle_shade(App& app, FloatWindow& w);
-// The keyboard focus a click on `w` gives (Panel for roles without keys of
-// their own, Document for document windows).
-KeyFocus float_key_focus(const FloatWindow& w);
-// Make `w` the active window (a rolled-up panel gives focus to the document).
+// Make `w` the active window (a rolled-up one gives focus to the document).
+// Raises panels; document windows are raised with raise_soft.
 void focus_float(App& app, const FloatWindow& w);
 // `w` is the active window: its title bar is drawn lit. At most one is.
 bool float_active(const App& app, const FloatWindow& w);

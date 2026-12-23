@@ -392,7 +392,7 @@ void revision_compare_action(App& app, std::string_view action) {
     select_view_tab(app, pi, id);
   }
   focus_view(app, 0);
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
   app.revision_compare_base.clear();
   refresh_diff(app);
   app.needs_layout = true;
@@ -403,7 +403,7 @@ void revision_compare_action(App& app, std::string_view action) {
 bool revision_panel_key(App& app, SDL_Keycode key) {
   switch (key) {
     case SDLK_ESCAPE:
-      app.key_focus = KeyFocus::Document;
+      focus_document(app);
       return true;
     case SDLK_UP: case SDLK_DOWN:
     case SDLK_LEFT: case SDLK_RIGHT:

@@ -495,9 +495,8 @@ StatusLine compute_status(App& app) {
         "Focus section — body shows one section · outline picks target · "
         "Ctrl+Alt+F off";
     tone = StatusTone::Info;
-  } else if (panel_has_keys(app, KeyFocus::Outline)) {
-    label = "Outline — ↑/↓ · ←/→ fold · Enter jump · Esc close · "
-            "typing returns to the text";
+  } else if (panel_has_keys(app, WindowRole::Outline)) {
+    label = "Outline — ↑/↓ · ←/→ fold · Enter jump · Esc close";
     tone = StatusTone::Info;
   } else if (app.hover.col_gap) {
     label = "Column gutter — drag to adjust relative widths";

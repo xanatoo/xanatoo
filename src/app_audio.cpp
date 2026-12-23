@@ -2141,7 +2141,6 @@ void toggle_media_panel(App& app) {
 }
 
 void close_media_panel(App& app) {
-  if (float_active(app, app.media_win)) app.key_focus = KeyFocus::Document;
   app.media_panel_open = false;
   if (app.speech.sentences.empty()) audio_stop(app);
 }
@@ -2156,7 +2155,6 @@ void toggle_speech_panel(App& app) {
 }
 
 void close_speech_panel(App& app) {
-  if (float_active(app, app.speech_win)) app.key_focus = KeyFocus::Document;
   app.speech_panel_open = false;
   app.speech_volume_drag = false;
   if (app.media_menu.speech_voices) app.media_menu.speech_voices->cancel.store(true);
@@ -3005,12 +3003,11 @@ bool fullscreen_key(App& app, const SDL_Event& ev) {
 }  // namespace
 
 bool media_panel_key(App& app, const SDL_Event& ev) {
-  if (app.media_full.on || app.key_focus != KeyFocus::Panel) return false;
+  if (app.media_full.on) return false;
   const auto key = xanatoo::sdl::keycode(ev);
   const auto mod = xanatoo::sdl::keymod(ev);
-  if (app.panel_focus == WindowRole::Speech) {
-    if (!app.speech_panel_open || float_shaded(app.speech_win) ||
-        (mod & (KMOD_CTRL | KMOD_ALT))) return false;
+  if (panel_has_keys(app, WindowRole::Speech)) {
+    if (mod & (KMOD_CTRL | KMOD_ALT)) return false;
     const double step = (mod & KMOD_SHIFT) ? 60 : 10;
     const float volume = app.speech_volume;
     switch (key) {
@@ -3025,8 +3022,8 @@ bool media_panel_key(App& app, const SDL_Event& ev) {
       default: return false;
     }
   } else {
-    if (app.panel_focus != WindowRole::Media || !app.media_panel_open ||
-        float_shaded(app.media_win) || !app.speech.sentences.empty()) return false;
+    if (!panel_has_keys(app, WindowRole::Media) ||
+        !app.speech.sentences.empty()) return false;
     if (!player_key(app, key, mod)) return false;
   }
   app.eat_text_input = true;  // Space / ',' / '.' type nothing

@@ -1023,6 +1023,12 @@ struct UiFrameResult {
   int tear_x = 0, tear_y = 0, tear_w = 0, tear_h = 0;
 };
 
+// The active ImGui text field (Ui::text_field).
+struct UiTextField {
+  unsigned id = 0;
+  UiPanelLayer layer = UiPanelLayer::Chrome;
+};
+
 class Ui {
 public:
   Ui() = default;
@@ -1038,8 +1044,23 @@ public:
 
   void process_event(const SDL_Event& ev);
 
+  // A text field, menu, dialog or held widget takes the keys, or a press that
+  // ImGui has not looked at yet landed on one of its windows.
   bool want_capture_keyboard() const;
   bool want_capture_mouse() const;
+  // A mouse button is down that was pressed on one of ImGui's windows.
+  bool drags_mouse() const;
+  // The active text field (id 0: none) and the panel body it is in; a
+  // field in a panel's popup counts as the panel's.
+  UiTextField text_field() const;
+  // Keyboard navigation in the body of `layer`, unless something in ImGui
+  // already has the keys.
+  void focus_panel_window(UiPanelLayer layer);
+  // No focus ring on a widget while the keys go elsewhere.
+  void hide_nav_cursor();
+  // Keeps a key or text event while a requested text field (focus_url_bar,
+  // focus_search, a new reply) is not active yet; it is typed there then.
+  bool hold_key_event(const SDL_Event& ev);
   // An ImGui popup (menu) is open.
   bool popup_open() const;
   // True when ImGui chrome (any window from the last frame, or an open popup)
@@ -1121,6 +1142,7 @@ public:
 
   UiFrameResult begin_frame(const UiState& state);
   // A text field of the find bar has the keys.
+  bool dialog_focused() const { return dialog_focused_; }
   bool find_field_active() const { return find_field_active_; }
   // The address field has the keys (last drawn frame).
   bool url_field_active() const { return url_field_active_; }
@@ -1208,6 +1230,17 @@ private:
   bool url_suggestions_open_ = false;
   bool url_suggestions_dismissed_ = false;  // Esc until next focus/edit
   bool url_field_active_ = false;
+  // Typing that waits for a requested field (hold_key_event).
+  struct HeldKey {
+    SDL_Event ev{};
+    std::string text;
+  };
+  std::vector<HeldKey> held_keys_;
+  int field_wait_ = 0;        // frames left for the field to become active
+  bool press_pending_ = false;  // a press ImGui has not processed yet
+  bool dialog_focused_ = false;
+  std::vector<UiPanelLayer> panel_order_;
+  void finish_field_wait();
   bool page_drag_sent_ = false;  // this press already started a page drag
   int url_suggestion_selected_ = -1;  // no suggestion: Enter uses typed URL
   std::string url_suggestion_query_;

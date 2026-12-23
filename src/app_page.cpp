@@ -326,11 +326,9 @@ void toggle_page_panel(App& app) {
   if (app.page.shown) {
     if (directory_ready(app.page) && !app.page.directory_load->error.empty())
       app.page.directory_ref.clear();
-    app.key_focus = KeyFocus::Page;
+    focus_panel(app, WindowRole::Page);
     app.pg.scroll = 0.f;
     app.page.sel = 0;
-  } else if (app.key_focus == KeyFocus::Page) {
-    app.key_focus = KeyFocus::Document;
   }
   // update_page_panel relayouts the panes for the changed chrome.
 }
@@ -414,7 +412,7 @@ void draw_page_panel(App& app) {
   xanatoo::Font& font = app.ui_font;
   xanatoo::Font& bold =
       app.ui_font_bold.loaded() ? app.ui_font_bold : app.ui_font;
-  const bool keys = panel_has_keys(app, KeyFocus::Page);
+  const bool keys = panel_has_keys(app, WindowRole::Page);
   if (!draw_floating_frame(app, w, "Page Navigation", float_active(app, w))) return;
 
   auto [cx, cy, cw, ch] = page_client_rect(app);

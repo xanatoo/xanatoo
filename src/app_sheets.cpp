@@ -706,7 +706,7 @@ bool sheet_pointer_down(App& app, int pi, int x, int y) {
   SheetView& sv = p.sheets;
   if (!sv.on || !inside(content_rect(p), x, y)) return false;
   focus_view(app, pi);
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
   sv.drag = true;
   sv.dragged = false;
   sv.drag_x = sv.press_x = x;

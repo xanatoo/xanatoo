@@ -147,6 +147,26 @@ int main() {
     ImGui::Render();
   }
 
+  // A text field in a panel's popup belongs to the panel (Ui::text_field).
+  for (int frame = 0; frame < 4; ++frame) {
+    static char text[16] = "";
+    if (frame == 0) io.AddMouseButtonEvent(ImGuiMouseButton_Left, false);
+    ImGui::NewFrame();
+    ImGui::Begin("##bookmarks_panel_body");
+    if (frame == 0) ImGui::OpenPopup("filter");
+    if (ImGui::BeginPopup("filter")) {
+      if (frame == 1) ImGui::SetKeyboardFocusHere();
+      ImGui::InputText("##field", text, sizeof text);
+      ImGui::EndPopup();
+    }
+    ImGui::End();
+    ImGui::Render();
+  }
+  const ImGuiWindow* field = GImGui->ActiveIdWindow;
+  assert(field && GImGui->InputTextState.ID == GImGui->ActiveId);
+  assert(xanatoo::ui_panel_layer(field->RootWindowPopupTree->Name) ==
+         xanatoo::UiPanelLayer::Bookmarks);
+
   ImGui::DestroyContext();
   ImGui::CreateContext();
   ImGuiIO& field_io = ImGui::GetIO();

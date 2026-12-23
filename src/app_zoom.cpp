@@ -158,10 +158,9 @@ xanatoo::FontSet& panel_fonts(App& app, ZoomTarget t) {
 }
 
 ZoomTarget zoom_key_target(const App& app) {
-  if (panel_has_keys(app, KeyFocus::Context)) return ZoomTarget::Context;
-  if (app.key_focus == KeyFocus::Panel &&
-      ((app.help_mode && app.panel_focus == WindowRole::Help) ||
-       (app.hover_help.open && app.panel_focus == WindowRole::HoverHelp)))
+  if (panel_has_keys(app, WindowRole::Context)) return ZoomTarget::Context;
+  if (panel_has_keys(app, WindowRole::Help) ||
+      panel_has_keys(app, WindowRole::HoverHelp))
     return ZoomTarget::Help;
   return ZoomTarget::View;
 }

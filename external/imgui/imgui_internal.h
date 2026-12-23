@@ -3432,6 +3432,9 @@ namespace ImGui
     IMGUI_API bool          CloseButton(ImGuiID id, const ImVec2& pos);
     IMGUI_API bool          CollapseButton(ImGuiID id, const ImVec2& pos);
     IMGUI_API void          Scrollbar(ImGuiAxis axis);
+    // xanatoo: when set, paints every scrollbar (trough and grab) instead of the flat default.
+    typedef void (*ScrollbarPaintFn)(ImDrawList* draw, const ImRect& trough, const ImRect& grab, ImGuiAxis axis, bool hovered, bool held);
+    extern IMGUI_API ScrollbarPaintFn ScrollbarPaint;
     IMGUI_API bool          ScrollbarEx(const ImRect& bb, ImGuiID id, ImGuiAxis axis, ImS64* p_scroll_v, ImS64 avail_v, ImS64 contents_v, ImDrawFlags draw_rounding_flags = 0);
     IMGUI_API ImRect        GetWindowScrollbarRect(ImGuiWindow* window, ImGuiAxis axis);
     IMGUI_API ImGuiID       GetWindowScrollbarID(ImGuiWindow* window, ImGuiAxis axis);

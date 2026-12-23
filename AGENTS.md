@@ -96,8 +96,10 @@ behaviour is free functions ("systems") taking `App&`.
   (foreign content is read-only).
 - Prompts: one `App::prompt`, via `open_prompt` / `close_prompt` /
   `commit_prompt`.
-- Key focus: panels take plain keys only while `panel_has_keys(app, …)`;
-  the lit title bar is `float_active(app, w)`, never a constant.
+- Key focus: change it only with `focus_document` / `focus_panel` /
+  `focus_float`; route keys by `key_owner(app)`. A focused panel keeps plain
+  keys, they never fall through to the page. The lit title bar is
+  `float_active(app, w)`, never a constant.
 - Windows: set `FloatWindow::dock` only through the dock helpers (no
   per-panel "docked" flag); test `float_shaded(w)`; draw no client content
   when `draw_floating_frame` returns false.

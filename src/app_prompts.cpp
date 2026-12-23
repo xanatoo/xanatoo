@@ -214,7 +214,7 @@ void open_search(App& app, bool replace, bool focus) {
     pr.pending = !app.ui.find_field_active();
     pr.fresh = true;
     ++app.find_focus_seq;
-    app.key_focus = KeyFocus::Document;
+    focus_document(app);
   }
   reset_blink(app);
 }

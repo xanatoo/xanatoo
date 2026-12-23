@@ -378,7 +378,7 @@ void draw_history_panel(App& app) {
     title += " \xE2\x80\x94 \xE2\x80\x9C" + f + "\xE2\x80\x9D";
   const SDL_Rect tab = title_button_rect(app, w, "This Tab");
   const bool open = draw_floating_frame(app, w, title,
-      panel_has_keys(app, KeyFocus::History), title_shade_zone(w).x - tab.x);
+      panel_has_keys(app, WindowRole::History), title_shade_zone(w).x - tab.x);
   draw_title_button(app, w, tab, "This Tab", h.current_tab);
   if (!open) return;
 
@@ -405,7 +405,7 @@ void draw_history_panel(App& app) {
   const int time_w = font.measure("00:00") + 10;
   const int text_x = time_x + (h.from_db ? time_w : 0);
   const auto shown = shown_visits(app);
-  const bool keys = panel_has_keys(app, KeyFocus::History);
+  const bool keys = panel_has_keys(app, WindowRole::History);
   auto col_x = [&](int c) { return gx + std::min(c, cols - 1) * colw + colw / 2; };
 
   float row_y = static_cast<float>(cy) - w.scroll;
@@ -601,7 +601,7 @@ bool history_panel_key(App& app, SDL_Keycode k, bool ctrl, bool shift) {
         h.stale = true;
       } else {
         app.history_panel_open = false;
-        app.key_focus = KeyFocus::Document;
+        focus_document(app);
       }
       return true;
     case SDLK_UP: step_sel(-1, h.sel); return true;

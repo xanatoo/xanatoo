@@ -236,6 +236,7 @@ void begin_gesture(App& app, float x, float y) {
                         ? w->dock : Dock::None;
   if (app.ui.captures_point(x, y, float_layer_at(app, xi, yi)) ||
       y < app.ui_top) {
+    if (y >= app.ui_top) focus_at(app, xi, yi);
     t.mode = TouchMode::UiHold;
     t.swipe_dock = side;
     return;
@@ -256,7 +257,7 @@ void begin_gesture(App& app, float x, float y) {
       t.mode = TouchMode::Pending;
     } else {
       t.mode = TouchMode::Direct;
-      pointer_left_down(app, xi, yi, false);
+      pointer_left_down(app, xi, yi);
     }
     return;
   }
@@ -285,7 +286,7 @@ void begin_gesture(App& app, float x, float y) {
     // direction before the press can page the document.
     if (!on_gutter && t.swipe_dock != Dock::None) return;
     t.swipe_dock = Dock::None;
-    pointer_left_down(app, xi, yi, false);
+    pointer_left_down(app, xi, yi);
     t.menu_open = on_badge && !float_resize_at(app, xi, yi);
     return;
   }
@@ -415,7 +416,7 @@ void touch_finger_down(App& app, const SDL_TouchFingerEvent& tf) {
   if (begin_gutter_drag(app)) return;
   if (deferred_press)
     pointer_left_down(app, static_cast<int>(t.start_x),
-                      static_cast<int>(t.start_y), false);
+                      static_cast<int>(t.start_y));
   if (t.mode == TouchMode::UiHold) {
     t.mode = TouchMode::Ignored;  // two fingers on chrome: no right click
   } else if (t.mode == TouchMode::Direct && float_span_begin(app)) {
@@ -450,7 +451,7 @@ void touch_finger_motion(App& app, const SDL_TouchFingerEvent& tf) {
     } else {
       if (t.mode == TouchMode::Direct)
         pointer_left_down(app, static_cast<int>(t.start_x),
-                          static_cast<int>(t.start_y), false);
+                          static_cast<int>(t.start_y));
       t.swipe_dock = Dock::None;
     }
   }
@@ -566,7 +567,7 @@ void touch_finger_up(App& app, const SDL_TouchFingerEvent& tf) {
     case TouchMode::Pending:
       if (primary) {  // tap
         pointer_left_down(app, static_cast<int>(t.start_x),
-                          static_cast<int>(t.start_y), false);
+                          static_cast<int>(t.start_y));
         pointer_left_up(app, static_cast<int>(t.start_x),
                         static_cast<int>(t.start_y));
       }
@@ -616,7 +617,7 @@ void touch_finger_up(App& app, const SDL_TouchFingerEvent& tf) {
       if (primary) {
         if (t.swipe_dock != Dock::None)
           pointer_left_down(app, static_cast<int>(t.start_x),
-                            static_cast<int>(t.start_y), false);
+                            static_cast<int>(t.start_y));
         pointer_left_up(app, xi, yi);
       }
       break;

@@ -1,5 +1,21 @@
 # TODO — xanatoo
 
+## Status (2026-12-23) — keyboard focus and scrollbars
+
+- The app and ImGui each kept their own keyboard focus. `App::key_window`
+  (`app_focus.cpp`) is now the only record and `sync_focus` keeps ImGui's
+  text field in step with it. `KeyFocus` and `panel_focus` are gone.
+- Fixed: typing in a focused panel went to the page; pressing a document
+  window's title lit it but left the keys with the previous view; the
+  annotation note lost the keys at each autosave; typing right after Ctrl+L,
+  Ctrl+K or a click could reach the page; Escape in a field or menu also
+  acted on the page.
+- Any press raises its window. Escape closes a document window only when
+  that window has the focus.
+- Every scrollbar has the same width, position and look.
+- Open: Escape in a multi-line ImGui field (note, reply, style source)
+  still reverts it to the text it had when it was entered.
+
 ## Status (2026-12-21) — message folding
 
 - The plan was to fold whole reply branches independently of display

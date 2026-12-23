@@ -171,6 +171,7 @@ add_executable(xanatoo
   src/app_nav.cpp
   src/app_history.cpp
   src/app_softwin.cpp
+  src/app_focus.cpp
   src/app_windows.cpp
   src/app_prompts.cpp
   src/app_pointer.cpp

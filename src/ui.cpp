@@ -251,7 +251,8 @@ bool classic_button(const char* label, const ImVec2& size = ImVec2(0.f, 0.f)) {
 // Keep ImGui's window movement, resizing and stacking while drawing the
 // dialog title with the same colours and controls as the canvas panels.
 bool begin_panel_dialog(const char* title, bool& open, theme::Tint tint,
-                        float scale, ImGuiWindowFlags flags = 0) {
+                        float scale, bool& focused,
+                        ImGuiWindowFlags flags = 0) {
   const theme::Palette& pal = theme::palette();
   const auto color = [](theme::Rgb c) { return IM_COL32(c.r, c.g, c.b, 255); };
   const float title_h = std::round(28.f * scale);
@@ -271,6 +272,14 @@ bool begin_panel_dialog(const char* title, bool& open, theme::Tint tint,
   ImGui::PushClipRect(window->OuterRectClipped.Min, window->OuterRectClipped.Max,
                       false);
   const bool active = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
+  if (active) {
+    focused = true;
+    if (ImGui::GetActiveID() == 0 &&
+        !ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId |
+                                    ImGuiPopupFlags_AnyPopupLevel) &&
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false))
+      open = false;
+  }
   const theme::TitleTint& tt = theme::title_tint(tint);
   const ImU32 top = color(active ? tt.top : tt.idle_top);
   const ImU32 bottom = color(active ? tt.bottom : tt.idle_bottom);
@@ -714,21 +723,65 @@ bool menu_item_with_icon(const char* label, const char* icon_name,
   return clicked;
 }
 
+// theme::draw_vscrollbar for ImGui's draw lists: the scrollbars of the
+// embedded panels, dialogs and text boxes look like the native ones.
+void paint_scrollbar(ImDrawList* draw, const ImRect& trough, const ImRect& grab,
+                     ImGuiAxis axis, bool hovered, bool held) {
+  const theme::Palette& p = theme::palette();
+  const auto col = [](theme::Rgb c) { return IM_COL32(c.r, c.g, c.b, 255); };
+  const auto fill = [&](float x0, float y0, float x1, float y1, theme::Rgb c) {
+    draw->AddRectFilled(ImVec2(x0, y0), ImVec2(x1, y1), col(c));
+  };
+  const ImVec2 a = ImFloor(trough.Min), b = ImFloor(trough.Max);
+  fill(a.x, a.y, b.x, b.y, hovered || held ? p.scroll_trough_hot : p.scroll_trough);
+  fill(a.x, a.y, b.x, a.y + 1, p.shadow);
+  fill(a.x, a.y, a.x + 1, b.y, p.shadow);
+  fill(a.x, b.y - 1, b.x, b.y, p.highlight);
+  fill(b.x - 1, a.y, b.x, b.y, p.highlight);
+  const ImVec2 g = ImFloor(grab.Min), h = ImFloor(grab.Max);
+  if (h.x - g.x < 4.f || h.y - g.y < 4.f) return;
+  const ImU32 top = col(held ? p.accent_dark
+                        : hovered ? p.scroll_thumb_hot_top : p.scroll_thumb_top);
+  const ImU32 bottom = col(held ? p.accent
+                           : hovered ? p.scroll_thumb_hot_bottom
+                                     : p.scroll_thumb_bottom);
+  const theme::Rgb light = held ? p.shadow : p.highlight;
+  fill(g.x, g.y, h.x, h.y, held ? p.accent_dark : p.scroll_thumb_edge);
+  draw->AddRectFilledMultiColor(ImVec2(g.x + 1, g.y + 1), ImVec2(h.x - 1, h.y - 1),
+                                top, top, bottom, bottom);
+  fill(g.x + 2, g.y + 1, h.x - 2, g.y + 2, light);
+  fill(g.x + 1, g.y + 2, g.x + 2, h.y - 2, light);
+  const bool vertical = axis == ImGuiAxis_Y;
+  if ((vertical ? h.y - g.y : h.x - g.x) < 24.f) return;
+  for (int k = -1; k <= 1; ++k) {
+    const float at = ImFloor(vertical ? (g.y + h.y) / 2 : (g.x + h.x) / 2) + k * 3.f;
+    if (vertical) {
+      fill(g.x + 3, at, h.x - 3, at + 1, p.shadow);
+      fill(g.x + 3, at + 1, h.x - 3, at + 2, p.highlight);
+    } else {
+      fill(at, g.y + 3, at + 1, h.y - 3, p.shadow);
+      fill(at + 1, g.y + 3, at + 2, h.y - 3, p.highlight);
+    }
+  }
+}
+
+// The body window fills the panel's client area, so its scrollbar sits where
+// draw_client_scrollbar puts a native one; `inset` only pads the contents.
 bool begin_panel(const UiState& state, UiPanelLayer layer, const char* name,
                  ImGuiWindowFlags flags, int x, int y, int w, int h,
                  int inset = 3, int min_size = 1) {
   const bool left = (state.left_docked_panels & ui_panel_bit(layer)) != 0;
-  const int right = x + std::max(min_size, w - 2 * inset) + inset;
-  const int body_x = left ? 0 : x + inset;
-  ImGui::SetNextWindowPos(ImVec2(float(body_x), float(y + inset)));
-  ImGui::SetNextWindowSize(ImVec2(float(right - body_x),
-                                 float(std::max(min_size, h - 2 * inset))));
-  if (left) {
-    flags |= ImGuiWindowFlags_LeftScrollbar;
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
-  }
+  const int body_x = left ? 0 : x;
+  ImGui::SetNextWindowPos(ImVec2(float(body_x), float(y)));
+  ImGui::SetNextWindowSize(ImVec2(float(x + std::max(min_size, w) - body_x),
+                                 float(std::max(min_size, h))));
+  if (left) flags |= ImGuiWindowFlags_LeftScrollbar;
+  const ImVec2 pad = ImGui::GetStyle().WindowPadding;
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                      ImVec2(pad.x + float(inset), pad.y + float(inset)));
   const bool visible = ImGui::Begin(name, nullptr, flags);
-  if (left) ImGui::PopStyleVar();
+  ImGui::PopStyleVar(2);
   return visible;
 }
 
@@ -737,8 +790,13 @@ bool begin_panel_list(const char* name, ImVec2 size,
                       ImGuiChildFlags child_flags = ImGuiChildFlags_None,
                       ImGuiWindowFlags flags = ImGuiWindowFlags_None) {
   const ImGuiWindow* panel = ImGui::GetCurrentWindowRead();
-  if (!(panel->Flags & ImGuiWindowFlags_LeftScrollbar))
+  if (!(panel->Flags & ImGuiWindowFlags_LeftScrollbar)) {
+    if (!panel->ScrollbarY && size.x <= 0.f &&
+        !(child_flags & ImGuiChildFlags_Borders))
+      size.x = std::max(1.f, panel->InnerRect.Max.x -
+                                 ImGui::GetCursorScreenPos().x);
     return ImGui::BeginChild(name, size, child_flags, flags);
+  }
   flags |= ImGuiWindowFlags_LeftScrollbar;
   if (!panel->ScrollbarY) {
     const ImVec2 cursor = ImGui::GetCursorScreenPos();
@@ -766,8 +824,9 @@ void Ui::apply_classic_theme() {
   s.FramePadding = ImVec2(8.f, 5.f);
   s.ItemSpacing = ImVec2(7.f, 6.f);
   s.ItemInnerSpacing = ImVec2(5.f, 4.f);
-  s.ScrollbarSize = 14.f;
-  s.GrabMinSize = 16.f;
+  s.ScrollbarSize = 14.f;  // = kSbW
+  s.GrabMinSize = 18.f;    // = theme::vscroll_thumb
+  ImGui::ScrollbarPaint = paint_scrollbar;
 
   // Soft corners like Clearlooks; not fully flat, not fully modern.
   // Windows and scrollbars are square like the canvas windows (theme.cpp).
@@ -2109,6 +2168,9 @@ bool Ui::init(SDL_Window* window, SDL_Renderer* renderer, float ui_scale) {
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
+  // Ctrl+Tab switches document tabs, not ImGui's windows.
+  GImGui->ConfigNavWindowingKeyNext = 0;
+  GImGui->ConfigNavWindowingKeyPrev = 0;
   io.IniFilename = nullptr;
   scale_ = ui_scale > 0.f ? ui_scale : 1.f;
   window_ = window;
@@ -2116,6 +2178,8 @@ bool Ui::init(SDL_Window* window, SDL_Renderer* renderer, float ui_scale) {
   load_ui_fonts(io, scale_);
   apply_classic_theme();
   ImGui::GetStyle().ScaleAllSizes(scale_);
+  ImGui::GetStyle().ScrollbarSize = std::round(14.f * scale_);
+  ImGui::GetStyle().GrabMinSize = 18.f;
   load_icons(renderer);
 
   if (!xanatoo::imgui_sdl3::init(window, renderer)) return false;
@@ -2174,6 +2238,9 @@ void Ui::process_event(const SDL_Event& ev) {
     if (std::exchange(middle_paste_release_, false)) return;
   }
   xanatoo::imgui_sdl3::process_event(ev);
+  if (xanatoo::sdl::event_kind(ev) == xanatoo::sdl::EventKind::MouseButtonDown &&
+      captures_point(ev.button.x, ev.button.y))
+    press_pending_ = true;
 }
 
 // The frame after a middle press has hovered the widgets under it: a text
@@ -2253,7 +2320,68 @@ bool Ui::want_capture_keyboard() const {
   if (io.WantTextInput) return true;
   if (ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId)) return true;
   if (ImGui::IsAnyItemActive()) return true;
+  return press_pending_ || dialog_focused_;
+}
+
+bool Ui::drags_mouse() const {
+  if (!ready_) return false;
+  const ImGuiIO& io = ImGui::GetIO();
+  for (int i = 0; i < ImGuiMouseButton_COUNT; ++i)
+    if (io.MouseDown[i] && io.MouseDownOwned[i]) return true;
   return false;
+}
+
+UiTextField Ui::text_field() const {
+  if (!ready_) return {};
+  const ImGuiContext& g = *GImGui;
+  if (g.ActiveId == 0 || g.InputTextState.ID != g.ActiveId || !g.ActiveIdWindow)
+    return {};
+  const ImGuiWindow* root = g.ActiveIdWindow->RootWindowPopupTree;
+  return {g.ActiveId, ui_panel_layer((root ? root : g.ActiveIdWindow)->Name)};
+}
+
+void Ui::focus_panel_window(UiPanelLayer layer) {
+  if (!ready_ || want_capture_keyboard() || drags_mouse()) return;
+  ImGuiWindow* window = ImGui::FindWindowByName(ui_panel_root(layer));
+  if (!window || !window->WasActive) return;
+  if (GImGui->NavWindow && GImGui->NavWindow->RootWindow == window) return;
+  ImGui::FocusWindow(window);
+}
+
+void Ui::hide_nav_cursor() {
+  if (ready_ && !want_capture_keyboard()) GImGui->NavCursorVisible = false;
+}
+
+bool Ui::hold_key_event(const SDL_Event& ev) {
+  if (field_wait_ <= 0) return false;
+  using K = xanatoo::sdl::EventKind;
+  const auto kind = xanatoo::sdl::event_kind(ev);
+  if (kind != K::KeyDown && kind != K::KeyUp && kind != K::TextInput)
+    return false;
+  HeldKey& held = held_keys_.emplace_back();
+  held.ev = ev;
+  if (kind == K::TextInput) held.text = ev.text.text;  // SDL frees its copy
+  return true;
+}
+
+// Once per frame after the widgets: the requested field is active, or it is
+// not shown and the wait is over.
+void Ui::finish_field_wait() {
+  if (field_wait_ <= 0) return;
+  const bool requested = focus_url_bar_ || focus_search_ ||
+                         search_select_all_ || reply_focus_;
+  const bool active = !requested && text_field().id != 0;
+  if (!active && --field_wait_ > 0) return;
+  if (active)
+    for (HeldKey& held : held_keys_) {
+      if (held.ev.type == SDL_EVENT_TEXT_INPUT)
+        held.ev.text.text = held.text.c_str();
+      xanatoo::imgui_sdl3::process_event(held.ev);
+    }
+  else
+    focus_url_bar_ = focus_search_ = false;
+  held_keys_.clear();
+  field_wait_ = 0;
 }
 
 bool Ui::want_capture_mouse() const {
@@ -2306,6 +2434,7 @@ void Ui::release_input_capture() {
   // Drop the active widget (menu item / toolbar button) and clear keyboard
   // nav focus so the next keystroke is not eaten by ImGui chrome.
   // Field names match Dear ImGui 1.91+ (HoveredId, NavCursorVisible).
+  press_pending_ = dialog_focused_ = false;
   if (GImGui->ActiveId != 0) ImGui::ClearActiveID();
   if (GImGui->HoveredId != 0) GImGui->HoveredId = 0;
   ImGui::FocusWindow(nullptr);
@@ -2317,8 +2446,18 @@ void Ui::request_menu(const char* name) {
   if (name && name[0]) menu_request_ = name;
 }
 
-void Ui::focus_url_bar() { focus_url_bar_ = true; }
-void Ui::focus_search() { focus_search_ = true; }
+// Frames a requested text field gets to become active (it takes two).
+constexpr int kFieldWaitFrames = 10;
+
+void Ui::focus_url_bar() {
+  focus_url_bar_ = true;
+  field_wait_ = kFieldWaitFrames;
+}
+
+void Ui::focus_search() {
+  focus_search_ = true;
+  field_wait_ = kFieldWaitFrames;
+}
 
 void Ui::open_context_menu(float x, float y) {
   context_open_ = true;
@@ -4401,6 +4540,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   ImGui::GetCurrentContext()->TestEngineHookItems = hover_tracking_;
   g_hover_capture = UiHoverItem{};
   ImGui::NewFrame();
+  press_pending_ = false;
+  dialog_focused_ = false;
   if (touch_cancel_press_) {
     // A held button or tab then sees the release without being active:
     // no click. A text field gives up the keys (and the soft keyboard).
@@ -5896,6 +6037,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                     state.reply_text.c_str());
       reply_selection_ = {};
       reply_focus_ = true;
+      field_wait_ = kFieldWaitFrames;
       reply_restore_selection_ = false;
     }
     if (reply_sent_seen_ != state.reply_sent) {
@@ -6079,7 +6221,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     ImGui::SetNextWindowPos(vp->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(440.f * scale_, 0.f), ImGuiCond_Appearing);
     ImGui::SetNextWindowFocus();
-    if (begin_panel_dialog("Download", open, theme::Tint::Orange, scale_,
+    if (begin_panel_dialog("Download", open, theme::Tint::Orange, scale_, dialog_focused_,
                            ImGuiWindowFlags_AlwaysAutoResize)) {
       ImGui::TextUnformatted("Download this file?");
       ImGui::Spacing();
@@ -6140,7 +6282,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                             ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(520.f * scale_, 560.f * scale_),
                             ImGuiCond_FirstUseEver);
-    if (begin_panel_dialog("Preferences", open, theme::Tint::Violet, scale_)) {
+    if (begin_panel_dialog("Preferences", open, theme::Tint::Violet, scale_,
+                           dialog_focused_)) {
       ImGui::PushTextWrapPos(0.f);
       // Checkboxes show the state; a click issues the toggle command.
       auto toggle = [&](const char* label, bool on, UiCommand c,
@@ -6298,7 +6441,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                             ImVec2(0.5f, 0.5f));
     ImGui::SetNextWindowSize(ImVec2(610.f * scale_, 620.f * scale_),
                             ImGuiCond_FirstUseEver);
-    if (begin_panel_dialog("Credentials", open, theme::Tint::Steel, scale_)) {
+    if (begin_panel_dialog("Credentials", open, theme::Tint::Steel, scale_,
+                           dialog_focused_)) {
       ImGui::PushTextWrapPos(0.f);
       if (!catalog_credentials_loaded_) {
         const CatalogCredentials stored = load_catalog_credentials();
@@ -8829,6 +8973,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
 
   // Match the native paint stack for ImGui input, including child widgets.
   sync_embedded_imgui_order(state.native_panel_order);
+  panel_order_ = state.native_panel_order;
+  finish_field_wait();
   return result;
 }
 
@@ -8859,6 +9005,9 @@ void Ui::prepare_render() {
     hover_item_ = UiHoverItem{};
   }
   ImGui::Render();
+  // Ending the frame raised the window that was clicked: put the panels back
+  // in the native order, or the next press could go to the wrong one.
+  sync_embedded_imgui_order(panel_order_);
   render_prepared_ = true;
 }
 

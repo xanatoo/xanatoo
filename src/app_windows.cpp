@@ -91,33 +91,6 @@ float scroll_wheel_step(const FloatWindow& w) {
   return w.role == WindowRole::Help ? 48.f : 40.f;
 }
 
-// ImGui widgets own the client area (and its scrolling) of these windows.
-// The Context panel only falls back to ImGui while it has no document;
-// with one it draws natively and scrolls like Help.
-bool imgui_scrolls(const App& app, const FloatWindow& w) {
-  switch (w.role) {
-    case WindowRole::Context:
-      return !app.context_has_doc;
-    case WindowRole::Annotations:
-    case WindowRole::Reply:
-    case WindowRole::Styles:
-    case WindowRole::StyleManager:
-    case WindowRole::Bookmarks:
-    case WindowRole::Subscriptions:
-    case WindowRole::NostrExplorer:
-    case WindowRole::LemmyExplorer:
-    case WindowRole::MatrixExplorer:
-    case WindowRole::Cookies:
-    case WindowRole::Certificates:
-    case WindowRole::Identities:
-    case WindowRole::RelatedSites:
-    case WindowRole::Menu:
-      return true;
-    default:
-      return false;
-  }
-}
-
 void clamp_scroll_min(FloatWindow& w) {
   if (w.scroll < 0.f) w.scroll = 0.f;
 }
@@ -126,8 +99,6 @@ void close_window(App& app, FloatWindow& w) {
   w.dragging = false;
   w.resize = 0;
   w.scroll_dragging = false;
-  if (w.role != WindowRole::Document && float_active(app, w))
-    app.key_focus = KeyFocus::Document;
   switch (w.role) {
     case WindowRole::Help:
       app.help_mode = false;
@@ -149,18 +120,12 @@ void close_window(App& app, FloatWindow& w) {
       break;
     case WindowRole::History:
       app.history_panel_open = false;
-      if (app.key_focus == KeyFocus::History)
-        app.key_focus = KeyFocus::Document;
       break;
     case WindowRole::Styles:
       app.styles_panel_open = false;
-      if (app.key_focus == KeyFocus::Styles)
-        app.key_focus = KeyFocus::Document;
       break;
     case WindowRole::StyleManager:
       app.styles_manager_panel_open = false;
-      if (app.key_focus == KeyFocus::StyleManager)
-        app.key_focus = KeyFocus::Document;
       break;
     case WindowRole::Bookmarks:
       app.bookmarks_panel_open = false;
@@ -168,8 +133,6 @@ void close_window(App& app, FloatWindow& w) {
     case WindowRole::Context:
       app.context_panel_open = false;
       app.context_pending_url.clear();
-      if (app.key_focus == KeyFocus::Context)
-        app.key_focus = KeyFocus::Document;
       break;
     case WindowRole::Subscriptions:
       app.subscriptions_panel_open = false;
@@ -191,8 +154,6 @@ void close_window(App& app, FloatWindow& w) {
       break;
     case WindowRole::Revisions:
       app.revision_panel_open = false;
-      if (app.key_focus == KeyFocus::Revisions)
-        app.key_focus = KeyFocus::Document;
       break;
     case WindowRole::NostrExplorer:
       app.nostr_explorer_open = false;
@@ -292,7 +253,7 @@ void click_backlinks(App& app, FloatWindow& w, int my) {
   expand_ancestors_for_node(app, pp.sel.focus.node);
   scroll_caret_into_view(app, pp);
   reset_blink(app);
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
 }
 
 void click_outline(App& app, FloatWindow& w, int mx, int my) {
@@ -614,7 +575,7 @@ void press_client(App& app, FloatWindow& w, int mx, int my) {
   const SDL_Rect sb = client_scrollbar_rect(app, w);
   const SDL_Point point{mx, my};
   const bool in_sb = SDL_PointInRect(&point, &sb);
-  if (in_sb && !imgui_scrolls(app, w)) {
+  if (in_sb && !panel_is_imgui(app, w.role)) {
     begin_scroll_drag(app, w, my);
     return;
   }
@@ -695,72 +656,22 @@ std::optional<xanatoo::LinkHit> context_link_at(App& app, int mx, int my) {
                                    app.context_win.scroll);
 }
 
-KeyFocus float_key_focus(const FloatWindow& w) {
-  switch (w.role) {
-    case WindowRole::Outline: return KeyFocus::Outline;
-    case WindowRole::Backlinks: return KeyFocus::Backlinks;
-    case WindowRole::Sitemap: return KeyFocus::Sitemap;
-    case WindowRole::Page: return KeyFocus::Page;
-    case WindowRole::History: return KeyFocus::History;
-    case WindowRole::Revisions: return KeyFocus::Revisions;
-    case WindowRole::Styles: return KeyFocus::Styles;
-    case WindowRole::StyleManager: return KeyFocus::StyleManager;
-    case WindowRole::Context: return KeyFocus::Context;
-    case WindowRole::Document: return KeyFocus::Document;
-    default: return KeyFocus::Panel;
-  }
-}
-
-void focus_float(App& app, const FloatWindow& w) {
-  if (float_shaded(w)) {
-    app.key_focus = KeyFocus::Document;
-    return;
-  }
-  app.key_focus = float_key_focus(w);
-  if (app.key_focus == KeyFocus::Panel) app.panel_focus = w.role;
-}
-
-bool float_active(const App& app, const FloatWindow& w) {
-  const KeyFocus kf = float_key_focus(w);
-  if (w.role == WindowRole::Document)
-    return app.key_focus == KeyFocus::Document && app.focus == w.view;
-  if (kf == KeyFocus::Panel)
-    return app.key_focus == KeyFocus::Panel && app.panel_focus == w.role;
-  return panel_has_keys(app, kf);
-}
-
 std::vector<FloatWindow*> float_stack(App& app, bool include_hidden) {
   std::vector<FloatWindow*> st;
-  if (app.outline_mode) st.push_back(&app.ol);
-  if (app.backlinks_mode) st.push_back(&app.bl);
-  if (app.sitemap.shown) st.push_back(&app.sm);
-  if (app.page.shown) st.push_back(&app.pg);
-  if (app.vertical_tabs_open) st.push_back(&app.vertical_tabs_win);
-  if (app.history_panel_open) st.push_back(&app.history_win);
-  if (app.annotation_panel_open) st.push_back(&app.annotation_win);
-  if (app.revision_panel_open) st.push_back(&app.revision_win);
-  if (app.nostr_explorer_open) st.push_back(&app.nostr_explorer_win);
-  if (app.lemmy_explorer_open) st.push_back(&app.lemmy_explorer_win);
-  if (app.matrix_explorer_open) st.push_back(&app.matrix_explorer_win);
-  if (app.cookies_open) st.push_back(&app.cookies_win);
-  if (app.certs.open) st.push_back(&app.certs_win);
-  if (app.identities.open) st.push_back(&app.identities_win);
-  if (app.related.open) st.push_back(&app.related_win);
-  if (!app.menu_panel.empty()) st.push_back(&app.menu_win);
-  if (app.styles_panel_open) st.push_back(&app.styles_win);
-  if (app.styles_manager_panel_open) st.push_back(&app.styles_manager_win);
-  if (app.bookmarks_panel_open) st.push_back(&app.bookmarks_win);
-  if (app.context_panel_open) st.push_back(&app.context_win);
-  if (app.subscriptions_panel_open) st.push_back(&app.subscriptions_win);
-  if (app.help_mode) st.push_back(&app.help);
-  if (app.hover_help.open) st.push_back(&app.hover_help_win);
+  const auto add = [&](std::initializer_list<WindowRole> roles) {
+    for (const WindowRole r : roles)
+      if (FloatWindow* w = open_panel(app, r)) st.push_back(w);
+  };
+  using R = WindowRole;
+  add({R::Outline, R::Backlinks, R::Sitemap, R::Page, R::VerticalTabs,
+       R::History, R::Annotations, R::Revisions, R::NostrExplorer,
+       R::LemmyExplorer, R::MatrixExplorer, R::Cookies, R::Certificates,
+       R::Identities, R::RelatedSites, R::Menu, R::Styles, R::StyleManager,
+       R::Bookmarks, R::Context, R::Subscriptions, R::Help, R::HoverHelp});
   for (auto& sw : app.soft_wins) st.push_back(&sw);
   // Auto-opened downloads should remain visible above detached document
   // windows, just like a browser's downloads popover.
-  if (app.downloads_panel_open) st.push_back(&app.downloads_win);
-  if (app.media_panel_open) st.push_back(&app.media_win);
-  if (app.speech_panel_open) st.push_back(&app.speech_win);
-  if (app.reply.open) st.push_back(&app.reply_win);
+  add({R::Downloads, R::Media, R::Speech, R::Reply});
   if (!include_hidden)
     std::erase_if(st, [&](const FloatWindow* w) {
       return dock_hidden(app, w->dock);
@@ -810,7 +721,10 @@ void tear_off_menu(App& app, const std::string& name, const SDL_Rect* at) {
 
 void lower_float(App& app, FloatWindow& w) {
   w.z = --app.float_z_bottom;
-  if (w.role != WindowRole::Document) return;
+  if (w.role != WindowRole::Document) {
+    if (float_active(app, w)) focus_document(app);
+    return;
+  }
   // Keep soft_wins back→front; `w` is stale afterwards.
   const size_t i = static_cast<size_t>(&w - app.soft_wins.data());
   if (i == 0 || i >= app.soft_wins.size()) return;
@@ -949,14 +863,13 @@ bool float_flush_right(const App& app, const FloatWindow& w) {
 SDL_Rect client_scrollbar_rect(App& app, const FloatWindow& w) {
   auto [cx, cy, cw, ch] = float_client_rect(app, w);
   const int right = float_flush_right(app, w) ? w.x + w.w : cx + cw;
-  const int x = w.dock == Dock::Left ? w.x : right - client_scrollbar_width;
-  return SDL_Rect{x, cy, client_scrollbar_width, ch};
+  const int x = w.dock == Dock::Left ? w.x : right - kSbW;
+  return SDL_Rect{x, cy, kSbW, ch};
 }
 
 std::tuple<int, int, int, int> imgui_panel_rect(App& app, const FloatWindow& w) {
   auto [x, y, cw, h] = window_client_rect(w, false);
-  // ImGui keeps a 1 px border right of its scrollbar: push that off screen.
-  if (float_flush_right(app, w)) cw = app.win_w + 1 + 3 - x;
+  if (float_flush_right(app, w)) cw = app.win_w - x;
   return {x, y, cw, h};
 }
 
@@ -1037,8 +950,7 @@ bool float_press(App& app, int mx, int my) {
     // This is also used by hover cursor feedback.
     const int bits = float_resize_bits(*w, mx, my);
     if (!bits && !inside) continue;
-    // Clicking a panel gives it the keyboard; any other window, the document.
-    // A rolled-up panel has nothing to type into.
+    // Any press activates the window: keyboard and front of its layer.
     focus_float(app, *w);
     if (w->role == WindowRole::Document) {
       // Raise to top of the document stack; `w` is stale afterwards.
@@ -1049,20 +961,18 @@ bool float_press(App& app, int mx, int my) {
       // scrollbar): focus it and let the pane path handle the press.
       if (!bits && my >= w->y + float_title_h(*w) &&
           pane_at(app, static_cast<float>(mx), static_cast<float>(my)) ==
-              w->view) {
-        focus_view(app, w->view);
+              w->view)
         return false;
-      }
     }
     if (bits) {
       begin_resize(*w, bits, mx, my);
       return true;
     }
     if (my < w->y + float_title_h(*w)) {
-      raise_float(app, *w);  // document windows were raised above already
       press_title(app, *w, mx, my);
-    } else
+    } else {
       press_client(app, *w, mx, my);
+    }
     return true;
   }
   return false;
@@ -1269,7 +1179,7 @@ void float_span_end(App& app, bool keep_drag) {
 bool float_wheel(App& app, int mx, int my, int wheel_y) {
   FloatWindow* w = float_at(app, mx, my);
   if (!w || w->role == WindowRole::Document) return false;  // pane scrolls
-  if (imgui_scrolls(app, *w))
+  if (panel_is_imgui(app, w->role))
     return true;  // the embedded editor owns its own scroll position
   // Ctrl+wheel over a document panel zooms its text.
   if ((SDL_GetModState() & KMOD_CTRL) != 0 &&

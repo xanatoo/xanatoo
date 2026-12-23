@@ -180,9 +180,9 @@ static void on_mousewheel(App& app, SDL_Event& ev, bool imgui_mouse,
                           bool imgui_keys) {
   int mxw = 0, myw = 0;
   xanatoo::sdl::mouse_position(&mxw, &myw);
-  // Floating windows first (topmost under the pointer).
-  if (float_wheel(app, mxw, myw, ev.wheel.y)) return;
+  // A menu or an embedded panel body first, then the topmost native window.
   if (imgui_mouse) return;
+  if (float_wheel(app, mxw, myw, ev.wheel.y)) return;
   if (myw >= app.win_h - status_bar_h) return;
   int pi = pane_at(app, static_cast<float>(mxw), static_cast<float>(myw));
   if (gallery_wheel(app, pi, mxw, myw, ev.wheel.y)) return;
@@ -290,32 +290,12 @@ void tile_split_press(App& app, int x, int y) {
   app.dragging_split = true;
 }
 
-void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
+void pointer_left_down(App& app, int x, int y) {
     const int mxw = x, myw = y;
 
     // Menus/dialogs and the controls embedded in native panels cover their
     // own hit areas. A native window behind one must not steal the click.
-    if (app.ui.captures_point(static_cast<float>(x), static_cast<float>(y),
-                              float_layer_at(app, x, y))) {
-      // A click on an embedded panel's widgets still makes it the active one.
-      const auto layer = app.ui.panel_at(static_cast<float>(x),
-                                         static_cast<float>(y));
-      if (const FloatWindow* w = float_at(app, mxw, myw);
-          w && layer && float_ui_layer(app, *w) == layer)
-        focus_float(app, *w);
-      if (layer == xanatoo::UiPanelLayer::FindBar ||
-          layer == xanatoo::UiPanelLayer::EditBar) {
-        app.key_focus = KeyFocus::Document;
-        app.prompt.pending = false;  // ImGui gives the keys to what was hit
-      }
-      return;
-    }
-    // The previous ImGui text field may still own keyboard focus even though
-    // a native frame now covers it. Clicking the foreground frame transfers
-    // focus away from the invisible editor as well as blocking its mouse hit.
-    if (app.ui.pointer_obscured(static_cast<float>(x), static_cast<float>(y),
-                                float_layer_at(app, x, y)))
-      app.ui.release_input_capture();
+    if (focus_at(app, x, y)) return;
 
     // The separator between panels in one dock belongs to the dock layout,
     // rather than either adjacent title bar/client area.
@@ -324,16 +304,7 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
     // Floating windows are custom-drawn (not ImGui). Hit-test them
     // before the ImGui capture check and before the document panes.
     if (float_press(app, mxw, myw)) return;
-
-    // Below soft windows: let ImGui keep the event if it wants it. No ImGui
-    // window is under the pointer (captures_point above), so this is a widget
-    // still active from an earlier click, e.g. a panel's text field: the
-    // document gets the focus even though ImGui eats the click.
-    if (imgui_mouse) {
-      if (pane_at(app, static_cast<float>(x), static_cast<float>(y)) >= 0)
-        app.key_focus = KeyFocus::Document;
-      return;
-    }
+    focus_document(app);
 
     if (app.split) {
       const auto within = [&](const SDL_Rect& rc, int pad = 0) {
@@ -365,7 +336,6 @@ void pointer_left_down(App& app, int x, int y, bool imgui_mouse) {
     if (const int hit = pane_at(app, static_cast<float>(x), static_cast<float>(y));
         hit >= 0)
       dismiss_text_marks(app.panes[hit]);
-    app.key_focus = KeyFocus::Document;
 
     // Clicking the document dismisses status-bar prompts (Esc also works).
     leave_prompt(app);
@@ -738,6 +708,7 @@ static void mouse_middle_down(App& app, SDL_Event& ev, bool imgui_mouse) {
     if (clip.empty()) return;
     float mx = static_cast<float>(mxw);
     focus_view(app, pane_at(app, mx, static_cast<float>(myw)));
+    focus_document(app);
     float my = content_y(app, static_cast<float>(myw), app.focus);
     Pane& pp = focused_pane(app);
     float lx = local_x(app, mx, app.focus);
@@ -755,6 +726,15 @@ static void mouse_middle_down(App& app, SDL_Event& ev, bool imgui_mouse) {
 // Right press (or a touch long press): floats absorb it; otherwise open
 // the context menu.
 void pointer_right_down(App& app, int rx, int ry, bool imgui_mouse) {
+    // As with the left button, the window under the pointer becomes active.
+    if (focus_at(app, rx, ry)) return;
+    if (const FloatWindow* w = float_at(app, rx, ry)) {
+      focus_float(app, *w);
+      if (w->role == WindowRole::Document)
+        raise_soft(app, static_cast<size_t>(w - app.soft_wins.data()));
+    } else {
+      focus_document(app);
+    }
     // Soft windows / outline / help absorb right-clicks (no doc menu under
     // them).
     // The title belongs to the native frame, not the document's text. Give
@@ -1015,7 +995,7 @@ static void on_mousebuttondown(App& app, SDL_Event& ev, bool imgui_mouse,
   if (ev.button.y >= app.win_h - status_bar_h) return;
   switch (ev.button.button) {
     case SDL_BUTTON_LEFT:
-      pointer_left_down(app, ev.button.x, ev.button.y, imgui_mouse);
+      pointer_left_down(app, ev.button.x, ev.button.y);
       break;
     case SDL_BUTTON_MIDDLE:
       if (!imgui_mouse && !over_float_chrome(app, ev.button.x, ev.button.y) &&
@@ -1530,8 +1510,8 @@ static void on_textinput(App& app, SDL_Event& ev, bool imgui_mouse,
     app.eat_text_input = false;
     return;
   }
-  // Status-bar prompts own typing even when ImGui still reports capture
-  // (menu bar / toolbar focus must not steal path or search input).
+  const KeyOwner owner = key_owner(app);
+  if (owner == KeyOwner::Ui || owner == KeyOwner::Panel) return;
   if (minibuf_active(app)) {
     app.minibuf.insert_utf8(ev.text.text);
     minibuf_sync_out(app);
@@ -1551,7 +1531,6 @@ static void on_textinput(App& app, SDL_Event& ev, bool imgui_mouse,
     return;
   }
   if (browsing(app)) return;  // read-only: no typing into the document
-  if (imgui_keys) return;
   edit(app);
   Pane& p = focused_pane(app);
   xanatoo::Document& td = doc_of(app, p);
@@ -1726,112 +1705,40 @@ static void on_controllerbuttonup(App& app, SDL_Event& ev, bool imgui_mouse,
   return;
 }
 
-// A panel with keyboard focus got a key it does not use: plain keys go back
-// to the document (type-through); shortcuts and bare modifiers keep focus.
-static void panel_key_unused(App& app, const SDL_Event& ev, bool ctrl,
-                             bool alt) {
-  switch (xanatoo::sdl::keycode(ev)) {
-    case SDLK_LSHIFT: case SDLK_RSHIFT: case SDLK_LCTRL: case SDLK_RCTRL:
-    case SDLK_LALT: case SDLK_RALT: case SDLK_LGUI: case SDLK_RGUI:
-    case SDLK_CAPSLOCK: case SDLK_MODE:
-      return;
-    default:
-      break;
-  }
-  if (!ctrl && !alt) app.key_focus = KeyFocus::Document;
-}
-
-// Backlinks panel (when it has keyboard focus): Esc/toggle close,
-// Up/Down/Enter navigate. True = consumed.
-static bool handle_backlinks_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
-                       bool alt) {
-  if (app.backlinks_mode && xanatoo::sdl::keycode(ev) == SDLK_b && ctrl && alt) {
-    app.backlinks_mode = false;
-    return true;
-  }
-  if (panel_has_keys(app, KeyFocus::Backlinks)) {
-    if (xanatoo::sdl::keycode(ev) == SDLK_ESCAPE) {
+// Backlinks panel: Up / Down select, Enter jumps.
+static bool backlinks_key(App& app, SDL_Keycode k) {
+  const int n = static_cast<int>(app.backlinks.size());
+  switch (k) {
+    case SDLK_ESCAPE:
       app.backlinks_mode = false;
       return true;
-    }
-    if (xanatoo::sdl::keycode(ev) == SDLK_UP) {
+    case SDLK_UP:
       if (app.backlinks_sel > 0) --app.backlinks_sel;
       return true;
-    }
-    if (xanatoo::sdl::keycode(ev) == SDLK_DOWN) {
-      if (app.backlinks_sel + 1 < static_cast<int>(app.backlinks.size()))
-        ++app.backlinks_sel;
+    case SDLK_DOWN:
+      if (app.backlinks_sel + 1 < n) ++app.backlinks_sel;
       return true;
-    }
-    if (xanatoo::sdl::keycode(ev) == SDLK_RETURN ||
-        xanatoo::sdl::keycode(ev) == SDLK_KP_ENTER) {
-      if (app.backlinks_sel >= 0 &&
-          app.backlinks_sel < static_cast<int>(app.backlinks.size())) {
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
+      if (app.backlinks_sel >= 0 && app.backlinks_sel < n) {
         auto& p = focused_pane(app);
         p.sel.focus = {
             app.backlinks[static_cast<size_t>(app.backlinks_sel)].source, 0, 0};
         p.sel.anchor = p.sel.focus;
         scroll_caret_into_view(app, p);
         reset_blink(app);
-        app.key_focus = KeyFocus::Document;
+        focus_document(app);
       }
       return true;
-    }
-    panel_key_unused(app, ev, ctrl, alt);
+    default:
+      return false;
   }
-  return false;
-}
-
-// Sitemap panel: Ctrl+Alt+M toggles, Alt+PgUp / PgDn step through the
-// site (panel open or not); with keyboard focus Esc closes, arrows /
-// Home / End move, ←/→ fold, Enter opens. True = consumed.
-static bool handle_sitemap_key(App& app, const SDL_Event& ev, bool ctrl,
-                               bool alt) {
-  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-  if (k == SDLK_m && ctrl && alt) {
-    toggle_sitemap(app);
-    return true;
-  }
-  if (alt && !ctrl && (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN)) {
-    execute_command(app, k == SDLK_PAGEDOWN ? UiCommand::SitemapNext
-                                            : UiCommand::SitemapPrev,
-                    {});
-    return true;
-  }
-  if (!panel_has_keys(app, KeyFocus::Sitemap)) return false;
-  if (k == SDLK_ESCAPE) {
-    toggle_sitemap(app);
-    return true;
-  }
-  if (!ctrl && !alt && sitemap_key(app, k)) return true;
-  panel_key_unused(app, ev, ctrl, alt);
-  return false;
-}
-
-// Page panel: Ctrl+Alt+P toggles; with keyboard focus Esc closes, arrows /
-// Home / End move the selection, Enter activates the current row.
-static bool handle_page_key(App& app, const SDL_Event& ev, bool ctrl,
-                            bool alt) {
-  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-  if (k == SDLK_p && ctrl && alt) {
-    toggle_page_panel(app);
-    return true;
-  }
-  if (!panel_has_keys(app, KeyFocus::Page)) return false;
-  if (k == SDLK_ESCAPE) {
-    toggle_page_panel(app);
-    return true;
-  }
-  if (!ctrl && !alt && page_key(app, k)) return true;
-  panel_key_unused(app, ev, ctrl, alt);
-  return false;
 }
 
 // Escape closes the panel; on a laid-out page Ctrl+C copies and Ctrl+A
 // selects its text (the ImGui fallback body owns its own keys).
-static bool handle_context_key(App& app, const SDL_Event& ev, bool ctrl,
-                               bool alt, bool shift) {
-  if (!panel_has_keys(app, KeyFocus::Context)) return false;
+static bool context_key(App& app, const SDL_Event& ev, bool ctrl, bool alt,
+                        bool shift) {
   const SDL_Keycode k = xanatoo::sdl::keycode(ev);
   if (ctrl && !alt && app.context_has_doc && app.context_image_src.empty()) {
     if (k == SDLK_c || k == SDLK_INSERT) {
@@ -1849,115 +1756,207 @@ static bool handle_context_key(App& app, const SDL_Event& ev, bool ctrl,
       return true;
     }
   }
-  if (k == SDLK_ESCAPE && !app.context_sel.empty()) {
+  if (k != SDLK_ESCAPE) return false;
+  if (!app.context_sel.empty()) {
     app.context_sel = {};
-    return true;
-  }
-  if (k == SDLK_ESCAPE) {
+  } else {
     app.context_panel_open = false;
     app.context_pending_url.clear();
-    app.key_focus = KeyFocus::Document;
-    return true;
   }
-  return false;
+  return true;
 }
 
-static bool handle_styles_key(App& app, const SDL_Event& ev, bool ctrl,
-                              bool alt) {
-  (void)ctrl;
-  (void)alt;
-  if (!panel_has_keys(app, KeyFocus::Styles)) return false;
-  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-  if (k == SDLK_ESCAPE) {
-    app.styles_panel_open = false;
-    app.key_focus = KeyFocus::Document;
-    return true;
-  }
-  return false;
-}
-
-static bool handle_style_manager_key(App& app, const SDL_Event& ev, bool ctrl,
-                                    bool alt) {
-  (void)ctrl;
-  (void)alt;
-  if (!panel_has_keys(app, KeyFocus::StyleManager)) return false;
-  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-  if (k == SDLK_ESCAPE) {
-    app.styles_manager_panel_open = false;
-    app.key_focus = KeyFocus::Document;
-    return true;
-  }
-  return false;
-}
-
-// Outline panel (when it has keyboard focus): Esc/toggle close; arrows,
-// Enter navigate; Enter jumps and hands focus to the document.
-// Other plain keys hand focus back and fall through. True = consumed.
-static bool handle_outline_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
-                       bool alt) {
-  if (panel_has_keys(app, KeyFocus::Outline)) {
-    if (xanatoo::sdl::keycode(ev) == SDLK_ESCAPE ||
-        (xanatoo::sdl::keycode(ev) == SDLK_o && ctrl && shift)) {
+// Outline panel: arrows move and jump, Left / Right fold, Enter jumps and
+// hands the keys to the document.
+static bool outline_key(App& app, SDL_Keycode k) {
+  const int n = static_cast<int>(app.outline.size());
+  const int previous = app.outline_sel;
+  switch (k) {
+    case SDLK_ESCAPE:
       app.outline_mode = false;
       app.ol.dragging = false;
       app.ol.resize = 0;
       return true;
-    }
-    const int previous = app.outline_sel;
-    switch (xanatoo::sdl::keycode(ev)) {
-      case SDLK_UP:
-        if (app.outline_sel > 0) --app.outline_sel;
-        break;
-      case SDLK_DOWN:
-        if (app.outline_sel + 1 < static_cast<int>(app.outline.size()))
-          ++app.outline_sel;
-        break;
-      case SDLK_HOME:
-        app.outline_sel = 0;
-        break;
-      case SDLK_END:
-        if (!app.outline.empty())
-          app.outline_sel = static_cast<int>(app.outline.size()) - 1;
-        break;
-      case SDLK_LEFT: {
-        if (app.outline_sel >= 0 &&
-            app.outline_sel < static_cast<int>(app.outline.size())) {
-          const auto& er = app.outline[static_cast<size_t>(app.outline_sel)];
-          if (er.section != xanatoo::INVALID_NODE && !er.folded)
-            toggle_section_fold(app, er.section);
-        }
-        return true;
+    case SDLK_UP:
+      if (app.outline_sel > 0) --app.outline_sel;
+      break;
+    case SDLK_DOWN:
+      if (app.outline_sel + 1 < n) ++app.outline_sel;
+      break;
+    case SDLK_HOME:
+      app.outline_sel = 0;
+      break;
+    case SDLK_END:
+      if (n > 0) app.outline_sel = n - 1;
+      break;
+    case SDLK_LEFT:
+    case SDLK_RIGHT:
+      if (app.outline_sel >= 0 && app.outline_sel < n) {
+        const auto& er = app.outline[static_cast<size_t>(app.outline_sel)];
+        if (er.section != xanatoo::INVALID_NODE &&
+            er.folded == (k == SDLK_RIGHT))
+          toggle_section_fold(app, er.section);
       }
-      case SDLK_RIGHT: {
-        if (app.outline_sel >= 0 &&
-            app.outline_sel < static_cast<int>(app.outline.size())) {
-          const auto& er = app.outline[static_cast<size_t>(app.outline_sel)];
-          if (er.section != xanatoo::INVALID_NODE && er.folded)
-            toggle_section_fold(app, er.section);
-        }
-        return true;
-      }
-      case SDLK_RETURN:
-      case SDLK_KP_ENTER:
-        jump_outline_sel(app);
-        app.key_focus = KeyFocus::Document;
-        return true;
-      default:
-        panel_key_unused(app, ev, ctrl, alt);
-        return false;
-    }
-    if (app.outline_sel != previous) {
-      const auto [cx, cy, cw, ch] = outline_client_rect(app);
-      const float step = outline_row_step(app);
-      const float top = static_cast<float>(app.outline_sel) * step;
-      const float bottom_scroll = top + step - static_cast<float>(ch);
-      const float scroll = std::clamp(app.ol.scroll, std::min(top, bottom_scroll), top);
-      app.ol.scroll = std::clamp(scroll, 0.f, float_max_scroll(app, app.ol));
+      return true;
+    case SDLK_RETURN:
+    case SDLK_KP_ENTER:
       jump_outline_sel(app);
-    }
-    return true;
+      focus_document(app);
+      return true;
+    default:
+      return false;
   }
-  return false;
+  if (app.outline_sel != previous) {
+    const auto [cx, cy, cw, ch] = outline_client_rect(app);
+    const float step = outline_row_step(app);
+    const float top = static_cast<float>(app.outline_sel) * step;
+    const float bottom_scroll = top + step - static_cast<float>(ch);
+    const float scroll = std::clamp(app.ol.scroll, std::min(top, bottom_scroll), top);
+    app.ol.scroll = std::clamp(scroll, 0.f, float_max_scroll(app, app.ol));
+    jump_outline_sel(app);
+  }
+  return true;
+}
+
+// Panels without a selection of their own (Help, Downloads, a Context page,
+// …) scroll with the usual keys.
+static bool scroll_panel_key(App& app, FloatWindow& w, SDL_Keycode k,
+                             bool shift) {
+  const float max_s = float_max_scroll(app, w);
+  const auto [cx, cy, cw, ch] = float_client_rect(app, w);
+  const float page = std::max(1.f, static_cast<float>(ch) * 0.85f);
+  const float line = 40.f;
+  float to = w.scroll;
+  switch (k) {
+    case SDLK_UP: to -= line; break;
+    case SDLK_DOWN: to += line; break;
+    case SDLK_PAGEUP: to -= page; break;
+    case SDLK_PAGEDOWN: to += page; break;
+    case SDLK_SPACE: to += shift ? -page : page; break;
+    case SDLK_HOME: to = 0.f; break;
+    case SDLK_END: to = max_s; break;
+    default: return false;
+  }
+  w.scroll = std::clamp(to, 0.f, max_s);
+  return true;
+}
+
+// Keys that only look around: usable in a read-only page, and as shortcuts
+// while a panel has the keyboard.
+static bool navigation_key(SDL_Keycode k, bool ctrl, bool shift) {
+  return k == SDLK_ESCAPE || k == SDLK_F1 || k == SDLK_F2 || k == SDLK_F3 ||
+         k == SDLK_F5 ||
+         k == SDLK_F8 || k == SDLK_F9 || k == SDLK_F11 || k == SDLK_LEFT ||
+         k == SDLK_RIGHT || k == SDLK_UP || k == SDLK_DOWN || k == SDLK_PAGEUP ||
+         k == SDLK_PAGEDOWN || k == SDLK_HOME || k == SDLK_END ||
+         k == SDLK_TAB || k == SDLK_RETURN || k == SDLK_KP_ENTER ||
+         k == SDLK_SPACE || k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
+         // Ctrl+C / A / S: copy, select, save an editable Markdown copy.
+         // Ctrl+W closes the tab, Ctrl+N opens a new document, Ctrl+R reloads.
+         (ctrl && (k == SDLK_q || k == SDLK_o || k == SDLK_f || k == SDLK_g ||
+                   k == SDLK_c || k == SDLK_a || k == SDLK_s || k == SDLK_r ||
+                   k == SDLK_w || k == SDLK_n ||
+                   k == SDLK_BACKSLASH || k == SDLK_l ||
+                   k == SDLK_EQUALS || k == SDLK_MINUS || k == SDLK_PLUS ||
+                   k == SDLK_KP_PLUS || k == SDLK_KP_MINUS)) ||
+         (ctrl && shift &&
+          (k == SDLK_o || k == SDLK_l || k == SDLK_d || k == SDLK_f ||
+           k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET));
+}
+
+// Shortcuts that work whatever window is active: function keys, and Ctrl /
+// Alt combinations that neither edit the document nor move its caret.
+static bool global_shortcut(SDL_Keycode k, bool ctrl, bool alt, bool shift) {
+  if (k >= SDLK_F1 && k <= SDLK_F12) return true;
+  if (ctrl && alt)  // panel and view toggles; not the section / task edits
+    return k == SDLK_b || k == SDLK_f || k == SDLK_i || k == SDLK_o;
+  if (alt) return navigation_key(k, false, false) && k != SDLK_ESCAPE;
+  if (!ctrl) return false;
+  switch (k) {
+    case SDLK_LEFT: case SDLK_RIGHT: case SDLK_UP: case SDLK_DOWN:
+    case SDLK_HOME: case SDLK_END: case SDLK_RETURN: case SDLK_KP_ENTER:
+    case SDLK_SPACE:
+      return false;  // the caret's
+    case SDLK_h: case SDLK_p: case SDLK_b:
+      return shift;  // History, tab <-> window, bookmark the page
+    case SDLK_MINUS: case SDLK_KP_MINUS:
+      return !shift;  // Ctrl+Shift+minus inserts a rule
+    case SDLK_q: case SDLK_c:
+      return !shift;  // with Shift: block quote, citation
+    case SDLK_a:
+      return false;
+    default:
+      return navigation_key(k, ctrl, shift);
+  }
+}
+
+// The panel with the keyboard (KeyOwner::Panel) gets a key. True: consumed.
+// False: a shortcut for the application; the document never sees plain keys.
+static bool panel_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
+                      bool alt) {
+  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
+  const WindowRole role = app.key_window;
+  const bool plain = !ctrl && !alt;
+  bool used = false;
+  switch (role) {
+    case WindowRole::Outline: used = plain && outline_key(app, k); break;
+    case WindowRole::Backlinks: used = plain && backlinks_key(app, k); break;
+    case WindowRole::Sitemap:
+      if (plain && k == SDLK_ESCAPE) {
+        toggle_sitemap(app);
+        used = true;
+      } else {
+        used = plain && sitemap_key(app, k);
+      }
+      break;
+    case WindowRole::Page:
+      if (plain && k == SDLK_ESCAPE) {
+        toggle_page_panel(app);
+        used = true;
+      } else {
+        used = plain && page_key(app, k);
+      }
+      break;
+    case WindowRole::History:
+      used = !alt && history_panel_key(app, k, ctrl, shift);
+      break;
+    case WindowRole::Revisions:
+      used = plain && !shift && revision_panel_key(app, k);
+      break;
+    case WindowRole::Context:
+      used = context_key(app, ev, ctrl, alt, shift);
+      break;
+    case WindowRole::Styles:
+      if (plain && k == SDLK_ESCAPE) {
+        app.styles_panel_open = false;
+        used = true;
+      }
+      break;
+    case WindowRole::StyleManager:
+      if (plain && k == SDLK_ESCAPE) {
+        app.styles_manager_panel_open = false;
+        used = true;
+      }
+      break;
+    case WindowRole::Help:
+      if (plain && k == SDLK_ESCAPE) {
+        app.help_mode = false;
+        used = true;
+      }
+      break;
+    case WindowRole::Media:
+    case WindowRole::Speech: used = media_panel_key(app, ev); break;
+    default: break;
+  }
+  if (!used && plain && k == SDLK_ESCAPE) {
+    focus_document(app);  // the panel stays open
+    used = true;
+  }
+  if (!used && plain && !panel_is_imgui(app, role))
+    if (FloatWindow* w = open_panel(app, role))
+      used = scroll_panel_key(app, *w, k, shift);
+  if (!used && global_shortcut(k, ctrl, alt, shift)) return false;
+  return true;
 }
 
 // Browse mode draws no caret: Up / Down scroll the view by a line instead
@@ -2287,7 +2286,8 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // arrows do not move the caret while typing a path or query.
   // Path/URL minibuffer also needs Tab (complete), arrows (cursor /
   // history), Home/End, Delete, and C-a/e/u/w.
-  const bool status_prompt = prompt_has_keys(app);
+  const KeyOwner owner = key_owner(app);
+  const bool status_prompt = owner == KeyOwner::Prompt;
   if (status_prompt) {
     const SDL_Keycode k = xanatoo::sdl::keycode(ev);
     const bool minibuf_path = minibuf_active(app);
@@ -2307,18 +2307,20 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
           (ctrl && (k == SDLK_a || k == SDLK_e || k == SDLK_u ||
                     k == SDLK_w))));
     if (!prompt_key) return;
-  } else if (imgui_keys && app.ui.url_field_active() &&
-             xanatoo::sdl::keycode(ev) == SDLK_ESCAPE) {
-    // The address field restores the page address itself. Do not also stop
-    // a load or clear the document selection.
-    return;
-  } else if (imgui_keys && xanatoo::sdl::keycode(ev) != SDLK_ESCAPE &&
-             xanatoo::sdl::keycode(ev) != SDLK_F1 && xanatoo::sdl::keycode(ev) != SDLK_F2 &&
-             xanatoo::sdl::keycode(ev) != SDLK_F5 &&
-             xanatoo::sdl::keycode(ev) != SDLK_F8 && xanatoo::sdl::keycode(ev) != SDLK_F9 &&
-             xanatoo::sdl::keycode(ev) != SDLK_F11 &&
-             !(app.ui.find_field_active() && find_bar_key(key, ctrl, shift))) {
-    return;
+  } else if (owner == KeyOwner::Ui) {
+    // Escape is ImGui's alone (leaves the field, closes the menu), except in
+    // the find bar, which it closes. Function keys work everywhere.
+    if (app.ui.find_field_active()) {
+      if (key == SDLK_ESCAPE) {
+        execute_command(app, UiCommand::FindClose);
+        return;
+      }
+      if (!find_bar_key(key, ctrl, shift) && !(key >= SDLK_F1 && key <= SDLK_F12))
+        return;
+    } else if (!(key == SDLK_F1 || key == SDLK_F2 || key == SDLK_F5 ||
+                 key == SDLK_F8 || key == SDLK_F9 || key == SDLK_F11)) {
+      return;
+    }
   }
 
   // Ctrl+PgDn / Ctrl+PgUp — next / previous document tab (like Ctrl+Tab).
@@ -2333,32 +2335,29 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     }
   }
 
-  // The site map is mostly used on (read-only) web pages: its keys come
-  // before the browse-mode filter below.
-  if (!status_prompt && handle_sitemap_key(app, ev, ctrl, alt)) return;
-  if (!status_prompt && panel_has_keys(app, KeyFocus::History) && !alt) {
-    if (history_panel_key(app, xanatoo::sdl::keycode(ev), ctrl, shift)) return;
-    panel_key_unused(app, ev, ctrl, alt);
+  // Site map: Ctrl+Alt+M toggles, Alt+PgUp / PgDn step through the site
+  // (panel open or not). Page panel: Ctrl+Alt+P.
+  if (!status_prompt) {
+    if (ctrl && alt && (key == SDLK_m || key == SDLK_p)) {
+      if (key == SDLK_m) toggle_sitemap(app);
+      else toggle_page_panel(app);
+      return;
+    }
+    if (alt && !ctrl && (key == SDLK_PAGEUP || key == SDLK_PAGEDOWN)) {
+      execute_command(app, key == SDLK_PAGEDOWN ? UiCommand::SitemapNext
+                                                : UiCommand::SitemapPrev,
+                      {});
+      return;
+    }
   }
-  if (!status_prompt && panel_has_keys(app, KeyFocus::Revisions) &&
-      !dock_hidden(app, app.revision_win.dock)) {
-    if (!ctrl && !alt && !shift && revision_panel_key(app, key)) return;
-    panel_key_unused(app, ev, ctrl, alt);
-  }
-  if (!status_prompt && handle_page_key(app, ev, ctrl, alt)) return;
-  if (!status_prompt && handle_styles_key(app, ev, ctrl, alt)) return;
-  if (!status_prompt && handle_style_manager_key(app, ev, ctrl, alt)) return;
-  if (!status_prompt && handle_context_key(app, ev, ctrl, alt, shift)) return;
-  if (!status_prompt && media_panel_key(app, ev)) return;
-  // A panel whose keys ImGui did not take: the key goes to the document.
-  if (!status_prompt && app.key_focus == KeyFocus::Panel)
-    panel_key_unused(app, ev, ctrl, alt);
+
+  if (owner == KeyOwner::Panel && panel_key(app, ev, ctrl, shift, alt)) return;
 
   // Gallery views: a single image steps / zooms, Esc goes up a level.
-  if (!status_prompt && app.key_focus == KeyFocus::Document &&
+  if (owner == KeyOwner::Document &&
       gallery_key(app, xanatoo::sdl::keycode(ev), ctrl, alt, shift))
     return;
-  if (!status_prompt && app.key_focus == KeyFocus::Document &&
+  if (owner == KeyOwner::Document &&
       sheet_key(app, xanatoo::sdl::keycode(ev), ctrl, alt, shift))
     return;
   if (!status_prompt && ctrl && alt && !shift &&
@@ -2379,26 +2378,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // An open prompt (URL bar, Save as) keeps its own keys.
   if (browsing(app) && !status_prompt) {
     const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-    const bool browse_ok =
-        k == SDLK_ESCAPE || k == SDLK_F1 || k == SDLK_F2 || k == SDLK_F3 ||
-        k == SDLK_F5 ||
-        k == SDLK_F8 || k == SDLK_F9 || k == SDLK_F11 || k == SDLK_LEFT ||
-        k == SDLK_RIGHT || k == SDLK_UP || k == SDLK_DOWN || k == SDLK_PAGEUP ||
-        k == SDLK_PAGEDOWN || k == SDLK_HOME || k == SDLK_END ||
-        k == SDLK_TAB || k == SDLK_RETURN || k == SDLK_KP_ENTER ||
-        k == SDLK_SPACE || k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
-        // Ctrl+C / A / S: copy, select, save an editable Markdown copy.
-        // Ctrl+W closes the tab, Ctrl+N opens a new document, Ctrl+R reloads.
-        (ctrl && (k == SDLK_q || k == SDLK_o || k == SDLK_f || k == SDLK_g ||
-                  k == SDLK_c || k == SDLK_a || k == SDLK_s || k == SDLK_r ||
-                  k == SDLK_w || k == SDLK_n ||
-                  k == SDLK_BACKSLASH || k == SDLK_l ||
-                  k == SDLK_EQUALS || k == SDLK_MINUS || k == SDLK_PLUS ||
-                  k == SDLK_KP_PLUS || k == SDLK_KP_MINUS)) ||
-        (ctrl && shift &&
-         (k == SDLK_o || k == SDLK_l || k == SDLK_d || k == SDLK_f ||
-          k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET));
-    if (!browse_ok) return;
+    if (!navigation_key(k, ctrl, shift)) return;
     // Space / Enter activate stretch or link
     if (k == SDLK_SPACE ||
         ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !ctrl)) {
@@ -2475,9 +2455,6 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     if (used) return;
   }
 
-  if (handle_backlinks_key(app, ev, ctrl, shift, alt)) return;
-  if (handle_outline_key(app, ev, ctrl, shift, alt)) return;
-
   // Table-driven shortcuts share the menu/toolbar command implementations.
   if (auto bound = keymap_lookup(xanatoo::sdl::keycode(ev), ctrl, shift)) {
     execute_command(app, *bound);
@@ -2498,8 +2475,8 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
         flash_status(app, "Stopped loading");
       } else if (app.help_mode) {
         app.help_mode = false;
-      } else if (!app.soft_wins.empty()) {
-        close_doc_window(app, app.soft_wins.size() - 1);
+      } else if (const FloatWindow* w = window_of_view(app, app.focus)) {
+        close_doc_window(app, static_cast<size_t>(w - app.soft_wins.data()));
       } else if (!p.sel.empty()) {
         p.sel.anchor = p.sel.focus;
         reset_blink(app);
@@ -2633,9 +2610,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
       if (ctrl && shift) {
         app.history_panel_open = !app.history_panel_open;
         if (app.history_panel_open) {
-          app.key_focus = KeyFocus::History;
-        } else if (app.key_focus == KeyFocus::History) {
-          app.key_focus = KeyFocus::Document;
+          focus_panel(app, WindowRole::History);
         }
         break;
       }
@@ -2865,7 +2840,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
       if (ctrl && shift) {
         app.outline_mode = !app.outline_mode;
         if (app.outline_mode) {
-          app.key_focus = KeyFocus::Outline;
+          focus_panel(app, WindowRole::Outline);
           refresh_outline(app);
           app.outline_sel = 0;
           app.ol.scroll = 0.f;
@@ -2955,7 +2930,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
       if (ctrl && alt) {
         app.backlinks_mode = !app.backlinks_mode;
         if (app.backlinks_mode) {
-          app.key_focus = KeyFocus::Backlinks;
+          focus_panel(app, WindowRole::Backlinks);
           refresh_backlinks(app);
           app.backlinks_sel = 0;
           app.bl.scroll = 0.f;
@@ -3147,6 +3122,29 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   return;
 }
 
+// ImGui only hears the keys it owns, so that a key never acts twice (Enter on
+// a toolbar button and in the page). Releases and modifiers always go there:
+// nothing may stay held, and clicks read Ctrl / Shift.
+static bool ui_gets_key(App& app, const SDL_Event& ev) {
+  const auto kind = xanatoo::sdl::event_kind(ev);
+  if (kind != xanatoo::sdl::EventKind::KeyDown &&
+      kind != xanatoo::sdl::EventKind::TextInput)
+    return true;
+  const KeyOwner owner = key_owner(app);
+  if (owner == KeyOwner::Ui) return true;
+  if (kind == xanatoo::sdl::EventKind::TextInput) return false;
+  switch (xanatoo::sdl::keycode(ev)) {
+    case SDLK_LSHIFT: case SDLK_RSHIFT: case SDLK_LCTRL: case SDLK_RCTRL:
+    case SDLK_LALT: case SDLK_RALT: case SDLK_LGUI: case SDLK_RGUI:
+      return true;
+    default:
+      break;
+  }
+  // Tab, arrows, Space and Enter walk the widgets of an embedded panel.
+  return owner == KeyOwner::Panel && panel_is_imgui(app, app.key_window) &&
+         (xanatoo::sdl::keymod(ev) & (KMOD_CTRL | KMOD_ALT)) == 0;
+}
+
 void handle_event(App& app, SDL_Event& ev) {
   switch (xanatoo::sdl::event_kind(ev)) {
     case xanatoo::sdl::EventKind::KeyDown:
@@ -3193,19 +3191,11 @@ void handle_event(App& app, SDL_Event& ev) {
   // next frame's native panel order is synchronized. Do still forward button
   // releases so an ImGui drag cannot be left held when a panel crosses it.
   bool native_obscures_ui = false;
+  int mx = 0, my = 0;
   const auto kind = xanatoo::sdl::event_kind(ev);
-  // Route the Page panel's navigation keys before ImGui queues them.
-  // Enter can otherwise activate a toolbar button as well as the panel link.
-  if (kind == xanatoo::sdl::EventKind::KeyDown &&
-      panel_has_keys(app, KeyFocus::Page) && !prompt_has_keys(app) &&
-      !app.ui.want_capture_keyboard() &&
-      (xanatoo::sdl::keymod(ev) & (KMOD_CTRL | KMOD_ALT)) == 0 &&
-      page_key(app, xanatoo::sdl::keycode(ev)))
-    return;
   if (kind == xanatoo::sdl::EventKind::MouseButtonDown ||
       kind == xanatoo::sdl::EventKind::MouseMotion ||
       kind == xanatoo::sdl::EventKind::MouseWheel) {
-    int mx = 0, my = 0;
     if (kind == xanatoo::sdl::EventKind::MouseButtonDown) {
       mx = static_cast<int>(ev.button.x);
       my = static_cast<int>(ev.button.y);
@@ -3219,18 +3209,23 @@ void handle_event(App& app, SDL_Event& ev) {
         static_cast<float>(mx), static_cast<float>(my),
         float_layer_at(app, mx, my));
   }
-  // Typing before the find bar's field is active goes to the prompt, not into
-  // the queue the field reads once it is.
-  const bool find_typing =
-      prompt_is_search(app) && app.prompt.pending &&
-      (kind == xanatoo::sdl::EventKind::KeyDown ||
-       kind == xanatoo::sdl::EventKind::TextInput);
-  if (!native_obscures_ui && !find_typing) app.ui.process_event(ev);
+  // A text field was asked to take the keys but is not active yet: typing
+  // waits for it instead of reaching the page.
+  if (app.ui.hold_key_event(ev)) return;
+  if (!native_obscures_ui && ui_gets_key(app, ev)) app.ui.process_event(ev);
   // Mouse events SDL synthesises from touches only drive ImGui chrome; the
   // document surface gets the raw finger events (app_touch.cpp).
   if (is_touch_mouse_event(ev)) return;
-  // Let ImGui consume mouse/keyboard when interacting with menus
-  const bool imgui_mouse = app.ui.want_capture_mouse();
+  // ImGui has the mouse over its windows and while it drags something. Asked
+  // for this position: its own flag still describes the last frame's.
+  bool imgui_mouse = false;
+  if (kind == xanatoo::sdl::EventKind::MouseButtonDown ||
+      kind == xanatoo::sdl::EventKind::MouseMotion ||
+      kind == xanatoo::sdl::EventKind::MouseWheel)
+    imgui_mouse = app.ui.drags_mouse() ||
+                  app.ui.captures_point(static_cast<float>(mx),
+                                        static_cast<float>(my),
+                                        float_layer_at(app, mx, my));
   const bool imgui_keys = app.ui.want_capture_keyboard();
   using xanatoo::sdl::EventKind;
   switch (xanatoo::sdl::event_kind(ev)) {

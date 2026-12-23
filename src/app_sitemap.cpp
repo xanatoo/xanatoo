@@ -276,11 +276,8 @@ std::string status_line(App& app) {
 
 void toggle_sitemap(App& app) {
   app.sitemap.shown = !app.sitemap.shown;
-  if (!app.sitemap.shown) {
-    if (app.key_focus == KeyFocus::Sitemap) app.key_focus = KeyFocus::Document;
-    return;
-  }
-  app.key_focus = KeyFocus::Sitemap;
+  if (!app.sitemap.shown) return;
+  focus_panel(app, WindowRole::Sitemap);
   // Reopening retries failed hosts and reveals the current page again.
   auto& sites = app.sitemap.sites;
   sites.erase(std::remove_if(sites.begin(), sites.end(),
@@ -558,7 +555,7 @@ void draw_sitemap_panel(App& app) {
   xanatoo::Font& font = app.ui_font;
   xanatoo::Font& bold =
       app.ui_font_bold.loaded() ? app.ui_font_bold : app.ui_font;
-  const bool keys = panel_has_keys(app, KeyFocus::Sitemap);
+  const bool keys = panel_has_keys(app, WindowRole::Sitemap);
   const SDL_Rect pb = title_button_rect(app, w, kPageButton);
   const std::string title =
       app.sitemap.host.empty() ? "Site map" : "Site map — " + app.sitemap.host;

@@ -428,7 +428,7 @@ void follow_context_link(App& app, const std::string& href) {
   if (is_in_app_remote_url(target) || xanatoo::is_file_url(target) ||
       xanatoo::is_image_address(target) || xanatoo::is_playable_url(target) ||
       is_inapp_doc_href(app, base)) {
-    app.key_focus = KeyFocus::Document;  // the page it opens is read next
+    focus_document(app);  // the page it opens is read next
     open_address(app, target);
     return;
   }

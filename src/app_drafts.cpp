@@ -518,7 +518,7 @@ void toggle_revision_snapshot(App& app) {
   }
   if (!snapshot || buf(app, pane.buf).stored_working == revision)
     pane.scroll_y = scroll;
-  app.key_focus = KeyFocus::Document;
+  focus_document(app);
   flash_status(app, snapshot ? "Editing local document" : "Viewing read-only revision");
 }
 

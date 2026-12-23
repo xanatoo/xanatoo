@@ -261,7 +261,6 @@ void set_dock_hidden(App& app, Dock side, bool hidden) {
   if (hidden) {
     for (const FloatWindow* w : float_stack(app)) {
       if (w->dock != side) continue;
-      if (float_active(app, *w)) app.key_focus = KeyFocus::Document;
       if (w->role == WindowRole::Document && w->view == app.focus)
         focus_view(app, app.centre_focus);
     }
@@ -326,9 +325,6 @@ void toggle_shade(App& app, FloatWindow& w) {
   w.dragging = false;
   w.resize = 0;
   w.scroll_dragging = false;
-  // A rolled-up panel has nothing to type into.
-  if (w.shaded && float_active(app, w))
-    app.key_focus = KeyFocus::Document;
   app.needs_layout = true;
   place_windows(app);
 }

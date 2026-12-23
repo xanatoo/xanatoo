@@ -28,6 +28,7 @@ behaviour is free functions ("systems") taking `App&`:
 | `app_search.cpp` | search bar state (`App::search`, engine = `ViewSettings::search_engine`): show / toggle / select engine / `run_search`; the ImGui field is in `ui.cpp` (right end of the icon row when the buttons leave room, otherwise right of the location field; the bookmark icon is on the location row, in front of the address); "Add …" OpenSearch engines (`add_search_engine_from` / `poll_search_engine_adds`); preferred languages → Accept-Language (`set_preferred_languages`) |
 | `app_softwin.cpp` | window placement: `Dock` (None / Left / Right / Max) for every role — `dock_window` / `undock_window` / `toggle_maximize`, `place_windows` derives docked geometry, `dock_column_w` is what `layout_panes` leaves out |
 | `app_dragdrop.cpp` | link and page drags (press → click or drag, drop on a view, Esc cancels, accept / refuse cursor from `drag_cursor.cpp`), drops from files / text / another xanatoo onto the view under the pointer; platform part in `drag_drop.cpp` (X11 XDND source and xanatoo-address receiver), payload and MIME types in `drag_payload.cpp` |
+| `app_focus.cpp` | keyboard focus: `key_owner`, `focus_panel` / `focus_document` / `focus_at`, `sync_focus` with ImGui; `open_panel` maps a role to its window |
 | `app_touch.cpp` | touchscreen gestures: tap → click, drag/fling scroll (speed from the touch event's timestamp, `touch_scroll.hpp`; a relayout during the pan or the fling keeps that delta and adds only the anchored caret's height change), long press (on the 500 ms timer, finger still down) selects the word and opens the context menu, dragging on closes it and extends the selection; on ImGui chrome (`TouchMode::UiHold`) a held touch becomes an ImGui right click via `Ui::touch_long_press`, which also releases ImGui's touch-synthesised left button so the lift clicks nothing; pinch: pane text zoom; on a single gallery image pan, swipe to step, pinch zoom; two fingers either side of a tile divider, dock split or docked panel edge grab that gutter and drag it (search from the fingers' midpoint outward: `segment_hit_near_middle` in `touch_gutter.hpp`; the gesture starts the gutter drag directly, including over the tile badge or diff track, then shares the mouse motion and release path; a first finger on an embedded ImGui control can also start the gesture, which cancels the synthesized click; `cancel_press` drops a native drag the first finger started), one finger on any of those gutters drags it directly; a finger holding a free window's title plus a second finger anywhere span the window (`TouchMode::FloatSpan` → `float_span_begin` / `_motion` / `_end` in `app_windows.cpp`; each edge follows the finger on its side, `span_axis` in `touch_span.hpp`), lifting the second finger resumes the title drag; lifting the last finger calls `pointer_leave` (no hover until the next motion, ImGui included via `UiState::pointer_away`). SDL mouse events synthesized from a finger are tagged as a touchscreen in `imgui_sdl3.cpp`: tab items overlap their close button, and ImGui drops a click that arrives on that overlap's first hover frame, which is every tap when the events are tagged as a mouse |
 | `app_zoom.cpp` | text zoom (`docs/ZOOM.md`): per-view steps by `ViewSettings::zoom_scope` (shared / site `zoom.conf` / tab `DocBuffer::zoom`), own steps of the Context and Help panels, the `zoom_font_pool` of `FontSet`s per size and `FontScope`; a `LayoutResult` carries its `fonts` — measure relative to a layout with `layout_fonts(app, layout)` / `renderer.glyph_extents(layout)`, never `app.fonts` |
 | `app_buffers.cpp` / `app_view.cpp` / `app_nav.cpp` / `app_softwin.cpp` / `app_prompts.cpp` / `app_pointer.cpp` | document buffers, scroll/fold/outline, URL history + bookmarks, floating windows, minibuffer, cursor/gamepad; the Heading Outline (`draw_outline_panel`) paints where the focused view is scrolled: `outline_row_at` (`outline_place.hpp`) maps the viewport through each heading's document span onto the rows, a bar covers the visible stretch and a triangle tracks the top; the context menu's Author submenus (`collect_context_authors` / `context_author_action` in app_nav.cpp, from `attribution_of` / `nodes_by_agent`) |
@@ -353,15 +354,39 @@ buffer call `attach_draft` (`add_buffer` / `show_doc_in_pane` do); after
 writing it, `note_saved`. Mark edits with `mark_dirty` / `note_edit`, not
 `dirty = true`. Design and roadmap: `docs/REVISIONS.md`.
 
-Keyboard focus: `App::key_focus` (`KeyFocus::Document/Outline/Backlinks/Sitemap/Page/Styles/Panel`).
-Panels handle plain keys only while `panel_has_keys(app, …)`; opening or
-clicking a panel focuses it, a pane click / jump / unused plain key returns
-focus to the document. In Outline, clicking a heading or moving with
+Keyboard focus (`app_focus.cpp`): `App::key_window` is the panel with the
+keys, `Document` for the focused view (`App::focus`). Its title bar is the lit
+one. Set it only with `focus_document`, `focus_panel` (also raises) and
+`focus_float`. Read it with `panel_has_keys`, `document_has_keys` or
+`float_active`. A closed, rolled-up or hidden panel never has the keys, so
+closing one needs no focus code.
+
+- `key_owner(app)` decides every key event: `Ui` (an open menu), `Prompt`,
+  `Ui` (text field, dialog, held widget), `Panel`, `Document`. ImGui is only
+  sent the keys it owns (`ui_gets_key`); a panel with an ImGui body also gets
+  plain keys for Tab / arrow navigation.
+- A focused panel keeps plain keys (`panel_key`): what it does not use is
+  dropped and never reaches the page. Native panels scroll with the arrows,
+  Page Up / Down, Space, Home and End (`scroll_panel_key`).
+  `global_shortcut` lists the combinations that still work there; none of
+  them edits the page. Escape closes the panels that always did and
+  otherwise gives the keys back to the document.
+- A press goes through `focus_at`, for the mouse and for touch. It activates
+  and raises the window under the pointer, or lets go of an active ImGui
+  field when the press is outside ImGui.
+- `sync_focus` runs once per frame after the widgets. A text field that
+  became active takes `key_window` to its panel. If `key_window` moved, the
+  field is let go. Do not call `ImGui::SetWindowFocus` for this.
+- `Ui::focus_url_bar` / `focus_search` and a new reply need two frames until
+  the field is active; `Ui::hold_key_event` keeps typing until then.
+- `run_chrome` calls `release_input_capture` after a command unless a text
+  field is still active, so a field may issue commands while it is typed in.
+
+In Outline, clicking a heading or moving with
 Up, Down, Home or End jumps the document while keeping panel focus.
 Enter jumps and returns focus to the document. Page Navigation follows
 page link rows on clicks and when those movement keys select them. Enter
-activates the selected row. Never let a panel consume keys just because it
-is open.
+activates the selected row.
 
 On native 4chan and Discourse pages, Page Navigation shows Boards or
 Categories for the focused service. It reuses an open directory document
@@ -371,10 +396,7 @@ that service scope. Directory rows use click or Enter to open a native
 link. Arrow keys move the selection. The current board or category page
 is bold, and a link opens the full directory document.
 
-Panels without native keys (embedded ImGui panels, Help, Revisions,
-Downloads) share `KeyFocus::Panel` + `App::panel_focus` (`focus_panel`,
-`focus_float`). The lit (yellow) title bar is `float_active(app, w)` for
-every role — never pass a constant `active` to `draw_floating_frame`.
+Never pass a constant `active` to `draw_floating_frame`; use `float_active`.
 
 Context menus: `ui.cpp` keeps page-content actions separate from View/Panels
 controls. The location and search fields use the shared icon menu renderer
@@ -450,7 +472,10 @@ dock from the panes; `dock_column_w` / `dock_band_h` include it, and the
 separator / dock-edge grab zones lie in it (plus two pixels of frame), so
 they never overlap a panel's or a pane's scrollbar. Side docks put panel
 scrollbars at the outer window edge for Fitts' law. Native panels share
-`client_scrollbar_rect` between paint, mouse and touch. Embedded ImGui
+`client_scrollbar_rect` between paint, mouse and touch. All scrollbars are
+`kSbW` wide and look alike: ImGui's go through the vendored hook
+`ImGui::ScrollbarPaint` (`paint_scrollbar`, the counterpart of
+`theme::draw_vscrollbar`; change both together). Embedded ImGui
 bodies use `begin_panel` and the vendored `ImGuiWindowFlags_LeftScrollbar`
 flag. Full-width child lists also reach the left edge when the body has no
 vertical scrollbar. Native panel thumbs come from `theme::vscroll_thumb`
@@ -493,9 +518,9 @@ scaled pixel below it. The active tab has a rounded top and left highlight
 below its accent overline and a right shadow. Selected service tabs use
 a lighter fill. The bevel and favicon share the scrolling tab area's clip.
 Stacking: `float_stack` sorts by layer (docked < free < maximized), then
-`FloatWindow::z`, then its fixed role order. A title click raises the
-window (`raise_float`; document windows raise on any click via
-`raise_soft`), a title middle-click sends it to the back (`lower_float`),
+`FloatWindow::z`, then its fixed role order. Any press raises the
+window (`focus_at` / `float_press`; document windows via `raise_soft`),
+a title middle-click sends it to the back (`lower_float`),
 right-click on the title is reserved for a context menu. A window shown in
 `draw_floats` that was not shown in the pass before (just opened) is raised.
 See `docs/BRAINSTORM.md` "Views, arrangement, documents" for where tabs /

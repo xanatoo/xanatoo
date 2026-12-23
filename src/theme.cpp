@@ -228,6 +228,13 @@ void draw_scroll_thumb(SDL_Renderer* r, const SDL_Rect& rc, bool pressed,
     vline(r, rc.x + 1, rc.y + 2, y1 - 2,
           pressed ? p.shadow : p.highlight);
   }
+  // Grip ridges (BeOS-style) when the thumb is tall enough.
+  if (rc.h >= 24)
+    for (int k = -1; k <= 1; ++k) {
+      const int y = rc.y + rc.h / 2 + k * 3;
+      hline(r, rc.x + 3, x1 - 3, y, p.shadow);
+      hline(r, rc.x + 3, x1 - 3, y + 1, p.highlight);
+    }
 }
 
 void draw_window_chrome(SDL_Renderer* r, const WindowChrome& w) {

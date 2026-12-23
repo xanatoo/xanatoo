@@ -191,8 +191,6 @@ void toggle_hover_help(App& app) {
   app.hover_help.open = !app.hover_help.open;
   if (app.hover_help.open) {
     show_key(app, "@panel:hover-help");
-  } else if (float_active(app, app.hover_help_win)) {
-    app.key_focus = KeyFocus::Document;
   }
   app.ui.set_hover_tracking(app.hover_help.open);
 }

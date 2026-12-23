@@ -1422,7 +1422,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::FindClose:
       close_prompt(app);
       app.ui.release_input_capture();
-      app.key_focus = KeyFocus::Document;
+      focus_document(app);
       reset_blink(app);
       break;
     case C::ReplaceOne:
@@ -1523,7 +1523,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         xanatoo::select_node(b.doc, np.sel, np.sel.focus.node);
       b.history.reset(b.doc, np.sel);
       const bool stored = save_stored_buffer(app, id);
-      app.key_focus = KeyFocus::Document;
+      focus_document(app);
       flash_status(app, stored ? "New local document — type its title"
                                : "Local database unavailable; document "
                                  "remains in memory");
@@ -1682,7 +1682,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       if (restore_closed_tab(app)) {
         if (prompt_active(app)) close_prompt(app);
         app.ui.release_input_capture();
-        app.key_focus = KeyFocus::Document;
+        focus_document(app);
         reset_blink(app);
         flash_status(app, "Tab restored");
       } else {
@@ -1759,6 +1759,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       const BufferId bi = app.tab_order[static_cast<size_t>(tab_i)];
       focus_view(app, app.centre_focus);  // tabs are the centre's buffers
       select_view_tab(app, app.centre_focus, bi);
+      focus_document(app);
       break;
     }
     case C::OpenBlock:
@@ -1875,15 +1876,11 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       app.vertical_tabs_open = !app.vertical_tabs_open;
       if (app.vertical_tabs_open)
         focus_panel(app, WindowRole::VerticalTabs);
-      else if (float_active(app, app.vertical_tabs_win))
-        app.key_focus = KeyFocus::Document;
       break;
     case C::ToggleHistory:
       app.history_panel_open = !app.history_panel_open;
       if (app.history_panel_open) {
-        app.key_focus = KeyFocus::History;
-      } else if (app.key_focus == KeyFocus::History) {
-        app.key_focus = KeyFocus::Document;
+        focus_panel(app, WindowRole::History);
       }
       break;
     case C::ToggleSpeechPanel:
@@ -1899,17 +1896,13 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleStylesPanel:
       app.styles_panel_open = !app.styles_panel_open;
       if (app.styles_panel_open) {
-        app.key_focus = KeyFocus::Styles;
-      } else if (app.key_focus == KeyFocus::Styles) {
-        app.key_focus = KeyFocus::Document;
+        focus_panel(app, WindowRole::Styles);
       }
       break;
     case C::ToggleStyleManagerPanel:
       app.styles_manager_panel_open = !app.styles_manager_panel_open;
       if (app.styles_manager_panel_open) {
-        app.key_focus = KeyFocus::StyleManager;
-      } else if (app.key_focus == KeyFocus::StyleManager) {
-        app.key_focus = KeyFocus::Document;
+        focus_panel(app, WindowRole::StyleManager);
       }
       break;
     case C::ToggleBookmarks:
@@ -1922,8 +1915,6 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         focus_float(app, app.context_win);
       } else {
         app.context_pending_url.clear();
-        if (app.key_focus == KeyFocus::Context)
-          app.key_focus = KeyFocus::Document;
       }
       break;
     case C::ToggleSubscriptions:
@@ -1971,8 +1962,6 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleRevisionsPanel:
       if (app.revision_panel_open) {
         app.revision_panel_open = false;
-        if (app.key_focus == KeyFocus::Revisions)
-          app.key_focus = KeyFocus::Document;
       } else {
         const DocBuffer* b = find_buf(app, p.buf);
         if (!b || !find_stored_document(revision_panel_key_for(*b))) {
@@ -2638,7 +2627,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       break;
     case C::OpenInView:
       if (!arg.empty()) {
-        app.key_focus = KeyFocus::Document;  // the page it opens is read next
+        focus_document(app);  // the page it opens is read next
         navigate_to_url(app, arg);
       }
       break;
@@ -2744,7 +2733,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     }
     case C::Copy: {
       // The Context panel's own selection while it has the keyboard.
-      if (panel_has_keys(app, KeyFocus::Context) && app.context_has_doc &&
+      if (panel_has_keys(app, WindowRole::Context) && app.context_has_doc &&
           !app.context_sel.empty()) {
         const std::string text =
             xanatoo::selected_text(app.context_doc, app.context_sel);
@@ -3237,7 +3226,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleOutline:
       app.outline_mode = !app.outline_mode;
       if (app.outline_mode) {
-        app.key_focus = KeyFocus::Outline;
+        focus_panel(app, WindowRole::Outline);
         refresh_outline(app);
         app.outline_sel = 0;
         app.ol.scroll = 0.f;
@@ -3323,7 +3312,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     case C::ToggleBacklinks:
       app.backlinks_mode = !app.backlinks_mode;
       if (app.backlinks_mode) {
-        app.key_focus = KeyFocus::Backlinks;
+        focus_panel(app, WindowRole::Backlinks);
         refresh_backlinks(app);
         app.backlinks_sel = 0;
         app.bl.scroll = 0.f;
@@ -3974,7 +3963,7 @@ void run_chrome(App& app) {
   if (ui_frame.edit_bar_view >= 0 && ui_frame.edit_bar_view != app.focus &&
       view_live(app, ui_frame.edit_bar_view)) {
     focus_view(app, ui_frame.edit_bar_view);
-    app.key_focus = KeyFocus::Document;
+    focus_document(app);
   }
   if (ui_frame.in_tab) {
     // Middle click on a menu item or tool button: its page in a new tab.
@@ -3996,17 +3985,16 @@ void run_chrome(App& app) {
       ui_frame.cmd == C::FindPrev || ui_frame.cmd == C::ReplaceOne ||
       (ui_frame.cmd == C::ReplaceAll && !ui_frame.arg.empty());
   // A tab press selects it but may turn into a drag (reorder / tear off),
-  // so its mouse capture stays.
+  // so its mouse capture stays. A text field that is still active sent the
+  // command itself while being typed in, and a dialog stays the active one.
   if (ui_frame.cmd != xanatoo::UiCommand::None && !find_cmd &&
       ui_frame.cmd != xanatoo::UiCommand::SelectTab &&
       ui_frame.cmd != xanatoo::UiCommand::ReorderTabs &&
-      ui_frame.cmd != xanatoo::UiCommand::EditReply &&
-      ui_frame.cmd != xanatoo::UiCommand::LemmySetSearch &&
-      ui_frame.cmd != xanatoo::UiCommand::MatrixSetSearch &&
-      ui_frame.cmd != xanatoo::UiCommand::NostrSearchLocal &&
+      app.ui.text_field().id == 0 && !app.ui.dialog_focused() &&
       // Engine checkboxes: the menu stays open to tick several.
       ui_frame.cmd != xanatoo::UiCommand::ToggleSearchEngine)
     app.ui.release_input_capture();
+  sync_focus(app);
   update_hover_help(app);
 }
 
@@ -5513,16 +5501,6 @@ static void draw_pane_scrollbar(App& app, int i) {
       draw_follow_thumb(app.sdl, thumb, speech_tint, pressed || thumb_hot);
     else
       th::draw_scroll_thumb(app.sdl, thumb, pressed, thumb_hot);
-    // Grip ridges (BeOS-style) when the thumb is tall enough.
-    if (!following && thumb.h >= 24) {
-      const int gy = thumb.y + thumb.h / 2;
-      for (int k = -1; k <= 1; ++k) {
-        th::hline(app.sdl, thumb.x + 3, thumb.x + thumb.w - 4, gy + k * 3,
-                  pal.shadow);
-        th::hline(app.sdl, thumb.x + 3, thumb.x + thumb.w - 4, gy + k * 3 + 1,
-                  pal.highlight);
-      }
-    }
   }
   // Markers point at the track from beside it (app_scrollmarks.cpp).
   draw_scroll_markers(app, i);
@@ -6056,7 +6034,7 @@ void draw_outline_panel(App& app) {
     }
     const SDL_Rect fb = outline_focus_rect(app, app.ol);
     // Title tab + selection are lit only while the outline has the keyboard.
-    const bool keys = panel_has_keys(app, KeyFocus::Outline);
+    const bool keys = panel_has_keys(app, WindowRole::Outline);
     const bool open = draw_floating_frame(app, app.ol, ol_title, keys,
                                           title_shade_zone(app.ol).x - fb.x);
     // Focus toggle (section isolation): latched push button left of shade.
@@ -6161,7 +6139,7 @@ void draw_backlinks_panel(App& app) {
                              app.backlinks_label.empty()
                                  ? "Backlinks (no label under caret)"
                                  : ("Backlinks → #" + app.backlinks_label),
-                             panel_has_keys(app, KeyFocus::Backlinks)))
+                             panel_has_keys(app, WindowRole::Backlinks)))
       return;
     SDL_Rect clip{cx, cy, cw, ch};
     xanatoo::sdl::set_clip_rect(app.sdl, &clip);
@@ -6184,7 +6162,7 @@ void draw_backlinks_panel(App& app) {
         line += "  ";
         line += e.preview;
         const bool sel = i == app.backlinks_sel;
-        const bool lit = sel && panel_has_keys(app, KeyFocus::Backlinks);
+        const bool lit = sel && panel_has_keys(app, WindowRole::Backlinks);
         if (sel) {
           SDL_Rect hi{cx + 1, static_cast<int>(ty) - text_off, cw - 2,
                       static_cast<int>(step)};

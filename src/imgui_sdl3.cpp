@@ -62,6 +62,7 @@ ImGuiKey key_for(SDL_Scancode scancode) {
     case SDL_SCANCODE_BACKSPACE: return ImGuiKey_Backspace;
     case SDL_SCANCODE_SPACE: return ImGuiKey_Space;
     case SDL_SCANCODE_RETURN: return ImGuiKey_Enter;
+    case SDL_SCANCODE_AC_BACK:  // Android Back: handle_event makes it Escape
     case SDL_SCANCODE_ESCAPE: return ImGuiKey_Escape;
     case SDL_SCANCODE_APOSTROPHE: return ImGuiKey_Apostrophe;
     case SDL_SCANCODE_COMMA: return ImGuiKey_Comma;
