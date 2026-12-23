@@ -379,6 +379,8 @@ closing one needs no focus code.
   active text field alone, a tap on the page ends it.
 - Android Back is Escape for whoever has the keys, then history; a gallery
   steps back at once, but only when the document has the keys.
+- A field keeps Ctrl combinations from the app, except Ctrl+W in the address
+  bar, which closes the tab or document window it addresses.
 - `sync_focus` runs once per frame after the widgets. A text field that
   became active takes `key_window` to its panel. If `key_window` moved, the
   field is let go. Do not call `ImGui::SetWindowFocus` for this.

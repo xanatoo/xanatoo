@@ -1058,6 +1058,8 @@ public:
   void focus_panel_window(UiPanelLayer layer);
   // No focus ring on a widget while the keys go elsewhere.
   void hide_nav_cursor();
+  // Leave the address bar; it shows the address of the current page again.
+  void discard_url_edit();
   // The address or search field was asked for and is not active yet.
   bool toolbar_field_requested() const { return toolbar_wait_; }
   // Keeps a key or text event while a requested text field (focus_url_bar,

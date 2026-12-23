@@ -2458,6 +2458,14 @@ void Ui::focus_url_bar() {
   field_wait_ = kFieldWaitFrames;
 }
 
+void Ui::discard_url_edit() {
+  release_input_capture();
+  url_bar_editing_ = false;
+  // ImGui would write the text of the ended edit back once more.
+  if (ready_) GImGui->InputTextDeactivatedState.ClearFreeMemory();
+  url_synced_from_.assign(1, '\0');  // no address: the next frame syncs
+}
+
 void Ui::focus_search() {
   focus_search_ = toolbar_wait_ = true;
   field_wait_ = kFieldWaitFrames;

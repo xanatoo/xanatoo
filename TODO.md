@@ -20,6 +20,7 @@
 - The address and search field take the keys from a focused ImGui panel
   again (Ctrl+L, Ctrl+K, new tab); clicking the active tab gives the page
   the keys.
+- Ctrl+W in the address bar closes the tab.
 - Escape leaves a multi-line field (note, reply, style source) and keeps
   its text. A single-line field still reverts (vendored `InputTextEx`).
 

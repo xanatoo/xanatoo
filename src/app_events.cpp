@@ -2317,6 +2317,10 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
       }
       if (!find_bar_key(key, ctrl, shift) && !(key >= SDLK_F1 && key <= SDLK_F12))
         return;
+    } else if (app.ui.url_field_active() && key == SDLK_w && ctrl && !alt &&
+               !shift) {
+      // As in browsers: closes the tab (or document window) it addresses.
+      app.ui.discard_url_edit();
     } else if (!(key == SDLK_F1 || key == SDLK_F2 || key == SDLK_F5 ||
                  key == SDLK_F8 || key == SDLK_F9 || key == SDLK_F11)) {
       return;
