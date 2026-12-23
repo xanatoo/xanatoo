@@ -1058,6 +1058,8 @@ public:
   void focus_panel_window(UiPanelLayer layer);
   // No focus ring on a widget while the keys go elsewhere.
   void hide_nav_cursor();
+  // The address or search field was asked for and is not active yet.
+  bool toolbar_field_requested() const { return toolbar_wait_; }
   // Keeps a key or text event while a requested text field (focus_url_bar,
   // focus_search, a new reply) is not active yet; it is typed there then.
   bool hold_key_event(const SDL_Event& ev);
@@ -1236,6 +1238,7 @@ private:
     std::string text;
   };
   std::vector<HeldKey> held_keys_;
+  bool toolbar_wait_ = false;  // field_wait_ is for the address / search field
   int field_wait_ = 0;        // frames left for the field to become active
   bool press_pending_ = false;  // a press ImGui has not processed yet
   bool dialog_focused_ = false;

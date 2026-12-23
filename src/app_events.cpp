@@ -3160,14 +3160,14 @@ void handle_event(App& app, SDL_Event& ev) {
   // Android Back (trapped in platform_pre_init) walks history in the
   // gallery. Escape there invokes Up, which adds a history entry.
   // Elsewhere Back acts like Escape first, then falls back to history.
+  // A text field, prompt or focused panel gets that Escape in a gallery too.
   if ((xanatoo::sdl::event_kind(ev) == xanatoo::sdl::EventKind::KeyDown ||
        xanatoo::sdl::event_kind(ev) == xanatoo::sdl::EventKind::KeyUp) &&
       xanatoo::sdl::keycode(ev) == SDLK_AC_BACK) {
-    if (pane_gallery(focused_pane(app)) && !app.ui.popup_open() &&
-        !media_fullscreen(app)) {
-      if (xanatoo::sdl::event_kind(ev) == xanatoo::sdl::EventKind::KeyDown &&
-          !ev.key.repeat)
-        execute_command(app, UiCommand::NavBack);
+    if (xanatoo::sdl::event_kind(ev) == xanatoo::sdl::EventKind::KeyDown &&
+        pane_gallery(focused_pane(app)) &&
+        key_owner(app) == KeyOwner::Document && !media_fullscreen(app)) {
+      if (!ev.key.repeat) execute_command(app, UiCommand::NavBack);
       return;
     }
     xanatoo::sdl::set_keycode(ev, SDLK_ESCAPE);
@@ -3212,10 +3212,23 @@ void handle_event(App& app, SDL_Event& ev) {
   // A text field was asked to take the keys but is not active yet: typing
   // waits for it instead of reaching the page.
   if (app.ui.hold_key_event(ev)) return;
-  if (!native_obscures_ui && ui_gets_key(app, ev)) app.ui.process_event(ev);
   // Mouse events SDL synthesises from touches only drive ImGui chrome; the
-  // document surface gets the raw finger events (app_touch.cpp).
-  if (is_touch_mouse_event(ev)) return;
+  // document surface gets the raw finger events (app_touch.cpp). ImGui hears
+  // only touches that began on it: any other press would end its active text
+  // field, and a finger scrolling the page must not (a tap does, focus_at).
+  if (is_touch_mouse_event(ev)) {
+    bool& ours = app.touch.imgui_mouse;
+    if (kind == xanatoo::sdl::EventKind::MouseButtonDown)
+      ours = !native_obscures_ui &&
+             (my < app.ui_top ||
+              app.ui.captures_point(static_cast<float>(mx),
+                                    static_cast<float>(my),
+                                    float_layer_at(app, mx, my)));
+    if (ours) app.ui.process_event(ev);
+    if (kind == xanatoo::sdl::EventKind::MouseButtonUp) ours = false;
+    return;
+  }
+  if (!native_obscures_ui && ui_gets_key(app, ev)) app.ui.process_event(ev);
   // ImGui has the mouse over its windows and while it drags something. Asked
   // for this position: its own flag still describes the last frame's.
   bool imgui_mouse = false;

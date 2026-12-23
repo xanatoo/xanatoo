@@ -139,15 +139,21 @@ static WindowRole field_window(UiPanelLayer layer) {
 }
 
 void sync_focus(App& app) {
-  if (document_has_keys(app)) focus_document(app);  // forget a closed panel
+  // Forget a closed panel, and one the user left for the address or search
+  // field: focusing its ImGui window below would undo that request.
+  if (document_has_keys(app) || app.ui.toolbar_field_requested())
+    focus_document(app);
   const UiTextField field = app.ui.text_field();
   if (field.id != 0 && field.id != app.key_field) {
     // A click, Tab or a request made it active: its window comes along.
     const WindowRole owner = field_window(field.layer);
     if (owner == WindowRole::Document) focus_document(app);
     else if (app.key_window != owner) focus_panel(app, owner);
-  } else if (field.id != 0 && field_window(field.layer) != app.key_window) {
-    app.ui.release_input_capture();  // the focus went elsewhere
+  } else if (field.id != 0 && field_window(field.layer) != app.key_window &&
+             !app.ui.toolbar_field_requested()) {
+    // The focus went elsewhere. A requested toolbar field ends this one
+    // itself; releasing here would cancel the request.
+    app.ui.release_input_capture();
   }
   app.key_field = app.ui.text_field().id;
   if (app.key_window != WindowRole::Document &&

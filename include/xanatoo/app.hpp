@@ -952,6 +952,7 @@ struct TouchPoint {
 };
 
 struct Touch {
+  bool imgui_mouse = false;  // SDL's mouse events for this touch are ImGui's
   TouchMode mode = TouchMode::Idle;
   TouchPoint fingers[2];  // tracked fingers; further ones are ignored
   int count = 0;

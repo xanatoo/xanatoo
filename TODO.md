@@ -13,6 +13,13 @@
 - Any press raises its window. Escape closes a document window only when
   that window has the focus.
 - Every scrollbar has the same width, position and look.
+- Touch: scrolling the page with a finger no longer takes the keys from an
+  active text field, and Back in a gallery goes to the text field, prompt or
+  panel that has the keys first. Checked with synthetic SDL finger events
+  under Xvfb; not on a device (on-screen keyboard, real Back button).
+- The address and search field take the keys from a focused ImGui panel
+  again (Ctrl+L, Ctrl+K, new tab); clicking the active tab gives the page
+  the keys.
 - Escape leaves a multi-line field (note, reply, style source) and keeps
   its text. A single-line field still reverts (vendored `InputTextEx`).
 

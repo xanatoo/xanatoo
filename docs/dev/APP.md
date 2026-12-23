@@ -374,6 +374,11 @@ closing one needs no focus code.
 - A press goes through `focus_at`, for the mouse and for touch. It activates
   and raises the window under the pointer, or lets go of an active ImGui
   field when the press is outside ImGui.
+- ImGui gets SDL's touch-synthesised mouse events only for a touch that began
+  on it (`Touch::imgui_mouse`): scrolling the page with a finger leaves an
+  active text field alone, a tap on the page ends it.
+- Android Back is Escape for whoever has the keys, then history; a gallery
+  steps back at once, but only when the document has the keys.
 - `sync_focus` runs once per frame after the widgets. A text field that
   became active takes `key_window` to its panel. If `key_window` moved, the
   field is let go. Do not call `ImGui::SetWindowFocus` for this.

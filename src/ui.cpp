@@ -2370,7 +2370,10 @@ void Ui::finish_field_wait() {
   if (field_wait_ <= 0) return;
   const bool requested = focus_url_bar_ || focus_search_ ||
                          search_select_all_ || reply_focus_;
-  const bool active = !requested && text_field().id != 0;
+  // A panel's field can still be active in the frame of a toolbar request.
+  const UiTextField field = text_field();
+  const bool active = !requested && field.id != 0 &&
+                      (!toolbar_wait_ || field.layer == UiPanelLayer::Chrome);
   if (!active && --field_wait_ > 0) return;
   if (active)
     for (HeldKey& held : held_keys_) {
@@ -2382,6 +2385,7 @@ void Ui::finish_field_wait() {
     focus_url_bar_ = focus_search_ = false;
   held_keys_.clear();
   field_wait_ = 0;
+  toolbar_wait_ = false;
 }
 
 bool Ui::want_capture_mouse() const {
@@ -2450,12 +2454,12 @@ void Ui::request_menu(const char* name) {
 constexpr int kFieldWaitFrames = 10;
 
 void Ui::focus_url_bar() {
-  focus_url_bar_ = true;
+  focus_url_bar_ = toolbar_wait_ = true;
   field_wait_ = kFieldWaitFrames;
 }
 
 void Ui::focus_search() {
-  focus_search_ = true;
+  focus_search_ = toolbar_wait_ = true;
   field_wait_ = kFieldWaitFrames;
 }
 
@@ -3387,7 +3391,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
           bool hot = false, held = false;
           if (ImGui::ItemAdd(bb, id) &&
               ImGui::ButtonBehavior(bb, id, &hot, &held) && !page_drag_sent_)
-            focus_url_bar_ = true;
+            focus_url_bar();
           if (hot || held) ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
           if (hot && !held)
             ImGui::SetTooltip("Drag the address to a view or another program");
@@ -4267,7 +4271,7 @@ void Ui::toolbars(const UiState& state, UiFrameResult& result, UiCommand& cmd) {
             }
           }
           if (ImGui::IsItemClicked(ImGuiMouseButton_Left) &&
-              i != state.active_tab && cmd == UiCommand::None) {
+              cmd == UiCommand::None) {  // the active one: takes the keys
             cmd = UiCommand::SelectTab;
             result.arg = std::to_string(i);
           }
@@ -6038,6 +6042,7 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       reply_selection_ = {};
       reply_focus_ = true;
       field_wait_ = kFieldWaitFrames;
+      toolbar_wait_ = false;
       reply_restore_selection_ = false;
     }
     if (reply_sent_seen_ != state.reply_sent) {
