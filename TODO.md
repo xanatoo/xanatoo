@@ -13,8 +13,8 @@
 - Any press raises its window. Escape closes a document window only when
   that window has the focus.
 - Every scrollbar has the same width, position and look.
-- Open: Escape in a multi-line ImGui field (note, reply, style source)
-  still reverts it to the text it had when it was entered.
+- Escape leaves a multi-line field (note, reply, style source) and keeps
+  its text. A single-line field still reverts (vendored `InputTextEx`).
 
 ## Status (2026-12-21) — message folding
 

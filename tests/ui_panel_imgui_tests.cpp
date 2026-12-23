@@ -167,6 +167,29 @@ int main() {
   assert(xanatoo::ui_panel_layer(field->RootWindowPopupTree->Name) ==
          xanatoo::UiPanelLayer::Bookmarks);
 
+  // Escape leaves a multi-line field with its text; a single line reverts.
+  for (const bool multiline : {true, false}) {
+    char text[16] = "a";
+    for (int frame = 0; frame < 8; ++frame) {
+      if (frame == 3) io.AddInputCharacter('b');
+      if (frame == 5) io.AddKeyEvent(ImGuiKey_Escape, true);
+      if (frame == 6) io.AddKeyEvent(ImGuiKey_Escape, false);
+      ImGui::NewFrame();
+      ImGui::Begin(multiline ? "Multi" : "Single");
+      if (frame == 0) ImGui::SetKeyboardFocusHere();
+      if (multiline)
+        ImGui::InputTextMultiline("##text", text, sizeof text);
+      else
+        ImGui::InputText("##text", text, sizeof text);
+      ImGui::End();
+      ImGui::Render();
+      if (frame == 4) assert(std::string_view(text).size() == 2 ||
+                             std::string_view(text) == "b");
+    }
+    assert(GImGui->ActiveId == 0);
+    assert((std::string_view(text) != "a") == multiline);
+  }
+
   ImGui::DestroyContext();
   ImGui::CreateContext();
   ImGuiIO& field_io = ImGui::GetIO();

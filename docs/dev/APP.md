@@ -379,6 +379,8 @@ closing one needs no focus code.
   field is let go. Do not call `ImGui::SetWindowFocus` for this.
 - `Ui::focus_url_bar` / `focus_search` and a new reply need two frames until
   the field is active; `Ui::hold_key_event` keeps typing until then.
+- Escape leaves a multi-line ImGui field and keeps its text (a change in the
+  vendored `InputTextEx`); a single-line field reverts.
 - `run_chrome` calls `release_input_capture` after a command unless a text
   field is still active, so a field may issue commands while it is typed in.
 

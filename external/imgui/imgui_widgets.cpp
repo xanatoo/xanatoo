@@ -4902,7 +4902,8 @@ bool ImGui::InputTextEx(const char* label, const char* hint, char* buf, int buf_
             }
             else
             {
-                clear_active_id = revert_edit = true;
+                clear_active_id = true;
+                revert_edit = !is_multiline; // xanatoo: Escape leaves a multi-line field without losing its text
                 render_cursor = render_selection = false;
             }
         }
