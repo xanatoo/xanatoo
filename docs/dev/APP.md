@@ -379,8 +379,22 @@ closing one needs no focus code.
   active text field alone, a tap on the page ends it.
 - Android Back is Escape for whoever has the keys, then history; a gallery
   steps back at once, but only when the document has the keys.
-- A field keeps Ctrl combinations from the app, except Ctrl+W in the address
-  bar, which closes the tab or document window it addresses.
+- Which shortcuts are the application's is one rule (`shortcut_scope.hpp`,
+  pure, tested): `global_shortcut` in a panel, `field_passes_shortcut` in a
+  text field, which keeps only its editing keys (Ctrl+X/C/V/A/Z/Y, arrows,
+  AltGr characters). They never edit the page behind a panel or field. Add a
+  shortcut there, not in a per-panel list. An open menu or status prompt keeps
+  everything but function keys / Ctrl+K, L, T.
+- Ctrl+W closes what has the focus: prompt, dialog, panel or document window,
+  else the tab (toolbar fields and the find bar belong to the page). A held
+  key closes one thing. Closing never discards typed text: panel drafts stay,
+  a pending annotation note is saved, unsaved style source is kept.
+- Escape goes to what has the keys. In the document it undoes one thing per
+  press: find bar, load, selection, Help, Outline, document window.
+- After a shortcut in a text field the field stays active unless the shortcut
+  changed the page, window or prompt (`keydown_and_focus`).
+- `cancel_prompt` ends a prompt without a trace: a link or citation inserted
+  before its prompt opened is undone (`Prompt::provisional`).
 - `sync_focus` runs once per frame after the widgets. A text field that
   became active takes `key_window` to its panel. If `key_window` moved, the
   field is let go. Do not call `ImGui::SetWindowFocus` for this.

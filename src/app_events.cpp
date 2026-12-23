@@ -12,10 +12,12 @@
 #include <functional>
 #include <iostream>
 #include <optional>
+#include <tuple>
 
 #include "xanatoo/icalendar.hpp"
 #include "xanatoo/jats.hpp"
 #include "xanatoo/app.hpp"
+#include "xanatoo/shortcut_scope.hpp"
 #include "xanatoo/audio.hpp"
 #include "xanatoo/code_highlight.hpp"
 #include "xanatoo/gallery.hpp"
@@ -1841,53 +1843,12 @@ static bool scroll_panel_key(App& app, FloatWindow& w, SDL_Keycode k,
   return true;
 }
 
-// Keys that only look around: usable in a read-only page, and as shortcuts
-// while a panel has the keyboard.
-static bool navigation_key(SDL_Keycode k, bool ctrl, bool shift) {
-  return k == SDLK_ESCAPE || k == SDLK_F1 || k == SDLK_F2 || k == SDLK_F3 ||
-         k == SDLK_F5 ||
-         k == SDLK_F8 || k == SDLK_F9 || k == SDLK_F11 || k == SDLK_LEFT ||
-         k == SDLK_RIGHT || k == SDLK_UP || k == SDLK_DOWN || k == SDLK_PAGEUP ||
-         k == SDLK_PAGEDOWN || k == SDLK_HOME || k == SDLK_END ||
-         k == SDLK_TAB || k == SDLK_RETURN || k == SDLK_KP_ENTER ||
-         k == SDLK_SPACE || k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET ||
-         // Ctrl+C / A / S: copy, select, save an editable Markdown copy.
-         // Ctrl+W closes the tab, Ctrl+N opens a new document, Ctrl+R reloads.
-         (ctrl && (k == SDLK_q || k == SDLK_o || k == SDLK_f || k == SDLK_g ||
-                   k == SDLK_c || k == SDLK_a || k == SDLK_s || k == SDLK_r ||
-                   k == SDLK_w || k == SDLK_n ||
-                   k == SDLK_BACKSLASH || k == SDLK_l ||
-                   k == SDLK_EQUALS || k == SDLK_MINUS || k == SDLK_PLUS ||
-                   k == SDLK_KP_PLUS || k == SDLK_KP_MINUS)) ||
-         (ctrl && shift &&
-          (k == SDLK_o || k == SDLK_l || k == SDLK_d || k == SDLK_f ||
-           k == SDLK_LEFTBRACKET || k == SDLK_RIGHTBRACKET));
-}
-
-// Shortcuts that work whatever window is active: function keys, and Ctrl /
-// Alt combinations that neither edit the document nor move its caret.
-static bool global_shortcut(SDL_Keycode k, bool ctrl, bool alt, bool shift) {
-  if (k >= SDLK_F1 && k <= SDLK_F12) return true;
-  if (ctrl && alt)  // panel and view toggles; not the section / task edits
-    return k == SDLK_b || k == SDLK_f || k == SDLK_i || k == SDLK_o;
-  if (alt) return navigation_key(k, false, false) && k != SDLK_ESCAPE;
-  if (!ctrl) return false;
-  switch (k) {
-    case SDLK_LEFT: case SDLK_RIGHT: case SDLK_UP: case SDLK_DOWN:
-    case SDLK_HOME: case SDLK_END: case SDLK_RETURN: case SDLK_KP_ENTER:
-    case SDLK_SPACE:
-      return false;  // the caret's
-    case SDLK_h: case SDLK_p: case SDLK_b:
-      return shift;  // History, tab <-> window, bookmark the page
-    case SDLK_MINUS: case SDLK_KP_MINUS:
-      return !shift;  // Ctrl+Shift+minus inserts a rule
-    case SDLK_q: case SDLK_c:
-      return !shift;  // with Shift: block quote, citation
-    case SDLK_a:
-      return false;
-    default:
-      return navigation_key(k, ctrl, shift);
-  }
+// Ctrl+S in the style sheet manager saves the sheet, not the page.
+static bool style_save_key(const App& app, const SDL_Event& ev) {
+  return xanatoo::sdl::keycode(ev) == SDLK_s &&
+         (xanatoo::sdl::keymod(ev) & KMOD_CTRL) != 0 &&
+         (xanatoo::sdl::keymod(ev) & (KMOD_ALT | KMOD_SHIFT)) == 0 &&
+         panel_has_keys(app, WindowRole::StyleManager);
 }
 
 // The panel with the keyboard (KeyOwner::Panel) gets a key. True: consumed.
@@ -1955,7 +1916,8 @@ static bool panel_key(App& app, const SDL_Event& ev, bool ctrl, bool shift,
   if (!used && plain && !panel_is_imgui(app, role))
     if (FloatWindow* w = open_panel(app, role))
       used = scroll_panel_key(app, *w, k, shift);
-  if (!used && global_shortcut(k, ctrl, alt, shift)) return false;
+  if (!used && xanatoo::global_shortcut(k, ctrl, alt, shift, browsing(app)))
+    return false;
   return true;
 }
 
@@ -2208,6 +2170,20 @@ static bool find_bar_key(SDL_Keycode key, bool ctrl, bool shift) {
          (ctrl && (key == SDLK_g || key == SDLK_f || (key == SDLK_h && !shift)));
 }
 
+// An ImGui field, dialog or menu has the keys: true for a shortcut that is the
+// application's anyway. ImGui does not hear those (ui_gets_key).
+static bool shortcut_leaves_ui(App& app, const SDL_Event& ev) {
+  const SDL_Keycode k = xanatoo::sdl::keycode(ev);
+  const auto mod = xanatoo::sdl::keymod(ev);
+  const bool ctrl = (mod & KMOD_CTRL) != 0, alt = (mod & KMOD_ALT) != 0,
+             shift = (mod & KMOD_SHIFT) != 0;
+  if (app.ui.popup_open()) return k >= SDLK_F1 && k <= SDLK_F12;
+  if (app.ui.find_field_active() && find_bar_key(k, ctrl, shift)) return true;
+  return xanatoo::field_passes_shortcut(k, ctrl, alt, shift,
+                                        ctrl && (mod & SDL_KMOD_RALT) != 0,
+                                        browsing(app));
+}
+
 static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
                        bool imgui_keys) {
   bool shift = (xanatoo::sdl::keymod(ev) & KMOD_SHIFT) != 0;
@@ -2227,7 +2203,8 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // Bar shortcuts are global, including while another text field owns keys.
   // Dispatch before prompt and ImGui capture checks so focus can move between bars.
   const SDL_Keycode key = xanatoo::sdl::keycode(ev);
-  if (ctrl && !alt && !shift && (key == SDLK_k || key == SDLK_l)) {
+  const bool plain_ctrl = ctrl && !alt && !shift;
+  if (plain_ctrl && (key == SDLK_k || key == SDLK_l)) {
     execute_command(app, key == SDLK_k ? UiCommand::FocusSearchBar
                                        : UiCommand::OpenUrlBar);
     return;
@@ -2285,14 +2262,20 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // Status prompts own Esc / Backspace / Enter; block document keys so
   // arrows do not move the caret while typing a path or query.
   // Path/URL minibuffer also needs Tab (complete), arrows (cursor /
-  // history), Home/End, Delete, and C-a/e/u/w.
+  // history), Home/End, Delete, and C-a/e/u.
   const KeyOwner owner = key_owner(app);
   const bool status_prompt = owner == KeyOwner::Prompt;
   if (status_prompt) {
     const SDL_Keycode k = xanatoo::sdl::keycode(ev);
+    // The prompt has the keys, so they close it and nothing behind it.
+    if (k == SDLK_ESCAPE || (plain_ctrl && k == SDLK_w)) {
+      if (ev.key.repeat) return;
+      cancel_prompt(app);
+      return;
+    }
     const bool minibuf_path = minibuf_active(app);
     const bool prompt_key =
-        k == SDLK_ESCAPE || k == SDLK_BACKSPACE || k == SDLK_RETURN ||
+        k == SDLK_BACKSPACE || k == SDLK_RETURN ||
         k == SDLK_KP_ENTER || k == SDLK_DELETE ||
         // Paste into the status-bar buffer
         (ctrl && k == SDLK_v) ||
@@ -2304,27 +2287,24 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
         (minibuf_path &&
          (k == SDLK_TAB || k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT ||
           k == SDLK_RIGHT || k == SDLK_HOME || k == SDLK_END ||
-          (ctrl && (k == SDLK_a || k == SDLK_e || k == SDLK_u ||
-                    k == SDLK_w))));
+          (ctrl && (k == SDLK_a || k == SDLK_e || k == SDLK_u))));
     if (!prompt_key) return;
   } else if (owner == KeyOwner::Ui) {
     // Escape is ImGui's alone (leaves the field, closes the menu), except in
-    // the find bar, which it closes. Function keys work everywhere.
-    if (app.ui.find_field_active()) {
-      if (key == SDLK_ESCAPE) {
-        execute_command(app, UiCommand::FindClose);
-        return;
-      }
-      if (!find_bar_key(key, ctrl, shift) && !(key >= SDLK_F1 && key <= SDLK_F12))
-        return;
-    } else if (app.ui.url_field_active() && key == SDLK_w && ctrl && !alt &&
-               !shift) {
-      // As in browsers: closes the tab (or document window) it addresses.
-      app.ui.discard_url_edit();
-    } else if (!(key == SDLK_F1 || key == SDLK_F2 || key == SDLK_F5 ||
-                 key == SDLK_F8 || key == SDLK_F9 || key == SDLK_F11)) {
+    // the find bar, which it closes.
+    if (app.ui.find_field_active() && key == SDLK_ESCAPE) {
+      execute_command(app, UiCommand::FindClose);
       return;
     }
+    if (!shortcut_leaves_ui(app, ev)) return;
+    if (plain_ctrl && key == SDLK_w && app.ui.dialog_focused()) {
+      app.ui.close_dialog();
+      return;
+    }
+  }
+  if (!status_prompt && style_save_key(app, ev)) {
+    app.ui.request_style_save();
+    return;
   }
 
   // Ctrl+PgDn / Ctrl+PgUp — next / previous document tab (like Ctrl+Tab).
@@ -2382,7 +2362,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   // An open prompt (URL bar, Save as) keeps its own keys.
   if (browsing(app) && !status_prompt) {
     const SDL_Keycode k = xanatoo::sdl::keycode(ev);
-    if (!navigation_key(k, ctrl, shift)) return;
+    if (!xanatoo::navigation_key(k, ctrl, shift)) return;
     // Space / Enter activate stretch or link
     if (k == SDLK_SPACE ||
         ((k == SDLK_RETURN || k == SDLK_KP_ENTER) && !ctrl)) {
@@ -2391,22 +2371,11 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     }
   }
 
-  // Help window is non-modal: Esc/F1 close it; other keys edit the document.
-  if (app.help_mode &&
-      (xanatoo::sdl::keycode(ev) == SDLK_ESCAPE ||
-       (xanatoo::sdl::keycode(ev) == SDLK_F1 && !shift))) {
-    app.help_mode = false;
-    app.help.dragging = false;
-    return;
-  }
-
   // ---- Minibuffer (path/URL prompts): Tab, history, cursor ----
   if (minibuf_active(app)) {
     const SDL_Keycode k = xanatoo::sdl::keycode(ev);
     bool used = true;
-    if (k == SDLK_ESCAPE) {
-      close_prompt(app);
-    } else if (k == SDLK_TAB) {
+    if (k == SDLK_TAB) {
       if (app.prompt.kind == PromptKind::UrlBar &&
           (app.minibuf.text.find("://") != std::string::npos)) {
         // no filesystem completion for remote schemes
@@ -2439,9 +2408,6 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
     } else if (ctrl && k == SDLK_u) {
       app.minibuf.kill_line();
       minibuf_sync_out(app);
-    } else if (ctrl && k == SDLK_w) {
-      app.minibuf.kill_word_back();
-      minibuf_sync_out(app);
     } else if (k == SDLK_BACKSPACE) {
       if (ctrl)
         app.minibuf.kill_word_back();
@@ -2467,23 +2433,23 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
 
   switch (xanatoo::sdl::keycode(ev)) {
     case SDLK_ESCAPE:
-      if (app.outline_mode) {
-        app.outline_mode = false;
-      } else if (prompt_active(app)) {
-        if (prompt_is_search(app)) {
-          execute_command(app, UiCommand::FindClose);
-        } else {
-          close_prompt(app);
-        }
+      // One step per press, the most passing thing first: find bar, load,
+      // selection, then the windows. (A prompt or panel with the keys has
+      // already taken it.)
+      if (prompt_is_search(app)) {
+        execute_command(app, UiCommand::FindClose);
       } else if (cancel_fetches(app)) {
         flash_status(app, "Stopped loading");
-      } else if (app.help_mode) {
-        app.help_mode = false;
-      } else if (const FloatWindow* w = window_of_view(app, app.focus)) {
-        close_doc_window(app, static_cast<size_t>(w - app.soft_wins.data()));
       } else if (!p.sel.empty()) {
         p.sel.anchor = p.sel.focus;
         reset_blink(app);
+      } else if (app.help_mode) {
+        app.help_mode = false;
+        app.help.dragging = false;
+      } else if (app.outline_mode) {
+        app.outline_mode = false;
+      } else if (const FloatWindow* w = window_of_view(app, app.focus)) {
+        close_doc_window(app, static_cast<size_t>(w - app.soft_wins.data()));
       } else if (xanatoo::sdl::scancode(ev) == SDL_SCANCODE_AC_BACK &&
                  !imgui_keys) {
         execute_command(app, UiCommand::NavBack);
@@ -2571,7 +2537,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
       break;
 
     case SDLK_w:
-      if (ctrl) {
+      if (ctrl && !ev.key.repeat) {  // held down, it must not close them all
         // The focused window (panel or detached document), else the tab.
         if (close_focused_float(app)) {
           flash_status(app, "Closed window");
@@ -2770,6 +2736,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
         xanatoo::apply_style_to_selection(d, p.sel, xanatoo::InlineKind::Cite,
                                           key);
         open_prompt(app, PromptKind::EditCite, key);
+        app.prompt.provisional = p.buf;
         app.prompt.node = p.sel.focus.node;
         app.prompt.span = p.sel.focus.span_index;
         app.needs_layout = true;
@@ -2989,6 +2956,7 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
         xanatoo::apply_style_to_selection(d, p.sel, xanatoo::InlineKind::Link,
                                           href);
         open_prompt(app, PromptKind::EditLink, href);
+        app.prompt.provisional = p.buf;
         app.prompt.node = p.sel.focus.node;
         app.prompt.span = p.sel.focus.span_index;
         app.needs_layout = true;
@@ -3126,6 +3094,30 @@ static void on_keydown(App& app, SDL_Event& ev, bool imgui_mouse,
   return;
 }
 
+// A shortcut used in a text field leaves the field where it is (Ctrl+S, zoom)
+// unless it brought up another page, window or prompt: then the keys go there.
+static void keydown_and_focus(App& app, SDL_Event& ev, bool imgui_mouse,
+                              bool imgui_keys) {
+  const UiTextField field = app.ui.text_field();
+  if (field.id == 0) {
+    on_keydown(app, ev, imgui_mouse, imgui_keys);
+    return;
+  }
+  const bool address = app.ui.url_field_active();
+  const auto place = [&app] {
+    return std::tuple(app.focus, focused_pane(app).buf,
+                      pane_address(app, focused_pane(app)), app.key_window,
+                      document_has_keys(app), app.prompt.kind,
+                      app.prompt.pending);
+  };
+  const auto before = place();
+  on_keydown(app, ev, imgui_mouse, imgui_keys);
+  if (app.ui.text_field().id != field.id || place() == before) return;
+  // The address bar shows the new page, not what was being typed for the old.
+  if (address) app.ui.discard_url_edit();
+  else app.ui.release_input_capture();
+}
+
 // ImGui only hears the keys it owns, so that a key never acts twice (Enter on
 // a toolbar button and in the page). Releases and modifiers always go there:
 // nothing may stay held, and clicks read Ctrl / Shift.
@@ -3135,7 +3127,9 @@ static bool ui_gets_key(App& app, const SDL_Event& ev) {
       kind != xanatoo::sdl::EventKind::TextInput)
     return true;
   const KeyOwner owner = key_owner(app);
-  if (owner == KeyOwner::Ui) return true;
+  if (owner == KeyOwner::Ui)
+    return kind == xanatoo::sdl::EventKind::TextInput ||
+           !shortcut_leaves_ui(app, ev);
   if (kind == xanatoo::sdl::EventKind::TextInput) return false;
   switch (xanatoo::sdl::keycode(ev)) {
     case SDLK_LSHIFT: case SDLK_RSHIFT: case SDLK_LCTRL: case SDLK_RCTRL:
@@ -3295,7 +3289,7 @@ void handle_event(App& app, SDL_Event& ev) {
       on_controllerbuttonup(app, ev, imgui_mouse, imgui_keys);
       break;
     case EventKind::KeyDown:
-      on_keydown(app, ev, imgui_mouse, imgui_keys);
+      keydown_and_focus(app, ev, imgui_mouse, imgui_keys);
       break;
     case EventKind::RenderReset:
       release_pane_rasters(app);

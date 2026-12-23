@@ -1482,6 +1482,8 @@ struct Prompt {
   // Target of EditLink / EditCite / EditSummary.
   xanatoo::NodeId node = xanatoo::INVALID_NODE;
   size_t span = 0;
+  // The document already shows the new link / citation: cancelling undoes it.
+  BufferId provisional = kNoBuffer;
 };
 
 struct FileDialog;
@@ -2696,6 +2698,8 @@ inline bool prompt_has_keys(const App& app) {
 bool prompt_uses_minibuf(PromptKind k);
 // Opens `kind` (closing any prompt that was open); `initial` seeds the text.
 void open_prompt(App& app, PromptKind kind, std::string initial = {});
+// Escape / Ctrl+W on a prompt that has the keys: close it, change nothing.
+void cancel_prompt(App& app);
 // Pick a local file using SDL, or use a path prompt on ports without dialogs.
 void open_file_dialog(App& app, PromptKind kind, std::string initial = {},
                       std::string source_path = {});

@@ -1798,6 +1798,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         focus_view(app, app.centre_focus);
         select_view_tab(app, app.centre_focus,
                         app.tab_order[static_cast<size_t>(cur)]);
+        focus_document(app);
       }
       break;
     case C::ReorderTabs: {
@@ -2278,8 +2279,8 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
     }
     case C::UpdateAnnotationNote:
     case C::RemoveAnnotation: {
-      const std::string id = cmd == C::RemoveAnnotation
-                                 ? arg : app.selected_annotation_id;
+      // Update: "id\nnew body".
+      const std::string id = arg.substr(0, arg.find('\n'));
       auto layer = std::find_if(app.annotation_layers.begin(),
                                 app.annotation_layers.end(),
                                 [&](const auto& candidate) {
@@ -2297,7 +2298,8 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
       const bool removed = cmd == C::RemoveAnnotation;
       const bool saved = removed
           ? xanatoo::remove_annotation(*layer, id)
-          : xanatoo::update_annotation_body(*layer, id, arg);
+          : xanatoo::update_annotation_body(
+                *layer, id, arg.substr(std::min(arg.size(), id.size() + 1)));
       if (!saved) {
         flash_status(app, "Could not save annotation revision");
         break;
@@ -2844,6 +2846,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         xanatoo::apply_style_to_selection(d, p.sel, xanatoo::InlineKind::Link,
                                           "#" + text);
         open_prompt(app, PromptKind::EditLink, "#" + text);
+        app.prompt.provisional = p.buf;
         app.prompt.node = p.sel.focus.node;
         app.prompt.span = p.sel.focus.span_index;
         app.needs_layout = true;
@@ -2867,6 +2870,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         xanatoo::apply_style_to_selection(d, p.sel, xanatoo::InlineKind::Cite,
                                           key);
         open_prompt(app, PromptKind::EditCite, key);
+        app.prompt.provisional = p.buf;
         app.prompt.node = p.sel.focus.node;
         app.prompt.span = p.sel.focus.span_index;
         app.needs_layout = true;
@@ -2881,6 +2885,7 @@ void execute_command(App& app, xanatoo::UiCommand cmd, const std::string& arg) {
         // label (label is not a span; set it when Enter confirms after
         // typing).
         open_prompt(app, PromptKind::EditCite, key);
+        app.prompt.provisional = p.buf;
         app.prompt.node = p.sel.focus.node;
         app.prompt.span = 0;
         app.needs_layout = true;

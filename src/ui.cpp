@@ -44,6 +44,7 @@
 #include <sstream>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #define STBI_ONLY_PNG
@@ -248,6 +249,10 @@ bool classic_button(const char* label, const ImVec2& size = ImVec2(0.f, 0.f)) {
   return clicked;
 }
 
+// Ctrl+W on the focused dialog (Ui::close_dialog). Not polled from ImGui:
+// Ctrl can be up again by the time a frame sees the W.
+bool g_close_dialog = false;
+
 // Keep ImGui's window movement, resizing and stacking while drawing the
 // dialog title with the same colours and controls as the canvas panels.
 bool begin_panel_dialog(const char* title, bool& open, theme::Tint tint,
@@ -279,6 +284,8 @@ bool begin_panel_dialog(const char* title, bool& open, theme::Tint tint,
                                     ImGuiPopupFlags_AnyPopupLevel) &&
         ImGui::IsKeyPressed(ImGuiKey_Escape, false))
       open = false;
+    // Ctrl+W closes what has the focus, also from one of its fields.
+    if (std::exchange(g_close_dialog, false)) open = false;
   }
   const theme::TitleTint& tt = theme::title_tint(tint);
   const ImU32 top = color(active ? tt.top : tt.idle_top);
@@ -2457,6 +2464,8 @@ void Ui::focus_url_bar() {
   focus_url_bar_ = toolbar_wait_ = true;
   field_wait_ = kFieldWaitFrames;
 }
+
+void Ui::close_dialog() { g_close_dialog = dialog_focused_; }
 
 void Ui::discard_url_edit() {
   release_input_capture();
@@ -6859,7 +6868,10 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                                         ImVec2(-FLT_MIN, std::max(115.f, ImGui::GetContentRegionAvail().y * 0.26f)),
                                         ImGuiInputTextFlags_AllowTabInput))
             style_editor_dirty_ = true;
-          if (classic_button(style_editor_dirty_ ? "Save changes *" : "Save")) {
+          const bool save_key =
+              std::exchange(style_save_requested_, false) && style_editor_dirty_;
+          if (classic_button(style_editor_dirty_ ? "Save changes *" : "Save") ||
+              save_key) {
             cmd = UiCommand::StyleSave;
             result.arg = chosen->name + "\n" + style_editor_;
           }
@@ -7002,7 +7014,9 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
     }
     ImGui::End();
   }
-  if (!state.styles_open && !state.styles_manager_open) {
+  style_save_requested_ = false;  // a read-only sheet has nothing to save
+  // Unsaved source stays for when the manager is opened again.
+  if (!state.styles_open && !state.styles_manager_open && !style_editor_dirty_) {
     style_editor_sheet_.clear();
     style_editor_loaded_.clear();
     style_editor_dirty_ = false;
@@ -7192,6 +7206,29 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
   }
 
   // ---- Independent annotation layers (source documents remain untouched) ----
+  // A note edit whose field went away before the pause that saves it (panel
+  // closed or rolled up, other tab or note): save it now, by its own id.
+  bool note_left = false;
+  if (annotation_note_last_edit_ > 0.0) {
+    const bool shown = state.annotations_panel_open &&
+        !(state.shaded_panels & ui_panel_bit(UiPanelLayer::Annotations)) &&
+        std::any_of(state.annotations.begin(), state.annotations.end(),
+                    [&](const UiState::AnnotationItem& item) {
+                      return item.selected &&
+                             item.id == annotation_edit_synced_id_;
+                    });
+    if (!shown) {
+      if (annotation_edit_synced_body_ == annotation_edit_note_) {
+        annotation_note_last_edit_ = 0.0;
+      } else if (cmd == UiCommand::None) {
+        cmd = UiCommand::UpdateAnnotationNote;
+        result.arg = annotation_edit_synced_id_ + "\n" + annotation_edit_note_;
+        annotation_note_last_edit_ = 0.0;
+      } else {
+        note_left = true;  // next frame; keep the text until then
+      }
+    }
+  }
   if (state.annotations_panel_open &&
       !(state.shaded_panels & ui_panel_bit(UiPanelLayer::Annotations))) {
     if (annotation_note_created_seen_ != state.annotation_note_created_gen) {
@@ -7279,8 +7316,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
       }
       const std::string selected_id = selected ? selected->id : std::string();
       const std::string selected_body = selected ? selected->body : std::string();
-      if (selected_id != annotation_edit_synced_id_ ||
-          selected_body != annotation_edit_synced_body_) {
+      if (!note_left && (selected_id != annotation_edit_synced_id_ ||
+                         selected_body != annotation_edit_synced_body_)) {
         annotation_edit_synced_id_ = selected_id;
         annotation_edit_synced_body_ = selected_body;
         std::snprintf(annotation_edit_note_, sizeof(annotation_edit_note_),
@@ -7298,7 +7335,8 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
             const bool changed = ImGui::InputTextMultiline(
                 "##edit_annotation_note", annotation_edit_note_,
                 sizeof(annotation_edit_note_), ImVec2(-1.f, 88.f));
-            if (changed) annotation_note_last_edit_ = ImGui::GetTime();
+            if (changed && !too_long && !note_left)
+              annotation_note_last_edit_ = ImGui::GetTime();
             const bool pending = selected->body != annotation_edit_note_;
             pending_note_changes = pending;
             // Commit after typing pauses or the editor loses focus. Each
@@ -7308,14 +7346,14 @@ UiFrameResult Ui::begin_frame(const UiState& state) {
                  (annotation_note_last_edit_ > 0.0 &&
                   ImGui::GetTime() - annotation_note_last_edit_ > 0.8))) {
               cmd = UiCommand::UpdateAnnotationNote;
-              result.arg = annotation_edit_note_;
+              result.arg = selected->id + "\n" + annotation_edit_note_;
               annotation_note_last_edit_ = 0.0;
             }
             if (too_long) ImGui::TextDisabled("Note too long to edit here");
             ImGui::BeginDisabled(too_long || !pending);
             if (classic_button("Save note")) {
               cmd = UiCommand::UpdateAnnotationNote;
-              result.arg = annotation_edit_note_;
+              result.arg = selected->id + "\n" + annotation_edit_note_;
             }
             ImGui::EndDisabled();
             ImGui::SameLine();

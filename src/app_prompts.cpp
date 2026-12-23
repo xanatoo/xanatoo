@@ -235,6 +235,17 @@ void close_prompt(App& app) {
   app.prompt = Prompt{};
 }
 
+void cancel_prompt(App& app) {
+  if (prompt_is_search(app)) {
+    execute_command(app, UiCommand::FindClose);
+    return;
+  }
+  const BufferId provisional = app.prompt.provisional;
+  close_prompt(app);
+  if (provisional != kNoBuffer && focused_pane(app).buf == provisional)
+    execute_command(app, UiCommand::Undo);
+}
+
 void minibuf_begin(App& app, const std::string& initial) {
   app.minibuf.clear();
   if (!initial.empty()) app.minibuf.set_text(initial);

@@ -35,13 +35,18 @@ void clipboard_set(void*, const char* text) {
   SDL_SetClipboardText(text);
 }
 
-ImGuiKey key_for(SDL_Scancode scancode) {
+ImGuiKey key_for(SDL_Scancode scancode, SDL_Keycode keycode) {
   auto key_in_range = [](ImGuiKey first, SDL_Scancode key,
                         SDL_Scancode first_scancode) {
     return static_cast<ImGuiKey>(
         static_cast<int>(first) + static_cast<int>(key) -
         static_cast<int>(first_scancode));
   };
+  // Letters by what the key types: on a German keyboard Ctrl+Z is undo, not
+  // the redo of the key that is Y in the American layout.
+  if (keycode >= SDLK_A && keycode <= SDLK_Z)
+    return static_cast<ImGuiKey>(static_cast<int>(ImGuiKey_A) +
+                                 static_cast<int>(keycode - SDLK_A));
   if (scancode >= SDL_SCANCODE_A && scancode <= SDL_SCANCODE_Z)
     return key_in_range(ImGuiKey_A, scancode, SDL_SCANCODE_A);
   if (scancode >= SDL_SCANCODE_1 && scancode <= SDL_SCANCODE_9)
@@ -224,7 +229,7 @@ void process_event(const SDL_Event& event) {
     case SDL_EVENT_KEY_DOWN:
     case SDL_EVENT_KEY_UP: {
       update_modifiers(io, static_cast<SDL_Keymod>(event.key.mod));
-      const ImGuiKey key = key_for(event.key.scancode);
+      const ImGuiKey key = key_for(event.key.scancode, event.key.key);
       if (key != ImGuiKey_None)
         io.AddKeyEvent(key, event.type == SDL_EVENT_KEY_DOWN);
       break;

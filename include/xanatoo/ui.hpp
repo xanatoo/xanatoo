@@ -135,7 +135,7 @@ enum class UiCommand {
   AddAnnotationHighlight,// highlight selected passage in active local layer
   AddAnnotationNote,    // arg = note text; attach to selected passage
   SelectAnnotation,     // arg = annotation id in visible current page
-  UpdateAnnotationNote, // arg = replacement body for selected local note
+  UpdateAnnotationNote, // arg = "annotation id\nnew body" (a local note)
   RemoveAnnotation,     // arg = annotation id in local layer
   RestoreAnnotationLayerVersion, // arg = layer id + newline + revision id
   SelectBookmark,  // arg = address: select its passage in the focused view
@@ -1147,6 +1147,9 @@ public:
   UiFrameResult begin_frame(const UiState& state);
   // A text field of the find bar has the keys.
   bool dialog_focused() const { return dialog_focused_; }
+  void close_dialog();  // the focused one (Ctrl+W)
+  // Ctrl+S in the style sheet manager.
+  void request_style_save() { style_save_requested_ = true; }
   bool find_field_active() const { return find_field_active_; }
   // The address field has the keys (last drawn frame).
   bool url_field_active() const { return url_field_active_; }
@@ -1244,6 +1247,7 @@ private:
   int field_wait_ = 0;        // frames left for the field to become active
   bool press_pending_ = false;  // a press ImGui has not processed yet
   bool dialog_focused_ = false;
+  bool style_save_requested_ = false;
   std::vector<UiPanelLayer> panel_order_;
   void finish_field_wait();
   bool page_drag_sent_ = false;  // this press already started a page drag

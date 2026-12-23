@@ -20,7 +20,15 @@
 - The address and search field take the keys from a focused ImGui panel
   again (Ctrl+L, Ctrl+K, new tab); clicking the active tab gives the page
   the keys.
-- Ctrl+W in the address bar closes the tab.
+- Shortcuts follow one rule wherever the keys are (`shortcut_scope.hpp`).
+  Ctrl+W closes what has the focus, also from its text fields; it no longer
+  deletes a word in path prompts (Ctrl+Backspace does). Ctrl+S in the style
+  sheet manager saves the sheet.
+- Closing the style manager keeps unsaved source; closing Annotations or
+  switching tabs saves a note edit still waiting for its autosave.
+- Escape in a prompt no longer closes Help or the Outline instead, and
+  cancelling a new link or citation removes it again.
+- ImGui fields use the typed letter for Ctrl+Z etc., not the US key position.
 - Escape leaves a multi-line field (note, reply, style source) and keeps
   its text. A single-line field still reverts (vendored `InputTextEx`).
 

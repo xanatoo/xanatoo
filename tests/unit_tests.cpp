@@ -124,6 +124,7 @@ void test_speech_cast(int& passed, int& failed);
 void test_speech_cues(int& passed, int& failed);
 void test_drag_payload(int& passed, int& failed);
 void test_drag_cursor(int& passed, int& failed);
+void test_shortcut_scope(int& passed, int& failed);
 void test_android_surface(int& passed, int& failed);
 
 namespace {
@@ -12601,6 +12602,7 @@ int main() {
   test_speech_cues(g_passed, g_failed);
   test_drag_payload(g_passed, g_failed);
   test_drag_cursor(g_passed, g_failed);
+  test_shortcut_scope(g_passed, g_failed);
   test_android_surface(g_passed, g_failed);
 
   std::printf("%d passed, %d failed\n", g_passed, g_failed);
